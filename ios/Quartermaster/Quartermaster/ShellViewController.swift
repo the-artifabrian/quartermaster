@@ -130,9 +130,7 @@ final class ShellViewController: UIViewController {
         webView.backgroundColor = canvas
         webView.scrollView.backgroundColor = canvas
         #if DEBUG
-        if #available(iOS 16.4, *) {
-            webView.isInspectable = true
-        }
+        webView.isInspectable = true
         #endif
         self.webView = webView
         refresh = PageRefresh(webView: webView)
@@ -419,10 +417,8 @@ final class ShellViewController: UIViewController {
             self, selector: #selector(applyAppearance),
             name: UIApplication.didBecomeActiveNotification, object: nil)
         // Without an override the scene follows the system at once.
-        if #available(iOS 17, *) {
-            scene.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: UIWindowScene, _) in
-                self?.applyAppearance()
-            }
+        scene.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: UIWindowScene, _) in
+            self?.applyAppearance()
         }
     }
 

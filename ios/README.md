@@ -2,7 +2,8 @@
 
 A small Swift shell whose `WKWebView` loads https://useqm.app. Why a shell of
 our own: [ADR 0002](../docs/adr/0002-small-native-shell.md). The app is
-distributed through TestFlight only (TestFlight builds below).
+distributed through TestFlight only (TestFlight builds below). It runs on iOS 17
+and later.
 
 `Quartermaster/Quartermaster/` and `Quartermaster/QuartermasterShare/` are Xcode
 buildable folders: any file added there joins the app or the Share Extension
@@ -176,8 +177,8 @@ message body is a string, and anything outside the values below is ignored.
   the system. The scene applies the page's theme with `.preferredColorScheme`,
   which would also reach the page as `prefers-color-scheme` and freeze a page on
   the System theme. So the web view keeps the system's appearance, and catches
-  up with a system change the next time the app becomes active (on iOS 17 and
-  later at once while the page has no theme override). The canvas behind the
+  up with a system change the next time the app becomes active (at once while
+  the page has no theme override). The canvas behind the
   page and the offline view use the page's theme.
 - **User agent.** WebKit's user agent ends with `QuartermasterShell/1`, which
   the server checks to hide Pro.

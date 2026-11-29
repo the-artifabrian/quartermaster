@@ -241,8 +241,9 @@ export function RecipeIngredientsControls({
 	return (
 		<div className="phone:mb-0 mb-4 min-w-0">
 			{/* Scale and Metric go under the heading when the row is too narrow
-			    for all three (a phone's larger heading at 320px). */}
-			<div className="phone:flex-wrap flex min-w-0 items-center gap-1">
+			    for all three (a phone's larger heading at 320px), and always on
+			    a wider screen. */}
+			<div className="phone:flex-wrap wide:flex-wrap wide:gap-y-0.5 flex min-w-0 items-center gap-1">
 				<button
 					type="button"
 					aria-label="Ingredients"
@@ -268,7 +269,8 @@ export function RecipeIngredientsControls({
 					Ingredients
 				</h2>
 
-				<div className="ml-auto flex shrink-0 items-center gap-1">
+				{/* On its own line, Scale's word starts on the content edge. */}
+				<div className="wide:basis-full wide:-ml-2 wide:gap-2 ml-auto flex shrink-0 items-center gap-1">
 					<Popover
 						open={open && !inSheet}
 						onOpenChange={(nextOpen) => {
@@ -283,7 +285,7 @@ export function RecipeIngredientsControls({
 								// Radix reports its own state, which is closed while the
 								// sheet stands in for the popover.
 								aria-expanded={open}
-								className="text-muted-foreground hover:text-foreground focus-visible:ring-ring text-label ml-auto flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 transition-colors focus-visible:ring-2 focus-visible:outline-hidden print:hidden"
+								className="text-muted-foreground hover:text-foreground focus-visible:ring-ring text-label wide:ml-0 ml-auto flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 transition-colors focus-visible:ring-2 focus-visible:outline-hidden print:hidden"
 							>
 								<span>Scale</span>
 								<span className="text-foreground tabular-nums">

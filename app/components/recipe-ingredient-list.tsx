@@ -49,7 +49,7 @@ export function IngredientList({
 }) {
 	return (
 		<>
-			<ul className="text-ingredient phone:space-y-0 space-y-1 leading-(--text-ingredient--line-height) print:columns-2 print:space-y-0 print:gap-x-6 print:text-sm print:leading-[1.5]">
+			<ul className="text-ingredient phone:space-y-0 wide:space-y-0 space-y-1 leading-(--text-ingredient--line-height) print:columns-2 print:space-y-0 print:gap-x-6 print:text-sm print:leading-[1.5]">
 				{ingredients.map((ingredient) => {
 					if (ingredient.isHeading) {
 						return (
@@ -91,6 +91,8 @@ export function IngredientList({
 								// A phone's rows touch, each at least 56px, so the whole height
 								// of the list checks a row.
 								'phone:min-h-14 phone:py-0',
+								// Wider, rows are 48px: the cart's 44px target and 2px either side.
+								'wide:min-h-12 wide:py-0.5',
 								// No fill under a checked row: its faint text needs the page.
 								!isChecked && 'hover:bg-muted/50',
 								'focus-visible:ring-primary/50 focus-visible:ring-2 focus-visible:outline-none',

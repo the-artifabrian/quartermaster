@@ -67,45 +67,53 @@ async function createRecipe(
 /** Where the title block's parts sit, in page pixels. */
 async function topBlock(page: Page) {
 	await page.evaluate(() => document.fonts.ready)
-	return page.evaluate(() => {
-		const main = document.querySelector('#main-content')!
-		const box = (el: Element | null | undefined) => {
-			if (!el) return null
-			const r = el.getBoundingClientRect()
-			if (!r.width || !r.height) return null
-			return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
-		}
-		const h1 = main.querySelector('h1')!
-		// The title's column, then the row it shares with the photo, then the
-		// block that holds the description and facts.
-		const block = h1.parentElement!.parentElement!.parentElement!
-		const title = box(h1)!
-		const photo = box(block.querySelector('img'))
-		const description = box(block.querySelector(':scope > p'))
-		const facts = box(block.querySelector('dl'))
-		const plan = [...main.querySelectorAll('button')].find(
-			(b) => b.textContent?.trim() === 'Add to Plan' && box(b),
-		)
-		const actions = box(plan?.parentElement)
-		const text = [title, description, facts, actions].filter((b) => b !== null)
-		return {
-			title,
-			photo,
-			description,
-			facts,
-			actions,
-			actionLines: plan
-				? new Set(
-						[...plan.parentElement!.querySelectorAll('button, a')].map((b) =>
-							Math.round(b.getBoundingClientRect().top),
-						),
-					).size
-				: 0,
-			textBottom: Math.max(...text.map((b) => b.bottom)),
-			column: main.querySelector('.container-content')!.getBoundingClientRect()
+	const column = await page.evaluate(
+		() =>
+			document.querySelector('.container-content')!.getBoundingClientRect()
 				.width,
-		}
-	})
+	)
+	const block = await page
+		.locator('[data-recipe-header]')
+		.evaluate((header) => {
+			const box = (el: Element | null | undefined) => {
+				if (!el) return null
+				const r = el.getBoundingClientRect()
+				if (!r.width || !r.height) return null
+				return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
+			}
+			const title = box(header.querySelector('h1'))!
+			const photo = box(header.querySelector('img'))
+			const description = box(header.querySelector(':scope > p'))
+			const facts = box(header.querySelector('dl'))
+			const plan = [...header.querySelectorAll('button')].find(
+				(b) => b.textContent?.trim() === 'Add to Plan' && box(b),
+			)
+			const actions = box(plan?.parentElement)
+			const text = [title, description, facts, actions].filter(
+				(b) => b !== null,
+			)
+			return {
+				title,
+				photo,
+				description,
+				facts,
+				actions,
+				actionLines: plan
+					? new Set(
+							[...plan.parentElement!.querySelectorAll('button, a')].map((b) =>
+								Math.round(b.getBoundingClientRect().top),
+							),
+						).size
+					: 0,
+				textBottom: Math.max(...text.map((b) => b.bottom)),
+			}
+		})
+	return { ...block, column }
+}
+
+/** The photo's tallest: as tall as it is wide. */
+function photoCap(photo: { left: number; right: number }) {
+	return photo.right - photo.left
 }
 
 /** The tops and heights of the one-line ingredient rows. */
@@ -132,11 +140,11 @@ async function expectPhotoBesideText(page: Page) {
 	expect(block.description!.top).toBeLessThan(photo.bottom)
 	expect(block.facts!.right).toBeLessThanOrEqual(photo.left)
 	// The photo is cut to the text's height, so no empty space is left under
-	// the text, up to the photo's 420px.
-	if (block.textBottom - block.title.top <= 420) {
+	// the text, up to the photo's tallest.
+	if (block.textBottom - block.title.top <= photoCap(photo)) {
 		expect(Math.abs(photo.bottom - block.textBottom)).toBeLessThanOrEqual(2)
 	} else {
-		expect(photo.bottom - photo.top).toBe(420)
+		expect(photo.bottom - photo.top).toBeCloseTo(photoCap(photo), 0)
 	}
 	expect(Math.abs(photo.top - block.title.top)).toBeLessThanOrEqual(1)
 	return block
@@ -159,7 +167,7 @@ test.describe('a Recipe at a 1280px layout with a mouse', () => {
 		const block = await expectPhotoBesideText(page)
 		const photoHeight = block.photo!.bottom - block.photo!.top
 		expect(photoHeight).toBeGreaterThanOrEqual(200)
-		expect(photoHeight).toBeLessThanOrEqual(420)
+		expect(photoHeight).toBeLessThanOrEqual(photoCap(block.photo!) + 0.5)
 		expect(block.actionLines).toBe(1)
 
 		// Add to Plan comes first, on screen and to the keyboard.
@@ -219,7 +227,7 @@ test.describe('a Recipe at a 1280px layout with a mouse', () => {
 			.toBe(1)
 	})
 
-	test('keeps the photo between 200 and 420px tall', async ({
+	test('keeps the photo at least 200px tall and no taller than it is wide', async ({
 		page,
 		login,
 	}) => {
@@ -239,8 +247,94 @@ test.describe('a Recipe at a 1280px layout with a mouse', () => {
 		await page.goto(`/recipes/${long.id}`)
 		await hydrated(page.getByRole('button', { name: 'Add to Plan' }))
 		block = await topBlock(page)
-		expect(block.textBottom - block.title.top).toBeGreaterThan(420)
-		expect(block.photo!.bottom - block.photo!.top).toBe(420)
+		// More text than the photo is wide: the photo stops square.
+		expect(block.photo!.right - block.photo!.left).toBe(360)
+		expect(block.textBottom - block.title.top).toBeGreaterThan(360)
+		expect(block.photo!.bottom - block.photo!.top).toBe(360)
+	})
+
+	test('keeps a wrapped ingredient row and a section heading clear of their neighbours', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const recipe = await prisma.recipe.create({
+			data: {
+				title: 'Tomato soup',
+				userId: user.id,
+				householdId: user.householdId,
+				ingredients: {
+					create: [
+						{ name: 'For the soup', isHeading: true, order: 0 },
+						{ name: 'olive oil', amount: '2', unit: 'tbsp', order: 1 },
+						{
+							name: 'garlic',
+							amount: '1',
+							unit: 'head',
+							notes:
+								'cloves separated and left unpeeled, then roasted whole with the tomatoes',
+							order: 2,
+						},
+						{ name: 'onions', amount: '2', order: 3 },
+						{ name: 'stock', amount: '1', unit: 'l', order: 4 },
+						{ name: 'For the toast', isHeading: true, order: 5 },
+						{ name: 'sourdough', amount: '6', unit: 'slices', order: 6 },
+					],
+				},
+			},
+		})
+
+		await page.goto(`/recipes/${recipe.id}`)
+		await hydrated(page.getByRole('button', { name: 'Add to Plan' }))
+		await page.evaluate(() => document.fonts.ready)
+		// Each row's or heading's lines of text, top and bottom.
+		const items = await page
+			.locator('#ingredients-list li')
+			.evaluateAll((lis) =>
+				lis.map((li) => {
+					const text =
+						li.querySelector('[data-ingredient-text]') ??
+						li.querySelector('[data-ingredient-heading]')!
+					const range = document.createRange()
+					range.selectNodeContents(text)
+					const lines = new Map<number, { top: number; bottom: number }>()
+					for (const r of range.getClientRects()) {
+						if (!r.width) continue
+						const key = Math.round(r.top + r.height / 2)
+						const line = [...lines.entries()].find(
+							([middle]) => Math.abs(middle - key) < 6,
+						)
+						if (line) {
+							line[1].top = Math.min(line[1].top, r.top)
+							line[1].bottom = Math.max(line[1].bottom, r.bottom)
+						} else lines.set(key, { top: r.top, bottom: r.bottom })
+					}
+					return [...lines.values()].sort((a, b) => a.top - b.top)
+				}),
+			)
+		const [soup, oil, garlic, onions, stock, toast, sourdough] = items as [
+			Array<{ top: number; bottom: number }>,
+			...Array<Array<{ top: number; bottom: number }>>,
+		]
+		expect(soup).toHaveLength(1)
+		expect(garlic!.length).toBeGreaterThan(1)
+		const gap = (
+			above: Array<{ bottom: number }>,
+			below: Array<{ top: number }>,
+		) => below[0]!.top - above[above.length - 1]!.bottom
+
+		// A wrapped row sits as far from the next row as one-line rows sit from
+		// each other, and further than its own lines sit apart.
+		const insideRow = garlic![1]!.top - garlic![0]!.bottom
+		const afterWrapped = gap(garlic!, onions!)
+		const betweenOneLine = gap(onions!, stock!)
+		expect(afterWrapped).toBeGreaterThan(insideRow)
+		expect(afterWrapped).toBeGreaterThanOrEqual(betweenOneLine - 2)
+		expect(gap(oil!, garlic!)).toBeGreaterThanOrEqual(betweenOneLine - 2)
+
+		// A heading has more room above it than below it.
+		expect(gap(stock!, toast!)).toBeGreaterThan(gap(toast!, sourdough!))
+		expect(sourdough).toHaveLength(1)
 	})
 
 	test('at 768px keeps the actions on one line and fills the column without a photo', async ({
@@ -287,7 +381,7 @@ test.describe('a Recipe at a 1280px layout with a mouse', () => {
 		const block = await expectPhotoBesideText(page)
 		const photoHeight = block.photo!.bottom - block.photo!.top
 		expect(photoHeight).toBeGreaterThanOrEqual(200)
-		expect(photoHeight).toBeLessThanOrEqual(420)
+		expect(photoHeight).toBeLessThanOrEqual(photoCap(block.photo!) + 0.5)
 		// The facts are labels over values, the yield among them.
 		await expect(page.getByText('Makes', { exact: true })).toBeVisible()
 		await expect(page.getByText('1 loaf', { exact: true })).toBeVisible()
@@ -330,7 +424,7 @@ test.describe('a Recipe at a 1024px layout with a finger', () => {
 		const block = await expectPhotoBesideText(page)
 		const photoHeight = block.photo!.bottom - block.photo!.top
 		expect(photoHeight).toBeGreaterThanOrEqual(200)
-		expect(photoHeight).toBeLessThanOrEqual(420)
+		expect(photoHeight).toBeLessThanOrEqual(photoCap(block.photo!) + 0.5)
 		expect(block.actionLines).toBe(1)
 
 		for (const name of [

@@ -520,17 +520,19 @@ On a phone the Recipes and Menus lists share a title and a row shape:
   times.
 - From 768px the title, the description, the facts (set as on a phone) and the
   actions make one column beside the photo: 40% of the column, 360px from
-  1024px. The photo is cut to the height of that text, never under 200px or over
-  420px, so no empty space is left under the text. The actions start with Add to
-  Plan as a green button with its label, then Favorite, Edit, Copy, Share and
-  the dots as icons, in that order for the keyboard too, on one line at every
-  width. A Recipe without a photo gives the text the full column. The shared
-  Recipe page sets its title, description and facts the same way, without
-  actions.
+  1024px. The photo is cut to the height of that text, never under 200px and
+  never taller than it is wide, so no empty space is left under the text; a
+  Recipe with more text than that runs on below a square photo. The actions
+  start with Add to Plan as a green button with its label, then Favorite, Edit,
+  Copy, Share and the dots as icons, in that order for the keyboard too, on one
+  line at every width. A Recipe without a photo gives the text the full column.
+  The shared Recipe page sets its title, description and facts the same way,
+  without actions.
 - On a phone a section heading (Ingredients, Instructions) has more room above
-  it (32 to 36px) than between it and its first row (20 to 24px). The yield
-  shows once, in the facts; the line under the Ingredients heading shows only
-  while the Recipe is scaled, with the original beside it.
+  it (32 to 36px) than between it and its first row (20 to 24px).
+- At every screen width the yield shows once, in the facts; the line under the
+  Ingredients heading shows only while the Recipe is scaled, with the original
+  beside it.
 - Reading text on a Recipe's page is 17px (notes, ingredients and steps), and
   the description stays 16px and muted. Small text is 13.5px (`text-label`):
   semibold for labels, regular for the source link, Scale and the scaled yield.
@@ -544,9 +546,12 @@ On a phone the Recipes and Menus lists share a title and a row shape:
   on the content edge in sentence case over a hairline, with more room above
   than below. The row is the checkbox: a checked row fills its circle and fades
   its whole line, amount included, without a strike. Wider screens keep a square
-  box and strike a checked row, in rows 48px apart (the cart's 44px target and
-  2px either side), with Scale and Metric on their own line under the heading.
-  The Ingredients sheet and the shared Recipe page draw the same rows.
+  box and strike a checked row. A one-line row is 48px (the cart's 44px target
+  and 2px either side), and a wrapped row keeps the same space from its
+  neighbours, since the text carries its own padding. A heading among the
+  ingredients has more room above it than below. Scale and Metric sit on their
+  own line under the Ingredients heading. The Ingredients sheet and the shared
+  Recipe page draw the same rows.
 - On a phone a step is a green Newsreader numeral in a column as wide as an
   ingredient's circle and its gap, so the two texts line up, and the text in the
   sans, with a hairline between steps. A finished step fades without a strike

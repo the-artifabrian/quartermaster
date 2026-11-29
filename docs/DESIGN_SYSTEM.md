@@ -549,9 +549,9 @@ width.
 - Labels are the small label, muted. Hints, a section's summary and Import's
   status lines are 13.5px muted, and an error is 13.5px in the error colour.
 - Inputs are 44px tall, and every field has 16px text, so iOS never zooms the
-  page on focus. A closed ingredient row reads at 17px on one line in a 52px
-  row. A heading among the ingredients keeps its tint and drops the thicker left
-  edge it has on wider screens.
+  page on focus. A closed ingredient row reads at 17px on one line, in a 52px
+  row on a phone. A heading among the ingredients keeps its tint and drops the
+  thicker left edge it has on wider screens.
 - While an import runs, its line reads at 17px (`text-item-name`) over the
   13.5px status lines.
 - Button labels are 16px. The buttons under each of Import's sources (Import,
@@ -572,11 +572,11 @@ segmented control are 14px.
 - A Menu's page takes the Recipe page's sizes, with its title a step smaller at
   32px (`text-menu-title`): the guest line at 13.5px, the description at 16px
   and muted, section headings at 24px with more room above (32px) than between
-  the heading and its first row. Add to Plan is the one full-width 48px button;
-  Share and Edit are in the nav bar, where Edit is a link that works before the
-  page has run script. Wider screens keep Share and Edit beside the button.
-  Between 640 and 767px Add to Plan opens its form in place, where the button's
-  row was.
+  the heading and its first row. On a phone Add to Plan is the one full-width
+  48px button; Share and Edit are in the nav bar, where Edit is a link that
+  works before the page has run script. Wider screens keep Share and Edit beside
+  the button. Between 640 and 767px Add to Plan opens its form in place, where
+  the button's row was.
 - A Recipe row on a phone is at least 56px, its 44px photo on the content edge,
   the name at 17px and weight 500 on up to two lines, then at 13.5px and muted
   the quantity ("2× · makes 8 servings") and the note under it. A missing
@@ -785,9 +785,10 @@ Settings and its pages take the sizes of the other screens, at every width.
   "Import complete" reads at 17px.
 - In a list (members, passkeys, invites) a name is 17px at weight 500 over a
   13.5px muted line.
-- A page with one main action (Save changes, Change password, Send confirmation,
-  Add passkey, Enable 2FA, Disable 2FA) sets it full width and 48px tall. Pages
-  with several keep 44px buttons.
+- On a phone a page with one main action (Save changes, Change password, Send
+  confirmation, Add passkey, Enable 2FA, Disable 2FA) sets it full width and
+  48px tall, its label semibold. Pages with several keep 44px buttons, and wider
+  screens keep the main action 44px tall, with the same label.
 - The small buttons inside rows (Remove, Copy, Copy link, Revoke, a passkey's
   Delete) are `sm` and keep 14px. Deleting the account and logging out of other
   sessions are full-width and read at 16px.
@@ -797,7 +798,8 @@ Settings and its pages take the sizes of the other screens, at every width.
 Log in, Create an account, Forgot password, the code screens, Choose a new
 password and Set up your account share one layout on a phone. Its classes are in
 `app/routes/_auth/+signed-out.tsx`, and each screen keeps its own layout from
-768px.
+768px. The type sizes below hold at every width; the heights, the column and the
+tap areas are a phone's.
 
 - One column on the page gutter, 448px wide at most and centred once the page is
   wider than that. The title, the fields and the buttons share both its edges.

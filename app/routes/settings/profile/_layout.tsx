@@ -40,7 +40,10 @@ export default function SettingsLayout() {
 	return (
 		<div
 			className={cn(
-				'container max-w-3xl pb-24',
+				// `container` alone steps its width at each breakpoint, so
+				// `max-w-3xl` keeps the page's width below 768px, and the form
+				// column takes over from there.
+				'md:container-form container max-w-3xl pb-24',
 				// A tab's page starts its title near the top on a phone, as the
 				// other tabs do; its pushed pages keep their room under the bar.
 				pageTitle ? 'pt-8' : 'pt-4 md:pt-8',

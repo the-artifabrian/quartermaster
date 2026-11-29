@@ -310,14 +310,17 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 		<div className="pb-[calc(var(--bottom-nav-h)+var(--bottom-nav-inset)+5rem)] md:pb-6">
 			{isProActive && <ShoppingListLiveRefresh />}
 			{checks.notices.length > 0 && (
-				<div role="alert" className="container-narrow py-3 text-sm">
+				<div
+					role="alert"
+					className="container-narrow md:container-form py-3 text-sm"
+				>
 					{checks.notices.map((message) => (
 						<p key={message}>{message}</p>
 					))}
 				</div>
 			)}
 			<div>
-				<div className="container-narrow pt-4 pb-2 md:py-4">
+				<div className="container-narrow md:container-form pt-4 pb-2 md:py-4">
 					<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
 						{/* On a phone the title row is the full width, so From Staples
 						    and From Plan sit under it; wider they follow the title. */}
@@ -381,7 +384,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 				</div>
 			</div>
 
-			<div className="container-narrow py-4 max-md:pt-2">
+			<div className="container-narrow md:container-form py-4 max-md:pt-2">
 				{shoppingList.items.some((item) => item.horizon === NEXT_SHOP) &&
 					shoppingList.items
 						.filter((item) => item.horizon === NEXT_SHOP)

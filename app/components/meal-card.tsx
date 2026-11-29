@@ -1,6 +1,12 @@
 import { type SubmissionResult } from '@conform-to/react'
 import { Img } from 'openimg/react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import {
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
 import { useFetcher, useSearchParams } from 'react-router'
 import {
 	addedToExistingMessage,
@@ -138,17 +144,15 @@ const COOKED_TOGGLE =
 	'-ml-3 -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center desktop:mx-0 desktop:-ml-1 desktop:min-h-0 desktop:min-w-0 desktop:p-1'
 
 /**
- * The agenda's controls column: three fixed slots after the scale field, the
+ * The agenda's controls column: two fixed slots after the scale field, the
  * same width on every row of the week, so the scale fields share one edge
- * and the trash, the + and the dots each line up down the week. The dots take
- * the last slot, the + the one before it. The trash takes the last slot, under
- * the dots, unless its Meal's + and dots sit on its first dish row; then its
- * Meal's trashes take the first slot. The last glyph ends on the content edge.
- * On a touch screen the slots sit 12px apart, so 44px tap areas meet without
- * overlapping.
+ * and the trash, the + and the dots line up down the week. The dots take the
+ * last slot, with the trash under them, and the + the one before. The last
+ * glyph ends on the content edge. On a touch screen the slots sit 12px apart,
+ * so 44px tap areas meet without overlapping.
  */
 const AGENDA_CONTROLS =
-	'grid shrink-0 grid-cols-[repeat(3,2rem)] items-center gap-x-3 -mr-[9px] desktop:grid-cols-[repeat(3,1.5rem)] desktop:gap-x-1.5 desktop:-mr-[5px]'
+	'grid shrink-0 grid-cols-[repeat(2,2rem)] items-center gap-x-3 -mr-[9px] desktop:grid-cols-[repeat(2,1.5rem)] desktop:gap-x-1.5 desktop:-mr-[5px]'
 
 /**
  * An icon button in the agenda's controls column: 24px to the eye with a
@@ -192,7 +196,7 @@ function ItemRow({
 	layout,
 	withPhoto,
 	controls,
-	trashInFirstSlot = false,
+	onRemove,
 }: {
 	item: PlanMealItem
 	showRemove: boolean
@@ -201,8 +205,8 @@ function ItemRow({
 	withPhoto: boolean
 	/** In the agenda: the Meal's + and dots, on its first dish row. */
 	controls?: ReactNode
-	/** In the agenda: the trash takes the column's first slot. */
-	trashInFirstSlot?: boolean
+	/** In the agenda: called once the trash has removed the dish. */
+	onRemove?: () => void
 }) {
 	const cookedFetcher = useFetcher()
 	const deleteWithUndo = useDeleteWithUndo()
@@ -316,11 +320,11 @@ function ItemRow({
 						cn(
 							AGENDA_ICON_BUTTON,
 							'hover:text-foreground-destructive focus-visible:text-foreground-destructive p-0',
-							trashInFirstSlot ? 'col-start-1' : 'col-start-3',
+							'col-start-2',
 						),
 			)}
 			aria-label={`Remove ${item.recipeTitle} from this Meal`}
-			onClick={() =>
+			onClick={() => {
 				deleteWithUndo({
 					key: `meal-item:${item.id}`,
 					hides: [item.id],
@@ -329,7 +333,8 @@ function ItemRow({
 					verb: 'remove',
 					request: { intent: 'delete-meal-item', itemId: item.id },
 				})
-			}
+				onRemove?.()
+			}}
 		>
 			<Icon name="trash" className="size-3.5" />
 		</Button>
@@ -720,22 +725,23 @@ export function MealCard({
 				hidden,
 			)
 		: null
-	// In the agenda a Meal with nothing for its label line has no line: its
-	// + and dots end its first dish row, or its typed text's row. A Meal whose
-	// first row is a section heading or a note keeps the line.
+	// In the agenda a Meal with nothing for its label line and one dish has no
+	// line: its + and dots end the dish's row, or a typed Meal's row. A Meal
+	// of several dishes, or with a section heading or a note, keeps the line.
 	const hasLabelText = Boolean(
 		meal.label || timeText || meal.guestCount != null || meal.sourceMenu,
 	)
-	const firstShownRow = rows.find(
+	const shownRows = rows.filter(
 		(row) => !(row.kind === 'recipe' && hidden.has(row.item.id)),
 	)
+	const onlyRow = shownRows.length === 1 ? shownRows[0] : undefined
 	const controlsRowKey =
 		day || hasLabelText
 			? null
 			: isText
 				? 'text'
-				: firstShownRow?.kind === 'recipe'
-					? firstShownRow.key
+				: onlyRow?.kind === 'recipe'
+					? onlyRow.key
 					: null
 	const visibleItemCount = meal.items.filter(
 		(item) => !hidden.has(item.id),
@@ -894,7 +900,7 @@ export function MealCard({
 					className={
 						day
 							? cn(DAY_LINE_BUTTON, '-mr-3')
-							: cn(AGENDA_ICON_BUTTON, 'col-start-3')
+							: cn(AGENDA_ICON_BUTTON, 'col-start-2')
 					}
 					aria-label={`Meal actions for ${mealActionName}`}
 				>
@@ -1028,13 +1034,42 @@ export function MealCard({
 		'aria-label': `Add Recipe to ${mealActionName}`,
 	}
 
+	// The + and the dots move between the label line and the dish row when a
+	// Meal of one dish gets another, or one of two goes. Whichever had focus
+	// has it again after the move, read before the old one leaves the page.
+	const controlsOnRow = controlsRowKey != null
+	const [placement, setPlacement] = useState(controlsOnRow)
+	const refocus = useRef<'plus' | 'dots' | null>(null)
+	if (placement !== controlsOnRow) {
+		setPlacement(controlsOnRow)
+		const focused =
+			typeof document === 'undefined' ? null : document.activeElement
+		refocus.current =
+			focused && focused === addRecipeButtonRef.current
+				? 'plus'
+				: focused && focused === menuTriggerRef.current
+					? 'dots'
+					: null
+	}
+	useLayoutEffect(() => {
+		const control = refocus.current
+		refocus.current = null
+		if (control === 'plus') addRecipeButtonRef.current?.focus()
+		if (control === 'dots') menuTriggerRef.current?.focus()
+	}, [controlsOnRow])
+	// The trash leaves with its dish; focus goes to the Meal's dots, wherever
+	// they now sit, rather than drop to the page.
+	function focusDotsAfterRemove() {
+		requestAnimationFrame(() => menuTriggerRef.current?.focus())
+	}
+
 	// The + and the dots in the agenda's controls column.
 	const agendaControls = (
 		<>
 			{isText ? null : (
 				<button
 					{...addRecipeButtonProps}
-					className={cn(AGENDA_ICON_BUTTON, 'col-start-2')}
+					className={cn(AGENDA_ICON_BUTTON, 'col-start-1')}
 				>
 					<Icon name="plus" className="size-3.5" />
 				</button>
@@ -1247,9 +1282,7 @@ export function MealCard({
 										controls={
 											row.key === controlsRowKey ? agendaControls : undefined
 										}
-										// A Meal's trashes stay in one line: before the + when
-										// its first row holds the + and the dots.
-										trashInFirstSlot={controlsRowKey != null}
+										onRemove={day ? undefined : focusDotsAfterRemove}
 									/>
 								) : (
 									<NoteRow note={row.note} />

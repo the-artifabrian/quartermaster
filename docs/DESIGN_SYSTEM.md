@@ -427,12 +427,14 @@ as wide but has no browser Back, so it keeps the bar on every pushed page.
 
 ## Imagery
 
-A Recipe thumbnail shows either its photo or the deterministic warm-gradient
-monogram from `recipe-placeholder.ts`. A phone's Recipe row shows no monogram: a
-Recipe without a photo shows nothing there. On a phone, a Dinner on Plan shows
-its first Recipe's photo full width, 152px tall, above its dishes, and the Plan
-picker puts a Recipe's photo at the end of its row and shows none for a Recipe
-without one. Other Meals, and the desktop agenda, are text only.
+A Recipe thumbnail in a picker or a Menu's Recipe row shows either its photo or
+the deterministic warm-gradient monogram from `recipe-placeholder.ts`. A Recipes
+card or row never shows the monogram: a phone's row without a photo shows
+nothing there, and a desktop card keeps a plain slot (see Recipes below). On a
+phone, a Dinner on Plan shows its first Recipe's photo full width, 152px tall,
+above its dishes, and the Plan picker puts a Recipe's photo at the end of its
+row and shows none for a Recipe without one. Other Meals, and the desktop
+agenda, are text only.
 
 Typical square thumbnail sizes:
 
@@ -452,8 +454,14 @@ placeholder.
 
 ### Recipes
 
-- Mobile uses flat divided rows; desktop may use bordered image tiles.
+- Mobile uses flat divided rows; desktop uses bordered cards with the photo on
+  top.
 - Cards show a thumbnail, title, useful time when known, and favorite state.
+- A desktop card without a photo keeps the photo's 4:3 slot as a plain `muted`
+  surface, with no letter or icon, so the names in a row line up. It is hidden
+  from screen readers. A favorite's heart sits in the slot's top-right corner in
+  green (`text-primary`), where a photo card has a white one. Both kinds of card
+  answer hover with the same green-tinted border; only a photo zooms.
 - Do not show availability text, match percentages, cook counts, or hidden
   availability ordering.
 - Recently updated is the real default sort.

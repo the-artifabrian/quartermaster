@@ -808,9 +808,11 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 				) : null}
 				{/* On a wider screen the title, description, facts and actions
 				    make one column beside the photo, which is cut to their
-				    height. The wrappers in between drop out of that grid, and
+				    height, never under 200px or taller than it is wide. The wrappers in between
+				    drop out of that grid, and
 				    print, which `wide:` never reaches, keeps its own order. */}
 				<div
+					data-recipe-header=""
 					className={cn(
 						'wide:grid wide:grid-rows-[auto_auto_auto_auto_1fr] wide:items-start wide:gap-x-8',
 						recipe.image
@@ -837,14 +839,14 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						</div>
 
 						{recipe.image && (
-							<div className="phone:mb-5 wide:relative wide:order-none wide:col-start-2 wide:row-span-5 wide:row-start-1 wide:m-0 wide:max-h-105 wide:min-h-50 wide:self-stretch order-first -mx-4 -mt-4 mb-5 shrink-0 sm:-mx-8 print:hidden">
+							<div className="phone:mb-5 wide:relative wide:order-none wide:col-start-2 wide:row-span-5 wide:row-start-1 wide:m-0 wide:min-h-50 wide:self-stretch wide:@container order-first -mx-4 -mt-4 mb-5 shrink-0 sm:-mx-8 print:hidden">
 								<Img
 									src={`/resources/images?objectKey=${encodeURIComponent(recipe.image.objectKey)}`}
 									alt={recipe.image.altText ?? recipe.title}
 									data-recipe-image-transition={
 										imageTransitionsFromList ? '' : undefined
 									}
-									className="wide:border-border phone:aspect-auto phone:h-61 wide:absolute wide:inset-0 wide:h-full wide:aspect-auto wide:rounded-md wide:border aspect-[16/10] w-full object-cover"
+									className="wide:border-border phone:aspect-auto phone:h-61 wide:absolute wide:inset-x-0 wide:top-0 wide:h-full wide:max-h-[100cqw] wide:aspect-auto wide:rounded-md wide:border aspect-[16/10] w-full object-cover"
 									{...IMG_SIZES.hero}
 								/>
 							</div>

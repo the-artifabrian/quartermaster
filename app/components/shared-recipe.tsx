@@ -137,6 +137,7 @@ export function SharedRecipeView({
 				    column beside the photo, which is cut to their height, as on a
 				    Recipe's own page. Print keeps its own order. */}
 				<div
+					data-recipe-header=""
 					className={cn(
 						'wide:grid wide:grid-rows-[auto_auto_auto_1fr] wide:items-start wide:gap-x-8',
 						recipe.image
@@ -161,11 +162,11 @@ export function SharedRecipeView({
 						</div>
 
 						{recipe.image && (
-							<div className="wide:relative wide:col-start-2 wide:row-span-4 wide:row-start-1 wide:m-0 wide:w-auto wide:max-h-105 wide:min-h-50 wide:self-stretch order-first -mx-4 mb-5 shrink-0 sm:-mx-8 md:order-none md:mx-0 md:mb-0 md:w-[45%] lg:w-100">
+							<div className="wide:relative wide:col-start-2 wide:row-span-4 wide:row-start-1 wide:m-0 wide:w-auto wide:min-h-50 wide:self-stretch wide:@container order-first -mx-4 mb-5 shrink-0 sm:-mx-8 md:order-none md:mx-0 md:mb-0 md:w-[45%] lg:w-100">
 								<Img
 									src={`/resources/images?objectKey=${encodeURIComponent(recipe.image.objectKey)}`}
 									alt={recipe.image.altText ?? recipe.title}
-									className="md:border-border wide:absolute wide:inset-0 wide:h-full wide:aspect-auto aspect-[16/10] w-full object-cover md:aspect-[4/3] md:rounded-md md:border"
+									className="md:border-border wide:absolute wide:inset-x-0 wide:top-0 wide:h-full wide:max-h-[100cqw] wide:aspect-auto aspect-[16/10] w-full object-cover md:aspect-[4/3] md:rounded-md md:border"
 									{...IMG_SIZES.hero}
 								/>
 							</div>

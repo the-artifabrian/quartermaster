@@ -250,22 +250,23 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 						thisWeek ? <div className="-mb-3 -ml-3">{thisWeek}</div> : null
 					}
 					renderHeader={(titleAction) => (
-						// On a phone one row: the title, the week and the +. Wider,
-						// the week goes under the title, its chevrons and range kept
-						// together at the left, over the agenda's edge.
-						<div className="flex items-center pt-4 md:flex-wrap md:py-4">
-							<TabTitle className="mr-auto shrink-0 md:basis-full">
-								Plan
-							</TabTitle>
+						// One row: the title, then the week at the right end. On a
+						// phone the round + follows the week; wider, "This week"
+						// goes before the chevrons on another week.
+						<div className="flex items-center pt-4 md:py-4">
+							<TabTitle className="mr-auto shrink-0">Plan</TabTitle>
+							{thisWeek ? (
+								<div className="max-md:hidden md:mr-1">{thisWeek}</div>
+							) : null}
 
 							{/* On a phone the chevrons' tap areas reach under the range,
 							    which lets taps through, and a long range wraps. */}
-							<div className="flex min-w-0 items-center max-md:-ml-1 md:mt-4 md:gap-2">
+							<div className="flex min-w-0 items-center max-md:-ml-1 md:gap-1">
 								<Button
 									asChild
 									variant="ghost"
 									size="icon"
-									className="max-md:text-muted-foreground -mr-2 shrink-0 rounded-full md:mr-0 md:-ml-3"
+									className="max-md:text-muted-foreground -mr-2 shrink-0 rounded-full md:mr-0"
 								>
 									<Link
 										to={`/plan?weekStart=${prevWeek}`}
@@ -277,7 +278,7 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 								</Button>
 
 								<div className="min-w-0 text-center">
-									<p className="text-[15px] font-semibold max-md:pointer-events-none max-md:leading-tight max-md:text-balance max-md:tabular-nums md:font-serif md:text-lg md:font-medium">
+									<p className="text-[15px] font-semibold max-md:pointer-events-none max-md:leading-tight max-md:text-balance max-md:tabular-nums md:font-serif md:text-xl md:font-medium">
 										{/* A range too long for a narrow phone breaks after its
 										    dash, never inside a date. */}
 										{formatWeekRange(parseDate(weekStart), today)
@@ -296,16 +297,13 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 												),
 											)}
 									</p>
-									{thisWeek ? (
-										<div className="max-md:hidden">{thisWeek}</div>
-									) : null}
 								</div>
 
 								<Button
 									asChild
 									variant="ghost"
 									size="icon"
-									className="max-md:text-muted-foreground -ml-2 shrink-0 rounded-full md:ml-0"
+									className="max-md:text-muted-foreground -ml-2 shrink-0 rounded-full md:-mr-3 md:ml-0"
 								>
 									<Link
 										to={`/plan?weekStart=${nextWeek}`}

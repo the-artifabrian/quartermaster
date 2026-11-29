@@ -1,6 +1,6 @@
 import { type SubmissionResult } from '@conform-to/react'
 import { Img } from 'openimg/react'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useFetcher, useSearchParams } from 'react-router'
 import {
 	addedToExistingMessage,
@@ -137,9 +137,26 @@ export type MealLayout = 'day' | 'agenda'
 const COOKED_TOGGLE =
 	'-ml-3 -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center desktop:mx-0 desktop:-ml-1 desktop:min-h-0 desktop:min-w-0 desktop:p-1'
 
-/** A trailing icon button whose glyph ends on the content edge. */
-const TRAILING_ICON_SLOT =
-	'size-11 shrink-0 -mr-[15px] desktop:size-7 desktop:-mr-[7px]'
+/**
+ * The agenda's controls column: three fixed slots after the scale field, the
+ * same width on every row of the week, so the scale fields share one edge
+ * and the trash, the + and the dots each line up down the week. The dots take
+ * the last slot, the + the one before it. The trash takes the last slot, under
+ * the dots, unless its Meal's + and dots sit on its first dish row; then its
+ * Meal's trashes take the first slot. The last glyph ends on the content edge.
+ * On a touch screen the slots sit 12px apart, so 44px tap areas meet without
+ * overlapping.
+ */
+const AGENDA_CONTROLS =
+	'grid shrink-0 grid-cols-[repeat(3,2rem)] items-center gap-x-3 -mr-[9px] desktop:grid-cols-[repeat(3,1.5rem)] desktop:gap-x-1.5 desktop:-mr-[5px]'
+
+/**
+ * An icon button in the agenda's controls column: 24px to the eye with a
+ * mouse and 32px on a touch screen, where a pseudo-element takes taps 44px
+ * around it without growing the row.
+ */
+const AGENDA_ICON_BUTTON =
+	"text-muted-foreground hover:text-foreground active:bg-muted relative flex size-8 items-center justify-center rounded transition-colors before:absolute before:-inset-1.5 before:content-[''] desktop:size-6 desktop:before:hidden"
 
 /**
  * On a phone's day the cooked circle ends each dish row: its 44px tap box
@@ -174,12 +191,18 @@ function ItemRow({
 	showRemove,
 	layout,
 	withPhoto,
+	controls,
+	trashInFirstSlot = false,
 }: {
 	item: PlanMealItem
 	showRemove: boolean
 	layout: MealLayout
 	/** On a phone's day: the dish of a Dinner showing its photo. */
 	withPhoto: boolean
+	/** In the agenda: the Meal's + and dots, on its first dish row. */
+	controls?: ReactNode
+	/** In the agenda: the trash takes the column's first slot. */
+	trashInFirstSlot?: boolean
 }) {
 	const cookedFetcher = useFetcher()
 	const deleteWithUndo = useDeleteWithUndo()
@@ -291,8 +314,9 @@ function ItemRow({
 					: // In the agenda the trash is quiet until a pointer or the
 						// keyboard reaches it.
 						cn(
-							'text-muted-foreground hover:text-foreground-destructive focus-visible:text-foreground-destructive p-0',
-							TRAILING_ICON_SLOT,
+							AGENDA_ICON_BUTTON,
+							'hover:text-foreground-destructive focus-visible:text-foreground-destructive p-0',
+							trashInFirstSlot ? 'col-start-1' : 'col-start-3',
 						),
 			)}
 			aria-label={`Remove ${item.recipeTitle} from this Meal`}
@@ -349,9 +373,12 @@ function ItemRow({
 				{note}
 			</div>
 
-			{/* A Recipe without a trash keeps its place, so the scale fields of
-			    a day line up. */}
-			{remove ?? <span aria-hidden="true" className={TRAILING_ICON_SLOT} />}
+			{/* Every row keeps the column, with or without anything in it, so
+			    the scale fields of the week line up. */}
+			<div className={AGENDA_CONTROLS}>
+				{remove}
+				{controls}
+			</div>
 		</div>
 	)
 }
@@ -693,6 +720,23 @@ export function MealCard({
 				hidden,
 			)
 		: null
+	// In the agenda a Meal with nothing for its label line has no line: its
+	// + and dots end its first dish row, or its typed text's row. A Meal whose
+	// first row is a section heading or a note keeps the line.
+	const hasLabelText = Boolean(
+		meal.label || timeText || meal.guestCount != null || meal.sourceMenu,
+	)
+	const firstShownRow = rows.find(
+		(row) => !(row.kind === 'recipe' && hidden.has(row.item.id)),
+	)
+	const controlsRowKey =
+		day || hasLabelText
+			? null
+			: isText
+				? 'text'
+				: firstShownRow?.kind === 'recipe'
+					? firstShownRow.key
+					: null
 	const visibleItemCount = meal.items.filter(
 		(item) => !hidden.has(item.id),
 	).length
@@ -815,8 +859,8 @@ export function MealCard({
 		)
 	}
 
-	// Every Meal has its label line, on a phone's day and in the agenda: it
-	// holds Add Recipe and the dots, whether or not it has a label to show.
+	// On a phone's day every Meal has its label line, for Add Recipe and the
+	// dots, whether or not it has a label to show.
 	const detailsPanel = editingDetails && !detailsInSheet && (
 		// Opened in place, it keeps a sideways drag from stepping the day.
 		<div
@@ -826,7 +870,6 @@ export function MealCard({
 			<MealDetailsForm meal={meal} onDone={() => setEditingDetails(false)} />
 		</div>
 	)
-	// The dots glyph ends on the content edge; the 44px tap area is wider.
 	const actions = (
 		<DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
 			<DropdownMenuTrigger asChild>
@@ -846,13 +889,12 @@ export function MealCard({
 						}
 						menuPointer.current = null
 					}}
-					// In the agenda: 32px to the eye, 44px to a finger, as the
-					// pseudo-element takes taps without growing the header. On a
-					// phone's day the glyph ends on the content edge.
+					// On a phone's day the glyph ends on the content edge; in the
+					// agenda it takes the controls column's last slot.
 					className={
 						day
 							? cn(DAY_LINE_BUTTON, '-mr-3')
-							: "text-muted-foreground hover:text-foreground active:bg-muted desktop:-mr-[5px] desktop:min-h-6 desktop:min-w-6 desktop:before:hidden relative -mr-[9px] flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded transition-colors before:absolute before:-inset-1.5 before:content-['']"
+							: cn(AGENDA_ICON_BUTTON, 'col-start-3')
 					}
 					aria-label={`Meal actions for ${mealActionName}`}
 				>
@@ -986,6 +1028,21 @@ export function MealCard({
 		'aria-label': `Add Recipe to ${mealActionName}`,
 	}
 
+	// The + and the dots in the agenda's controls column.
+	const agendaControls = (
+		<>
+			{isText ? null : (
+				<button
+					{...addRecipeButtonProps}
+					className={cn(AGENDA_ICON_BUTTON, 'col-start-2')}
+				>
+					<Icon name="plus" className="size-3.5" />
+				</button>
+			)}
+			{actions}
+		</>
+	)
+
 	const cookedCircle = (
 		<button
 			type="button"
@@ -1023,54 +1080,53 @@ export function MealCard({
 		>
 			{/* Header: optional label, time and guests on the left (display only,
 			    never what orders the day), controls on the right. */}
-			<div
-				className={cn(
-					'flex items-center',
-					// In the agenda the + and the dots sit 12px apart on a touch
-					// screen, so their 44px tap areas meet without overlapping.
-					day ? '-mb-1 min-h-11' : 'desktop:gap-1.5 min-h-7 gap-3',
-				)}
-			>
-				<div className="text-muted-foreground text-label flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 font-semibold">
-					{meal.label ? <span>{mealLabelText(meal.label)}</span> : null}
-					{timeText && (
-						<span className="inline-flex items-center gap-0.5">
-							<Icon name="clock" className="size-3" />
-							{timeText}
-						</span>
+			{controlsRowKey == null ? (
+				<div
+					className={cn(
+						'flex items-center',
+						day ? '-mb-1 min-h-11' : 'min-h-7 gap-2',
 					)}
-					{meal.guestCount != null && <span>· {meal.guestCount} guests</span>}
-					{/* Where the snapshot came from: a link, not live data. */}
-					{meal.sourceMenu && (
-						<PushLink
-							to={`/recipes/menus/${meal.sourceMenu.id}`}
-							className="hover:text-foreground inline-flex max-w-full min-w-0 items-center gap-0.5 transition-colors"
-						>
-							<Icon name="file-text" className="size-3 shrink-0" />
-							<span className="truncate">{meal.sourceMenu.title}</span>
-						</PushLink>
+				>
+					<div className="text-muted-foreground text-label flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 font-semibold">
+						{meal.label ? <span>{mealLabelText(meal.label)}</span> : null}
+						{timeText && (
+							<span className="inline-flex items-center gap-0.5">
+								<Icon name="clock" className="size-3" />
+								{timeText}
+							</span>
+						)}
+						{meal.guestCount != null && <span>· {meal.guestCount} guests</span>}
+						{/* Where the snapshot came from: a link, not live data. */}
+						{meal.sourceMenu && (
+							<PushLink
+								to={`/recipes/menus/${meal.sourceMenu.id}`}
+								className="hover:text-foreground inline-flex max-w-full min-w-0 items-center gap-0.5 transition-colors"
+							>
+								<Icon name="file-text" className="size-3 shrink-0" />
+								<span className="truncate">{meal.sourceMenu.title}</span>
+							</PushLink>
+						)}
+					</div>
+
+					{/* Add Recipe is a + beside the dots. */}
+					{day ? (
+						<>
+							{isText ? null : (
+								<button {...addRecipeButtonProps} className={DAY_LINE_BUTTON}>
+									<Icon name="plus" className="size-5" />
+								</button>
+							)}
+							{actions}
+						</>
+					) : (
+						<div className={AGENDA_CONTROLS}>{agendaControls}</div>
 					)}
 				</div>
+			) : null}
 
-				{/* Add Recipe is a + beside the dots. In the agenda it is 24px
-				    to the eye with a mouse and 32px on a touch screen, where a
-				    pseudo-element takes taps 44px around it, as the dots do. */}
-				{isText ? null : day ? (
-					<button {...addRecipeButtonProps} className={DAY_LINE_BUTTON}>
-						<Icon name="plus" className="size-5" />
-					</button>
-				) : (
-					<button
-						{...addRecipeButtonProps}
-						className="text-muted-foreground hover:text-foreground active:bg-muted desktop:min-h-6 desktop:min-w-6 desktop:before:hidden relative flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded transition-colors before:absolute before:-inset-1.5 before:content-['']"
-					>
-						<Icon name="plus" className="size-3.5" />
-					</button>
-				)}
-				{actions}
-			</div>
-
-			{/* Edit details in place opens under the dots that opened it. */}
+			{/* Edit details in place opens under the label line, or above the
+			    dishes of a Meal without one. It keeps this one place, so a save
+			    that adds or removes the label line still closes it. */}
 			{detailsPanel}
 			{detailsInSheet && (
 				<BottomSheet
@@ -1128,6 +1184,9 @@ export function MealCard({
 						>
 							{meal.genericText}
 						</p>
+						<div className={AGENDA_CONTROLS}>
+							{controlsRowKey === 'text' ? agendaControls : null}
+						</div>
 					</div>
 				)
 			) : (
@@ -1185,6 +1244,12 @@ export function MealCard({
 										showRemove={
 											visibleItemCount > 1 || meal.noteItems.length > 0
 										}
+										controls={
+											row.key === controlsRowKey ? agendaControls : undefined
+										}
+										// A Meal's trashes stay in one line: before the + when
+										// its first row holds the + and the dots.
+										trashInFirstSlot={controlsRowKey != null}
 									/>
 								) : (
 									<NoteRow note={row.note} />
@@ -1193,9 +1258,9 @@ export function MealCard({
 						)
 					})}
 
-					{/* Add another Recipe to this Meal from the + on its label line.
-					    In the agenda the picker opens under the Meal's dishes and has
-					    its own Cancel; on a phone it is a sheet. */}
+					{/* Add another Recipe to this Meal from its +. In the agenda the
+					    picker opens under the Meal's dishes and has its own Cancel; on
+					    a phone it is a sheet. */}
 					{addingRecipe && !recipeInSheet ? (
 						<div
 							ref={recipePanelRef}

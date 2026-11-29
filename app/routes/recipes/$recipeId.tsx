@@ -790,10 +790,10 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 				}}
 			/>
 
-			{/* Full width on a phone: the Recipes layout is a flex column, where
+			{/* Full width on a screen: the Recipes layout is a flex column, where
 			    a short Recipe's auto margins would shrink it to its content and
 			    leave the photo and Add to Plan short of the edges. */}
-			<div className="container-content phone:w-full pt-4 pb-[calc(var(--bottom-nav-h)+5.25rem+var(--bottom-nav-inset))] md:pt-6 md:pb-20 lg:pb-6 print:pt-0 print:pb-0">
+			<div className="container-content phone:w-full wide:w-full pt-4 pb-[calc(var(--bottom-nav-h)+5.25rem+var(--bottom-nav-inset))] md:pt-6 md:pb-20 lg:pb-6 print:pt-0 print:pb-0">
 				{importNeedsLook && imported ? (
 					<ImportedRecipeNotice
 						recipeId={recipe.id}
@@ -806,85 +806,99 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						onDismiss={() => setImported(null)}
 					/>
 				) : null}
-				<div className="flex flex-col md:flex-row md:items-start md:gap-8">
-					<div className="min-w-0 flex-1">
-						<h1 className="text-recipe-title font-serif leading-(--text-recipe-title--line-height) tracking-[-0.02em]">
-							{recipe.title}
-						</h1>
-						{/* A phone has its facts under the description. */}
-						<RecipeMetadataCard
-							activeTime={recipe.activeTime}
-							totalTime={recipe.totalTime}
-							yieldAmount={recipe.yieldAmount}
-							yieldLabel={recipe.yieldLabel}
-							sourceUrl={recipe.sourceUrl}
-							showYield={false}
-							className="phone:hidden"
-						/>
-					</div>
-
-					{recipe.image && (
-						<div className="phone:mb-5 order-first -mx-4 -mt-4 mb-5 shrink-0 sm:-mx-8 md:order-none md:mx-0 md:my-0 md:w-[45%] lg:w-100 print:hidden">
-							<Img
-								src={`/resources/images?objectKey=${encodeURIComponent(recipe.image.objectKey)}`}
-								alt={recipe.image.altText ?? recipe.title}
-								data-recipe-image-transition={
-									imageTransitionsFromList ? '' : undefined
-								}
-								className="md:border-border phone:aspect-auto phone:h-61 aspect-[16/10] w-full object-cover md:aspect-4/3 md:rounded-md md:border"
-								{...IMG_SIZES.hero}
+				{/* On a wider screen the title, description, facts and actions
+				    make one column beside the photo, which is cut to their
+				    height. The wrappers in between drop out of that grid, and
+				    print, which `wide:` never reaches, keeps its own order. */}
+				<div
+					className={cn(
+						'wide:grid wide:grid-rows-[auto_auto_auto_auto_1fr] wide:items-start wide:gap-x-8',
+						recipe.image
+							? 'wide:grid-cols-[minmax(0,1fr)_40%] wide:lg:grid-cols-[minmax(0,1fr)_360px]'
+							: 'wide:grid-cols-[minmax(0,1fr)]',
+					)}
+				>
+					<div className="wide:contents flex flex-col md:flex-row md:items-start md:gap-8">
+						<div className="wide:contents min-w-0 flex-1">
+							<h1 className="text-recipe-title wide:col-start-1 wide:row-start-1 font-serif leading-(--text-recipe-title--line-height) tracking-[-0.02em]">
+								{recipe.title}
+							</h1>
+							{/* The facts in print. A screen shows them under the
+							    description, each a label over its value. */}
+							<RecipeMetadataCard
+								activeTime={recipe.activeTime}
+								totalTime={recipe.totalTime}
+								yieldAmount={recipe.yieldAmount}
+								yieldLabel={recipe.yieldLabel}
+								sourceUrl={recipe.sourceUrl}
+								showYield={false}
+								className="phone:hidden wide:hidden"
 							/>
 						</div>
-					)}
-				</div>
-				{recipe.description && (
-					<p className="text-muted-foreground phone:mt-2 mt-5 text-base leading-relaxed text-pretty">
-						{recipe.description}
-					</p>
-				)}
-				<RecipeFacts
-					activeTime={recipe.activeTime}
-					totalTime={recipe.totalTime}
-					yieldAmount={recipe.yieldAmount}
-					yieldLabel={recipe.yieldLabel}
-					scaleMultiplier={ratio}
-					sourceUrl={recipe.sourceUrl}
-					className="phone:flex mt-4 hidden"
-				/>
 
-				<Popover
-					open={planPickerOpen && !planPickerAsSheet}
-					onOpenChange={setPlanPickerOpen}
-				>
-					{/* Around whichever row shows, so the popover (640 to 767px)
-					    opens under the phone's Add to Plan too. */}
-					<PopoverAnchor>
-						{/* A phone's Edit is in the nav bar's ⋯. */}
-						<div className="phone:flex mt-5 hidden">
-							<Button
-								onClick={openPlanPicker}
-								className="h-12 min-w-0 flex-1 font-semibold"
-							>
-								<Icon name="calendar" size="md" />
-								Add to Plan
-							</Button>
-						</div>
-						<RecipeActionBar
-							recipe={recipe}
-							isProActive={isProActive}
-							onAddToPlan={openPlanPicker}
-							onResetCookingChecks={hasCookingChecks ? reset : undefined}
-						/>
-					</PopoverAnchor>
-					<PopoverContent
-						align="start"
-						collisionPadding={16}
-						className="max-h-(--radix-popover-content-available-height) w-96 overflow-y-auto p-4"
+						{recipe.image && (
+							<div className="phone:mb-5 wide:relative wide:order-none wide:col-start-2 wide:row-span-5 wide:row-start-1 wide:m-0 wide:max-h-105 wide:min-h-50 wide:self-stretch order-first -mx-4 -mt-4 mb-5 shrink-0 sm:-mx-8 print:hidden">
+								<Img
+									src={`/resources/images?objectKey=${encodeURIComponent(recipe.image.objectKey)}`}
+									alt={recipe.image.altText ?? recipe.title}
+									data-recipe-image-transition={
+										imageTransitionsFromList ? '' : undefined
+									}
+									className="wide:border-border phone:aspect-auto phone:h-61 wide:absolute wide:inset-0 wide:h-full wide:aspect-auto wide:rounded-md wide:border aspect-[16/10] w-full object-cover"
+									{...IMG_SIZES.hero}
+								/>
+							</div>
+						)}
+					</div>
+					{recipe.description && (
+						<p className="text-muted-foreground phone:mt-2 wide:col-start-1 wide:row-start-2 wide:mt-3 mt-5 text-base leading-relaxed text-pretty">
+							{recipe.description}
+						</p>
+					)}
+					<RecipeFacts
+						activeTime={recipe.activeTime}
+						totalTime={recipe.totalTime}
+						yieldAmount={recipe.yieldAmount}
+						yieldLabel={recipe.yieldLabel}
+						scaleMultiplier={ratio}
+						sourceUrl={recipe.sourceUrl}
+						className="phone:flex wide:flex wide:col-start-1 wide:row-start-3 mt-4 hidden"
+					/>
+
+					<Popover
+						open={planPickerOpen && !planPickerAsSheet}
+						onOpenChange={setPlanPickerOpen}
 					>
-						<p className="mb-3 text-sm font-medium">Add to Plan</p>
-						{planPickerBody}
-					</PopoverContent>
-				</Popover>
+						{/* Around whichever row shows, so the popover (640 to 767px)
+						    opens under the phone's Add to Plan too. */}
+						<PopoverAnchor className="wide:col-start-1 wide:row-start-4">
+							{/* A phone's Edit is in the nav bar's ⋯. */}
+							<div className="phone:flex mt-5 hidden">
+								<Button
+									onClick={openPlanPicker}
+									className="h-12 min-w-0 flex-1 font-semibold"
+								>
+									<Icon name="calendar" size="md" />
+									Add to Plan
+								</Button>
+							</div>
+							<RecipeActionBar
+								recipe={recipe}
+								isProActive={isProActive}
+								onAddToPlan={openPlanPicker}
+								onResetCookingChecks={hasCookingChecks ? reset : undefined}
+							/>
+						</PopoverAnchor>
+						<PopoverContent
+							align="start"
+							collisionPadding={16}
+							className="max-h-(--radix-popover-content-available-height) w-96 overflow-y-auto p-4"
+						>
+							<p className="mb-3 text-sm font-medium">Add to Plan</p>
+							{planPickerBody}
+						</PopoverContent>
+					</Popover>
+				</div>
 				<BottomSheet
 					open={planPickerOpen && planPickerAsSheet}
 					onClose={() => setPlanPickerOpen(false)}
@@ -907,6 +921,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 									yieldAmount={recipe.yieldAmount}
 									yieldLabel={recipe.yieldLabel}
 									yieldInPhoneFacts
+									yieldInWideFacts
 									onScaleMultiplierChange={updateScaleMultiplier}
 									ingredientsExpanded={ingredientsExpanded}
 									onToggleIngredients={() =>

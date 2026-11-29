@@ -180,6 +180,8 @@ type RecipeIngredientsControlsProps = RecipeScaleControlProps & {
 	 * the heading shows only while scaled, with the original beside it.
 	 */
 	yieldInPhoneFacts?: boolean
+	/** The same from md up on a screen, where the facts show beside the photo. */
+	yieldInWideFacts?: boolean
 	ingredientsExpanded: boolean
 	onToggleIngredients: () => void
 	useMetric?: boolean
@@ -195,6 +197,7 @@ export function RecipeIngredientsControls({
 	yieldAmount,
 	yieldLabel,
 	yieldInPhoneFacts = false,
+	yieldInWideFacts = false,
 	onScaleMultiplierChange,
 	ingredientsExpanded,
 	onToggleIngredients,
@@ -333,6 +336,7 @@ export function RecipeIngredientsControls({
 						// Out of sight, not out of the page, so a screen reader still
 						// hears it change when the Recipe is scaled.
 						yieldInPhoneFacts && scaleMultiplier === 1 && 'phone:sr-only',
+						yieldInWideFacts && scaleMultiplier === 1 && 'wide:sr-only',
 					)}
 				>
 					<span>

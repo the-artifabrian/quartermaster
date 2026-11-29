@@ -14,6 +14,10 @@
    a phone, so `max-md:` reaches print too; a phone layout on a page that
    prints its own way (a Recipe) takes this one, and print keeps its own. */
 @custom-variant phone (@media screen and (width < 48rem));
+/* A screen from md up, never a printed page. An A4 page printed without
+   margins is 794px wide, where `md:` still matches; a layout on a page that
+   prints its own way (a Recipe) takes this one, and print keeps its own. */
+@custom-variant wide (@media screen and (width >= 48rem));
 
 :root {
 	--radius: 0.5rem;

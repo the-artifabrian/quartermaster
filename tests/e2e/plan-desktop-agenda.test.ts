@@ -69,6 +69,18 @@ async function rect(locator: Locator) {
 	return (await locator.boundingBox())!
 }
 
+/** The colour a theme token resolves to where `scope` sits. */
+async function tokenColor(scope: Locator, token: string) {
+	return scope.evaluate((element, token) => {
+		const probe = document.createElement('span')
+		probe.style.color = `var(${token})`
+		element.append(probe)
+		const color = getComputedStyle(probe).color
+		probe.remove()
+		return color
+	}, token)
+}
+
 /** A control's tap area: its box, grown by a `::before` that takes taps. */
 async function tapArea(locator: Locator) {
 	return locator.evaluate((element) => {
@@ -153,6 +165,11 @@ test.describe('the desktop agenda with a mouse', () => {
 		)
 		expect((await rect(search)).y).toBeGreaterThan(lastDish.y + lastDish.height)
 		await expect(page.getByRole('dialog')).toHaveCount(0)
+		// Pressing the + again keeps the picker and what was typed in it.
+		await search.fill('Tof')
+		await plus.click()
+		await expect(search).toBeFocused()
+		await expect(search).toHaveValue('Tof')
 		await dinner.getByRole('button', { name: 'Close picker' }).click()
 		await expect(plus).toBeFocused()
 		await plus.click()
@@ -196,8 +213,9 @@ test.describe('the desktop agenda with a mouse', () => {
 		const trash = dinner.getByRole('button', {
 			name: 'Remove Steamed Rice from this Meal',
 		})
-		const muted = 'rgb(105, 102, 94)'
-		const red = 'rgb(168, 40, 31)'
+		const muted = await tokenColor(agenda, '--muted-foreground')
+		const red = await tokenColor(agenda, '--foreground-destructive')
+		expect(muted).not.toBe(red)
 		await expect(trash).toHaveCSS('color', muted)
 		await trash.hover()
 		await expect(trash).toHaveCSS('color', red)

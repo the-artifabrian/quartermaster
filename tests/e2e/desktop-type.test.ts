@@ -120,9 +120,10 @@ for (const width of [1280, 768]) {
 				'font-size',
 				'36px',
 			)
-			// The facts and the Metric chip are the shared controls' 14px.
+			// The facts' values and Add to Plan are 16px, as on a phone; the
+			// Metric chip is the shared controls' 14px.
 			expect(await sizesInMain(page)).toEqual(
-				['13.5px', '14px', '17px', '24px', '36px'].sort(),
+				['13.5px', '14px', '16px', '17px', '24px', '36px'].sort(),
 			)
 
 			await ready(page, `/recipes/menus/${menu.id}`, width)

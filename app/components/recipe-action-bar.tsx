@@ -313,8 +313,8 @@ function RecipeMoreActions({
 	)
 }
 
-/** A Recipe's row of actions on a wide screen. A phone has them in its nav
- * bar and under the facts. */
+/** A Recipe's row of actions on a wide screen: Add to Plan in green, then
+ * the rest as icons. A phone has them in its nav bar and under the facts. */
 export function RecipeActionBar({
 	recipe,
 	isProActive,
@@ -328,24 +328,18 @@ export function RecipeActionBar({
 }) {
 	const { share, copy, enhance, enhancing } = useRecipeActions(recipe)
 	return (
-		// The first glyph sits on the content edge; its 44px button hangs into
-		// the gutter.
-		<div className="mt-4 -ml-3 flex flex-wrap items-center gap-1 max-md:hidden md:mt-6 md:gap-2 print:hidden">
-			<FavoriteButton recipe={recipe} />
+		// One line at every width: beside the photo at 768px the column is
+		// 390px and the row needs about 360, so its gaps close up below lg.
+		<div className="mt-5 flex items-center max-md:hidden lg:gap-1 print:hidden">
+			<Button
+				onClick={onAddToPlan}
+				className="mr-1.5 pr-3.5 pl-3 font-semibold lg:mr-2 lg:pr-4.5 lg:pl-3.5"
+			>
+				<Icon name="calendar" size="md" />
+				Add to Plan
+			</Button>
 
-			<Tooltip>
-				<TooltipTrigger asChild>
-					<Button
-						variant="ghost"
-						size="icon"
-						aria-label="Add to Plan"
-						onClick={onAddToPlan}
-					>
-						<Icon name="calendar" size="md" />
-					</Button>
-				</TooltipTrigger>
-				<TooltipContent>Add to Plan</TooltipContent>
-			</Tooltip>
+			<FavoriteButton recipe={recipe} />
 
 			<Tooltip>
 				<TooltipTrigger asChild>

@@ -8,7 +8,10 @@ import {
 } from 'react-router'
 import { IngredientList } from '#app/components/recipe-ingredient-list.tsx'
 import { RecipeInstructionsList } from '#app/components/recipe-instructions-list.tsx'
-import { RecipeMetadataCard } from '#app/components/recipe-metadata-card.tsx'
+import {
+	RecipeFacts,
+	RecipeMetadataCard,
+} from '#app/components/recipe-metadata-card.tsx'
 import { RecipeIngredientsControls } from '#app/components/recipe-scale-control.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
@@ -106,7 +109,7 @@ export function SharedRecipeView({
 				}}
 			/>
 
-			<div className="container-content pt-4 pb-20 md:pt-6 md:pb-6">
+			<div className="container-content wide:w-full pt-4 pb-20 md:pt-6 md:pb-6">
 				{menuContext && (
 					<div className="mb-4">
 						<Link
@@ -130,37 +133,60 @@ export function SharedRecipeView({
 					</Link>
 				</p>
 
-				<div className="flex flex-col md:flex-row md:items-start md:gap-8">
-					<div className="min-w-0 flex-1">
-						<h1 className="font-serif text-[2rem] leading-[1.15] tracking-[-0.02em]">
-							{recipe.title}
-						</h1>
-						<RecipeMetadataCard
-							activeTime={recipe.activeTime}
-							totalTime={recipe.totalTime}
-							yieldAmount={recipe.yieldAmount}
-							yieldLabel={recipe.yieldLabel}
-							sourceUrl={recipe.sourceUrl}
-							showYield={false}
-						/>
-					</div>
-
-					{recipe.image && (
-						<div className="order-first -mx-4 mb-5 shrink-0 sm:-mx-8 md:order-none md:mx-0 md:mb-0 md:w-[45%] lg:w-100">
-							<Img
-								src={`/resources/images?objectKey=${encodeURIComponent(recipe.image.objectKey)}`}
-								alt={recipe.image.altText ?? recipe.title}
-								className="md:border-border aspect-[16/10] w-full object-cover md:aspect-[4/3] md:rounded-md md:border"
-								{...IMG_SIZES.hero}
+				{/* On a wider screen the title, description and facts make one
+				    column beside the photo, which is cut to their height, as on a
+				    Recipe's own page. Print keeps its own order. */}
+				<div
+					data-recipe-header=""
+					className={cn(
+						'wide:grid wide:grid-rows-[auto_auto_auto_1fr] wide:items-start wide:gap-x-8',
+						recipe.image
+							? 'wide:grid-cols-[minmax(0,1fr)_40%] wide:lg:grid-cols-[minmax(0,1fr)_360px]'
+							: 'wide:grid-cols-[minmax(0,1fr)]',
+					)}
+				>
+					<div className="wide:contents flex flex-col md:flex-row md:items-start md:gap-8">
+						<div className="wide:contents min-w-0 flex-1">
+							<h1 className="wide:col-start-1 wide:row-start-1 font-serif text-[2rem] leading-[1.15] tracking-[-0.02em]">
+								{recipe.title}
+							</h1>
+							<RecipeMetadataCard
+								activeTime={recipe.activeTime}
+								totalTime={recipe.totalTime}
+								yieldAmount={recipe.yieldAmount}
+								yieldLabel={recipe.yieldLabel}
+								sourceUrl={recipe.sourceUrl}
+								showYield={false}
+								className="wide:hidden"
 							/>
 						</div>
+
+						{recipe.image && (
+							<div className="wide:relative wide:col-start-2 wide:row-span-4 wide:row-start-1 wide:m-0 wide:w-auto wide:min-h-50 wide:self-stretch wide:@container order-first -mx-4 mb-5 shrink-0 sm:-mx-8 md:order-none md:mx-0 md:mb-0 md:w-[45%] lg:w-100">
+								<Img
+									src={`/resources/images?objectKey=${encodeURIComponent(recipe.image.objectKey)}`}
+									alt={recipe.image.altText ?? recipe.title}
+									className="md:border-border wide:absolute wide:inset-x-0 wide:top-0 wide:h-full wide:max-h-[100cqw] wide:aspect-auto aspect-[16/10] w-full object-cover md:aspect-[4/3] md:rounded-md md:border"
+									{...IMG_SIZES.hero}
+								/>
+							</div>
+						)}
+					</div>
+					{recipe.description && (
+						<p className="text-muted-foreground wide:col-start-1 wide:row-start-2 wide:mt-3 mt-5 text-base leading-relaxed text-pretty">
+							{recipe.description}
+						</p>
 					)}
+					<RecipeFacts
+						activeTime={recipe.activeTime}
+						totalTime={recipe.totalTime}
+						yieldAmount={recipe.yieldAmount}
+						yieldLabel={recipe.yieldLabel}
+						scaleMultiplier={ratio}
+						sourceUrl={recipe.sourceUrl}
+						className="wide:flex wide:col-start-1 wide:row-start-3 wide:mt-4 hidden"
+					/>
 				</div>
-				{recipe.description && (
-					<p className="text-muted-foreground mt-5 text-base leading-relaxed text-pretty">
-						{recipe.description}
-					</p>
-				)}
 
 				<div className="mt-4 grid gap-5 md:mt-8 lg:grid-cols-[6fr_7fr] lg:gap-6">
 					{/* Under the header: a demo's banner makes it taller (DemoBanner). */}
@@ -170,6 +196,7 @@ export function SharedRecipeView({
 								scaleMultiplier={ratio}
 								yieldAmount={recipe.yieldAmount}
 								yieldLabel={recipe.yieldLabel}
+								yieldInWideFacts
 								onScaleMultiplierChange={updateScaleMultiplier}
 								ingredientsExpanded={ingredientsExpanded}
 								onToggleIngredients={() =>

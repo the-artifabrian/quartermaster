@@ -234,7 +234,7 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 
 	return (
 		<div className="pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] max-md:flex max-md:flex-1 max-md:flex-col md:pb-6">
-			<div className="container-grid max-md:flex max-md:w-full max-md:flex-1 max-md:flex-col">
+			<div className="container-content max-md:flex max-md:w-full max-md:flex-1 max-md:flex-col">
 				<MealPlanCalendar
 					key={planScope}
 					weekDays={weekDays}

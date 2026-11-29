@@ -804,10 +804,10 @@ export function MealPlanCalendar({
 								<p className="mt-0.5 font-serif text-lg">{date.getUTCDate()}</p>
 							</div>
 							<div
-								// The day's Meals stop at 640px, so a scale field and a trash
-								// stay near the names they belong to.
+								// The day's Meals fill the reading column, so their controls
+								// end on the same edge as the title row and the hairlines.
 								className={cn(
-									'max-w-[40rem] min-w-0',
+									'min-w-0',
 									shownCount(dayMeals) > 0 ? 'py-1.5' : 'py-1',
 								)}
 							>

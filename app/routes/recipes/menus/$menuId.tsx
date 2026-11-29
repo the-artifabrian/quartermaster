@@ -465,7 +465,7 @@ export default function MenuDetail({
 	useNavBarActions(MenuBarActions)
 	const handleShare = useShareMenu(menu)
 	return (
-		<div className="container max-w-2xl py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
+		<div className="container-form py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
 			<h1 className="phone:break-words text-menu-title font-serif">
 				{menu.title}
 			</h1>

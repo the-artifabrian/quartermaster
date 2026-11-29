@@ -370,7 +370,9 @@ test.describe('no tab bar on edit screens', () => {
 			// fraction of a pixel and a scroll stops on a whole one, so the
 			// screen's own edge would read a fraction off.
 			const { gap, pageEnd } = await deleteButton.evaluate((button) => {
-				const end = button.closest('.container')!.getBoundingClientRect().bottom
+				const end = button
+					.closest('.container-form')!
+					.getBoundingClientRect().bottom
 				return {
 					gap: end - button.getBoundingClientRect().bottom,
 					pageEnd: end,

@@ -2393,8 +2393,11 @@ test.describe('a wide touch screen', () => {
 		).toBe(true)
 		for (const control of [
 			agenda.getByRole('button', { name: 'Mark Miso Soup cooked' }),
-			agenda.getByRole('button', { name: 'Add Recipe to Miso Soup' }),
 			agenda.getByRole('link', { name: 'Miso Soup' }),
+			// The Add Meal of the day with the Meal, under it.
+			agenda
+				.locator('section', { has: page.getByText('Miso Soup') })
+				.getByRole('button', { name: /^Add Meal to / }),
 		]) {
 			expect(
 				(await box(control)).bottom - (await box(control)).top,
@@ -2404,15 +2407,26 @@ test.describe('a wide touch screen', () => {
 			agenda.getByRole('button', { name: 'Mark Miso Soup cooked' }),
 		)
 		expect(toggle.right - toggle.left).toBeGreaterThanOrEqual(44)
-		// The dots are 32px to the eye; a pseudo-element takes taps around them.
-		const dots = agenda.getByRole('button', {
-			name: 'Meal actions for Miso Soup',
-		})
-		const hit = await dots.evaluate((element) => {
-			const before = getComputedStyle(element, '::before')
-			return { display: before.display, inset: before.top }
-		})
-		expect(hit.display).not.toBe('none')
+		// The dots and the + beside them are 32px to the eye; a pseudo-element
+		// takes taps 44px around each.
+		for (const name of [
+			'Meal actions for Miso Soup',
+			'Add Recipe to Miso Soup',
+		]) {
+			const hit = await agenda
+				.getByRole('button', { name })
+				.evaluate((element) => {
+					const box = element.getBoundingClientRect()
+					const before = getComputedStyle(element, '::before')
+					const grow = before.display === 'none' ? 0 : -parseFloat(before.top)
+					return {
+						width: box.width + 2 * grow,
+						height: box.height + 2 * grow,
+					}
+				})
+			expect(hit.width).toBeGreaterThanOrEqual(44)
+			expect(hit.height).toBeGreaterThanOrEqual(44)
+		}
 		// So does the scale field: 28px to the eye, 44px to the thumb.
 		const scale = await agenda
 			.getByRole('textbox', { name: 'Scale multiplier' })

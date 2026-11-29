@@ -42,7 +42,7 @@ export function PendingButton({
 					role="status"
 					className="pointer-events-none absolute inset-0 inline-flex items-center justify-center"
 				>
-					<Icon name="update" className="animate-spin" aria-hidden />
+					<Icon name="update" className="size-3.5 animate-spin" aria-hidden />
 					<span className="sr-only">{pendingLabel}</span>
 				</span>
 			) : null}

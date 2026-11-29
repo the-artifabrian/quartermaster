@@ -338,7 +338,7 @@ function useActionsOnScreen(actions: NavActions | undefined, loaded: boolean) {
 }
 
 const barTextButton =
-	'text-primary flex min-h-11 items-center rounded-md px-2 text-[17px] leading-none transition-opacity active:opacity-60 md:text-base'
+	'text-primary flex min-h-11 items-center rounded-md px-2 text-[17px] leading-none transition-opacity active:opacity-60'
 
 export function NavBar({
 	rule,
@@ -487,7 +487,7 @@ export function NavBar({
 				// The text is generated content, so it does not repeat the h1 for
 				// assistive tech or text search.
 				className={cn(
-					'text-foreground min-w-0 truncate text-[17px] font-semibold opacity-0 transition-opacity duration-150 ease-out before:content-[attr(data-nav-title)] data-shown:opacity-100 motion-reduce:transition-none md:max-w-md md:text-base',
+					'text-foreground min-w-0 truncate text-[17px] font-semibold opacity-0 transition-opacity duration-150 ease-out before:content-[attr(data-nav-title)] data-shown:opacity-100 motion-reduce:transition-none md:max-w-md',
 					pageActions && 'max-md:text-center',
 				)}
 			/>

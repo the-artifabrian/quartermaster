@@ -40,13 +40,13 @@ export default function TwoFactorDisableRoute() {
 	return (
 		<div className="mx-auto max-w-sm">
 			<disable2FAFetcher.Form method="POST" id="disable-2fa">
-				<p className="phone:text-muted-foreground phone:mb-4">
+				<p className="text-muted-foreground phone:mb-4">
 					With 2FA off, anyone with your password can log in.
 				</p>
 				<StatusButton
 					type="button"
 					variant="destructive"
-					className="phone:h-12 phone:w-full phone:font-semibold mx-auto"
+					className="phone:h-12 phone:w-full mx-auto font-semibold"
 					status={pending ? 'pending' : 'idle'}
 					onClick={() => setConfirming(true)}
 				>

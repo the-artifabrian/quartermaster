@@ -168,7 +168,7 @@ function PickerList({
 			/>
 			<div className="max-h-[300px] scrollbar-thin space-y-0.5 overflow-y-auto overscroll-contain md:max-h-[340px]">
 				{emptyMessage ? (
-					<p className="text-muted-foreground phone:text-label py-4 text-center text-sm">
+					<p className="text-muted-foreground text-label py-4 text-center">
 						{emptyMessage}
 					</p>
 				) : (
@@ -208,11 +208,11 @@ function PickerList({
 	)
 }
 
-// On a phone, in the sheet, a group's label is the small label in sentence
-// case, a Recipe's name reads as a card's does and its time is small text.
+// A group's label is the small label in sentence case, a Recipe's name reads
+// as a card's does and its time is small text.
 function PickerGroupLabel({ children }: { children: React.ReactNode }) {
 	return (
-		<p className="text-muted-foreground phone:text-label phone:font-semibold phone:tracking-normal phone:normal-case px-2 pt-1 pb-0.5 text-xs font-medium tracking-wide uppercase">
+		<p className="text-muted-foreground text-label px-2 pt-1 pb-0.5 font-semibold">
 			{children}
 		</p>
 	)
@@ -235,7 +235,7 @@ function PickerOption({
 		>
 			<RecipeThumb title={recipe.title} image={recipe.image} />
 			<div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-				<p className="phone:text-item-name min-w-0 truncate text-sm font-medium">
+				<p className="text-item-name min-w-0 truncate font-medium">
 					{recipe.isFavorite && (
 						<Icon
 							name="heart-filled"
@@ -245,7 +245,7 @@ function PickerOption({
 					{recipe.title}
 				</p>
 				{totalTime != null && (
-					<span className="text-muted-foreground phone:text-label inline-flex shrink-0 items-center gap-0.5 text-xs">
+					<span className="text-muted-foreground text-label inline-flex shrink-0 items-center gap-0.5">
 						<Icon name="clock" className="size-3" />
 						{formatDuration(totalTime)}
 					</span>

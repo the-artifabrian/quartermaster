@@ -50,7 +50,7 @@ async function seedHousehold(user: { id: string; householdId: string }) {
 	return other
 }
 
-test('Settings reads in its phone sizes up to 767px and in the wider sizes from 768px', async ({
+test('Settings reads in the same sizes on a phone and from 768px', async ({
 	page,
 	login,
 }) => {
@@ -94,15 +94,16 @@ test('Settings reads in its phone sizes up to 767px and in the wider sizes from 
 		await expect(rowName).toHaveCSS('font-size', '17px')
 
 		await page.setViewportSize({ width: 768, height: 844 })
-		await expect(group).toHaveCSS('font-size', '12px')
-		await expect(group).toHaveCSS('text-transform', 'uppercase')
-		await expect(rowName).toHaveCSS('font-size', '16px')
-		await expect(rowName).toHaveCSS('font-weight', '400')
-		await expect(rowValue).toHaveCSS('font-size', '14px')
-		await expect(profileLine.last()).toHaveCSS('font-size', '14px')
-		await expect(pill).toHaveCSS('font-size', '12px')
-		await expect(logOut).toHaveCSS('font-size', '16px')
-		await expect(deleteAccount).toHaveCSS('font-size', '14px')
+		await expect(group).toHaveCSS('font-size', '13.5px')
+		await expect(group).toHaveCSS('text-transform', 'none')
+		await expect(group).toHaveCSS('letter-spacing', 'normal')
+		await expect(rowName).toHaveCSS('font-size', '17px')
+		await expect(rowName).toHaveCSS('font-weight', '500')
+		await expect(rowValue).toHaveCSS('font-size', '16px')
+		await expect(profileLine.last()).toHaveCSS('font-size', '13.5px')
+		await expect(pill).toHaveCSS('font-size', '13.5px')
+		await expect(logOut).toHaveCSS('font-size', '17px')
+		await expect(deleteAccount).toHaveCSS('font-size', '16px')
 
 		// A pushed page: its title, a field's label, the one button, an error.
 		await page.setViewportSize({ width: 405, height: 844 })
@@ -139,11 +140,11 @@ test('Settings reads in its phone sizes up to 767px and in the wider sizes from 
 		expect(nextLabel.y - (firstInput.y + firstInput.height)).toBe(16)
 
 		await page.setViewportSize({ width: 768, height: 844 })
-		await expect(title).toHaveCSS('font-size', '24px')
-		await expect(label).toHaveCSS('font-size', '14px')
-		await expect(change).toHaveCSS('font-size', '14px')
+		await expect(title).toHaveCSS('font-size', '28px')
+		await expect(label).toHaveCSS('font-size', '13.5px')
+		await expect(change).toHaveCSS('font-size', '16px')
 		expect((await change.boundingBox())!.height).toBe(44)
-		await expect(error).toHaveCSS('font-size', '14px')
+		await expect(error).toHaveCSS('font-size', '13.5px')
 
 		// The Household: serif section headings, names and their small lines, a
 		// full-size button at 16px and the small ones at 14px.
@@ -172,17 +173,18 @@ test('Settings reads in its phone sizes up to 767px and in the wider sizes from 
 		)
 
 		await page.setViewportSize({ width: 768, height: 844 })
-		await expect(section).toHaveCSS('font-size', '16px')
-		await expect(section).toHaveCSS('font-family', /Schibsted Grotesk/)
-		await expect(member).toHaveCSS('font-size', '16px')
-		await expect(memberLine).toHaveCSS('font-size', '14px')
-		await expect(rename).toHaveCSS('font-size', '14px')
+		await expect(section).toHaveCSS('font-size', '24px')
+		await expect(section).toHaveCSS('font-family', /Newsreader/)
+		await expect(member).toHaveCSS('font-size', '17px')
+		await expect(memberLine).toHaveCSS('font-size', '13.5px')
+		await expect(rename).toHaveCSS('font-size', '16px')
+		await expect(remove).toHaveCSS('font-size', '14px')
 	} finally {
 		await prisma.user.delete({ where: { id: other.id } })
 	}
 })
 
-test('the words beside a checkbox are 16px in ink on a phone, and a field’s label is small and muted', async ({
+test('the words beside a checkbox are 16px in ink, and a field’s label is small and muted, on a phone and from 768px', async ({
 	page,
 }) => {
 	await page.goto('/login')
@@ -197,10 +199,10 @@ test('the words beside a checkbox are 16px in ink on a phone, and a field’s la
 	await expect(label).not.toHaveCSS('color', ink)
 
 	await page.setViewportSize({ width: 768, height: 844 })
-	await expect(remember).toHaveCSS('font-size', '14px')
-	await expect(remember).not.toHaveCSS('color', ink)
-	await expect(label).toHaveCSS('font-size', '14px')
-	await expect(label).toHaveCSS('color', ink)
+	await expect(remember).toHaveCSS('font-size', '16px')
+	await expect(remember).toHaveCSS('color', ink)
+	await expect(label).toHaveCSS('font-size', '13.5px')
+	await expect(label).not.toHaveCSS('color', ink)
 })
 
 test('small buttons keep 14px on a phone and full-size ones read at 16px', async ({

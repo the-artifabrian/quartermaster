@@ -37,7 +37,7 @@ export function RecipeInstructionsList({
 
 	return (
 		<div>
-			<h2 className="phone:text-recipe-section phone:mb-1.5 mb-4 font-serif text-lg">
+			<h2 className="phone:mb-1.5 text-recipe-section mb-4 font-serif">
 				Instructions
 			</h2>
 			<ol className="phone:space-y-0 space-y-1">
@@ -73,10 +73,8 @@ export function RecipeInstructionsList({
 									'flex h-8 w-6 shrink-0 items-center justify-center font-serif text-xl leading-none transition-colors print:size-5 print:text-sm',
 									// As tall as the text's first line, the numeral and the check
 									// centred on it.
-									'phone:text-step-number phone:h-[1.7rem] phone:w-auto phone:justify-start phone:font-normal',
-									isChecked
-										? 'text-faint'
-										: 'text-muted-foreground phone:text-primary',
+									'text-step-number phone:h-[1.7rem] phone:w-auto phone:justify-start font-normal',
+									isChecked ? 'text-faint' : 'text-primary',
 								)}
 							>
 								{isChecked ? (
@@ -95,8 +93,8 @@ export function RecipeInstructionsList({
 								data-step-text=""
 								className={cn(
 									// The size's own line height: `leading-*` below would win over it.
-									'phone:text-step phone:leading-(--text-step--line-height) phone:pt-0',
-									'pt-0.5 text-[1.0625rem] leading-[1.75] text-pretty transition-colors md:text-base md:leading-[1.75] print:pt-0 print:text-sm print:leading-[1.5]',
+									'text-step phone:pt-0 leading-(--text-step--line-height)',
+									'pt-0.5 text-pretty transition-colors print:pt-0 print:text-sm print:leading-[1.5]',
 									isChecked &&
 										'text-faint decoration-faint/60 phone:no-underline line-through',
 								)}

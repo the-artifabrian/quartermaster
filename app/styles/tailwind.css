@@ -159,24 +159,24 @@
 	--text-label: 0.84375rem;
 	--text-label--line-height: 1.3;
 	/* Names you read in a row are in the sans at weight 500 (`font-medium`).
-	   A Shopping item's name. On a phone also a closed ingredient row in the
-	   Recipe form (at weight 400), a Recipe to pick in Link a Recipe, the
-	   line that says an import is running, and in the Menu form a card's name
-	   and a Recipe in its Add Recipe sheet. A row of the form's Move to… menu
-	   takes the size at weight 400. */
+	   A Shopping item's name, a Staple, a row in Settings, a closed
+	   ingredient row in the Recipe form (at weight 400), a Recipe to pick in
+	   Link a Recipe, the line that says an import is running, and in the Menu
+	   form a card's name and a Recipe in its Add Recipe sheet. A row of the
+	   form's Move to… menu takes the size at weight 400. */
 	--text-item-name: 1.0625rem;
 	--text-item-name--line-height: 1.35;
-	/* A dish on a phone's Plan day, and the dishes of a Dinner that shows its
-	   photo. */
+	/* A dish on Plan, on a phone's day and in the desktop week, and the dishes
+	   of a Dinner that shows its photo. */
 	--text-dish: 1.0625rem;
 	--text-dish--line-height: 1.35;
 	--text-dish-photo: 1.1875rem;
 	--text-dish-photo--line-height: 1.3;
-	/* A Recipe's or a Menu's name in its row on a phone's Recipes and Menus
-	   lists. */
+	/* A Recipe's or a Menu's name in the Recipes and Menus lists, in a phone's
+	   row and on a wider screen's card. */
 	--text-list-name: 1.0625rem;
 	--text-list-name--line-height: 1.35;
-	/* A Recipe's page on a phone: in the serif its title, its Ingredients and
+	/* A Recipe's page: in the serif its title, its Ingredients and
 	   Instructions headings and a step's numeral; in the sans an ingredient
 	   row and a step's text. The section size is also a Menu's section
 	   heading, a section of the Recipe form and the Menu form's Recipes
@@ -185,13 +185,13 @@
 	--text-recipe-title--line-height: 1.1;
 	--text-recipe-section: 1.5rem;
 	--text-recipe-section--line-height: 1.1;
-	/* A Menu's title on a phone, on its own page and its shared page. A Menu
+	/* A Menu's title, on its own page and its shared page. A Menu
 	   has no photo above its title and its title often runs to three or four
 	   lines, so it is a step under a Recipe's. */
 	--text-menu-title: 2rem;
 	--text-menu-title--line-height: 1.125;
 	/* The title of Recipe edit, New Recipe, Import, Menu edit, New Menu, the
-	   pages pushed from Settings and the signed-out forms on a phone. It names
+	   pages pushed from Settings and the signed-out forms. It names
 	   the screen above a form, so it is a step under a Menu's. */
 	--text-edit-title: 1.75rem;
 	--text-edit-title--line-height: 1.15;

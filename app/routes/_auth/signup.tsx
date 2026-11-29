@@ -211,7 +211,7 @@ export default function SignupRoute({ actionData }: Route.ComponentProps) {
 						Email me a code
 					</StatusButton>
 				</Form>
-				<div className="text-muted-foreground phone:mt-3.5 phone:text-base mt-6 text-center text-sm">
+				<div className="text-muted-foreground phone:mt-3.5 mt-6 text-center text-base">
 					Already have an account?{' '}
 					<Link
 						to={

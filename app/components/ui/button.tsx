@@ -20,14 +20,14 @@ const buttonVariants = cva(
 				link: 'text-primary underline-offset-4 hover:underline',
 			},
 			size: {
-				// A full-size button's label is 16px on a phone. `sm` stays 14px,
+				// A full-size button's label is 16px. `sm` stays 14px,
 				// and `wide`, `pill` and `icon` take no size of their own.
-				default: 'phone:text-base h-11 px-4 py-2',
+				default: 'h-11 px-4 py-2 text-base',
 				wide: 'px-24 py-5',
 				// Compact only with a mouse on a wide screen (`desktop:`); a
 				// finger, on any screen size, still gets a 44px target.
 				sm: 'desktop:h-9 h-11 rounded-md px-3',
-				lg: 'phone:text-base h-11 rounded-md px-8',
+				lg: 'h-11 rounded-md px-8 text-base',
 				pill: 'px-12 py-3 leading-3',
 				icon: 'size-11',
 			},

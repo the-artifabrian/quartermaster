@@ -107,7 +107,7 @@ export function RecipeCard({
 				<div className="flex items-center gap-1.5">
 					<h3
 						className={cn(
-							'text-list-name min-w-0 font-medium md:text-base md:leading-[1.3]',
+							'text-list-name min-w-0 font-medium',
 							heartClipped && 'max-md:flex',
 						)}
 					>
@@ -166,7 +166,7 @@ export function RecipeCard({
 
 				<div className="mt-auto hidden items-center gap-3 pt-2 md:flex">
 					{(totalTime != null || showUnknownTime) && (
-						<span className="text-muted-foreground flex items-center gap-1 text-xs">
+						<span className="text-muted-foreground text-label flex items-center gap-1">
 							<Icon name="clock" size="xs" />
 							{totalTime != null ? formatDuration(totalTime) : 'Time unknown'}
 						</span>

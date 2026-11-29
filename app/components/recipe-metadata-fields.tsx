@@ -148,7 +148,7 @@ export function RecipeMetadataFields({
 				]
 				return (
 					<fieldset key={dimension} className="space-y-2">
-						<legend className="phone:text-label phone:text-muted-foreground phone:font-semibold text-sm font-medium">
+						<legend className="text-muted-foreground text-label font-semibold">
 							{label}
 						</legend>
 						<div className="flex flex-wrap items-center gap-2">
@@ -207,7 +207,7 @@ export function RecipeMetadataFields({
 						</div>
 						{adding === dimension && error && (
 							<p
-								className="text-foreground-destructive phone:text-label text-sm"
+								className="text-foreground-destructive text-label"
 								role="alert"
 							>
 								{error}

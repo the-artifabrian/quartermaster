@@ -194,11 +194,11 @@ function useShareImport({
 const actionsClass =
 	'flex flex-col-reverse gap-2 not-phone:sm:flex-row not-phone:sm:justify-end not-phone:sm:gap-4'
 const actionClass = 'phone:h-12'
-const primaryActionClass = `${actionClass} phone:font-semibold`
+const primaryActionClass = `${actionClass} font-semibold`
 const errorClass =
-	'border-destructive bg-destructive/5 text-foreground-destructive phone:text-label rounded-lg border p-4 text-sm'
+	'border-destructive bg-destructive/5 text-foreground-destructive rounded-lg border p-4 text-label'
 const proBadgeClass =
-	'bg-primary-foreground text-primary-fill phone:text-label ml-2 rounded px-1.5 py-0.5 text-xs font-medium'
+	'bg-primary-foreground text-primary-fill ml-2 rounded px-1.5 py-0.5 text-label font-medium'
 
 export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 	const { isProActive, sharedUrl, sharedExisting } = loaderData
@@ -295,9 +295,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 
 	return (
 		<div className="container max-w-2xl py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
-			<h1 className="phone:text-edit-title mb-2 font-serif text-2xl">
-				Import Recipe
-			</h1>
+			<h1 className="text-edit-title mb-2 font-serif">Import Recipe</h1>
 			<p className="text-muted-foreground mb-6">
 				{hideAi
 					? 'Paste a Recipe’s link or its text.'
@@ -314,15 +312,11 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						name="update"
 						className="text-muted-foreground mb-2 size-6 animate-spin"
 					/>
-					<p className="phone:text-item-name text-lg font-medium">
-						{progress.title}
-					</p>
+					<p className="text-item-name font-medium">{progress.title}</p>
 					{progress.hint ? (
-						<p className="text-muted-foreground phone:text-label text-sm">
-							{progress.hint}
-						</p>
+						<p className="text-muted-foreground text-label">{progress.hint}</p>
 					) : null}
-					<p className="text-muted-foreground phone:text-label text-sm">
+					<p className="text-muted-foreground text-label">
 						It opens as soon as it’s saved.
 					</p>
 				</div>
@@ -337,7 +331,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 			{offerShared ? (
 				<div className="bg-muted/40 mb-6 rounded-lg p-4">
 					<h2 className="font-medium">Import this Recipe?</h2>
-					<p className="text-muted-foreground phone:text-label mt-1 text-sm wrap-anywhere">
+					<p className="text-muted-foreground text-label mt-1 wrap-anywhere">
 						{sharedUrl}
 					</p>
 					<div className="mt-3 flex flex-wrap gap-2">
@@ -349,16 +343,11 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						>
 							<input type="hidden" name="intent" value="fetch" />
 							<input type="hidden" name="url" value={sharedUrl} />
-							<Button type="submit" size="sm" className="phone:text-base px-4">
+							<Button type="submit" size="sm" className="px-4 text-base">
 								Import
 							</Button>
 						</Form>
-						<Button
-							asChild
-							size="sm"
-							variant="ghost"
-							className="phone:text-base"
-						>
+						<Button asChild size="sm" variant="ghost" className="text-base">
 							<Link to="/recipes/import" replace>
 								Use another link
 							</Link>
@@ -372,7 +361,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 					<p className="font-medium">
 						Screenshot import isn’t available on your account
 					</p>
-					<p className="text-muted-foreground phone:text-label mt-1 text-sm">
+					<p className="text-muted-foreground text-label mt-1">
 						Paste the Recipe’s link or text instead.
 					</p>
 				</div>
@@ -381,10 +370,10 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 			{existing && !progress ? (
 				<div role="status" className="bg-muted/40 mb-6 rounded-lg p-4">
 					<p className="font-medium">Already in your Recipes</p>
-					<p className="text-muted-foreground phone:text-label mt-1 text-sm wrap-anywhere">
+					<p className="text-muted-foreground text-label mt-1 wrap-anywhere">
 						It’s saved as “{existing.title}”.
 					</p>
-					<Button asChild size="sm" className="phone:text-base mt-3 px-4">
+					<Button asChild size="sm" className="mt-3 px-4 text-base">
 						<PushLink to={`/recipes/${existing.id}`}>Open it</PushLink>
 					</Button>
 				</div>
@@ -513,7 +502,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 								multiple
 								onChange={(event) => void fitImages(event.currentTarget)}
 							/>
-							<p className="text-muted-foreground phone:text-label text-xs">
+							<p className="text-muted-foreground text-label">
 								JPG, PNG or WebP. Large images are resized. Several screenshots
 								make one Recipe.
 							</p>

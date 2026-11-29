@@ -35,8 +35,8 @@ see [GLOSSARY.md](../GLOSSARY.md).
   them.
 - **Schibsted Grotesk** for everything that is not a title: names, running text,
   controls, labels, metadata and navigation, weights 400 to 700. Running text is
-  400, names 500 and amounts 600 on a phone (500 on wider screens). It has no
-  italic file, so the app does not set the sans in italic.
+  400, names 500 and amounts 600. It has no italic file, so the app does not set
+  the sans in italic.
 
 All fonts are self-hosted: the files sit in `app/assets/fonts/` as `latin` and
 `latin-ext` subsets (the Households write Romanian), and `app/styles/fonts.css`
@@ -49,32 +49,32 @@ Headings balance their lines (`text-wrap: balance` in
 steps and notes, uses `text-pretty` so a paragraph doesn't end on a single word.
 Browsers without it wrap as usual.
 
-Useful sizes:
+Useful sizes. They hold at every width, so a wider screen reads in a phone's
+sizes and only the layout changes:
 
-| Use                                                                                  | Size                                                                                |
-| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Tab title (`TabTitle`)                                                               | 40px Newsreader, 1.05 lines                                                         |
-| Recipe title on a phone (`text-recipe-title`)                                        | 36px Newsreader, 1.1 lines; 32px wider                                              |
-| Menu title on a phone (`text-menu-title`)                                            | 32px Newsreader, 1.125 lines; wider, 24px on its page and 30px shared               |
-| Any edit, Import, Settings or signed-out form's title on a phone (`text-edit-title`) | 28px Newsreader, 1.15 lines; 24px wider                                             |
-| Plan's day heading on a phone                                                        | 31px Newsreader                                                                     |
-| Recipe or Menu section heading on a phone (`text-recipe-section`)                    | 24px Newsreader; 18px wider                                                         |
-| A section of the Recipe or Menu form on a phone (`text-recipe-section`)              | 24px Newsreader; wider, the 12px uppercase label                                    |
-| Other page title                                                                     | 24px Newsreader                                                                     |
-| Plan dish on a phone (`text-dish`)                                                   | 17px Schibsted Grotesk, 19px under a Dinner's photo (`text-dish-photo`)             |
-| Recipe or Menu row on a phone (`text-list-name`)                                     | 17px Schibsted Grotesk                                                              |
-| Shopping item or Staple on a phone (`text-item-name`)                                | 17px Schibsted Grotesk                                                              |
-| A closed ingredient row in the Recipe form on a phone (`text-item-name`)             | 17px Schibsted Grotesk, weight 400; 14px wider                                      |
-| A Recipe card's name in the Menu form on a phone (`text-item-name`)                  | 17px Schibsted Grotesk, weight 500; 14px wider                                      |
-| The line that says an import is running, on a phone (`text-item-name`)               | 17px Schibsted Grotesk, weight 500; 18px wider                                      |
-| A row's name in Settings on a phone (`text-item-name`)                               | 17px Schibsted Grotesk, weight 500; 16px wider                                      |
-| A step on a phone (`text-step`)                                                      | 17px Schibsted Grotesk, 1.6 lines; its numeral 24px Newsreader (`text-step-number`) |
-| An ingredient on a phone (`text-ingredient`)                                         | 17px Schibsted Grotesk, 1.45 lines                                                  |
-| Body, and ingredients and steps wider                                                | 16px Schibsted Grotesk                                                              |
-| UI label                                                                             | 14px Schibsted Grotesk                                                              |
-| Small label (`text-label`)                                                           | 13.5px Schibsted Grotesk, weight 600                                                |
-| Caption                                                                              | 13px Schibsted Grotesk                                                              |
-| Tiny navigation label                                                                | 12px Schibsted Grotesk                                                              |
+| Use                                                                               | Size                                                                                |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Tab title (`TabTitle`)                                                            | 40px Newsreader, 1.05 lines                                                         |
+| Recipe title (`text-recipe-title`)                                                | 36px Newsreader, 1.1 lines                                                          |
+| Menu title (`text-menu-title`), on its page and shared                            | 32px Newsreader, 1.125 lines                                                        |
+| Any edit, Import, Settings or signed-out form's title (`text-edit-title`)         | 28px Newsreader, 1.15 lines                                                         |
+| Plan's day heading on a phone                                                     | 31px Newsreader                                                                     |
+| Recipe or Menu section heading (`text-recipe-section`)                            | 24px Newsreader                                                                     |
+| A section of the Recipe or Menu form, a Household section (`text-recipe-section`) | 24px Newsreader                                                                     |
+| Other page title (not found, offline)                                             | 24px Newsreader                                                                     |
+| Plan dish, a phone's day and the desktop week (`text-dish`)                       | 17px Schibsted Grotesk, 19px under a Dinner's photo (`text-dish-photo`)             |
+| Recipe or Menu row or card (`text-list-name`)                                     | 17px Schibsted Grotesk                                                              |
+| Shopping item, Staple, a row's name in Settings (`text-item-name`)                | 17px Schibsted Grotesk                                                              |
+| A closed ingredient row in the Recipe form (`text-item-name`)                     | 17px Schibsted Grotesk, weight 400                                                  |
+| A Recipe card's name in the Menu form (`text-item-name`)                          | 17px Schibsted Grotesk, weight 500                                                  |
+| The line that says an import is running (`text-item-name`)                        | 17px Schibsted Grotesk, weight 500                                                  |
+| A step (`text-step`)                                                              | 17px Schibsted Grotesk, 1.6 lines; its numeral 24px Newsreader (`text-step-number`) |
+| An ingredient (`text-ingredient`)                                                 | 17px Schibsted Grotesk, 1.45 lines                                                  |
+| Body, a full-size button's label, a field's text                                  | 16px Schibsted Grotesk                                                              |
+| UI label: small buttons, chips, the segmented control, confirm sheets             | 14px Schibsted Grotesk                                                              |
+| Small label (`text-label`)                                                        | 13.5px Schibsted Grotesk, weight 600                                                |
+| Caption                                                                           | 13px Schibsted Grotesk                                                              |
+| Tiny navigation label                                                             | 12px Schibsted Grotesk                                                              |
 
 The Plan dish sizes (`text-dish`, `text-dish-photo`), the list row size
 (`text-list-name`), the Shopping item and Staple size (`text-item-name`), the
@@ -89,12 +89,12 @@ the line height again (`leading-(--text-step--line-height)`).
 A small label (a Meal's label, the weekday in Plan's strip and over its day, the
 groups of a picker, a heading inside a Recipe's ingredients, a Recipe's facts
 and its Notes) is sentence case at weight 600 with no tracking:
-`text-label font-semibold`. On a phone a field's label is the same small label,
-muted, on its own line above the field; the shared `Label` sets it, so every
-form has it. Wider it is the 14px UI label. Wider screens set a section's label
-uppercase and letter-spaced (`sectionLabelClass`), as the sections of the Recipe
-form, the Menu form's Recipes heading and the groups of Settings do; on a phone
-those are sentence case. A printed Recipe keeps its uppercase headings.
+`text-label font-semibold`. A field's label is the same small label, muted; the
+shared `Label` sets it, so every form has it, and on a phone it has its own line
+above the field. The groups of Settings are small labels too, and the sections
+of the Recipe form and the Menu form's Recipes heading are section headings. No
+label is uppercase or letter-spaced on screen. A printed Recipe keeps its
+uppercase headings.
 
 Every tab's own page (Recipes, Menus, Staples, Plan, Shopping, Settings) opens
 with its title in `TabTitle`, beside the controls of its row.
@@ -240,19 +240,21 @@ each screen:
   drop below 44px only under the `desktop:` variant (a wide screen with a fine
   pointer), never by width alone: a phone on its side or an iPad is wide but
   touched. Button `sm` is compact only there.
-- **Button labels** on a phone are 16px on a full-size button (`default` and
-  `lg`) and 14px on a small one (`sm`). A full-size button that reads as a small
-  control keeps 14px with `phone:text-sm` where it is used: the Need pill, the
+- **Button labels** are 16px on a full-size button (`default` and `lg`) and 14px
+  on a small one (`sm`), at every width. A full-size button that reads as a
+  small control keeps 14px with `text-sm` where it is used: the Need pill, the
   header's Log in and Sign up, a confirm sheet's two buttons, the round add
   button beside a tab's title, the two buttons of a Household invite, and
-  Later's Clear checked on Shopping. `wide`, `pill` and `icon` set no size. An
-  icon that would follow the label's size (`1em`) has a fixed size where the
-  label is 16px on a phone only, and `StatusButton`'s spinner, tick and cross
-  hold 14px on a phone, so the words are all that differs from wider screens,
-  where labels are 14px.
-- **Fields.** The field helpers in `app/components/forms.tsx` carry the phone
-  sizes, so a screen adds none. A label (`Field`, `TextareaField`, `OTPField`)
-  is the small label, 13.5px semibold and muted, on its own line. A code's boxes
+  Later's Clear checked on Shopping. A small button that is a form's own text
+  action reads at 16px with `text-base`: the actions of a just-imported Recipe's
+  notice, Import's buttons, the Recipe form's ingredient and step helpers, a
+  Menu's Add to Plan form, and the Menu form's Add shopping line and Move to….
+  `wide`, `pill` and `icon` set no size. On a phone an icon that would follow
+  the label's size (`1em`) has a fixed size, and the spinner, tick and cross of
+  `StatusButton` and `PendingButton` hold 14px at every width.
+- **Fields.** The field helpers in `app/components/forms.tsx` carry the sizes,
+  so a screen adds none. A label (`Field`, `TextareaField`, `OTPField`) is the
+  small label, 13.5px semibold and muted, on its own line. A code's boxes
   (`OTPField`) are 44px tall with 20px characters, the six of a 2FA code 44px
   squares. An error line (`ErrorList`) is 13.5px in the error colour. The words
   beside a checkbox (`CheckboxField`) are 16px in ink, since they are read as
@@ -503,8 +505,8 @@ On a phone the Recipes and Menus lists share a title and a row shape:
   it (32 to 36px) than between it and its first row (20 to 24px). The yield
   shows once, in the facts; the line under the Ingredients heading shows only
   while the Recipe is scaled, with the original beside it.
-- Reading text on a phone's Recipe page is 17px (notes, ingredients and steps),
-  and the description stays 16px and muted. Small text is 13.5px (`text-label`):
+- Reading text on a Recipe's page is 17px (notes, ingredients and steps), and
+  the description stays 16px and muted. Small text is 13.5px (`text-label`):
   semibold for labels, regular for the source link, Scale and the scaled yield.
   Shared controls keep their own 14px (the Metric chip, Show more). Nothing is
   12 or 15px.
@@ -523,7 +525,7 @@ On a phone the Recipes and Menus lists share a title and a row shape:
   sans, with a hairline between steps. A finished step fades without a strike
   and its numeral becomes a green check on its first line. Times and
   temperatures are weight 600 over a green underline, in ink on a phone and
-  green wider.
+  green wider. Wider screens set the numeral and the text in the same sizes.
 - Print keeps its own layout. A printed page is about as wide as a phone, so
   `max-md:` reaches print too; the Recipe page's phone layout goes through
   `phone:` (a screen below `md`), which print never matches.
@@ -540,8 +542,8 @@ On a phone the Recipes and Menus lists share a title and a row shape:
 
 ### Recipe form and Import
 
-On a phone Recipe edit, New Recipe and Import are set in the Recipe page's
-sizes. Wider screens keep the sizes they had.
+Recipe edit, New Recipe and Import are set in the Recipe page's sizes, at every
+width.
 
 - The screen's title is 28px in the serif (`text-edit-title`).
 - Each section of the Recipe form (Ingredients, Instructions, Photo, Details,
@@ -551,9 +553,9 @@ sizes. Wider screens keep the sizes they had.
 - Labels are the small label, muted. Hints, a section's summary and Import's
   status lines are 13.5px muted, and an error is 13.5px in the error colour.
 - Inputs are 44px tall, and every field has 16px text, so iOS never zooms the
-  page on focus. A closed ingredient row reads at 17px on one line in a 52px
-  row. A heading among the ingredients keeps its tint and drops the thicker left
-  edge it has on wider screens.
+  page on focus. A closed ingredient row reads at 17px on one line, in a 52px
+  row on a phone. A heading among the ingredients keeps its tint and drops the
+  thicker left edge it has on wider screens.
 - While an import runs, its line reads at 17px (`text-item-name`) over the
   13.5px status lines.
 - Button labels are 16px. The buttons under each of Import's sources (Import,
@@ -571,14 +573,14 @@ segmented control are 14px.
 - A named section is a Newsreader heading over a hairline rule; its Recipes'
   names are in the sans. On phones its rows are flat and divided, and 1× stays
   implicit on Recipe rows.
-- On a phone a Menu's page takes the Recipe page's sizes, with its title a step
-  smaller at 32px (`text-menu-title`): the guest line at 13.5px, the description
-  at 16px and muted, section headings at 24px with more room above (32px) than
-  between the heading and its first row. Add to Plan is the one full-width 48px
-  button; Share and Edit are in the nav bar, where Edit is a link that works
-  before the page has run script. Wider screens keep Share and Edit beside the
-  button. Between 640 and 767px Add to Plan opens its form in place, where the
-  button's row was.
+- A Menu's page takes the Recipe page's sizes, with its title a step smaller at
+  32px (`text-menu-title`): the guest line at 13.5px, the description at 16px
+  and muted, section headings at 24px with more room above (32px) than between
+  the heading and its first row. On a phone Add to Plan is the one full-width
+  48px button; Share and Edit are in the nav bar, where Edit is a link that
+  works before the page has run script. Wider screens keep Share and Edit beside
+  the button. Between 640 and 767px Add to Plan opens its form in place, where
+  the button's row was.
 - A Recipe row on a phone is at least 56px, its 44px photo on the content edge,
   the name at 17px and weight 500 on up to two lines, then at 13.5px and muted
   the quantity ("2× · makes 8 servings") and the note under it. A missing
@@ -597,7 +599,7 @@ segmented control are 14px.
   servings", an empty section's line, a missing Recipe's line in the error red)
   and errors, and 16px button labels. The Recipes heading has more room above
   (32px) than under it; with two or more sections a 13.5px muted line under it
-  says how to move them. Wider screens keep the sizes they had.
+  says how to move them. Wider screens set the form in the same sizes.
 - In the form on a phone a Recipe card's name is 17px at weight 500 on up to two
   lines, with the row beside its thumb to itself; the scale field and Remove sit
   under it at the right, then the note field, then the arrows and Move to…. A
@@ -720,13 +722,12 @@ keeps its own Add Meal.
 
 - Use one searchable alphabetical list; no grouping. A row is shaped like a
   Shopping row: at least 56px, hairlines between, the name in the sans at weight
-  500 from the content edge (17px on a phone), wrapping to more lines and
-  breaking a long word rather than being cut off. It ends with a Need button
-  that puts it on Next shop, and is deleted by a swipe left (a trash button with
-  a mouse). The + beside the title adds a Staple. The button's spoken name
-  starts with its visible words and then names the Staple (“Need, Salt”), so
-  Voice Control can tap it by what it shows; Delete is “Delete Salt” and its
-  toast “Deleted Salt”.
+  500 and 17px from the content edge, wrapping to more lines and breaking a long
+  word rather than being cut off. It ends with a Need button that puts it on
+  Next shop, and is deleted by a swipe left (a trash button with a mouse). The +
+  beside the title adds a Staple. The button's spoken name starts with its
+  visible words and then names the Staple (“Need, Salt”), so Voice Control can
+  tap it by what it shows; Delete is “Delete Salt” and its toast “Deleted Salt”.
 - Need is a quiet pill, 44px tall, on `muted` with no border, at 14px and weight
   600, its fill ending on the content edge on a phone (with a mouse the trash
   follows it). Its ring shows for the keyboard, not after a tap. Only the button
@@ -734,9 +735,9 @@ keeps its own Add Meal.
   scrolling would put the Staple on Next shop and the screen has no Undo for
   that. The row's look comes from `app/components/staple-row-styles.ts`, which
   the homepage's picture of the screen uses too.
-- The row looks the same at every width: the same height, pill and “On list”,
-  with names at 16px above `md` as on Shopping, and the trash after Need with a
-  mouse. Only the pinned search row and its + are phone only.
+- The row looks the same at every width: the same height, pill, “On list” and
+  17px name, and the trash after Need with a mouse. Only the pinned search row
+  and its + are phone only.
 - Each row carries its own Add control, its own state and its own errors. A
   shopper is usually scrolled somewhere down a long list, so a banner at the top
   of the page is a message they will never see.
@@ -768,8 +769,7 @@ keeps its own Add Meal.
 
 ### Settings
 
-On a phone Settings and its pages take the sizes of the other phone screens.
-From 768px they are set in the 14 and 16px of the wider layouts.
+Settings and its pages take the sizes of the other screens, at every width.
 
 - Settings is a tab, so its title is the 40px tab title. A page pushed from it
   (Edit profile, Password, Email, Passkeys, Household, Import data, Two-factor
@@ -789,9 +789,10 @@ From 768px they are set in the 14 and 16px of the wider layouts.
   "Import complete" reads at 17px.
 - In a list (members, passkeys, invites) a name is 17px at weight 500 over a
   13.5px muted line.
-- A page with one main action (Save changes, Change password, Send confirmation,
-  Add passkey, Enable 2FA, Disable 2FA) sets it full width and 48px tall. Pages
-  with several keep 44px buttons.
+- On a phone a page with one main action (Save changes, Change password, Send
+  confirmation, Add passkey, Enable 2FA, Disable 2FA) sets it full width and
+  48px tall, its label semibold. Pages with several keep 44px buttons, and wider
+  screens keep the main action 44px tall, with the same label.
 - The small buttons inside rows (Remove, Copy, Copy link, Revoke, a passkey's
   Delete) are `sm` and keep 14px. Deleting the account and logging out of other
   sessions are full-width and read at 16px.
@@ -801,14 +802,15 @@ From 768px they are set in the 14 and 16px of the wider layouts.
 Log in, Create an account, Forgot password, the code screens, Choose a new
 password and Set up your account share one layout on a phone. Its classes are in
 `app/routes/_auth/+signed-out.tsx`, and each screen keeps its own layout from
-768px.
+768px. The type sizes below hold at every width; the heights, the column and the
+tap areas are a phone's.
 
 - One column on the page gutter, 448px wide at most and centred once the page is
   wider than that. The title, the fields and the buttons share both its edges.
 - The title is the 28px serif (`text-edit-title`) from the left edge, 32px under
-  the header. "This link isn't valid" is that title too, and reads as body text
-  from 768px. Signed in, a code screen comes from Settings under a notice, so it
-  keeps the 80px above its title that it has from 768px.
+  the header. "This link isn't valid" is that title too. Signed in, a code
+  screen comes from Settings under a notice, so it keeps the 80px above its
+  title that it has from 768px.
 - The paragraph under the title is 16px and muted, 8px below it. "Check your
   email." after a reset is asked for is 17px in ink. A second line (the trial,
   how long a code lasts, what a reset logs out) is 13.5px and muted. The address

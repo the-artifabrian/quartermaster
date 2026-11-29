@@ -499,9 +499,7 @@ function StapleRow({
 					{/* The row itself is not a tap target, only the button is: a
 					    tap that lands while scrolling would put the Staple on Next
 					    shop, and this screen has no Undo for that. */}
-					<span className={cn(stapleNameClassName, 'md:text-base')}>
-						{staple.displayName}
-					</span>
+					<span className={stapleNameClassName}>{staple.displayName}</span>
 					{/* Enabled even when the row is already on the list: a second tap
 					    writes nothing and answers "is this one done?" out loud. Its
 					    name starts with what it shows, then says which Staple. One

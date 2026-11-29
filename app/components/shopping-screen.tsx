@@ -442,7 +442,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								<button
 									type="button"
 									onClick={() => setQuickAddOpen(true)}
-									className="text-muted-foreground hover:text-foreground shrink-0 text-xs"
+									className="text-muted-foreground hover:text-foreground shrink-0 text-sm"
 								>
 									+ Qty
 								</button>
@@ -493,7 +493,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 										onChange={(e) => setQaQuantity(e.target.value)}
 										placeholder="Qty"
 										enterKeyHint="go"
-										className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
+										className="h-8 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
 									/>
 								</div>
 								<div className="min-w-0 flex-1">
@@ -505,13 +505,13 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 										enterKeyHint="go"
 										autoCapitalize="none"
 										autoCorrect="off"
-										className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
+										className="h-8 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
 									/>
 								</div>
 								<button
 									type="button"
 									onClick={() => setQuickAddOpen(false)}
-									className="text-muted-foreground hover:text-foreground shrink-0 text-xs"
+									className="text-muted-foreground hover:text-foreground shrink-0 text-sm"
 								>
 									Hide
 								</button>

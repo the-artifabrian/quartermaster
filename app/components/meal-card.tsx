@@ -233,11 +233,7 @@ function ItemRow({
 		<h4
 			className={cn(
 				'flex min-w-0 flex-1 font-medium',
-				day
-					? withPhoto
-						? 'text-dish-photo'
-						: 'text-dish'
-					: 'text-[15px] leading-snug',
+				day && withPhoto ? 'text-dish-photo' : 'text-dish',
 				// A cooked dish fades only its text, on the page or a card.
 				// Faint is too light on today's tint in the desktop week.
 				isCooked &&
@@ -495,7 +491,7 @@ function MealDetailsForm({
 					id={`label-${meal.id}`}
 					name="label"
 					defaultValue={meal.label ?? ''}
-					className="border-input bg-background h-11 w-full rounded-md border px-2 text-sm md:h-9"
+					className="border-input bg-background h-11 w-full rounded-md border px-2 text-base md:h-9"
 				>
 					<option value="">No label</option>
 					{MEAL_TYPES.map((type) => (
@@ -560,8 +556,8 @@ function MealDetailsForm({
 				</div>
 			)}
 
-			{/* The Meal editor keeps its 14px error line on a phone. */}
-			<div role="alert" className="phone:[&_li]:text-sm">
+			{/* The Meal editor keeps its 14px error line. */}
+			<div role="alert" className="[&_li]:text-sm">
 				<ErrorList
 					errors={Object.values(fetcher.data?.submission?.error ?? {}).flat()}
 				/>
@@ -1115,7 +1111,7 @@ export function MealCard({
 						{cookedCircle}
 						<p
 							className={cn(
-								'text-muted-foreground flex min-w-0 flex-1 text-[15px] leading-snug md:block',
+								'text-dish text-muted-foreground flex min-w-0 flex-1 md:block',
 								isComplete &&
 									'text-faint [[data-tinted]_&]:text-muted-foreground line-through',
 							)}
@@ -1204,7 +1200,7 @@ export function MealCard({
 							{addingRecipe && !recipeInSheet ? null : (
 								<button
 									{...addRecipeButtonProps}
-									className="text-muted-foreground hover:text-foreground desktop:min-h-9 flex min-h-11 items-center gap-3 text-xs font-semibold transition-colors"
+									className="text-muted-foreground hover:text-foreground desktop:min-h-9 text-label flex min-h-11 items-center gap-3 font-semibold transition-colors"
 								>
 									<span className="flex w-5 justify-center">
 										<Icon name="plus" className="size-3" />

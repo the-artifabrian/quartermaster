@@ -127,24 +127,22 @@ export async function action({ params, request }: Route.ActionArgs) {
 
 // The page's one button is full width and 48px on a phone, as Add to Plan is
 // on a Menu's own page.
-const phoneButton = 'phone:h-12 phone:w-full phone:font-semibold'
+const phoneButton = 'phone:h-12 phone:w-full font-semibold'
 
 export default function SharedMenu({ loaderData }: Route.ComponentProps) {
 	const { menu, savedMenuId, isLoggedIn } = loaderData
 	const save = useFetcher<typeof action>()
 	return (
 		<div className="container max-w-2xl py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
-			<p className="text-muted-foreground phone:text-label mb-2 text-sm">
+			<p className="text-muted-foreground text-label mb-2">
 				Shared on{' '}
 				<Link to="/" className="text-primary hover:underline">
 					Quartermaster
 				</Link>
 			</p>
-			<h1 className="phone:text-menu-title font-serif text-3xl break-words">
-				{menu.title}
-			</h1>
+			<h1 className="text-menu-title font-serif break-words">{menu.title}</h1>
 			{menu.defaultGuestCount && (
-				<p className="text-muted-foreground phone:text-label mt-2 text-sm">
+				<p className="text-muted-foreground text-label mt-2">
 					Usually for {menu.defaultGuestCount} guests
 				</p>
 			)}
@@ -181,14 +179,14 @@ export default function SharedMenu({ loaderData }: Route.ComponentProps) {
 					</Button>
 				)}
 				{!savedMenuId && (
-					<p className="text-muted-foreground phone:text-label mt-2 text-sm">
+					<p className="text-muted-foreground text-label mt-2">
 						Save your own copy of this Menu and its Recipes.
 					</p>
 				)}
 				{save.data?.error && (
 					<p
 						role="alert"
-						className="text-foreground-destructive phone:text-label mt-2 text-sm"
+						className="text-foreground-destructive text-label mt-2"
 					>
 						{save.data.error}
 					</p>

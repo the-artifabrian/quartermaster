@@ -289,7 +289,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 const fieldLabel =
-	'text-muted-foreground phone:text-label phone:mb-1.5 phone:font-semibold mb-1 block text-xs font-medium'
+	'text-muted-foreground phone:mb-1.5 mb-1 block text-label font-semibold'
 
 /**
  * The Add to Plan panel: date plus optional label, serving time, and guest
@@ -352,7 +352,7 @@ function AddToPlanPanel({
 						id="plan-label"
 						name="label"
 						defaultValue=""
-						className="border-input bg-background h-11 w-full rounded-md border px-3 text-base md:text-sm"
+						className="border-input bg-background h-11 w-full rounded-md border px-3 text-base"
 					>
 						<option value="">No label</option>
 						{MEAL_TYPES.map((type) => (
@@ -384,12 +384,12 @@ function AddToPlanPanel({
 					/>
 				</div>
 			</div>
-			<p className="text-muted-foreground phone:text-label phone:mt-3 mt-2 text-xs">
+			<p className="text-muted-foreground phone:mt-3 text-label mt-2">
 				Recipe multipliers copy from this Menu and remain manually editable in
 				Plan.
 			</p>
 			{errors.length > 0 ? (
-				<ul className="text-foreground-destructive phone:text-label mt-2 space-y-0.5 text-sm">
+				<ul className="text-foreground-destructive text-label mt-2 space-y-0.5">
 					{errors.map((error) => (
 						<li key={error}>{error}</li>
 					))}
@@ -398,7 +398,7 @@ function AddToPlanPanel({
 			{inSheet ? (
 				<Button
 					type="submit"
-					className="phone:h-12 phone:font-semibold mt-4 w-full"
+					className="phone:h-12 mt-4 w-full font-semibold"
 					disabled={submitting}
 				>
 					<Icon name="calendar" size="sm" className="phone:size-5" />
@@ -410,7 +410,7 @@ function AddToPlanPanel({
 						type="button"
 						variant="ghost"
 						size="sm"
-						className="phone:text-base"
+						className="text-base"
 						onClick={onCancel}
 					>
 						Cancel
@@ -418,7 +418,7 @@ function AddToPlanPanel({
 					<Button
 						type="submit"
 						size="sm"
-						className="phone:text-base"
+						className="text-base"
 						disabled={submitting}
 					>
 						<Icon name="calendar" size="sm" />
@@ -466,12 +466,12 @@ export default function MenuDetail({
 	const handleShare = useShareMenu(menu)
 	return (
 		<div className="container max-w-2xl py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
-			<h1 className="phone:text-menu-title phone:break-words font-serif text-2xl">
+			<h1 className="phone:break-words text-menu-title font-serif">
 				{menu.title}
 			</h1>
 
 			{menu.defaultGuestCount ? (
-				<p className="text-muted-foreground phone:text-label phone:mt-2 mt-1 flex items-center gap-1.5 text-sm">
+				<p className="text-muted-foreground phone:mt-2 text-label mt-1 flex items-center gap-1.5">
 					<Icon name="avatar" size="xs" />
 					Usually for {menu.defaultGuestCount} guests
 				</p>
@@ -498,7 +498,7 @@ export default function MenuDetail({
 					<Button
 						// From 640px the button keeps its own width, except on a
 						// phone's screen, where it fills the row.
-						className="phone:h-12 phone:font-semibold not-phone:sm:flex-none flex-1"
+						className="phone:h-12 not-phone:sm:flex-none flex-1 font-semibold"
 						onClick={() => {
 							setPlanInSheet(opensAsSheet())
 							setPlanning(true)

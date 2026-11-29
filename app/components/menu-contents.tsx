@@ -38,18 +38,18 @@ export function MenuContents({
 					<section key={section.id}>
 						{/* The unnamed section stays headingless */}
 						{section.name ? (
-							<h2 className="border-border phone:text-recipe-section phone:pb-2 mb-1 border-b pb-1.5 font-serif text-lg md:mb-3">
+							<h2 className="border-border phone:pb-2 text-recipe-section mb-1 border-b pb-1.5 font-serif md:mb-3">
 								{section.name}
 							</h2>
 						) : null}
 						{section.items.length === 0 ? (
 							section.name ? (
-								<p className="text-muted-foreground phone:text-label phone:mt-3 text-sm">
+								<p className="text-muted-foreground phone:mt-3 text-label">
 									Nothing in this section yet.
 								</p>
 							) : (
 								// On a phone the line sits on the page, without the box.
-								<p className="text-muted-foreground border-border/60 phone:border-0 phone:px-0 phone:text-base rounded-lg border-2 border-dashed px-4 py-8 text-center text-sm">
+								<p className="text-muted-foreground border-border/60 phone:border-0 phone:px-0 rounded-lg border-2 border-dashed px-4 py-8 text-center text-base">
 									Nothing on this Menu yet.
 								</p>
 							)
@@ -102,7 +102,7 @@ type MenuDetailItem = {
 function MenuNoteCard({ item }: { item: MenuDetailItem }) {
 	return (
 		<li className="md:border-border/60 md:bg-card min-w-0 py-3.5 md:rounded-lg md:border md:p-3">
-			<p className="phone:text-[1.0625rem] min-w-0 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+			<p className="min-w-0 text-[1.0625rem] leading-relaxed break-words whitespace-pre-wrap">
 				{item.note}
 			</p>
 			{item.shoppingLines.length > 0 ? (
@@ -114,7 +114,7 @@ function MenuNoteCard({ item }: { item: MenuDetailItem }) {
 						return (
 							<li
 								key={line.id}
-								className="text-muted-foreground phone:text-label flex items-baseline gap-1.5 text-sm"
+								className="text-muted-foreground text-label flex items-baseline gap-1.5"
 							>
 								<Icon
 									name="cart"
@@ -186,24 +186,24 @@ function MenuRecipeCard({
 				    quantity above the note. The DOM keeps the note first, as
 				    the wider row reads. */}
 				<div className="phone:contents min-w-0 flex-1">
-					<p className="phone:text-item-name phone:leading-(--text-item-name--line-height) phone:order-1 line-clamp-2 min-w-0 text-[17px] leading-[1.4] font-medium break-words md:text-base">
+					<p className="phone:order-1 text-item-name line-clamp-2 min-w-0 leading-(--text-item-name--line-height) font-medium break-words">
 						{title}
 					</p>
 					{item.recipe ? null : (
-						<p className="text-foreground-destructive phone:text-label phone:order-2 mt-0.5 text-xs">
+						<p className="text-foreground-destructive phone:order-2 text-label mt-0.5">
 							{sharedMenuId
 								? 'Recipe unavailable'
 								: 'This Recipe isn’t in your Recipes any more. Edit the Menu to replace or remove it.'}
 						</p>
 					)}
 					{item.note ? (
-						<p className="text-muted-foreground phone:text-label phone:order-4 phone:break-words mt-0.5 text-sm leading-snug">
+						<p className="text-muted-foreground phone:order-4 phone:break-words text-label mt-0.5 leading-snug">
 							{item.note}
 						</p>
 					) : null}
 				</div>
 				{quantity ? (
-					<span className="text-muted-foreground phone:text-label phone:order-3 phone:mt-0.5 phone:leading-snug phone:font-normal not-phone:sm:mt-0 not-phone:sm:shrink-0 mt-1 block text-sm font-medium tabular-nums">
+					<span className="text-muted-foreground phone:order-3 phone:mt-0.5 not-phone:sm:mt-0 not-phone:sm:shrink-0 text-label mt-1 block leading-snug font-normal tabular-nums">
 						{quantity}
 					</span>
 				) : null}

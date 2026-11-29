@@ -4,10 +4,10 @@ import * as React from 'react'
 
 import { cn } from '#app/utils/misc.tsx'
 
-// On a phone a field's label is the small label, muted, on a line of its own
-// above the field. Wider screens keep the 14px label.
+// A field's label is the small label, muted. On a phone it has a line of its
+// own above the field, with room under it.
 const labelVariants = cva(
-	'phone:text-label phone:text-muted-foreground phone:mb-1.5 phone:block phone:leading-(--text-label--line-height) phone:font-semibold text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
+	'text-muted-foreground phone:mb-1.5 phone:block text-label leading-(--text-label--line-height) font-semibold peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
 )
 
 const Label = ({

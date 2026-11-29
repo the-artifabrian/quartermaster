@@ -344,7 +344,7 @@ async function pillUnder(pill: Locator, tab: Locator) {
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-	test('Import is a full-width 48px button up to 767px wide, and a 44px button at the right from 768px', async ({
+	test('Import is a full-width 48px button up to 767px wide, and a 44px button at the right from 768px, with the same label and title sizes', async ({
 		page,
 		login,
 	}) => {
@@ -372,8 +372,8 @@ test.describe('on a phone', () => {
 		expect(wide.height).toBe(44)
 		expect(wide.right).toBe(0)
 		expect(wide.left).toBeGreaterThan(100)
-		await expect(button).toHaveCSS('font-size', '14px')
-		await expect(title).toHaveCSS('font-size', '24px')
+		await expect(button).toHaveCSS('font-size', '16px')
+		await expect(title).toHaveCSS('font-size', '28px')
 	})
 
 	test('Import switches between URL and pasted text with a segmented control', async ({

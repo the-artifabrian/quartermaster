@@ -456,7 +456,8 @@ placeholder.
 
 - Mobile uses flat divided rows; desktop uses bordered cards with the photo on
   top.
-- Cards show a thumbnail, title, useful time when known, and favorite state.
+- Cards show the photo when there is one, the title, useful time when known, and
+  favorite state.
 - A desktop card without a photo keeps the photo's 4:3 slot as a plain `muted`
   surface, with no letter or icon, so the names in a row line up. It is hidden
   from screen readers. A favorite's heart sits in the slot's top-right corner in

@@ -89,48 +89,64 @@ async function seed(user: { id: string; householdId: string }) {
 	return { recipe, menu, weekStart: serializeDate(getWeekStart(today)) }
 }
 
-async function ready(page: Page, url: string) {
+async function ready(page: Page, url: string, width: number) {
 	await page.goto(url)
 	await hydrated(page.locator('#main-content'))
 	await page.evaluate(() => document.fonts.ready)
+	// The page scrolls inside the body, whose scrollbar takes 15px of the
+	// window: the content lays out at `width`.
+	expect(
+		await page.evaluate(
+			() =>
+				document.querySelector('#main-content')!.getBoundingClientRect().width,
+		),
+	).toBe(width)
 }
 
 for (const width of [1280, 768]) {
-	test.describe(`at ${width}px with a mouse`, () => {
-		// The test browser's scrollbar takes 15px of the window.
+	test.describe(`at a ${width}px layout with a mouse`, () => {
+		// The window is 15px wider than the layout, for the scrollbar.
 		test.use({ viewport: { width: width + 15, height: 900 }, hasTouch: false })
 
-		test(`reads in the same type sizes as a phone at ${width}px`, async ({
+		test(`reads in the same type sizes as a phone at a ${width}px layout`, async ({
 			page,
 			login,
 		}) => {
 			const user = await login()
 			const { recipe, menu, weekStart } = await seed(user)
 
-			await ready(page, `/recipes/${recipe.id}`)
+			await ready(page, `/recipes/${recipe.id}`, width)
 			await expect(page.getByRole('heading', { level: 1 })).toHaveCSS(
 				'font-size',
 				'36px',
 			)
+			// The facts and the Metric chip are the shared controls' 14px.
+			expect(await sizesInMain(page)).toEqual(
+				['13.5px', '14px', '17px', '24px', '36px'].sort(),
+			)
 
-			await ready(page, `/recipes/menus/${menu.id}`)
+			await ready(page, `/recipes/menus/${menu.id}`, width)
 			await expect(page.getByRole('heading', { level: 1 })).toHaveCSS(
 				'font-size',
 				'32px',
 			)
+			// A Recipe's letter is the one 14px text.
+			expect(await sizesInMain(page)).toEqual(
+				['14px', '16px', '17px', '32px'].sort(),
+			)
 
-			await ready(page, '/recipes/new')
+			await ready(page, '/recipes/new', width)
 			await expect(page.getByRole('heading', { level: 1 })).toHaveCSS(
 				'font-size',
 				'28px',
 			)
 
-			await ready(page, '/recipes')
+			await ready(page, '/recipes', width)
 			await expect(
 				page.locator('#main-content h3', { hasText: 'Miso soup' }),
 			).toHaveCSS('font-size', '17px')
 
-			await ready(page, `/plan?weekStart=${weekStart}`)
+			await ready(page, `/plan?weekStart=${weekStart}`, width)
 			const agenda = page.getByTestId('desktop-plan')
 			await expect(agenda.locator('h4', { hasText: 'Miso soup' })).toHaveCSS(
 				'font-size',
@@ -140,16 +156,26 @@ for (const width of [1280, 768]) {
 				name: 'Add Recipe to Miso soup',
 			})
 			await expect(addRecipe).toHaveCSS('font-size', '13.5px')
+			// The week's range and the day numbers are 18px serif; an empty
+			// day's line and the scale chip are 14px.
+			expect(await sizesInMain(page)).toEqual(
+				['13.5px', '14px', '16px', '17px', '18px', '40px'].sort(),
+			)
 
-			await ready(page, '/shopping')
+			await ready(page, '/shopping', width)
 			await expect(
 				page
 					.locator('#main-content')
 					.getByText('nori', { exact: true })
 					.first(),
 			).toHaveCSS('font-size', '17px')
+			// The count beside the title is 18px; a row's Later and Delete,
+			// behind it until a swipe, are 12px as on a phone.
+			expect(await sizesInMain(page)).toEqual(
+				['12px', '14px', '17px', '18px', '40px'].sort(),
+			)
 
-			await ready(page, '/settings/profile')
+			await ready(page, '/settings/profile', width)
 			const group = page.getByRole('heading', { level: 3, name: 'Account' })
 			await expect(group).toHaveCSS('font-size', '13.5px')
 			await expect(group).toHaveCSS('text-transform', 'none')

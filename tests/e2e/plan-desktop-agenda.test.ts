@@ -1,5 +1,10 @@
 import { type Locator, type Page } from '@playwright/test'
-import { addDaysUTC, getWeekStart, serializeDate } from '#app/utils/date.ts'
+import {
+	addDaysUTC,
+	formatWeekRange,
+	getWeekStart,
+	serializeDate,
+} from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import {
 	browserToday,
@@ -322,6 +327,47 @@ test.describe('the desktop agenda with a mouse', () => {
 		await expectControlsOnLabelLine(lone)
 	})
 
+	test('moves the + and dots to the next dish while a removed first dish waits for Undo', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const agenda = await open(page, await seedWeek(user))
+		const { bare, bareId } = await meals(agenda)
+		const onRow = async (title: string) => {
+			const circle = middle(
+				await rect(bare.getByRole('button', { name: `Mark ${title} cooked` })),
+			)
+			for (const control of [plusOf(bare), dotsOf(bare)]) {
+				expect(
+					Math.abs(middle(await rect(control)) - circle),
+				).toBeLessThanOrEqual(1)
+			}
+		}
+		await onRow(LONG)
+		// Hold the week's reload, so the removed dish is still in the page's
+		// data, only hidden, as it is until the reload lands.
+		let release = () => {}
+		const held = new Promise<void>((resolve) => (release = resolve))
+		await page.route(/\/plan\.data/, async (route) => {
+			await held
+			await route.continue()
+		})
+		await bare
+			.getByRole('button', { name: `Remove ${LONG} from this Meal` })
+			.click()
+		await expect(bare.getByRole('link', { name: LONG })).toBeHidden()
+		// The removed row collapses first.
+		await expect(() => onRow('Rice')).toPass()
+		release()
+		await expect.poll(() => itemTitles(bareId)).toEqual(['Rice'])
+		await expect(() => onRow('Rice')).toPass()
+		await page.getByRole('button', { name: 'Undo' }).click()
+		await expect(bare.getByRole('link', { name: LONG })).toBeVisible()
+		await expect(() => onRow(LONG)).toPass()
+		await expect.poll(() => itemTitles(bareId)).toEqual([LONG, 'Rice'])
+	})
+
 	test('shows the trash muted until a pointer or the keyboard reaches it, and it still removes', async ({
 		page,
 		login,
@@ -542,9 +588,21 @@ for (const [width, touch] of [
 			login,
 		}) => {
 			await login()
-			const weekStart = getWeekStart(browserToday())
-			// The longest range there is: across a new year, with the year.
-			await page.goto('/plan?weekStart=2026-12-28')
+			const today = browserToday()
+			const weekStart = getWeekStart(today)
+			// The longest range there is: a later week across a new year, with
+			// the year.
+			let crossing = addDaysUTC(weekStart, 7)
+			while (
+				crossing.getUTCFullYear() === addDaysUTC(crossing, 6).getUTCFullYear()
+			) {
+				crossing = addDaysUTC(crossing, 7)
+			}
+			const range = (start: Date) =>
+				formatWeekRange(start, serializeDate(today))
+			const url = (start: Date) =>
+				new RegExp(`weekStart=${serializeDate(start)}$`)
+			await page.goto(`/plan?weekStart=${serializeDate(crossing)}`)
 			const picker = await weekPicker(page)
 			const title = await rect(picker.title)
 			const content = await rect(page.getByTestId('desktop-plan'))
@@ -569,7 +627,8 @@ for (const [width, touch] of [
 			expect(
 				Math.abs(nextGlyph.x + nextGlyph.width - (content.x + content.width)),
 			).toBeLessThan(1)
-			await expect(picker.range).toHaveText('Dec 28 – Jan 3, 2027')
+			await expect(picker.range).toHaveText(range(crossing))
+			expect(range(crossing)).toMatch(/^Dec \d+ – Jan \d+, \d{4}$/)
 			await expect(picker.range).toHaveCSS('font-size', '20px')
 			expect(boxes[2]!.height).toBeLessThan(32)
 			for (const control of [picker.previous, picker.next, picker.thisWeek]) {
@@ -579,13 +638,16 @@ for (const [width, touch] of [
 			}
 
 			// The chevrons change the week, and "This week" goes back to it.
+			const after = addDaysUTC(crossing, 7)
+			const before = addDaysUTC(crossing, -7)
 			await picker.next.click()
-			await expect(page).toHaveURL(/weekStart=2027-01-04/)
-			await expect(picker.range).toHaveText('Jan 4 – 10, 2027')
+			await expect(page).toHaveURL(url(after))
+			await expect(picker.range).toHaveText(range(after))
 			await picker.previous.click()
+			await expect(page).toHaveURL(url(crossing))
 			await picker.previous.click()
-			await expect(page).toHaveURL(/weekStart=2026-12-21/)
-			await expect(picker.range).toHaveText('Dec 21 – 27')
+			await expect(page).toHaveURL(url(before))
+			await expect(picker.range).toHaveText(range(before))
 			await picker.thisWeek.click()
 			await expect(page).toHaveURL(/\/plan$/)
 			await expect(picker.thisWeek).toHaveCount(0)

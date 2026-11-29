@@ -54,7 +54,10 @@ export function IngredientList({
 					if (ingredient.isHeading) {
 						return (
 							// More room above a heading than between it and its rows.
-							<li key={ingredient.id} className="phone:mt-5 phone:first:mt-3.5">
+							<li
+								key={ingredient.id}
+								className="phone:mt-5 phone:first:mt-3.5 wide:mt-6 wide:first:mt-0"
+							>
 								<p
 									data-ingredient-heading=""
 									className="text-muted-foreground border-border/50 text-label phone:border-border phone:mb-0 phone:pb-1.5 mt-4 mb-1.5 border-b pb-1 font-sans font-semibold first:mt-0 print:mt-2 print:mb-0.5 print:break-inside-avoid-column print:px-0 print:text-[10px] print:leading-(--text-xs--line-height) print:font-medium print:tracking-widest print:uppercase"
@@ -91,8 +94,9 @@ export function IngredientList({
 								// A phone's rows touch, each at least 56px, so the whole height
 								// of the list checks a row.
 								'phone:min-h-14 phone:py-0',
-								// Wider, rows are 48px: the cart's 44px target and 2px either side.
-								'wide:min-h-12 wide:py-0.5',
+								// Wider, a one-line row is 48px, and the text's own padding keeps
+								// a wrapped row as far from the next as one-line rows are.
+								'wide:min-h-12 wide:py-0',
 								// No fill under a checked row: its faint text needs the page.
 								!isChecked && 'hover:bg-muted/50',
 								'focus-visible:ring-primary/50 focus-visible:ring-2 focus-visible:outline-none',
@@ -127,7 +131,7 @@ export function IngredientList({
 								data-ingredient-text=""
 								className={cn(
 									// A long word breaks rather than widen the page.
-									'phone:py-2.5 min-w-0 flex-1 wrap-anywhere transition-colors',
+									'phone:py-2.5 wide:py-[11.5px] min-w-0 flex-1 wrap-anywhere transition-colors',
 									isChecked &&
 										'text-faint decoration-faint/60 phone:no-underline line-through',
 								)}

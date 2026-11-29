@@ -641,6 +641,7 @@ export function MealCard({
 	const [recipeOpens, setRecipeOpens] = useState(0)
 	const [detailsOpens, setDetailsOpens] = useState(0)
 	const addRecipeButtonRef = useRef<HTMLButtonElement>(null)
+	const recipePanelRef = useRef<HTMLDivElement>(null)
 	// Edit details' sheet hands focus back here: its menu item is gone.
 	const menuTriggerRef = useRef<HTMLButtonElement>(null)
 	// Closing the picker unmounts whatever had focus; hand focus back to the
@@ -971,6 +972,12 @@ export function MealCard({
 		ref: addRecipeButtonRef,
 		type: 'button' as const,
 		onClick: () => {
+			// The + stays beside the dots while the picker is open in place; a
+			// second press keeps what was typed and goes back to the search.
+			if (addingRecipe && !recipeInSheet) {
+				recipePanelRef.current?.querySelector('input')?.focus()
+				return
+			}
 			choices.load()
 			setRecipeInSheet(opensAsSheet())
 			setRecipeOpens((count) => count + 1)
@@ -1191,6 +1198,7 @@ export function MealCard({
 					    its own Cancel; on a phone it is a sheet. */}
 					{addingRecipe && !recipeInSheet ? (
 						<div
+							ref={recipePanelRef}
 							data-no-day-swipe=""
 							className="bg-card animate-fade-up-reveal shadow-warm-lg mt-2 rounded-lg border p-3"
 						>

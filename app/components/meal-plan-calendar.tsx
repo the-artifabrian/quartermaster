@@ -395,11 +395,12 @@ function AddMealControl({
 				</span>
 			</button>
 		) : (
+			// 44px tall on a touch screen, 32px with a mouse.
 			<button
 				type="button"
 				onClick={openComposer}
 				aria-label={`Add Meal to ${dateLabel}`}
-				className="text-primary hover:text-primary/75 text-label flex min-h-9 items-center gap-1 font-semibold transition-colors"
+				className="text-primary hover:text-primary/75 text-label desktop:min-h-8 flex min-h-11 items-center gap-1 font-semibold transition-colors"
 			>
 				<Icon name="plus" className="size-3" />
 				Add Meal
@@ -464,7 +465,7 @@ function MealCards({
 				className={cn(
 					layout === 'day'
 						? 'border-border border-t'
-						: index > 0 && 'border-border border-t md:mt-2 md:pt-2',
+						: index > 0 && 'border-border border-t md:mt-1 md:pt-1',
 				)}
 			>
 				<MealCard
@@ -785,11 +786,9 @@ export function MealPlanCalendar({
 				/>
 			</div>
 
-			{/* Desktop: the whole week as one compact chronological agenda. */}
-			<div
-				data-testid="desktop-plan"
-				className="border-border bg-card hidden rounded-2xl border md:block"
-			>
+			{/* Desktop: the whole week as one compact chronological agenda, a
+			    flat row per day under a hairline. */}
+			<div data-testid="desktop-plan" className="hidden md:block">
 				{weekDays.map((date) => {
 					const dateStr = serializeDate(date)
 					const dayMeals = mealsByDay.get(dateStr) ?? []
@@ -799,19 +798,16 @@ export function MealPlanCalendar({
 							// Text on the tint takes no faint color (meal-card.tsx).
 							data-tinted={isToday(date, todayDate) ? '' : undefined}
 							className={cn(
-								'border-border/80 grid grid-cols-[7.5rem_1fr] border-b last:border-b-0',
+								'border-border grid grid-cols-[7.5rem_1fr] border-t last:border-b',
+								// Today's tint reaches 12px into the gutter on both sides, so
+								// its text stays on the content edge with room on the fill;
+								// the marker bar is the tint's left edge. The hairlines stay
+								// in the column.
 								isToday(date, todayDate) &&
-									"bg-primary-tint before:bg-primary relative before:absolute before:inset-y-0 before:left-0 before:w-1 before:content-['']",
+									"after:bg-primary-tint before:bg-primary relative isolate before:absolute before:inset-y-0 before:-left-3 before:w-1 before:content-[''] after:absolute after:-inset-x-3 after:inset-y-0 after:-z-10 after:content-['']",
 							)}
 						>
-							<div
-								className={cn(
-									'border-border/80 bg-background/35 border-r px-5',
-									shownCount(dayMeals) > 0 ? 'py-4' : 'py-3',
-									isToday(date, todayDate) &&
-										'border-primary/40 bg-primary-tint',
-								)}
-							>
+							<div className={shownCount(dayMeals) > 0 ? 'py-3' : 'py-2.5'}>
 								<p
 									className={cn(
 										'text-muted-foreground text-label font-semibold',
@@ -823,9 +819,11 @@ export function MealPlanCalendar({
 								<p className="mt-0.5 font-serif text-lg">{date.getUTCDate()}</p>
 							</div>
 							<div
+								// The day's Meals stop at 640px, so a scale field and a trash
+								// stay near the names they belong to.
 								className={cn(
-									'min-w-0 px-5',
-									shownCount(dayMeals) > 0 ? 'py-2' : 'py-1',
+									'max-w-[40rem] min-w-0',
+									shownCount(dayMeals) > 0 ? 'py-1.5' : 'py-1',
 								)}
 							>
 								{shownCount(dayMeals) > 0 ? (

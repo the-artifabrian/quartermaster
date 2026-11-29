@@ -205,12 +205,17 @@ Use an 8px spacing rhythm:
 - 48–64px between major sections
 - 16px page-top padding in app screens
 
-Common maximum widths:
+From 768px an app screen sits in one of three columns, each with 32px of padding
+a side (`app/styles/tailwind.css`):
 
-- Shopping: 480px
-- Recipe detail and settings: 880px
-- Recipe library and Staples: 1080px
-- Marketing content: 960px (the homepage uses the full 1400px `container`)
+- Wide, 1080px (`container-grid`): Plan, Recipes and Menus
+- Reading, 880px (`container-content`): a Recipe and Staples
+- Form, 672px (`container-form`): a Menu, the edit and New screens, Import,
+  Shopping and Settings
+
+Below 768px a screen is the page's width, except Shopping, which stops at 480px,
+and the form screens other than Shopping and Settings, which stop at 672px.
+Marketing content is 960px (the homepage uses the full 1400px `container`).
 
 Rows line up on the page's edges. What leads a row (a checkbox, a cooked circle,
 a step number, a small label, the first icon of a row of icons, the text of a

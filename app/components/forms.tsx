@@ -36,10 +36,7 @@ export function ErrorList({
 			className="flex flex-col gap-1 outline-none"
 		>
 			{errorsToRender.map((e) => (
-				<li
-					key={e}
-					className="text-foreground-destructive phone:text-label text-sm"
-				>
+				<li key={e} className="text-foreground-destructive text-label">
 					{e}
 				</li>
 			))}
@@ -183,8 +180,8 @@ export function OTPField({
 	const flexible = length > 6
 	const groupClass = flexible ? 'flex-1' : undefined
 	const slotClass = flexible
-		? 'phone:h-11 phone:text-xl size-auto h-10 min-w-0 flex-1'
-		: 'phone:size-11 phone:text-xl'
+		? 'phone:h-11 text-xl size-auto h-10 min-w-0 flex-1'
+		: 'phone:size-11 text-xl'
 	const slots = (from: number) =>
 		Array.from({ length: half }, (_, i) => (
 			<InputOTPSlot key={from + i} index={from + i} className={slotClass} />
@@ -306,7 +303,7 @@ export function CheckboxField({
 				<label
 					htmlFor={id}
 					{...labelProps}
-					className="text-muted-foreground phone:text-foreground phone:text-base self-center text-sm"
+					className="text-foreground self-center text-base"
 				/>
 			</div>
 			<div className="px-4 pt-1 pb-3">

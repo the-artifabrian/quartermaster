@@ -383,7 +383,7 @@ export default function ImportData() {
 					{preview && (
 						<div className="mt-4 space-y-4">
 							<div className="bg-muted/40 rounded-lg p-6">
-								<h2 className="text-muted-foreground text-label mb-3 font-semibold tracking-normal normal-case">
+								<h2 className="text-muted-foreground text-label mb-3 font-semibold">
 									{preview.isFullExport ? 'Full export' : 'Recipes-only export'}
 								</h2>
 								<div className="space-y-1.5 text-base">

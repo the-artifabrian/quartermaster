@@ -289,7 +289,7 @@ function SettingsSection({
 	return (
 		<div>
 			{label ? (
-				<h3 className="text-muted-foreground text-label mb-1.5 px-1 font-semibold tracking-normal normal-case">
+				<h3 className="text-muted-foreground text-label mb-1.5 px-1 font-semibold">
 					{label}
 				</h3>
 			) : null}

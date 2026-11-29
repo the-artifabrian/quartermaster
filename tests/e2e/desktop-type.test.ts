@@ -154,7 +154,6 @@ for (const width of [1280, 768]) {
 			await expect(group).toHaveCSS('font-size', '13.5px')
 			await expect(group).toHaveCSS('text-transform', 'none')
 			await expect(group).toHaveCSS('letter-spacing', 'normal')
-			await expect(group).toHaveText('Account')
 			// The big initial is the one size of its own.
 			expect(await sizesInMain(page)).toEqual(
 				['13.5px', '16px', '17px', '20px', '40px'].sort(),

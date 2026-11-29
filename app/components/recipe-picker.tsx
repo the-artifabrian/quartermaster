@@ -212,7 +212,7 @@ function PickerList({
 // as a card's does and its time is small text.
 function PickerGroupLabel({ children }: { children: React.ReactNode }) {
 	return (
-		<p className="text-muted-foreground text-label px-2 pt-1 pb-0.5 font-semibold tracking-normal normal-case">
+		<p className="text-muted-foreground text-label px-2 pt-1 pb-0.5 font-semibold">
 			{children}
 		</p>
 	)

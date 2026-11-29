@@ -233,7 +233,7 @@ function ItemRow({
 		<h4
 			className={cn(
 				'flex min-w-0 flex-1 font-medium',
-				day ? (withPhoto ? 'text-dish-photo' : 'text-dish') : 'text-dish',
+				day && withPhoto ? 'text-dish-photo' : 'text-dish',
 				// A cooked dish fades only its text, on the page or a card.
 				// Faint is too light on today's tint in the desktop week.
 				isCooked &&

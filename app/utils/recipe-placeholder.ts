@@ -3,7 +3,7 @@
  *
  * Generates deterministic warm-toned monogram styles for recipes without
  * images, based on a hash of the recipe title. Same-hue gradients keep the
- * tiles quiet but give them enough presence to carry an image slot.
+ * thumbnails quiet but give them enough presence beside a name.
  */
 
 const PLACEHOLDER_THEMES = [

@@ -5,7 +5,6 @@ import { PushLink } from './push-link.tsx'
 import { formatDuration } from '#app/utils/format-duration.ts'
 import { IMG_SIZES } from '#app/utils/image-route.ts'
 import { cn } from '#app/utils/misc.tsx'
-import { getRecipePlaceholder } from '#app/utils/recipe-placeholder.ts'
 import { Icon } from './ui/icon.tsx'
 
 type RecipeCardProps = {
@@ -27,7 +26,6 @@ export function RecipeCard({
 	showUnknownTime = false,
 	isFavorite,
 }: RecipeCardProps) {
-	const placeholder = !imageObjectKey ? getRecipePlaceholder(title) : null
 	const to = `/recipes/${id}`
 	// True while this card's Recipe page slides in or out; the image moves
 	// between the card and the page.
@@ -51,22 +49,27 @@ export function RecipeCard({
 			className="group active:bg-muted/40 md:border-border/60 md:bg-card md:text-card-foreground md:hover:border-primary/30 md:active:bg-card flex flex-row items-center gap-3.5 px-4 py-2.5 transition-colors max-md:min-h-[73px] sm:px-8 md:flex-col md:items-stretch md:gap-0 md:overflow-hidden md:rounded-md md:border md:p-0 md:transition-colors md:duration-[180ms] md:ease-[var(--ease-hover-lift)]"
 		>
 			<div
+				data-recipe-slot=""
 				data-recipe-image-transition={
 					isTransitioning && imageObjectKey ? '' : undefined
 				}
+				// Without a photo, a plain surface the size of one, so the names in
+				// a row line up. It holds nothing to read.
+				aria-hidden={imageObjectKey ? undefined : true}
 				className={cn(
-					'relative shrink-0 overflow-hidden rounded-md max-md:order-last md:rounded-none',
-					imageObjectKey
-						? 'size-[52px] md:aspect-[4/3] md:h-auto md:w-full'
-						: // No letter tile on a phone: the row ends with its text.
-							'flex size-[52px] max-md:hidden md:h-28 md:w-full',
+					'relative size-[52px] shrink-0 overflow-hidden rounded-md max-md:order-last md:aspect-[4/3] md:h-auto md:w-full md:rounded-none',
+					// No slot on a phone: the row ends with its text.
+					!imageObjectKey && 'md:bg-muted max-md:hidden',
 				)}
 			>
 				<div className="absolute top-2 right-2 z-10 hidden items-center gap-1 md:flex">
 					{isFavorite && (
 						<Icon
 							name="heart-filled"
-							className="size-4 text-white drop-shadow"
+							className={cn(
+								'size-4',
+								imageObjectKey ? 'text-white drop-shadow' : 'text-primary',
+							)}
 						/>
 					)}
 				</div>
@@ -77,33 +80,10 @@ export function RecipeCard({
 						className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]"
 						{...IMG_SIZES.card}
 					/>
-				) : (
-					<div
-						role="img"
-						aria-label={`${title} recipe`}
-						className={cn(
-							'flex h-full w-full items-center justify-center',
-							placeholder!.bgClass,
-						)}
-					>
-						<span
-							className={cn(
-								'font-serif text-2xl md:text-4xl',
-								placeholder!.letterColorClass,
-							)}
-						>
-							{placeholder!.letter}
-						</span>
-					</div>
-				)}
+				) : null}
 			</div>
 
-			<div
-				className={cn(
-					'flex min-w-0 flex-1 flex-col justify-center md:justify-start',
-					imageObjectKey ? 'md:p-5' : 'md:p-6',
-				)}
-			>
+			<div className="flex min-w-0 flex-1 flex-col justify-center md:justify-start md:p-5">
 				<div className="flex items-center gap-1.5">
 					<h3
 						className={cn(
@@ -154,12 +134,7 @@ export function RecipeCard({
 				) : null}
 
 				{description && (
-					<p
-						className={cn(
-							'text-muted-foreground hidden md:mt-1 md:block md:text-sm',
-							imageObjectKey ? 'md:line-clamp-2' : 'md:line-clamp-3',
-						)}
-					>
+					<p className="text-muted-foreground hidden md:mt-1 md:line-clamp-2 md:text-sm">
 						{description}
 					</p>
 				)}

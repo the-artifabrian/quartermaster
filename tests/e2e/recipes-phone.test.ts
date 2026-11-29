@@ -931,17 +931,95 @@ test.describe('a row', () => {
 		expect(photo.x + photo.width).toBeCloseTo(row.x + row.width - 16, 0)
 	})
 
-	test('keeps its letter tile on a desktop card only', async ({
+	test('on a desktop card, a Recipe without a photo keeps a plain slot the height of a photo, with a green heart in its corner', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
-		await seedRecipes(user, [{ title: 'Toast' }])
+		const [, toastId] = await seedRecipes(user, [
+			{ title: 'Shakshuka', description: 'Eggs in tomato.', photo: true },
+			{ title: 'Toast', description: 'Bread, toasted.', isFavorite: true },
+			{ title: 'Porridge' },
+		])
 		await page.goto('/recipes')
-		await expect(recipeLink(page, 'Toast')).toBeVisible()
-		await expect(page.getByRole('img', { name: 'Toast recipe' })).toHaveCount(0)
+		// A phone's row still ends with its text.
+		await expect(
+			recipeLink(page, 'Toast').locator('[data-recipe-slot]'),
+		).toBeHidden()
 		await page.setViewportSize({ width: 1280, height: 800 })
-		await expect(page.getByRole('img', { name: 'Toast recipe' })).toBeVisible()
+		await page.evaluate(async () => {
+			await document.fonts.ready
+		})
+		const toast = recipeLink(page, 'Toast')
+		const slot = toast.locator('[data-recipe-slot]')
+		const photoSlot = recipeLink(page, 'Shakshuka').locator(
+			'[data-recipe-slot]',
+		)
+		await expect(slot).toBeVisible()
+		await expect(slot).toHaveAttribute('aria-hidden', 'true')
+		// No letter and no image: the slot holds only the heart.
+		await expect(slot).toHaveText('')
+		await expect(toast.locator('img, [role="img"]')).toHaveCount(0)
+
+		/** A theme token's colour, as the browser resolves it. */
+		const token = (property: 'background-color' | 'color', name: string) =>
+			page.evaluate(
+				([property, name]) => {
+					const probe = document.createElement('div')
+					probe.style.setProperty(property!, `var(${name})`)
+					document.body.append(probe)
+					const value = getComputedStyle(probe).getPropertyValue(property!)
+					probe.remove()
+					return value
+				},
+				[property, name],
+			)
+		const heart = slot.locator('svg')
+		const fills = new Set<string>()
+		for (const scheme of ['dark', 'light'] as const) {
+			// The theme is chosen when the page loads.
+			await page.emulateMedia({ colorScheme: scheme })
+			await page.reload()
+			await expect(page.locator('html')).toHaveClass(
+				scheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/,
+			)
+			const fill = await token('background-color', '--muted')
+			fills.add(fill)
+			await expect(slot).toHaveCSS('background-color', fill)
+			await expect(heart).toHaveCSS('color', await token('color', '--primary'))
+		}
+		expect(fills.size, 'the two themes differ').toBe(2)
+		await page.evaluate(async () => {
+			await document.fonts.ready
+		})
+
+		// The same 4:3 slot as the photo beside it, so the names line up.
+		const [slotBox, photoBox] = [await box(slot), await box(photoSlot)]
+		expect(slotBox.y).toBeCloseTo(photoBox.y, 0)
+		expect(slotBox.height).toBeCloseTo(photoBox.height, 0)
+		expect(slotBox.width).toBeCloseTo(photoBox.width, 0)
+		const [name, photoName] = [
+			await box(toast.getByRole('heading')),
+			await box(recipeLink(page, 'Shakshuka').getByRole('heading')),
+		]
+		expect(name.y).toBeCloseTo(photoName.y, 0)
+
+		// The heart sits in the slot's top-right corner, as on a photo.
+		const heartBox = await box(heart)
+		expect(
+			slotBox.x + slotBox.width - (heartBox.x + heartBox.width),
+		).toBeCloseTo(8, 0)
+		expect(heartBox.y - slotBox.y).toBeCloseTo(8, 0)
+		await expect(
+			recipeLink(page, 'Porridge').locator('[data-recipe-slot] svg'),
+		).toHaveCount(0)
+
+		await hydrated(toast)
+		await toast.click()
+		await expect(page).toHaveURL(`/recipes/${toastId}`)
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Toast' }),
+		).toBeVisible()
 	})
 })
 

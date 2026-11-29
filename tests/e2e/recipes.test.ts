@@ -501,11 +501,10 @@ test('custom Recipe yield labels fit phone and desktop detail layouts', async ({
 	]) {
 		await page.setViewportSize(viewport)
 		await page.goto(`/recipes/${recipe.id}`)
-		// A phone shows the yield once, in the facts under the title.
+		// Every width shows the yield once, in the facts: under the title on a
+		// phone, beside the photo on a wider screen.
 		await expectYieldFits(
-			viewport.width < 768
-				? page.getByRole('definition').filter({ hasText: `2.5 ${yieldLabel}` })
-				: page.getByText(`Makes 2.5 ${yieldLabel}`),
+			page.getByRole('definition').filter({ hasText: `2.5 ${yieldLabel}` }),
 			viewport.width,
 		)
 	}
@@ -548,9 +547,16 @@ test('long Recipe times read in hours and days on the card, detail and edit form
 		await expect(card.getByText(/1140/)).toHaveCount(0)
 	}
 
+	// The facts read as a label over each value.
+	const fact = (label: string) =>
+		page
+			.getByRole('term')
+			.filter({ hasText: new RegExp(`^${label}$`) })
+			.locator('xpath=following-sibling::dd[1]')
 	await page.goto(`/recipes/${recipe.id}`)
-	await expect(page.getByText('Total: 19 hr')).toBeVisible()
-	await expect(page.getByText('Active: 30 min')).toBeVisible()
+	await expect(fact('Total')).toBeVisible()
+	await expect(fact('Total')).toHaveText('19 hr')
+	await expect(fact('Active')).toHaveText('30 min')
 
 	await page.goto(`/recipes/${recipe.id}/edit`)
 	await page.getByText('Details', { exact: true }).click()
@@ -574,7 +580,7 @@ test('long Recipe times read in hours and days on the card, detail and edit form
 	await page.getByRole('button', { name: 'Save', exact: true }).click()
 
 	await expect(page).toHaveURL(new RegExp(`/recipes/${recipe.id}$`))
-	await expect(page.getByText('Total: 1 day 2 hr')).toBeVisible()
+	await expect(fact('Total')).toHaveText('1 day 2 hr')
 	expect(
 		await prisma.recipe.findUnique({
 			where: { id: recipe.id },

@@ -1,6 +1,11 @@
 import { type Locator, type Page } from '@playwright/test'
 import { prisma } from '#app/utils/db.server.ts'
-import { expect, hydrated, test } from '#tests/playwright-utils.ts'
+import {
+	expect,
+	hydrated,
+	openShopping,
+	test,
+} from '#tests/playwright-utils.ts'
 
 /** The page columns' classes (see `app/styles/tailwind.css`). */
 const COLUMN_WRAPPERS =
@@ -73,6 +78,14 @@ const COLUMNS: Record<number, Record<Screen, number>> = {
 		'recipe-edit': 608,
 		settings: 608,
 	},
+	// From 768px, below the 1024px breakpoint.
+	800: {
+		plan: 736,
+		recipe: 736,
+		shopping: 608,
+		'recipe-edit': 608,
+		settings: 608,
+	},
 	// The 481–767 band keeps a phone's columns: Shopping stays at 480 less
 	// its padding, Settings the page's width.
 	740: {
@@ -132,7 +145,7 @@ test('each screen sits in its column: wide for Plan, reading for a Recipe, form 
 
 	// A blank page has no scrollbar gutter, so size the window on a real one.
 	await page.goto(urls.plan)
-	for (const width of [1280, 1024, 740, 390]) {
+	for (const width of [1280, 1024, 800, 740, 390]) {
 		const expected = COLUMNS[width]
 		await layoutWidth(page, width)
 		const measured: Partial<Record<Screen, number | null>> = {}
@@ -155,5 +168,45 @@ test('each screen sits in its column: wide for Plan, reading for a Recipe, form 
 			}
 		}
 		expect(measured, `columns at ${width}`).toEqual(expected)
+	}
+})
+
+test('a Shopping notice sits in the same column as the list', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
+	const list = await prisma.shoppingList.create({
+		data: {
+			userId: user.id,
+			householdId: user.householdId,
+			items: {
+				create: [{ name: 'leeks' }, { name: 'rice' }, { name: 'tofu' }],
+			},
+		},
+		include: { items: true },
+	})
+	for (const [width, name] of [
+		[1280, 'leeks'],
+		[800, 'rice'],
+	] as const) {
+		await openShopping(page)
+		await layoutWidth(page, width)
+		// Checking off an item someone else removed brings up the notice.
+		const item = list.items.find((entry) => entry.name === name)!
+		await prisma.shoppingListItem.delete({ where: { id: item.id } })
+		await page
+			.getByRole('group', { name: `${name} shopping item` })
+			.getByRole('button', { name: /^Check off / })
+			.click()
+		const notice = page
+			.locator('#main-content [role="alert"]')
+			.filter({ hasText: 'This item was removed' })
+		await expect(notice).toBeVisible()
+		const title = page.locator('#main-content h1:visible').first()
+		const titleEdges = await columnEdges(title)
+		expect(await columnEdges(notice), `notice at ${width}`).toEqual(titleEdges)
+		expect(titleEdges[1]! - titleEdges[0]!, `column at ${width}`).toBe(608)
 	}
 })

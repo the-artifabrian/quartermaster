@@ -550,7 +550,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 							name="image"
 							accept="image/jpeg,image/png,image/webp"
 							onChange={handleImageChange}
-							className="max-w-full text-sm"
+							className="max-w-full text-base"
 							aria-invalid={form.allErrors.image ? true : undefined}
 						/>
 						<p className="text-muted-foreground text-label">

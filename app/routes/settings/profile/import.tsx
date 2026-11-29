@@ -360,7 +360,7 @@ export default function ImportData() {
 								type="file"
 								accept=".json"
 								onChange={handleFileChange}
-								className="file:bg-primary-fill file:text-primary-foreground hover:file:bg-primary-fill/90 phone:file:min-h-11 phone:file:text-base mt-2 block w-full text-base file:mr-4 file:rounded-lg file:border-0 file:px-4 file:py-2 file:text-sm file:font-medium"
+								className="file:bg-primary-fill file:text-primary-foreground hover:file:bg-primary-fill/90 phone:file:min-h-11 mt-2 block w-full text-base file:mr-4 file:rounded-lg file:border-0 file:px-4 file:py-2 file:text-base file:font-medium"
 							/>
 						</label>
 

@@ -683,8 +683,11 @@ function RecipeLinkPicker({
 							<button
 								type="button"
 								className={cn(
-									'hover:bg-muted phone:min-h-11 text-item-name w-full rounded-md px-2 py-1.5 text-left',
-									inSheet && 'min-h-11',
+									'hover:bg-muted phone:min-h-11 w-full rounded-md px-2 py-1.5 text-left',
+									// A name reads at 17px in the sheet. The 288px popover
+									// keeps 14px, where 17px would wrap a long name to three
+									// lines.
+									inSheet ? 'text-item-name min-h-11' : 'text-sm',
 								)}
 								onClick={() => {
 									onLink(recipe.id, recipe.title)

@@ -245,9 +245,13 @@ each screen:
   small control keeps 14px with `text-sm` where it is used: the Need pill, the
   header's Log in and Sign up, a confirm sheet's two buttons, the round add
   button beside a tab's title, the two buttons of a Household invite, and
-  Later's Clear checked on Shopping. `wide`, `pill` and `icon` set no size. On a
-  phone an icon that would follow the label's size (`1em`) has a fixed size, and
-  `StatusButton`'s spinner, tick and cross hold 14px.
+  Later's Clear checked on Shopping. A small button that is a form's own text
+  action reads at 16px with `text-base`: the actions of a just-imported Recipe's
+  notice, Import's buttons, the Recipe form's ingredient and step helpers, a
+  Menu's Add to Plan form, and the Menu form's Add shopping line and Move to….
+  `wide`, `pill` and `icon` set no size. On a phone an icon that would follow
+  the label's size (`1em`) has a fixed size, and the spinner, tick and cross of
+  `StatusButton` and `PendingButton` hold 14px at every width.
 - **Fields.** The field helpers in `app/components/forms.tsx` carry the sizes,
   so a screen adds none. A label (`Field`, `TextareaField`, `OTPField`) is the
   small label, 13.5px semibold and muted, on its own line. A code's boxes

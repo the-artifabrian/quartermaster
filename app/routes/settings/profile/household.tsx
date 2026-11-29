@@ -450,7 +450,7 @@ function ManualCopyField({ url }: { url: string }) {
 			readOnly
 			value={url}
 			aria-label="Invite link"
-			className="ph-no-capture bg-background w-full min-w-0 rounded border px-2 py-1 text-sm"
+			className="ph-no-capture bg-background w-full min-w-0 rounded border px-2 py-1 text-base"
 			onFocus={(event) => event.currentTarget.select()}
 		/>
 	)

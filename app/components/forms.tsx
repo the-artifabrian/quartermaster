@@ -173,7 +173,7 @@ export function OTPField({
 	const id = inputProps.id ?? fallbackId
 	const errorId = errors?.length ? `${id}-error` : undefined
 	const half = length / 2
-	// A box is 40px, and 44px with a 20px character on a phone. Eight boxes at
+	// A box holds a 20px character; it is 40px, and 44px on a phone. Eight boxes at
 	// full size are wider than a small phone's column, so they share the
 	// field's width instead, up to 320px (352px on a phone), which makes each
 	// about 39px (43px on a phone).
@@ -299,7 +299,7 @@ export function CheckboxField({
 					type="button"
 				/>
 				{/* The words beside a checkbox are read as text, not as a field's
-				    label: on a phone they are 16px in ink. */}
+				    label: they are 16px in ink. */}
 				<label
 					htmlFor={id}
 					{...labelProps}

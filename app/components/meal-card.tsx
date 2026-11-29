@@ -491,7 +491,7 @@ function MealDetailsForm({
 					id={`label-${meal.id}`}
 					name="label"
 					defaultValue={meal.label ?? ''}
-					className="border-input bg-background h-11 w-full rounded-md border px-2 text-sm md:h-9"
+					className="border-input bg-background h-11 w-full rounded-md border px-2 text-base md:h-9"
 				>
 					<option value="">No label</option>
 					{MEAL_TYPES.map((type) => (

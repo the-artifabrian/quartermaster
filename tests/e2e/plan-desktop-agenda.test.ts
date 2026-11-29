@@ -20,7 +20,8 @@ const LONG =
  * Today's week:
  * - Monday: a Dinner of Miso Soup and Steamed Rice, then a Meal with no label
  *   of a long-named soup and Rice.
- * - Tuesday: a Meal with no label of Lentil Stew alone.
+ * - Tuesday: two Meals with no label of one dish each, Lentil Stew and
+ *   Pea Soup.
  * - Wednesday: a typed Meal with no label.
  * - Thursday: a Meal with no label but 4 guests, of Rice.
  * The rest of the week is empty, so its height doesn't depend on today.
@@ -30,12 +31,13 @@ async function seedWeek(user: { id: string; householdId: string }) {
 		prisma.recipe.create({
 			data: { title, userId: user.id, householdId: user.householdId },
 		})
-	const [miso, steamed, soup, rice, stew] = [
+	const [miso, steamed, soup, rice, stew, pea] = [
 		await recipe('Miso Soup'),
 		await recipe('Steamed Rice'),
 		await recipe(LONG),
 		await recipe('Rice'),
 		await recipe('Lentil Stew'),
+		await recipe('Pea Soup'),
 	]
 	await recipe('Tofu Salad')
 	const weekStart = getWeekStart(browserToday())
@@ -63,6 +65,11 @@ async function seedWeek(user: { id: string; householdId: string }) {
 						date: addDaysUTC(weekStart, 1),
 						order: 0,
 						recipeItems: items([stew]),
+					},
+					{
+						date: addDaysUTC(weekStart, 1),
+						order: 1,
+						recipeItems: items([pea]),
 					},
 					{
 						date: addDaysUTC(weekStart, 2),
@@ -138,7 +145,10 @@ async function meals(agenda: Locator) {
 	const dinner = await find('Miso Soup')
 	const bare = await find(LONG)
 	const lone = await find('Lentil Stew')
+	const pea = await find('Pea Soup')
 	return {
+		peaId: pea.id,
+		pea: pea.meal,
 		dinnerId: dinner.id,
 		dinner: dinner.meal,
 		bareId: bare.id,
@@ -167,8 +177,8 @@ async function expectControlsOnLabelLine(meal: Locator) {
 	expect(plus.y + plus.height).toBeLessThanOrEqual(firstDish.y + 1)
 }
 
-/** The + and the dots end the Meal's first dish row, after its scale field. */
-async function expectControlsOnFirstDish(meal: Locator) {
+/** The + and the dots end the Meal's dish row, after its scale field. */
+async function expectControlsOnDishRow(meal: Locator) {
 	const plus = await rect(plusOf(meal))
 	const dots = await rect(dotsOf(meal))
 	const firstDish = await rect(cookedOf(meal).first())
@@ -223,10 +233,12 @@ test.describe('the desktop agenda with a mouse', () => {
 	}) => {
 		const user = await login()
 		const agenda = await open(page, await seedWeek(user))
-		const { dinner, dinnerId, guests } = await meals(agenda)
+		const { dinner, dinnerId, guests, bare } = await meals(agenda)
 		await expectControlsOnLabelLine(dinner)
 		// Guests are something to show, so that Meal keeps its line too.
 		await expectControlsOnLabelLine(guests)
+		// So does a Meal with no label and two dishes, for its + and dots.
+		await expectControlsOnLabelLine(bare)
 		await expect(agenda.getByText('Add Recipe', { exact: true })).toHaveCount(0)
 
 		// The picker opens under the Meal's dishes, and closing it hands focus
@@ -259,16 +271,15 @@ test.describe('the desktop agenda with a mouse', () => {
 		await tabTo(page, cookedOf(dinner).first())
 	})
 
-	test('puts the + and dots of a Meal with no label at the end of its first dish row, and the + adds by mouse and keyboard', async ({
+	test('puts the + and dots of a Meal with no label and one dish at the end of its row, and the + adds by mouse and keyboard', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
 		const agenda = await open(page, await seedWeek(user))
-		const { lone, loneId, bare, bareId, typed } = await meals(agenda)
-		await expectControlsOnFirstDish(lone)
-		// With two dishes they go on the first one.
-		await expectControlsOnFirstDish(bare)
+		const { lone, loneId, pea, peaId, typed } = await meals(agenda)
+		await expectControlsOnDishRow(lone)
+		await expectControlsOnDishRow(pea)
 		// A typed Meal has only the dots, on its row.
 		await expect(plusOf(typed)).toHaveCount(0)
 		const typedDots = await rect(dotsOf(typed))
@@ -277,74 +288,63 @@ test.describe('the desktop agenda with a mouse', () => {
 			Math.abs(middle(typedDots) - middle(typedCircle)),
 		).toBeLessThanOrEqual(1)
 
-		// By mouse.
-		await plusOf(lone).click()
-		const search = lone.getByPlaceholder('Search Recipes…')
-		expect((await rect(search)).y).toBeGreaterThan(
-			middle(await rect(cookedOf(lone).first())),
+		// By keyboard: the dish, its scale field, then the + and the dots.
+		await lone.focus()
+		await tabTo(
+			page,
+			lone.getByRole('button', { name: 'Mark Lentil Stew cooked' }),
 		)
-		await lone.getByRole('button', { name: /Tofu Salad/ }).click()
-		await expect(plusOf(lone)).toBeFocused()
+		await tabTo(page, lone.getByRole('link', { name: 'Lentil Stew' }))
+		await tabTo(page, lone.getByRole('textbox', { name: 'Scale multiplier' }))
+		await tabTo(page, plusOf(lone))
+		await tabTo(page, dotsOf(lone))
+		await page.keyboard.press('Shift+Tab')
+		await page.keyboard.press('Enter')
+		await pickByKeyboard(page, lone, 'Tofu Salad')
 		await expect
 			.poll(() => itemTitles(loneId))
 			.toEqual(['Lentil Stew', 'Tofu Salad'])
+		// With a second dish the + and dots go up to a label line, and the +
+		// keeps focus through the move.
+		await expect(() => expectControlsOnLabelLine(lone)).toPass()
+		await expect(plusOf(lone)).toBeFocused()
 
-		// By keyboard: the dish, its scale field, its trash, then the + and
-		// the dots.
-		await bare.focus()
-		await tabTo(page, bare.getByRole('button', { name: `Mark ${LONG} cooked` }))
-		await tabTo(page, bare.getByRole('link', { name: LONG }))
-		await tabTo(
-			page,
-			bare.getByRole('textbox', { name: 'Scale multiplier' }).first(),
+		// By mouse.
+		await plusOf(pea).click()
+		const search = pea.getByPlaceholder('Search Recipes…')
+		expect((await rect(search)).y).toBeGreaterThan(
+			middle(await rect(cookedOf(pea).first())),
 		)
-		await tabTo(
-			page,
-			bare.getByRole('button', { name: `Remove ${LONG} from this Meal` }),
-		)
-		await tabTo(page, plusOf(bare))
-		await tabTo(page, dotsOf(bare))
-		await tabTo(page, bare.getByRole('button', { name: 'Mark Rice cooked' }))
-		await page.keyboard.press('Shift+Tab')
-		await page.keyboard.press('Shift+Tab')
-		await expect(plusOf(bare)).toBeFocused()
-		await page.keyboard.press('Enter')
-		await pickByKeyboard(page, bare, 'Tofu Salad')
+		await pea.getByRole('button', { name: /Tofu Salad/ }).click()
 		await expect
-			.poll(() => itemTitles(bareId))
-			.toEqual([LONG, 'Rice', 'Tofu Salad'])
-		// Edit details opens above the dishes, and a save that gives the Meal a
-		// label closes it and brings the label line.
-		await dotsOf(lone).click()
+			.poll(() => itemTitles(peaId))
+			.toEqual(['Pea Soup', 'Tofu Salad'])
+		await expect(() => expectControlsOnLabelLine(pea)).toPass()
+		await expect(plusOf(pea)).toBeFocused()
+
+		// Edit details opens above a typed Meal's row, and a save that gives
+		// it a label closes it and brings the label line.
+		await dotsOf(typed).click()
 		await page.getByRole('menuitem', { name: 'Edit details' }).click()
-		const label = lone.getByLabel('Label')
-		expect((await rect(label)).y).toBeLessThan(
-			(await rect(cookedOf(lone).first())).y,
-		)
+		const label = typed.getByLabel('Label')
+		expect((await rect(label)).y).toBeLessThan((await rect(cookedOf(typed))).y)
 		await label.selectOption('lunch')
-		await lone.getByRole('button', { name: 'Save' }).click()
+		await typed.getByRole('button', { name: 'Save' }).click()
 		await expect(label).toHaveCount(0)
-		await expectControlsOnLabelLine(lone)
+		const dots = await rect(dotsOf(typed))
+		expect(dots.y + dots.height).toBeLessThanOrEqual(
+			(await rect(cookedOf(typed))).y + 1,
+		)
 	})
 
-	test('moves the + and dots to the next dish while a removed first dish waits for Undo', async ({
+	test('moves the + and dots onto the one dish left while a removed dish waits for Undo, and focus goes to the dots', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
 		const agenda = await open(page, await seedWeek(user))
 		const { bare, bareId } = await meals(agenda)
-		const onRow = async (title: string) => {
-			const circle = middle(
-				await rect(bare.getByRole('button', { name: `Mark ${title} cooked` })),
-			)
-			for (const control of [plusOf(bare), dotsOf(bare)]) {
-				expect(
-					Math.abs(middle(await rect(control)) - circle),
-				).toBeLessThanOrEqual(1)
-			}
-		}
-		await onRow(LONG)
+		await expectControlsOnLabelLine(bare)
 		// Hold the week's reload, so the removed dish is still in the page's
 		// data, only hidden, as it is until the reload lands.
 		let release = () => {}
@@ -355,16 +355,18 @@ test.describe('the desktop agenda with a mouse', () => {
 		})
 		await bare
 			.getByRole('button', { name: `Remove ${LONG} from this Meal` })
-			.click()
+			.focus()
+		await page.keyboard.press('Enter')
 		await expect(bare.getByRole('link', { name: LONG })).toBeHidden()
 		// The removed row collapses first.
-		await expect(() => onRow('Rice')).toPass()
+		await expect(() => expectControlsOnDishRow(bare)).toPass()
+		await expect(dotsOf(bare)).toBeFocused()
 		release()
 		await expect.poll(() => itemTitles(bareId)).toEqual(['Rice'])
-		await expect(() => onRow('Rice')).toPass()
+		await expect(() => expectControlsOnDishRow(bare)).toPass()
 		await page.getByRole('button', { name: 'Undo' }).click()
 		await expect(bare.getByRole('link', { name: LONG })).toBeVisible()
-		await expect(() => onRow(LONG)).toPass()
+		await expect(() => expectControlsOnLabelLine(bare)).toPass()
 		await expect.poll(() => itemTitles(bareId)).toEqual([LONG, 'Rice'])
 	})
 
@@ -412,9 +414,9 @@ test.describe('the desktop agenda with a mouse', () => {
 	})
 })
 
-/** The seeded week's height in px: about 722 with a mouse. */
-const WEEK_MIN = 705
-const WEEK_MAX = 740
+/** The seeded week's height in px: about 795 with a mouse. */
+const WEEK_MIN = 780
+const WEEK_MAX = 810
 
 for (const [width, touch] of [
 	[1280, false],
@@ -422,6 +424,7 @@ for (const [width, touch] of [
 	[1024, true],
 	[800, false],
 	[800, true],
+	[768, false],
 	[768, true],
 ] as const) {
 	test.describe(`the desktop agenda at ${width}px${touch ? ' on a touch screen' : ''}`, () => {
@@ -440,18 +443,30 @@ for (const [width, touch] of [
 			expect(
 				await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
 			).toBe(touch)
-			const { dinner, bare, lone, typed, guests } = await meals(agenda)
+			const { dinner, bare, lone, pea, typed, guests } = await meals(agenda)
 			const monday = agenda.locator('section').first()
 			const cell = await rect(monday.locator(':scope > div').nth(1))
-			// The day's Meals stop at 640px, or at the column on a narrower
-			// screen.
-			expect(cell.width).toBe(Math.min(640, width - 64 - 120))
+			// The day's Meals fill the reading column: 816px less the day
+			// column, or the page less its padding on a narrower screen.
+			expect(cell.width).toBe(Math.min(816, width - 64) - 120)
+			// The title row's last chevron and the day hairlines end on the
+			// same edge as the Meals.
+			const edge = cell.x + cell.width
+			const day = await rect(monday)
+			expect(Math.abs(day.x + day.width - edge)).toBeLessThan(1)
+			const next = await rect(
+				page
+					.locator('[data-plan-header]')
+					.getByRole('link', { name: 'Next week' })
+					.locator('svg'),
+			)
+			expect(Math.abs(next.x + next.width - edge)).toBeLessThan(1)
 
 			// Every scale field in the week shares one left edge.
 			const fields = agenda.locator(
 				'label:has(input[aria-label="Scale multiplier"])',
 			)
-			await expect(fields).toHaveCount(6)
+			await expect(fields).toHaveCount(7)
 			const lefts = new Set<number>()
 			for (const field of await fields.all()) {
 				const box = await rect(field)
@@ -463,41 +478,39 @@ for (const [width, touch] of [
 
 			// The dots of every Meal and the trashes under them share one right
 			// edge, on the content edge.
-			const edge = cell.x + cell.width
 			const glyphs = await Promise.all(
-				[dinner, bare, lone, typed, guests].map(async (meal) => {
+				[dinner, bare, lone, pea, typed, guests].map(async (meal) => {
 					const svg = await rect(dotsOf(meal).locator('svg'))
 					return svg.x + svg.width
 				}),
 			)
-			for (const trash of await dinner
+			for (const trash of await agenda
 				.getByRole('button', { name: /^Remove / })
 				.all()) {
 				const svg = await rect(trash.locator('svg'))
 				glyphs.push(svg.x + svg.width)
 			}
-			expect(glyphs).toHaveLength(7)
+			// Six Meals' dots, and the trashes of the two Monday Meals.
+			expect(glyphs).toHaveLength(10)
 			for (const right of glyphs) expect(Math.abs(right - edge)).toBeLessThan(1)
 			// The + glyphs share one edge too.
 			const pluses = await Promise.all(
-				[dinner, bare, lone, guests].map(async (meal) => {
+				[dinner, bare, lone, pea, guests].map(async (meal) => {
 					const svg = await rect(plusOf(meal).locator('svg'))
 					return Math.round(svg.x + svg.width)
 				}),
 			)
 			expect(new Set(pluses).size).toBe(1)
-			// Where the + and dots end the first dish row, the Meal's trashes
-			// take the slot before the +, one under the other.
-			const bareTrash = await Promise.all(
-				(await bare.getByRole('button', { name: /^Remove / }).all()).map(
-					async (trash) => rect(trash),
-				),
+			// Nothing sits between a scale field and the +: the field's right
+			// edge to the + is the + to the dots, give or take a slot's gap.
+			const peaField = await rect(
+				pea.getByRole('textbox', { name: 'Scale multiplier' }),
 			)
-			expect(bareTrash).toHaveLength(2)
-			expect(Math.abs(bareTrash[0]!.x - bareTrash[1]!.x)).toBeLessThan(1)
-			const barePlus = await rect(plusOf(bare))
-			expect(bareTrash[0]!.x + bareTrash[0]!.width).toBeLessThan(barePlus.x)
-			expect(bareTrash[0]!.x).toBeGreaterThan(fieldLeft)
+			const peaPlus = await rect(plusOf(pea))
+			const peaDots = await rect(dotsOf(pea))
+			expect(peaPlus.x - (peaField.x + peaField.width)).toBeLessThanOrEqual(
+				peaDots.x - peaPlus.x,
+			)
 
 			// A name's last letter to its field, in px.
 			const gapAfter = (title: string) =>
@@ -516,7 +529,7 @@ for (const [width, touch] of [
 		})
 
 		if (touch) {
-			test('gives the column’s controls 44px taps, and the + adds a Recipe to a Meal with no label', async ({
+			test('gives the column’s controls 44px taps, and the + adds a Recipe to a Meal with no label and one dish', async ({
 				page,
 				login,
 			}) => {
@@ -553,12 +566,13 @@ for (const [width, touch] of [
 
 /** The distance from "Miso Soup" to its scale field, allowed per width. */
 const SHORT_GAP: Record<string, [number, number]> = {
-	1280: [385, 400],
-	1024: [385, 400],
-	'1024 touch': [350, 370],
-	800: [360, 380],
-	'800 touch': [325, 345],
-	'768 touch': [295, 315],
+	1280: [470, 490],
+	1024: [470, 490],
+	'1024 touch': [450, 470],
+	800: [390, 410],
+	'800 touch': [370, 390],
+	768: [357, 377],
+	'768 touch': [340, 360],
 }
 
 /** The week picker's controls on the title row. */

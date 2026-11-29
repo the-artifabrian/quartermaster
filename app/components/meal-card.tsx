@@ -132,8 +132,7 @@ export type MealLayout = 'day' | 'agenda'
 
 /**
  * In the agenda a Meal's rows share two left edges: the cooked circle (and
- * the icon of a note or Add Recipe row) on the content edge, and every title
- * 32px in.
+ * the icon of a note row) on the content edge, and every title 32px in.
  */
 const COOKED_TOGGLE =
 	'-ml-3 -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center desktop:mx-0 desktop:-ml-1 desktop:min-h-0 desktop:min-w-0 desktop:p-1'
@@ -287,8 +286,14 @@ function ItemRow({
 			size="sm"
 			variant="ghost"
 			className={cn(
-				'text-foreground-destructive hover:text-foreground-destructive p-0',
-				day ? 'size-11 shrink-0' : TRAILING_ICON_SLOT,
+				day
+					? 'text-foreground-destructive hover:text-foreground-destructive size-11 shrink-0 p-0'
+					: // In the agenda the trash is quiet until a pointer or the
+						// keyboard reaches it.
+						cn(
+							'text-muted-foreground hover:text-foreground-destructive focus-visible:text-foreground-destructive p-0',
+							TRAILING_ICON_SLOT,
+						),
 			)}
 			aria-label={`Remove ${item.recipeTitle} from this Meal`}
 			onClick={() =>
@@ -636,6 +641,7 @@ export function MealCard({
 	const [recipeOpens, setRecipeOpens] = useState(0)
 	const [detailsOpens, setDetailsOpens] = useState(0)
 	const addRecipeButtonRef = useRef<HTMLButtonElement>(null)
+	const recipePanelRef = useRef<HTMLDivElement>(null)
 	// Edit details' sheet hands focus back here: its menu item is gone.
 	const menuTriggerRef = useRef<HTMLButtonElement>(null)
 	// Closing the picker unmounts whatever had focus; hand focus back to the
@@ -652,9 +658,6 @@ export function MealCard({
 		setAddingRecipe(false)
 	}
 	const [editingDetails, setEditingDetails] = useState(false)
-	// Where the inline panel opened. A save can add or remove the header line;
-	// moving the panel then would remount its form and lose the save's close.
-	const [detailsUnderHeader, setDetailsUnderHeader] = useState(false)
 	const [menuOpen, setMenuOpen] = useState(false)
 	const menuPointer = useRef<string | null>(null)
 
@@ -812,14 +815,8 @@ export function MealCard({
 		)
 	}
 
-	// A Meal with no label, time, guests or Menu has no header line; its
-	// actions end its last row instead.
-	const hasHeader = Boolean(
-		meal.label || timeText || meal.guestCount != null || meal.sourceMenu,
-	)
-	// On a phone's day every Meal has its label line: it holds Add Recipe and
-	// the dots, whether or not it has a label to show.
-	const hasLabelLine = day || hasHeader
+	// Every Meal has its label line, on a phone's day and in the agenda: it
+	// holds Add Recipe and the dots, whether or not it has a label to show.
 	const detailsPanel = editingDetails && !detailsInSheet && (
 		// Opened in place, it keeps a sideways drag from stepping the day.
 		<div
@@ -908,7 +905,6 @@ export function MealCard({
 				<DropdownMenuItem
 					onSelect={() => {
 						setDetailsInSheet(opensAsSheet())
-						setDetailsUnderHeader(hasLabelLine)
 						setDetailsOpens((count) => count + 1)
 						setEditingDetails(true)
 					}}
@@ -976,6 +972,12 @@ export function MealCard({
 		ref: addRecipeButtonRef,
 		type: 'button' as const,
 		onClick: () => {
+			// The + stays beside the dots while the picker is open in place; a
+			// second press keeps what was typed and goes back to the search.
+			if (addingRecipe && !recipeInSheet) {
+				recipePanelRef.current?.querySelector('input')?.focus()
+				return
+			}
 			choices.load()
 			setRecipeInSheet(opensAsSheet())
 			setRecipeOpens((count) => count + 1)
@@ -1016,52 +1018,60 @@ export function MealCard({
 			// between Meals (MealCards).
 			className={cn(
 				'group focus-visible:ring-ring relative rounded-sm focus-visible:ring-2',
-				day ? 'pb-2' : 'py-3 md:py-1.5',
+				day ? 'pb-2' : 'py-3 md:py-1',
 			)}
 		>
 			{/* Header: optional label, time and guests on the left (display only,
 			    never what orders the day), controls on the right. */}
-			{hasLabelLine && (
-				<div
-					className={cn(
-						'flex items-center gap-1.5',
-						day ? '-mb-1 min-h-11 gap-0' : 'min-h-7',
+			<div
+				className={cn(
+					'flex items-center',
+					// In the agenda the + and the dots sit 12px apart on a touch
+					// screen, so their 44px tap areas meet without overlapping.
+					day ? '-mb-1 min-h-11' : 'desktop:gap-1.5 min-h-7 gap-3',
+				)}
+			>
+				<div className="text-muted-foreground text-label flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 font-semibold">
+					{meal.label ? <span>{mealLabelText(meal.label)}</span> : null}
+					{timeText && (
+						<span className="inline-flex items-center gap-0.5">
+							<Icon name="clock" className="size-3" />
+							{timeText}
+						</span>
 					)}
-				>
-					<div className="text-muted-foreground text-label flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 font-semibold">
-						{meal.label ? <span>{mealLabelText(meal.label)}</span> : null}
-						{timeText && (
-							<span className="inline-flex items-center gap-0.5">
-								<Icon name="clock" className="size-3" />
-								{timeText}
-							</span>
-						)}
-						{meal.guestCount != null && <span>· {meal.guestCount} guests</span>}
-						{/* Where the snapshot came from: a link, not live data. */}
-						{meal.sourceMenu && (
-							<PushLink
-								to={`/recipes/menus/${meal.sourceMenu.id}`}
-								className="hover:text-foreground inline-flex max-w-full min-w-0 items-center gap-0.5 transition-colors"
-							>
-								<Icon name="file-text" className="size-3 shrink-0" />
-								<span className="truncate">{meal.sourceMenu.title}</span>
-							</PushLink>
-						)}
-					</div>
-
-					{/* On a phone's day Add Recipe is a + beside the dots. */}
-					{day && !isText ? (
-						<button {...addRecipeButtonProps} className={DAY_LINE_BUTTON}>
-							<Icon name="plus" className="size-5" />
-						</button>
-					) : null}
-					{actions}
+					{meal.guestCount != null && <span>· {meal.guestCount} guests</span>}
+					{/* Where the snapshot came from: a link, not live data. */}
+					{meal.sourceMenu && (
+						<PushLink
+							to={`/recipes/menus/${meal.sourceMenu.id}`}
+							className="hover:text-foreground inline-flex max-w-full min-w-0 items-center gap-0.5 transition-colors"
+						>
+							<Icon name="file-text" className="size-3 shrink-0" />
+							<span className="truncate">{meal.sourceMenu.title}</span>
+						</PushLink>
+					)}
 				</div>
-			)}
 
-			{/* Edit details in place opens under the dots that opened it: under
-			    the header, or at the end of a Meal without one. */}
-			{detailsUnderHeader && detailsPanel}
+				{/* Add Recipe is a + beside the dots. In the agenda it is 24px
+				    to the eye with a mouse and 32px on a touch screen, where a
+				    pseudo-element takes taps 44px around it, as the dots do. */}
+				{isText ? null : day ? (
+					<button {...addRecipeButtonProps} className={DAY_LINE_BUTTON}>
+						<Icon name="plus" className="size-5" />
+					</button>
+				) : (
+					<button
+						{...addRecipeButtonProps}
+						className="text-muted-foreground hover:text-foreground active:bg-muted desktop:min-h-6 desktop:min-w-6 desktop:before:hidden relative flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded transition-colors before:absolute before:-inset-1.5 before:content-['']"
+					>
+						<Icon name="plus" className="size-3.5" />
+					</button>
+				)}
+				{actions}
+			</div>
+
+			{/* Edit details in place opens under the dots that opened it. */}
+			{detailsPanel}
 			{detailsInSheet && (
 				<BottomSheet
 					open={editingDetails}
@@ -1118,7 +1128,6 @@ export function MealCard({
 						>
 							{meal.genericText}
 						</p>
-						{!hasHeader && actions}
 					</div>
 				)
 			) : (
@@ -1151,7 +1160,7 @@ export function MealCard({
 												rows[index - 1]!.kind !== 'heading' &&
 												// On a phone's day a little air between dishes keeps
 												// each scale field's tap area clear of the next one's.
-												(day ? 'mt-2' : 'mt-2 pt-2'),
+												(day ? 'mt-2' : 'mt-1 pt-1'),
 									// Inset from the cooked toggle, so it reads as inside the
 									// Meal next to the full-width line between Meals.
 									insetLine &&
@@ -1184,33 +1193,18 @@ export function MealCard({
 						)
 					})}
 
-					{/* Add another Recipe directly to this Meal. The picker replaces
-					    the button while open and has its own Cancel; on a phone it is
-					    a sheet over the button. */}
+					{/* Add another Recipe to this Meal from the + on its label line.
+					    In the agenda the picker opens under the Meal's dishes and has
+					    its own Cancel; on a phone it is a sheet. */}
 					{addingRecipe && !recipeInSheet ? (
 						<div
+							ref={recipePanelRef}
 							data-no-day-swipe=""
 							className="bg-card animate-fade-up-reveal shadow-warm-lg mt-2 rounded-lg border p-3"
 						>
 							{recipePicker}
 						</div>
 					) : null}
-					{day ? null : (
-						<div className="flex items-center gap-2 md:mt-1">
-							{addingRecipe && !recipeInSheet ? null : (
-								<button
-									{...addRecipeButtonProps}
-									className="text-muted-foreground hover:text-foreground desktop:min-h-9 text-label flex min-h-11 items-center gap-3 font-semibold transition-colors"
-								>
-									<span className="flex w-5 justify-center">
-										<Icon name="plus" className="size-3" />
-									</span>
-									Add Recipe
-								</button>
-							)}
-							{!hasHeader && <div className="ml-auto">{actions}</div>}
-						</div>
-					)}
 					{recipeInSheet && (
 						<BottomSheet
 							open={addingRecipe}
@@ -1223,7 +1217,6 @@ export function MealCard({
 					)}
 				</div>
 			)}
-			{!detailsUnderHeader && detailsPanel}
 		</div>
 	)
 }

@@ -152,10 +152,10 @@ for (const width of [1280, 768]) {
 				'font-size',
 				'17px',
 			)
-			const addRecipe = agenda.getByRole('button', {
-				name: 'Add Recipe to Miso soup',
-			})
-			await expect(addRecipe).toHaveCSS('font-size', '13.5px')
+			// A Meal's label is the small label, as on a phone.
+			await expect(
+				agenda.locator('[data-meal-id] span', { hasText: 'Dinner' }).first(),
+			).toHaveCSS('font-size', '13.5px')
 			// The week's range and the day numbers are 18px serif; an empty
 			// day's line and the scale chip are 14px.
 			expect(await sizesInMain(page)).toEqual(

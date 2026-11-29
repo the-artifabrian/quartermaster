@@ -117,7 +117,7 @@ export function RecipeScaleControl({
 					'text-center tabular-nums',
 					compact
 						? cn(
-								'relative z-1 h-7 border-0 bg-transparent px-0 text-center text-xs focus-visible:ring-0 focus-visible:ring-offset-0 md:text-xs',
+								'relative z-1 h-7 border-0 bg-transparent px-0 text-center text-sm focus-visible:ring-0 focus-visible:ring-offset-0',
 								// 1× is the usual; a scaled Recipe reads in ink.
 								draft.trim() === '1' && 'text-muted-foreground',
 							)
@@ -135,9 +135,7 @@ export function RecipeScaleControl({
 				aria-hidden="true"
 				className={cn(
 					'text-muted-foreground',
-					compact
-						? 'pointer-events-none relative z-1 text-sm md:text-xs'
-						: 'text-sm',
+					compact ? 'pointer-events-none relative z-1 text-sm' : 'text-sm',
 				)}
 			>
 				×
@@ -252,9 +250,7 @@ export function RecipeIngredientsControls({
 				>
 					{/* The chevron trails, so the heading starts on the content edge
 					    like Instructions. */}
-					<h2 className="phone:text-recipe-section font-serif text-lg">
-						Ingredients
-					</h2>
+					<h2 className="text-recipe-section font-serif">Ingredients</h2>
 					<Icon
 						name="chevron-down"
 						size="sm"
@@ -265,7 +261,7 @@ export function RecipeIngredientsControls({
 						)}
 					/>
 				</button>
-				<h2 className="hidden font-serif text-lg lg:block print:block">
+				<h2 className="text-recipe-section hidden font-serif lg:block print:block">
 					Ingredients
 				</h2>
 
@@ -284,7 +280,7 @@ export function RecipeIngredientsControls({
 								// Radix reports its own state, which is closed while the
 								// sheet stands in for the popover.
 								aria-expanded={open}
-								className="text-muted-foreground hover:text-foreground focus-visible:ring-ring phone:text-label ml-auto flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-hidden print:hidden"
+								className="text-muted-foreground hover:text-foreground focus-visible:ring-ring text-label ml-auto flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 transition-colors focus-visible:ring-2 focus-visible:outline-hidden print:hidden"
 							>
 								<span>Scale</span>
 								<span className="text-foreground tabular-nums">
@@ -333,7 +329,7 @@ export function RecipeIngredientsControls({
 				<p
 					aria-live="polite"
 					className={cn(
-						'text-muted-foreground phone:text-label phone:leading-relaxed phone:pb-1 min-w-0 text-xs leading-relaxed break-words print:hidden',
+						'text-muted-foreground phone:pb-1 text-label min-w-0 leading-relaxed break-words print:hidden',
 						// Out of sight, not out of the page, so a screen reader still
 						// hears it change when the Recipe is scaled.
 						yieldInPhoneFacts && scaleMultiplier === 1 && 'phone:sr-only',

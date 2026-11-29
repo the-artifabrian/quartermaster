@@ -128,7 +128,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 			{isDemo ? (
 				<div className="bg-muted/40 flex items-center gap-4 rounded-lg p-4">
 					{avatar}
-					<p className="phone:text-item-name min-w-0 flex-1 truncate font-medium">
+					<p className="text-item-name min-w-0 flex-1 truncate font-medium">
 						{user.name ?? user.username}
 					</p>
 				</div>
@@ -139,10 +139,10 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 				>
 					{avatar}
 					<div className="min-w-0 flex-1">
-						<p className="phone:text-item-name truncate font-medium">
+						<p className="text-item-name truncate font-medium">
 							{user.name ?? user.username}
 						</p>
-						<p className="text-muted-foreground phone:text-label truncate text-sm">
+						<p className="text-muted-foreground text-label truncate">
 							{user.email}
 						</p>
 					</div>
@@ -164,7 +164,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 					badge={
 						<span
 							className={cn(
-								'phone:text-label rounded-full px-2 py-0.5 text-xs font-medium',
+								'text-label rounded-full px-2 py-0.5 font-medium',
 								tierInfo.isProActive
 									? 'bg-primary-tint text-primary'
 									: 'bg-muted text-muted-foreground',
@@ -183,7 +183,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 			</SettingsSection>
 
 			{isDemo ? (
-				<p className="text-muted-foreground phone:text-base px-1 text-sm">
+				<p className="text-muted-foreground px-1 text-base">
 					Account, Household and backup restore are off in the demo.
 				</p>
 			) : (
@@ -233,9 +233,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 							name="exit"
 							className="text-muted-foreground size-5 shrink-0"
 						/>
-						<span className="phone:text-item-name phone:font-medium">
-							Log out
-						</span>
+						<span className="text-item-name font-medium">Log out</span>
 					</button>
 				</Form>
 			</SettingsSection>
@@ -291,7 +289,7 @@ function SettingsSection({
 	return (
 		<div>
 			{label ? (
-				<h3 className="text-muted-foreground phone:text-label phone:tracking-normal phone:normal-case mb-1.5 px-1 text-xs font-semibold tracking-wider uppercase">
+				<h3 className="text-muted-foreground text-label mb-1.5 px-1 font-semibold tracking-normal normal-case">
 					{label}
 				</h3>
 			) : null}
@@ -326,11 +324,9 @@ function SettingsRow({
 	const content = (
 		<>
 			<Icon name={icon} className="text-muted-foreground size-5 shrink-0" />
-			<span className="phone:text-item-name phone:font-medium min-w-0 flex-1">
-				{label}
-			</span>
+			<span className="text-item-name min-w-0 flex-1 font-medium">{label}</span>
 			{value ? (
-				<span className="text-muted-foreground phone:text-base max-w-[40%] truncate text-sm">
+				<span className="text-muted-foreground max-w-[40%] truncate text-base">
 					{value}
 				</span>
 			) : null}
@@ -408,7 +404,7 @@ function SignOutOfSessions({
 						onClick={() => setConfirming(true)}
 						variant="outline"
 						status={pending ? 'pending' : (fetcher.data?.status ?? 'idle')}
-						className="phone:text-base w-full"
+						className="w-full text-base"
 						size="sm"
 					>
 						<Icon name="avatar" className="size-3.5">
@@ -428,7 +424,7 @@ function SignOutOfSessions({
 					/>
 				</fetcher.Form>
 			) : (
-				<p className="text-muted-foreground phone:text-base text-sm">
+				<p className="text-muted-foreground text-base">
 					<Icon name="avatar">This is your only session</Icon>
 				</p>
 			)}
@@ -466,7 +462,7 @@ function DeleteData({ outcome }: { outcome: AccountDeletionOutcome }) {
 					aria-describedby="delete-account-outcome"
 					variant="destructive"
 					status={fetcher.state !== 'idle' ? 'pending' : 'idle'}
-					className="phone:text-base w-full"
+					className="w-full text-base"
 					size="sm"
 				>
 					<Icon name="trash" className="size-3.5">
@@ -487,7 +483,7 @@ function DeleteData({ outcome }: { outcome: AccountDeletionOutcome }) {
 			</fetcher.Form>
 			<p
 				id="delete-account-outcome"
-				className="text-muted-foreground phone:text-label mt-2 text-sm"
+				className="text-muted-foreground text-label mt-2"
 			>
 				{consequence}
 			</p>

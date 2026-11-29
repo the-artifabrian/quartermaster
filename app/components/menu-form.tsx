@@ -27,7 +27,7 @@ import {
 import { isEditScreenDone } from '#app/utils/edit-screen.ts'
 import { scaledYieldLabel } from '#app/utils/ingredient-plural.ts'
 import { CREATED_IDS_FIELD, loadedIdsValue } from '#app/utils/loaded-rows.ts'
-import { cn, sectionLabelClass } from '#app/utils/misc.tsx'
+import { cn } from '#app/utils/misc.tsx'
 import { getHistoryLog, resolveAfterSave } from '#app/utils/nav-back.ts'
 import { historyIndex } from '#app/utils/nav-direction.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
@@ -111,17 +111,13 @@ type MenuFormProps = {
 }
 
 /**
- * The "Recipes" heading over the sections. On a phone it is a section heading
- * as on the Recipe form, sentence case in the serif; wider screens keep the
- * small uppercase label.
+ * The "Recipes" heading over the sections: a section heading as on the Recipe
+ * form, in the serif.
  */
-const recipesHeadingClass = cn(
-	sectionLabelClass,
-	'phone:text-recipe-section phone:text-foreground phone:font-serif phone:font-medium phone:tracking-normal phone:normal-case',
-)
+const recipesHeadingClass = 'text-recipe-section font-serif'
 
-/** A small text button's label on a phone. */
-const phoneButtonLabelClass = 'phone:text-base'
+/** A small text button's label. */
+const buttonLabelClass = 'text-base'
 
 /**
  * Add Recipe and Add note under a section. Set a little tighter, the two sit
@@ -494,7 +490,7 @@ function MenuSectionsBuilder({
 				focusable
 			/>
 			{sectionList.length > 1 ? (
-				<p className="text-muted-foreground phone:text-label mt-2 text-sm">
+				<p className="text-muted-foreground text-label mt-2">
 					The arrows by a section move the whole section. To move one Recipe or
 					note to another section, use its Move to… button.
 				</p>
@@ -624,7 +620,7 @@ function MenuSectionCard({
 				)}
 			</div>
 			{itemList.length === 0 ? (
-				<p className="text-muted-foreground border-border/60 phone:text-label rounded-lg border-2 border-dashed px-4 py-8 text-center text-sm">
+				<p className="text-muted-foreground border-border/60 text-label rounded-lg border-2 border-dashed px-4 py-8 text-center">
 					{solo
 						? 'No Recipes on this Menu yet.'
 						: 'No Recipes in this section yet.'}
@@ -794,11 +790,11 @@ function MenuItemRow({
 					<RecipeThumb title={title} image={recipe?.image ?? null} />
 				)}
 				<div className="phone:basis-[calc(100%-3rem)] min-w-0 flex-1">
-					<p className="phone:text-item-name line-clamp-2 min-w-0 text-sm font-medium break-words">
+					<p className="text-item-name line-clamp-2 min-w-0 font-medium break-words">
 						{title}
 					</p>
 					{missing ? (
-						<p className="text-foreground-destructive phone:text-label mt-0.5 text-xs">
+						<p className="text-foreground-destructive text-label mt-0.5">
 							This Recipe isn’t in your Recipes any more
 						</p>
 					) : null}
@@ -812,10 +808,7 @@ function MenuItemRow({
 						enterKeyHint="done"
 						className="w-16 text-center tabular-nums"
 					/>
-					<span
-						aria-hidden="true"
-						className="text-muted-foreground phone:text-base text-sm"
-					>
+					<span aria-hidden="true" className="text-muted-foreground text-base">
 						×
 					</span>
 				</label>
@@ -830,7 +823,7 @@ function MenuItemRow({
 				</Button>
 			</div>
 			{recipeYield && derivedTarget != null ? (
-				<p className="text-muted-foreground phone:text-label mt-1 text-right text-xs break-words">
+				<p className="text-muted-foreground text-label mt-1 text-right break-words">
 					Makes {formatTargetYieldAmount(derivedTarget)} {targetYieldLabel}
 				</p>
 			) : null}
@@ -913,7 +906,7 @@ function MoveToSectionMenu({
 					type="button"
 					variant="ghost"
 					size="sm"
-					className={cn('text-muted-foreground', phoneButtonLabelClass)}
+					className={cn('text-muted-foreground', buttonLabelClass)}
 					aria-label={`Move ${label} to another section`}
 				>
 					Move to…
@@ -924,7 +917,7 @@ function MoveToSectionMenu({
 					target === sectionIndex ? null : (
 						<DropdownMenuItem
 							key={target}
-							className="phone:text-item-name phone:min-h-11"
+							className="text-item-name phone:min-h-11"
 							onSelect={() => onMoveToSection(target)}
 						>
 							{sectionLabel}
@@ -1029,7 +1022,7 @@ function MenuNoteRow({
 					// stay together under it as they do on a Recipe card.
 					className={cn(
 						'text-muted-foreground phone:w-full phone:justify-start',
-						phoneButtonLabelClass,
+						buttonLabelClass,
 					)}
 					onClick={() =>
 						form.insert({

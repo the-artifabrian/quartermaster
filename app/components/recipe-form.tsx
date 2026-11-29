@@ -10,7 +10,7 @@ import { isEditScreenDone } from '#app/utils/edit-screen.ts'
 import { IMG_SIZES } from '#app/utils/image-route.ts'
 import { listErrors } from '#app/utils/list-errors.ts'
 import { CREATED_IDS_FIELD, loadedIdsValue } from '#app/utils/loaded-rows.ts'
-import { cn, sectionLabelClass } from '#app/utils/misc.tsx'
+import { cn } from '#app/utils/misc.tsx'
 import { getHistoryLog, resolveAfterSave } from '#app/utils/nav-back.ts'
 import { historyIndex } from '#app/utils/nav-direction.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
@@ -78,14 +78,8 @@ type RecipeFormProps = {
 	metadataOptions?: RecipeMetadataOption[]
 }
 
-/**
- * A section's heading. On a phone it is the Recipe page's section heading,
- * sentence case in the serif; wider screens keep the small uppercase label.
- */
-const sectionHeadingClass = cn(
-	sectionLabelClass,
-	'phone:text-recipe-section phone:text-foreground phone:self-baseline phone:font-serif phone:font-medium phone:tracking-normal phone:normal-case',
-)
+/** A section's heading: the Recipe page's section heading, in the serif. */
+const sectionHeadingClass = 'text-recipe-section self-baseline font-serif'
 
 function FormSection({
 	title,
@@ -117,7 +111,7 @@ function FormSection({
 				/>
 				<h3 className={sectionHeadingClass}>{title}</h3>
 				{summary && (
-					<span className="text-muted-foreground phone:text-label phone:self-baseline text-xs">
+					<span className="text-muted-foreground text-label self-baseline">
 						{summary}
 					</span>
 				)}
@@ -394,7 +388,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 					rowErrors={ingredientErrors.rows}
 				/>
 				<div className="mt-6 space-y-2">
-					<p className="phone:text-label phone:text-muted-foreground phone:font-semibold text-sm font-medium">
+					<p className="text-muted-foreground text-label font-semibold">
 						This recipe makes
 					</p>
 					<div className="flex min-w-0 items-center gap-2">
@@ -423,7 +417,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 							className="min-w-0 flex-1"
 						/>
 					</div>
-					<p className="text-muted-foreground phone:text-label text-xs">
+					<p className="text-muted-foreground text-label">
 						Optional, like 4 servings or 2 dough balls. Leave both blank if
 						you&apos;re not sure.
 					</p>
@@ -559,7 +553,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 							className="max-w-full text-sm"
 							aria-invalid={form.allErrors.image ? true : undefined}
 						/>
-						<p className="text-muted-foreground phone:text-label text-xs">
+						<p className="text-muted-foreground text-label">
 							JPG, PNG or WebP. Large photos are resized.
 						</p>
 						<ErrorList errors={form.allErrors.image} />
@@ -625,7 +619,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 							<DurationHint
 								id={fields.activeTime.descriptionId}
 								minutes={fields.activeTime.value}
-								className="phone:text-label mt-1"
+								className="text-label mt-1"
 							/>
 						</div>
 						<div>
@@ -648,7 +642,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 							<DurationHint
 								id={fields.totalTime.descriptionId}
 								minutes={fields.totalTime.value}
-								className="phone:text-label mt-1"
+								className="text-label mt-1"
 							/>
 						</div>
 					</div>

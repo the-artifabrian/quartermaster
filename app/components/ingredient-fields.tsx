@@ -285,7 +285,7 @@ export function IngredientFields({
 					type="button"
 					variant="outline"
 					size="sm"
-					className="phone:text-base"
+					className="text-base"
 					onClick={addHeading}
 				>
 					<Icon name="plus" size="sm" />
@@ -295,7 +295,7 @@ export function IngredientFields({
 					type="button"
 					variant="outline"
 					size="sm"
-					className="phone:text-base"
+					className="text-base"
 					onClick={addIngredient}
 				>
 					<Icon name="plus" size="sm" />
@@ -553,9 +553,9 @@ function SortableIngredientRow({
 					<button
 						type="button"
 						onClick={onToggleExpand}
-						// The row's full height, like its 44px neighbours. On a phone
-						// it reads at an item's size in a 52px row.
-						className="text-foreground phone:text-item-name phone:min-h-12 -my-1.5 flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm"
+						// The row's full height, like its 44px neighbours. It reads at
+						// an item's size, on a phone in a 52px row.
+						className="text-foreground phone:min-h-12 text-item-name -my-1.5 flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left"
 					>
 						<Icon
 							name="chevron-down"
@@ -634,7 +634,7 @@ function RecipeLinkPicker({
 	const linkedBox = linked ? (
 		<div className="flex items-center gap-2 rounded-md border px-3 py-2">
 			<Icon name="link-2" size="sm" className="text-primary shrink-0" />
-			<span className="phone:text-base min-w-0 flex-1 truncate text-sm">
+			<span className="min-w-0 flex-1 truncate text-base">
 				{linkedRecipeTitle}
 			</span>
 			<button
@@ -665,15 +665,15 @@ function RecipeLinkPicker({
 				className="mb-2"
 			/>
 			{query.length < 2 ? (
-				<p className="text-muted-foreground phone:text-label px-2 py-3 text-center text-xs">
+				<p className="text-muted-foreground text-label px-2 py-3 text-center">
 					Type to search your Recipes
 				</p>
 			) : fetcher.state !== 'idle' ? (
-				<p className="text-muted-foreground phone:text-label px-2 py-3 text-center text-xs">
+				<p className="text-muted-foreground text-label px-2 py-3 text-center">
 					Searching…
 				</p>
 			) : results.length === 0 ? (
-				<p className="text-muted-foreground phone:text-label px-2 py-3 text-center text-xs">
+				<p className="text-muted-foreground text-label px-2 py-3 text-center">
 					No Recipes found
 				</p>
 			) : (
@@ -683,7 +683,7 @@ function RecipeLinkPicker({
 							<button
 								type="button"
 								className={cn(
-									'hover:bg-muted phone:text-item-name phone:min-h-11 w-full rounded-md px-2 py-1.5 text-left text-sm',
+									'hover:bg-muted phone:min-h-11 text-item-name w-full rounded-md px-2 py-1.5 text-left',
 									inSheet && 'min-h-11',
 								)}
 								onClick={() => {
@@ -723,7 +723,7 @@ function RecipeLinkPicker({
 							aria-expanded={open}
 							// Small to the eye, 44px to the thumb: the tap area reaches
 							// into the gap above and the row's padding below.
-							className="text-muted-foreground hover:text-foreground phone:text-base relative flex items-center gap-1.5 rounded-md px-1 py-1 text-xs transition-colors before:absolute before:inset-x-0 before:-top-2 before:-bottom-3 before:content-['']"
+							className="text-muted-foreground hover:text-foreground relative flex items-center gap-1.5 rounded-md px-1 py-1 text-base transition-colors before:absolute before:inset-x-0 before:-top-2 before:-bottom-3 before:content-['']"
 						>
 							<Icon name="link-2" size="sm" />
 							Link Recipe

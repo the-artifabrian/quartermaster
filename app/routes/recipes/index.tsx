@@ -236,11 +236,10 @@ export async function clientLoader(args: Route.ClientLoaderArgs) {
 clientLoader.hydrate = false as const
 
 // The filter row is one family of chips: 44px for a finger, compact with a
-// mouse on a wide screen, where the row sits beside the search field.
-const filterCompact =
-	'desktop:min-h-8 desktop:gap-1 desktop:px-2.5 desktop:text-xs'
-const filterSelect =
-	'h-11 shrink-0 desktop:h-8 desktop:min-h-8 desktop:px-2.5 desktop:text-xs'
+// mouse on a wide screen, where the row sits beside the search field. Their
+// labels keep the chips' 14px.
+const filterCompact = 'desktop:min-h-8 desktop:gap-1 desktop:px-2.5'
+const filterSelect = 'h-11 shrink-0 desktop:h-8 desktop:min-h-8 desktop:px-2.5'
 
 export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData)

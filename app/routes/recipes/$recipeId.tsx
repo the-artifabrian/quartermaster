@@ -723,7 +723,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 			<div className="mb-3">
 				<p
 					id="plan-picker-day-label"
-					className="text-muted-foreground phone:text-label mb-1.5 text-xs"
+					className="text-muted-foreground text-label mb-1.5"
 				>
 					Day
 				</p>
@@ -752,7 +752,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 			<div className="mb-4">
 				<p
 					id="plan-picker-label-label"
-					className="text-muted-foreground phone:text-label mb-1.5 text-xs"
+					className="text-muted-foreground text-label mb-1.5"
 				>
 					Label (optional)
 				</p>
@@ -808,7 +808,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 				) : null}
 				<div className="flex flex-col md:flex-row md:items-start md:gap-8">
 					<div className="min-w-0 flex-1">
-						<h1 className="phone:text-recipe-title phone:leading-(--text-recipe-title--line-height) font-serif text-[2rem] leading-[1.15] tracking-[-0.02em]">
+						<h1 className="text-recipe-title font-serif leading-(--text-recipe-title--line-height) tracking-[-0.02em]">
 							{recipe.title}
 						</h1>
 						{/* A phone has its facts under the description. */}

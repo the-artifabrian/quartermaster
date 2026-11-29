@@ -68,7 +68,7 @@ function extractUrl(text: string) {
 	return text.match(/https?:\/\/[^\s$.?#].[^\s]*/)?.[0]
 }
 
-test('Log in reads in its phone sizes up to 767px and in the wider sizes from 768px', async ({
+test('Log in reads in the same sizes on a phone and from 768px', async ({
 	page,
 }) => {
 	await page.goto('/login')
@@ -169,14 +169,17 @@ test('Log in reads in its phone sizes up to 767px and in the wider sizes from 76
 	expect(bandField.x - bandMain.x).toBeCloseTo((bandMain.width - 448) / 2, 0)
 	expect((await box(title)).x).toBe(bandField.x)
 
+	// The same sizes in the wider layout.
 	await wider(page)
-	await expect(title).toHaveCSS('font-size', '24px')
+	await expect(title).toHaveCSS('font-size', '28px')
 	await expect(title).toHaveCSS('text-align', 'center')
-	await expect(lead).toHaveCSS('font-size', '18px')
-	await expect(forgot).toHaveCSS('font-size', '14px')
+	await expect(lead).toHaveCSS('font-size', '16px')
+	await expect(forgot).toHaveCSS('font-size', '16px')
 	expect((await box(forgot)).height).toBeLessThan(44)
 	expect((await box(logIn)).height).toBe(44)
-	await expect(logIn).toHaveCSS('font-weight', '500')
+	await expect(logIn).toHaveCSS('font-size', '16px')
+	await expect(logIn).toHaveCSS('font-weight', '600')
+	expect(await sizesInMain(page)).toEqual(['13.5px', '16px', '28px'])
 	expect((await box(passkey)).height).toBe(44)
 	expect((await box(demo)).height).toBe(44)
 	expect((await box(create)).height).toBe(24)
@@ -242,9 +245,9 @@ test('signing up reads in the phone sizes from the email to the new account’s 
 		expect((await box(emailMe)).height).toBe(48)
 
 		await wider(page)
-		await expect(title).toHaveCSS('font-size', '24px')
-		await expect(trial).toHaveCSS('font-size', '14px')
-		await expect(logInLink).toHaveCSS('font-size', '14px')
+		await expect(title).toHaveCSS('font-size', '28px')
+		await expect(trial).toHaveCSS('font-size', '13.5px')
+		await expect(logInLink).toHaveCSS('font-size', '16px')
 		expect((await box(emailMe)).height).toBe(44)
 
 		// The code screen.
@@ -314,8 +317,8 @@ test('signing up reads in the phone sizes from the email to the new account’s 
 		expect((await box(submit)).width).toBe(448)
 
 		await wider(page)
-		await expect(note).toHaveCSS('font-size', '16px')
-		await expect(slots.first()).toHaveCSS('font-size', '14px')
+		await expect(note).toHaveCSS('font-size', '13.5px')
+		await expect(slots.first()).toHaveCSS('font-size', '20px')
 		expect((await box(slots.first())).height).toBe(40)
 		expect((await box(submit)).height).toBe(44)
 		expect((await box(submit)).width).toBe(320)
@@ -383,9 +386,9 @@ test('signing up reads in the phone sizes from the email to the new account’s 
 		expect(await sizesInMain(page)).toEqual(['13.5px', '16px', '28px'])
 
 		await wider(page)
-		await expect(title).toHaveCSS('font-size', '24px')
-		await expect(address).toHaveCSS('font-size', '18px')
-		await expect(address).not.toHaveCSS('color', ink)
+		await expect(title).toHaveCSS('font-size', '28px')
+		await expect(address).toHaveCSS('font-size', '16px')
+		await expect(address).toHaveCSS('color', ink)
 		expect((await box(createAccount)).height).toBe(44)
 	} finally {
 		await prisma.emailCode.deleteMany({ where: { target: email } })
@@ -441,9 +444,9 @@ test('Forgot password reads in the phone sizes before and after it sends', async
 	expect(await sizesInMain(page)).toEqual(['13.5px', '16px', '17px', '28px'])
 
 	await wider(page)
-	await expect(check).toHaveCSS('font-size', '18px')
-	await expect(check).not.toHaveCSS('color', ink)
-	await expect(note).toHaveCSS('font-size', '16px')
+	await expect(check).toHaveCSS('font-size', '17px')
+	await expect(check).toHaveCSS('color', ink)
+	await expect(note).toHaveCSS('font-size', '13.5px')
 	await expect(note).toHaveCSS('text-align', 'center')
 	expect((await box(back)).height).toBe(24)
 })
@@ -486,7 +489,7 @@ test('Choose a new password reads in the phone sizes', async ({
 		reset,
 	)
 	await wider(page)
-	await expect(title).toHaveCSS('font-size', '24px')
+	await expect(title).toHaveCSS('font-size', '28px')
 	expect((await box(reset)).height).toBe(44)
 })
 
@@ -502,15 +505,12 @@ test('a link that isn’t valid says so in the screen’s title', async ({
 	await expect(title).toHaveCSS('font-size', '28px')
 	await expect(title).toHaveCSS('font-weight', '500')
 	await expect(title).toHaveCSS('text-align', 'left')
-	// From 768px it reads as the body text.
+	// From 768px it keeps the title's look, centred.
 	await wider(page)
-	await expect(title).toHaveCSS('font-size', '16px')
-	await expect(title).toHaveCSS('font-weight', '400')
+	await expect(title).toHaveCSS('font-size', '28px')
+	await expect(title).toHaveCSS('font-weight', '500')
 	await expect(title).toHaveCSS('text-align', 'center')
-	await expect(title).toHaveCSS(
-		'font-family',
-		await page.evaluate(() => getComputedStyle(document.body).fontFamily),
-	)
+	await expect(title).toHaveCSS('font-family', /Newsreader/)
 })
 
 test('a long username in the logged-in answer breaks inside a 320px column', async ({

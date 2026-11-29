@@ -91,22 +91,22 @@ export function ImportedRecipeNotice({
 					<h2 id="imported-recipe-notice" className="font-medium">
 						Saved to your Recipes
 					</h2>
-					<p className="text-muted-foreground phone:text-label text-sm">
+					<p className="text-muted-foreground text-label">
 						{fromLabel(from, sourceUrl)}
 					</p>
 					{missing ? (
-						<p className="phone:text-base text-sm">
+						<p className="text-base">
 							We couldn’t find {missing}. Add them with Edit.
 						</p>
 					) : null}
 					{shortened.length ? (
-						<p className="phone:text-base text-sm">
+						<p className="text-base">
 							We shortened{' '}
 							{listed(shortened.map((part) => shortenedLabels[part]))} to fit.
 						</p>
 					) : null}
 					{sameTitle ? (
-						<p className="phone:text-base text-sm">
+						<p className="text-base">
 							Another Recipe has this title.{' '}
 							<PushLink
 								to={`/recipes/${sameTitle.id}`}
@@ -133,11 +133,11 @@ export function ImportedRecipeNotice({
 					asChild
 					size="sm"
 					variant={needsEdit ? 'default' : 'outline'}
-					className="phone:text-base"
+					className="text-base"
 				>
 					<PushLink to={`/recipes/${recipeId}/edit`}>Edit</PushLink>
 				</Button>
-				<Button asChild size="sm" variant="outline" className="phone:text-base">
+				<Button asChild size="sm" variant="outline" className="text-base">
 					<PushLink to="/recipes/import">Import another</PushLink>
 				</Button>
 				{/* Replaces this Recipe in history, so Back cannot return to it. */}
@@ -154,7 +154,7 @@ export function ImportedRecipeNotice({
 						onClick={() => setConfirmingUndo(true)}
 						size="sm"
 						variant="ghost"
-						className="phone:text-base"
+						className="text-base"
 						status={undoing ? 'pending' : 'idle'}
 						disabled={undoing}
 					>

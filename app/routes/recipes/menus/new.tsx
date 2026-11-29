@@ -105,9 +105,7 @@ export async function action({ request }: Route.ActionArgs) {
 export default function NewMenu() {
 	return (
 		<div className="container max-w-2xl py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
-			<h1 className="phone:text-edit-title mb-6 font-serif text-2xl">
-				New Menu
-			</h1>
+			<h1 className="text-edit-title mb-6 font-serif">New Menu</h1>
 			<MenuForm />
 		</div>
 	)

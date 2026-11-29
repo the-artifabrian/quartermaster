@@ -146,7 +146,7 @@ function expectOnlyFormSizes(sizes: Record<string, string>) {
 	}
 }
 
-test('the Menu form reads in its phone sizes up to 767px and in the wider sizes from 768px', async ({
+test('the Menu form reads in the same sizes on a phone and from 768px', async ({
 	page,
 	login,
 }) => {
@@ -213,24 +213,26 @@ test('the Menu form reads in its phone sizes up to 767px and in the wider sizes 
 	await expect(textButtons[0]!).toHaveCSS('font-size', '16px')
 
 	await page.setViewportSize({ width: 768, height: 844 })
-	await expect(title).toHaveCSS('font-size', '24px')
-	await expect(heading).toHaveCSS('font-size', '12px')
-	await expect(heading).toHaveCSS('text-transform', 'uppercase')
-	await expect(hint).toHaveCSS('font-size', '14px')
-	await expect(label).toHaveCSS('font-size', '14px')
-	await expect(name).toHaveCSS('font-size', '14px')
-	await expect(makes).toHaveCSS('font-size', '12px')
-	await expect(missing).toHaveCSS('font-size', '12px')
-	await expect(times).toHaveCSS('font-size', '14px')
-	await expect(emptySection).toHaveCSS('font-size', '14px')
+	await expect(title).toHaveCSS('font-size', '28px')
+	await expect(heading).toHaveCSS('font-size', '24px')
+	await expect(heading).toHaveCSS('text-transform', 'none')
+	await expect(heading).toHaveCSS('font-family', /Newsreader/)
+	await expect(hint).toHaveCSS('font-size', '13.5px')
+	await expect(label).toHaveCSS('font-size', '13.5px')
+	await expect(name).toHaveCSS('font-size', '17px')
+	await expect(makes).toHaveCSS('font-size', '13.5px')
+	await expect(missing).toHaveCSS('font-size', '13.5px')
+	await expect(times).toHaveCSS('font-size', '16px')
+	await expect(emptySection).toHaveCSS('font-size', '13.5px')
 	for (const button of textButtons) {
 		// Add Recipe and Replace Recipe are the popover's triggers here.
 		await expect(button.filter({ visible: true })).toHaveCSS(
 			'font-size',
-			'14px',
+			'16px',
 		)
 	}
-	await expect(error).toHaveCSS('font-size', '14px')
+	await expect(error).toHaveCSS('font-size', '13.5px')
+	expectOnlyFormSizes(await textSizes(page))
 })
 
 test('New Menu has the edit screens’ title and small labels on a phone', async ({

@@ -90,13 +90,6 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
- * Small-caps section label, the one grouping device allowed on flat
- * surfaces (ingredient groups, settings groups, form sections).
- */
-export const sectionLabelClass =
-	'text-xs font-semibold tracking-wider uppercase text-muted-foreground'
-
-/**
  * Combine multiple header objects into one (uses append so headers are not overridden)
  */
 export function combineHeaders(

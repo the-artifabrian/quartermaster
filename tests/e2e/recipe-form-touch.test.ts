@@ -300,7 +300,7 @@ test('recipe form buttons, remove and classification chips are thumb-sized', asy
 	await expectThumbTall(page.getByRole('button', { name: 'Add cuisine' }))
 })
 
-test('the Recipe form reads in its phone sizes up to 767px and in the wider sizes from 768px', async ({
+test('the Recipe form reads in the same sizes on a phone and from 768px', async ({
 	page,
 	login,
 }) => {
@@ -353,15 +353,16 @@ test('the Recipe form reads in its phone sizes up to 767px and in the wider size
 	await expect(section).toHaveCSS('font-size', '24px')
 	await expect(row).toHaveCSS('font-size', '17px')
 
+	// The same sizes, in the wider layout's row height.
 	await page.setViewportSize({ width: 768, height: 844 })
-	await expect(title).toHaveCSS('font-size', '24px')
-	await expect(section).toHaveCSS('font-size', '12px')
-	await expect(section).toHaveCSS('text-transform', 'uppercase')
-	await expect(label).toHaveCSS('font-size', '14px')
-	await expect(row).toHaveCSS('font-size', '14px')
+	await expect(title).toHaveCSS('font-size', '28px')
+	await expect(section).toHaveCSS('font-size', '24px')
+	await expect(section).toHaveCSS('text-transform', 'none')
+	await expect(label).toHaveCSS('font-size', '13.5px')
+	await expect(row).toHaveCSS('font-size', '17px')
 	expect(await rowHeight()).toBe(49)
-	await expect(addStep).toHaveCSS('font-size', '14px')
-	await expect(error).toHaveCSS('font-size', '14px')
+	await expect(addStep).toHaveCSS('font-size', '16px')
+	await expect(error).toHaveCSS('font-size', '13.5px')
 })
 
 test.describe('at a 320px layout', () => {

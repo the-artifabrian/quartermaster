@@ -263,13 +263,15 @@ test('the mobile size adjustment ends below md without restricting user zoom', a
 		'16px',
 	)
 
+	// A field's own text is 16px at every width; the sort chip's 14px shows the
+	// phone rule has ended.
 	await page.setViewportSize({ width: 768, height: 844 })
 	await expect(
 		page.getByRole('searchbox', { name: 'Search by name or ingredient' }),
-	).toHaveCSS('font-size', '14px')
+	).toHaveCSS('font-size', '16px')
 	await expect(page.getByRole('combobox', { name: 'Sort Recipes' })).toHaveCSS(
 		'font-size',
-		'12px',
+		'14px',
 	)
 
 	// Metadata has no accessibility role, so a raw locator is appropriate here.

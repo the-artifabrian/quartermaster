@@ -32,7 +32,7 @@ export function MenuCard({
 			    with the guests at the right. */}
 			<div className="flex min-w-0 flex-1 flex-col justify-center md:justify-start md:p-6">
 				<div className="flex items-baseline gap-3">
-					<h3 className="text-list-name min-w-0 flex-1 font-medium md:text-base md:leading-[1.3]">
+					<h3 className="text-list-name min-w-0 flex-1 font-medium">
 						<span className="line-clamp-3 md:line-clamp-2">{title}</span>
 					</h3>
 					{defaultGuestCount ? (
@@ -68,7 +68,7 @@ export function MenuCard({
 
 				{defaultGuestCount ? (
 					<div className="mt-auto hidden items-center gap-3 pt-2 md:flex">
-						<span className="text-muted-foreground flex items-center gap-1 text-xs">
+						<span className="text-muted-foreground text-label flex items-center gap-1">
 							<Icon name="avatar" size="xs" />
 							{defaultGuestCount} guests
 						</span>

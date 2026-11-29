@@ -197,9 +197,8 @@ function VerifyStep({ actionData }: Route.ComponentProps) {
 				) : type ? (
 					headings[type]
 				) : (
-					// The screen’s title, in the serif titles’ look on a phone; from 768px
-					// it keeps the body text’s look.
-					<h1 className="phone:font-serif phone:text-edit-title phone:font-medium">
+					// The screen’s title, in the serif titles’ look.
+					<h1 className="text-edit-title font-serif font-medium">
 						This link isn’t valid
 					</h1>
 				)}

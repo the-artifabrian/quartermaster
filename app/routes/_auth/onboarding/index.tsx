@@ -190,7 +190,7 @@ export default function OnboardingRoute({
 						className={cn('text-muted-foreground text-lg', signedOutLeadClass)}
 					>
 						Signing up as {/* A long address breaks inside the column. */}
-						<span className="phone:text-foreground phone:wrap-anywhere">
+						<span className="text-foreground phone:wrap-anywhere">
 							{loaderData.email}
 						</span>
 					</p>

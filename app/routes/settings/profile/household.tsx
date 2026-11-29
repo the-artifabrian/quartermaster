@@ -213,19 +213,17 @@ export default function HouseholdSettings({
 				<RenameHouseholdForm name={household.name} />
 			) : (
 				<div>
-					<p className="text-muted-foreground phone:text-label phone:font-semibold text-sm">
+					<p className="text-muted-foreground text-label font-semibold">
 						Household name
 					</p>
-					<p className="phone:text-item-name text-lg font-medium">
-						{household.name}
-					</p>
+					<p className="text-item-name font-medium">{household.name}</p>
 				</div>
 			)}
 
 			<Divider />
 
 			<div>
-				<h3 className="phone:text-recipe-section phone:font-serif mb-4 text-base font-medium">
+				<h3 className="text-recipe-section mb-4 font-serif font-medium">
 					Members
 				</h3>
 				<ul className="flex flex-col gap-3">
@@ -319,11 +317,11 @@ function MemberRow({
 	return (
 		<li className="bg-muted/40 flex items-center justify-between rounded-lg p-3">
 			<div>
-				<p className="phone:text-item-name font-medium">
+				<p className="text-item-name font-medium">
 					{memberName}
 					{isCurrentUser ? ' (you)' : ''}
 				</p>
-				<p className="text-muted-foreground phone:text-label text-sm">
+				<p className="text-muted-foreground text-label">
 					{member.user.isDemo
 						? member.role
 						: `@${member.user.username} · ${member.role}`}
@@ -374,7 +372,7 @@ function InviteSection({
 
 	return (
 		<div>
-			<h3 className="phone:text-recipe-section phone:font-serif mb-4 text-base font-medium">
+			<h3 className="text-recipe-section mb-4 font-serif font-medium">
 				Invites
 			</h3>
 
@@ -387,7 +385,7 @@ function InviteSection({
 
 			{newToken ? (
 				<div className="bg-primary-tint mt-4 rounded-md p-4">
-					<p className="phone:text-base mb-2 text-sm font-medium">
+					<p className="mb-2 text-base font-medium">
 						Send this link to the person you’re inviting:
 					</p>
 					<CopyLinkButton token={newToken} />
@@ -396,7 +394,7 @@ function InviteSection({
 
 			{invites.length > 0 ? (
 				<div className="mt-4 flex flex-col gap-2">
-					<p className="text-muted-foreground phone:text-label phone:font-semibold text-sm">
+					<p className="text-muted-foreground text-label font-semibold">
 						Open invites:
 					</p>
 					{invites.map((invite) => (
@@ -467,7 +465,7 @@ function CopyLinkButton({ token }: { token: string }) {
 			<div className="flex min-w-0 items-center gap-2">
 				{/* ph-no-capture keeps the token out of PostHog's click events,
 				which record the clicked element's text. */}
-				<code className="ph-no-capture bg-muted phone:text-base min-w-0 flex-1 truncate rounded px-2 py-1 text-sm">
+				<code className="ph-no-capture bg-muted min-w-0 flex-1 truncate rounded px-2 py-1 text-base">
 					{path}
 				</code>
 				<Button
@@ -495,10 +493,8 @@ function InviteRow({
 	return (
 		<div className="bg-muted/40 flex flex-col gap-3 rounded-lg p-3 sm:flex-row sm:flex-wrap sm:items-center">
 			<div className="min-w-0 flex-1">
-				<code className="phone:text-base text-xs">
-					{invite.token.slice(0, 8)}…
-				</code>
-				<p className="text-muted-foreground phone:text-label text-xs">
+				<code className="text-base">{invite.token.slice(0, 8)}…</code>
+				<p className="text-muted-foreground text-label">
 					Expires {new Date(invite.expiresAt).toLocaleDateString()}
 				</p>
 			</div>
@@ -542,10 +538,10 @@ function LeaveHousehold() {
 
 	return (
 		<div>
-			<h3 className="phone:text-recipe-section phone:font-serif mb-4 text-base font-medium">
+			<h3 className="text-recipe-section mb-4 font-serif font-medium">
 				Leave Household
 			</h3>
-			<p className="text-muted-foreground phone:text-base mb-4 text-sm">
+			<p className="text-muted-foreground mb-4 text-base">
 				You&apos;ll get a new Household of your own. Your Recipes are copied to
 				it, and the shared Staples and Plan stay here.
 			</p>

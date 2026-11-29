@@ -49,7 +49,7 @@ export function IngredientList({
 }) {
 	return (
 		<>
-			<ul className="phone:text-ingredient phone:leading-(--text-ingredient--line-height) phone:space-y-0 space-y-1 leading-[1.7] print:columns-2 print:space-y-0 print:gap-x-6 print:text-sm print:leading-[1.5]">
+			<ul className="text-ingredient phone:space-y-0 space-y-1 leading-(--text-ingredient--line-height) print:columns-2 print:space-y-0 print:gap-x-6 print:text-sm print:leading-[1.5]">
 				{ingredients.map((ingredient) => {
 					if (ingredient.isHeading) {
 						return (
@@ -131,20 +131,20 @@ export function IngredientList({
 								)}
 							>
 								{metricResult ? (
-									<span className="phone:font-semibold font-medium">
+									<span className="font-semibold">
 										{metricResult.approximate ? '~ ' : ''}
 										{formatMetricAmount(metricResult)}{' '}
 									</span>
 								) : (
 									<>
 										{kitchen !== null && (
-											<span className="phone:font-semibold font-medium">
+											<span className="font-semibold">
 												{kitchen.approximate ? '≈' : ''}
 												{kitchen.display}{' '}
 											</span>
 										)}
 										{words.unit && (
-											<span className="phone:font-semibold">{words.unit} </span>
+											<span className="font-semibold">{words.unit} </span>
 										)}
 									</>
 								)}
@@ -154,8 +154,7 @@ export function IngredientList({
 											to={`/recipes/${ingredient.linkedRecipeId}`}
 											className={cn(
 												'text-primary decoration-primary/30 hover:decoration-primary/60 underline underline-offset-2',
-												isChecked &&
-													'phone:text-faint phone:decoration-faint/60',
+												isChecked && 'text-faint phone:decoration-faint/60',
 											)}
 											onClick={(e) => e.stopPropagation()}
 										>

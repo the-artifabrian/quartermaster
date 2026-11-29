@@ -389,7 +389,7 @@ function AddMealControl({
 				<span className="text-muted-foreground group-hover:text-foreground">
 					Nothing planned
 				</span>
-				<span className="text-primary group-hover:text-primary/75 flex min-h-9 items-center gap-1 text-xs font-semibold transition-colors">
+				<span className="text-primary group-hover:text-primary/75 text-label flex min-h-9 items-center gap-1 font-semibold transition-colors">
 					<Icon name="plus" className="size-3" />
 					Add Meal
 				</span>
@@ -399,7 +399,7 @@ function AddMealControl({
 				type="button"
 				onClick={openComposer}
 				aria-label={`Add Meal to ${dateLabel}`}
-				className="text-primary hover:text-primary/75 flex min-h-9 items-center gap-1 text-xs font-semibold transition-colors"
+				className="text-primary hover:text-primary/75 text-label flex min-h-9 items-center gap-1 font-semibold transition-colors"
 			>
 				<Icon name="plus" className="size-3" />
 				Add Meal

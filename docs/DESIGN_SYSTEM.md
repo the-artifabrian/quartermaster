@@ -705,19 +705,26 @@ On a phone Plan shows one day at a time:
 
 The desktop agenda shows the whole week, a flat row per day under a hairline,
 with the weekday and date in a 120px column on the left and no box around the
-week. Today's row is on the tint with a green marker bar; the tint reaches 12px
-into the gutter on each side, so the day's text stays on the content edge, and
-the bar is the tint's left edge. The hairlines stay inside the column. A day's
-Meals stop at 640px, so a scale field and a trash sit near their names, and the
-scale fields of a day form one column. Its cooked circles lead the rows, titles
+week. The title row ends with the week: "This week" on another week, then the
+chevrons around the range in Newsreader at 20px, the last chevron's glyph on the
+content edge. Today's row is on the tint with a green marker bar; the tint
+reaches 12px into the gutter on each side, so the day's text stays on the
+content edge, and the bar is the tint's left edge. The hairlines stay inside the
+column. A day's Meals stop at 640px. Its cooked circles lead the rows, titles
 share one edge 32px in, and a lighter hairline that starts where the titles
-start separates the Recipes of a Meal. Every Meal has its label line, as on a
-phone: label, time, guests and source Menu when it has them, then Add Recipe (a
-+) and the dots. A Meal with none of those still has the line, 28px with a
-mouse. A dish's trash is muted, turning red on hover or keyboard focus. Add
-Recipe's picker opens under the Meal's dishes. Each day keeps its own Add Meal.
-On a touch screen the +, the dots and the trash take taps 44px around them, and
-Add Meal is 44px tall.
+start separates the Recipes of a Meal. Every dish row and label line ends in a
+controls column of three slots, the same width all week, so the week's scale
+fields share one edge before it and its last glyph ends on the content edge. A
+Meal with a label, time, guests or source Menu shows them on its label line,
+with Add Recipe (a +) and the dots in the column's last two slots. A Meal with
+none of those has no label line: the + and the dots end its first dish row, or a
+typed Meal's row, which has only the dots. A dish's trash takes the last slot,
+under the dots, or the first when its Meal's + and dots end its first dish row.
+The trash is muted, turning red on hover or keyboard focus. Add Recipe's picker
+opens under the Meal's dishes, and Edit details above them, under the label line
+when there is one. Each day keeps its own Add Meal; an empty day shows only
+that. On a touch screen the +, the dots and the trash take taps 44px around
+them, and Add Meal is 44px tall.
 
 ### Shopping
 

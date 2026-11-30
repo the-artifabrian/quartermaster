@@ -1,7 +1,12 @@
 import { type Locator, type Page } from '@playwright/test'
 import { getWeekStart } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
-import { expect, openShopping, test } from '#tests/playwright-utils.ts'
+import {
+	animationsFinished,
+	expect,
+	openShopping,
+	test,
+} from '#tests/playwright-utils.ts'
 import {
 	advanceUntil,
 	isCheckWrite,
@@ -419,6 +424,8 @@ for (const screen of POPOVER_SCREENS) {
 						popover.getByRole('heading', { name: heading }),
 					).toBeVisible()
 				else await expect(page.locator('#plan-picker-title')).toBeVisible()
+				// Measured once its zoom has settled.
+				await animationsFinished(page)
 				const box = (await popover.boundingBox())!
 				expect(box.x).toBeGreaterThanOrEqual(edges.left - 0.5)
 				expect(box.x + box.width).toBeLessThanOrEqual(edges.right + 0.5)

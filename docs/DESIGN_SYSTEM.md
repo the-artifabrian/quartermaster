@@ -747,18 +747,19 @@ Meal is 44px tall.
   with its query. A printed page 768px or wider shows checked/total, the buttons
   after the title and the field from 15 rows.
 - Checked rows gather under a small “Checked” heading with “3 of 12” and Clear
-  checked at its right. A row checked there keeps its place for half a second,
-  then folds where it was and opens at the top of Checked; unchecked, it goes
-  back to its place by name the same way. A second tap takes it back, and it
-  stays where it is while that tap is out. The half second outlasts the check's
-  answer, a reload and a change from the other phone, and a row whose check
-  isn't confirmed waits where it is. Next shop stays one list, so a row keeps
-  its open editor, menu or swipe whichever group it is in, and one checked from
-  the keyboard keeps focus on its check once it lands. With reduced motion it
-  moves without folding. When every row is checked, “Everything is checked”
-  takes the list's place. Later keeps its own checked rows at the end of its
-  list. A printed page 768px or wider closes the one list with the checked rows
-  and puts Clear checked under it.
+  checked at its right. A row whose check changes keeps its place for half a
+  second, then folds where it was and opens at the top of Checked; unchecked, it
+  goes back to its place by name the same way. A second tap takes it back, and
+  it stays where it is while that tap is out. The half second outlasts the
+  check's answer, a reload and a change from the other phone, and a row whose
+  check isn't confirmed waits where it is. Until it has moved, its ⋯ menu and
+  swipe wait, and Clear checked leaves it where it is. Next shop stays one list,
+  so a row keeps its open editor, menu or swipe whichever group it is in, and
+  one checked from the keyboard keeps focus on its check once it lands. With
+  reduced motion it moves without folding. When every row is checked,
+  “Everything is checked” takes the list's place. Later keeps its own checked
+  rows at the end of its list. A printed page 768px or wider closes the one list
+  with the checked rows and puts Clear checked under it.
 - On a phone adding is an “Add an item” pill floating at the bottom right, above
   the tab bar: a card with a hairline edge (lighter in dark) and a shadow, over
   the list, which shows past it and stays tappable beside it. The list's end and
@@ -895,8 +896,8 @@ grids, illustrations, or congratulatory copy.
   check's tick draws in from the left (a 150ms `clip-path`). The one change of
   size is a row closing its gap (`RowCollapse`): height and opacity together,
   200ms `--ease-exit`, and opacity only under reduced motion. A deleted row
-  closes this way, and so does a Shopping row its check moves on a phone, which
-  then opens in its new place.
+  closes this way, and so does a Shopping row its check moves, which then opens
+  in its new place.
 - Respect `prefers-reduced-motion`; behavior must not depend on animation.
 - Haptics (iOS app only, `haptic()` in `app/utils/shell-bridge.ts`) follow the
   native control, once per tap, never on load or a refresh: `selection` for a

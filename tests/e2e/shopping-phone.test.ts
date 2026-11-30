@@ -1,55 +1,18 @@
-import { type Page, type Response } from '@playwright/test'
+import { type Page } from '@playwright/test'
 import { prisma } from '#app/utils/db.server.ts'
 import { expect, openShopping, test } from '#tests/playwright-utils.ts'
+import {
+	advanceUntil,
+	isCheckWrite,
+	namesIn,
+	pauseClock,
+	row,
+	savedChecks,
+	seed,
+	wrapperIn,
+} from '#tests/shopping-rows.ts'
 
 test.use({ viewport: { width: 390, height: 844 } })
-
-type Seed = {
-	name: string
-	checked?: boolean
-	quantity?: string
-	horizon?: 'next' | 'later'
-}
-
-async function seed(user: { id: string; householdId: string }, items: Seed[]) {
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
-	await prisma.shoppingList.create({
-		data: {
-			userId: user.id,
-			householdId: user.householdId,
-			items: { create: items },
-		},
-	})
-}
-
-const row = (page: Page, name: string) =>
-	page.getByRole('group', { name: `${name} shopping item` })
-
-/** Next shop's rows in a group, each wrapped in its fold. */
-const groupRows = (page: Page, which: 'to-buy' | 'checked') =>
-	page.locator(
-		`[data-testid="next-shopping-items"] [data-row-collapse][data-shopping-group="${which}"]`,
-	)
-
-/** The rows showing in a group, top to bottom; folded rows don't count. */
-async function namesIn(page: Page, which: 'to-buy' | 'checked') {
-	return groupRows(page, which).evaluateAll((wrappers) =>
-		wrappers
-			.filter((wrapper) => !wrapper.hasAttribute('data-hidden'))
-			.map((wrapper) =>
-				wrapper
-					.querySelector('[aria-label$=" shopping item"]')!
-					.getAttribute('aria-label')!
-					.replace(/ shopping item$/, ''),
-			),
-	)
-}
-
-/** The fold wrapper of a row in a group, found even while it is shut. */
-const wrapperIn = (page: Page, which: 'to-buy' | 'checked', name: string) =>
-	groupRows(page, which).filter({
-		has: page.locator(`[aria-label="${name} shopping item"]`),
-	})
 
 /** The rows showing in Later, top to bottom. */
 async function namesInLater(page: Page) {
@@ -65,42 +28,6 @@ async function namesInLater(page: Page) {
 						.replace(/ shopping item$/, ''),
 				),
 		)
-}
-
-const isCheckWrite = (response: Response) =>
-	response.url().includes('/resources/shopping-check') &&
-	response.request().method() === 'POST'
-
-/** Stops the page's clock, so a row's half second lasts until we move it on. */
-async function pauseClock(page: Page) {
-	const now = await page.evaluate(() => Date.now())
-	await page.clock.pauseAt(now + 1000)
-}
-
-/** Moves the paused clock on a little at a time until `names` holds. */
-async function advanceUntil(
-	page: Page,
-	which: 'to-buy' | 'checked',
-	names: string[],
-) {
-	await expect
-		.poll(
-			async () => {
-				await page.clock.runFor(100)
-				return namesIn(page, which)
-			},
-			{ intervals: [50] },
-		)
-		.toEqual(names)
-}
-
-async function savedChecks(householdId: string) {
-	const items = await prisma.shoppingListItem.findMany({
-		where: { list: { householdId } },
-		select: { name: true, checked: true },
-		orderBy: { name: 'asc' },
-	})
-	return Object.fromEntries(items.map((item) => [item.name, item.checked]))
 }
 
 test.describe('a row checked off on a phone', () => {
@@ -576,31 +503,6 @@ test.describe('a row checked off on a phone', () => {
 		expect(await namesIn(page, 'checked')).toEqual([])
 	})
 
-	test('wider than a phone, a checked row moves once its check is saved, with no half second', async ({
-		page,
-		login,
-	}) => {
-		const user = await login()
-		await seed(user, [
-			{ name: 'Apples' },
-			{ name: 'Bread', checked: true },
-			{ name: 'Rice' },
-		])
-		await page.setViewportSize({ width: 1280, height: 800 })
-		await page.clock.install()
-		await openShopping(page)
-		await pauseClock(page)
-
-		const saved = page.waitForResponse(isCheckWrite)
-		await row(page, 'Rice')
-			.getByRole('button', { name: 'Check off Rice' })
-			.click()
-		await saved
-		// The clock stands still: only the saved check moves it.
-		await expect.poll(() => namesIn(page, 'checked')).toEqual(['Bread', 'Rice'])
-		expect(await namesIn(page, 'to-buy')).toEqual(['Apples'])
-	})
-
 	test('three rows checked together each move on their own, and one unchecked in time stays', async ({
 		page,
 		login,
@@ -884,18 +786,15 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 		15,
 	)
 
-	// Wider, the field shows and there is no magnifier. A search narrows the
-	// list, not the count.
-	await page.setViewportSize({ width: 1280, height: 800 })
-	await expect(field).toBeVisible()
-	await expect(magnifier).toBeHidden()
+	// A search narrows the list, not the count.
+	await magnifier.click()
 	const title = page.getByRole('heading', { level: 1 })
-	await expect(title).toContainText('(1/15)')
+	await expect(title).toContainText('14 to buy', { useInnerText: true })
 	await field.fill('lime')
 	await expect(page.getByRole('group', { name: /shopping item$/ })).toHaveCount(
 		3,
 	)
-	await expect(title).toContainText('(1/15)')
+	await expect(title).toContainText('14 to buy', { useInnerText: true })
 
 	// The other phone deletes a row, leaving 14: the field goes, and so does
 	// its query, rather than narrowing a list with no field to clear it.

@@ -1,5 +1,5 @@
-// The half-second hold and fold of a Shopping row whose check changed on a
-// phone (app/utils/shopping-check-order.ts holds the rules).
+// The half-second hold and fold of a Shopping row whose check changed
+// (app/utils/shopping-check-order.ts holds the rules).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
 	arriveElapsed,
@@ -16,9 +16,6 @@ import {
 /** RowCollapse's settle: a little over its fold (tailwind.css). */
 const FOLD_MS = 260
 
-/** Below `md`, where Shopping groups its checked rows under Checked. */
-const PHONE_QUERY = '(width < 48rem)'
-
 const matches = (query: string) =>
 	typeof window !== 'undefined' &&
 	typeof window.matchMedia === 'function' &&
@@ -28,8 +25,7 @@ const matches = (query: string) =>
  * The moves of rows whose check changed, with their timers. `rows` is every
  * row on the list as the checks know it; each render settles the moves
  * against it, so an answer, a reload or the other phone changes a move only
- * through `settleMoves`. Wider than a phone a tap starts no move, and rows
- * show by their saved check as they always have.
+ * through `settleMoves`.
  */
 export function useCheckMoves(rows: readonly SettleRow[]) {
 	const [state, setState] = useState<CheckMoves>(NO_MOVES)
@@ -79,14 +75,12 @@ export function useCheckMoves(rows: readonly SettleRow[]) {
 		}
 	}, [])
 
-	/** Returns whether the tap can move the row (on a phone). */
+	/** Starts the move of a row whose check was just tapped. */
 	const tap = useCallback(
 		(id: string, shownChecked: boolean, checkedAfterTap: boolean) => {
-			if (!matches(PHONE_QUERY)) return false
 			setState((current) =>
 				tapRow(current, { id, shownChecked, checkedAfterTap }),
 			)
-			return true
 		},
 		[],
 	)

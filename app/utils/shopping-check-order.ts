@@ -1,7 +1,7 @@
 /**
- * Where each Shopping row shows on a phone while its check moves it: rows to
- * buy, or the Checked group under them. A row checked (or unchecked) on a
- * phone holds its place for half a second, then folds away and arrives at
+ * Where each Shopping row shows while its check moves it: rows to buy, or
+ * the Checked group under them. A row checked (or unchecked) holds its place
+ * for half a second, then folds away and arrives at
  * the top of the other group. Nothing here reads the clock: the screen's
  * timers call `holdElapsed`, `foldElapsed` and `arriveElapsed`, and every
  * change to the list (a check answered, a reload, the other phone) goes

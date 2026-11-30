@@ -1,0 +1,437 @@
+import { type Locator, type Page } from '@playwright/test'
+import { getWeekStart } from '#app/utils/date.ts'
+import { prisma } from '#app/utils/db.server.ts'
+import {
+	animationsFinished,
+	expect,
+	openShopping,
+	test,
+} from '#tests/playwright-utils.ts'
+import {
+	advanceUntil,
+	isCheckWrite,
+	namesIn,
+	pauseClock,
+	row,
+	savedChecks,
+	seed,
+	wrapperIn,
+} from '#tests/shopping-rows.ts'
+
+const SCREENS = [
+	{ name: '1280 with a mouse', width: 1280, height: 800, touch: false },
+	{ name: '1024 with touch', width: 1024, height: 768, touch: true },
+] as const
+
+/** A finger taps; a mouse clicks. */
+const press = (target: Locator, touch: boolean) =>
+	touch ? target.tap() : target.click()
+
+/** The visible title, without the words only a screen reader hears. */
+const titleText = (page: Page) =>
+	page.getByRole('heading', { level: 1 }).evaluate((h1) => {
+		let text = ''
+		const walk = (node: Node) => {
+			if (node.nodeType === Node.TEXT_NODE) text += node.textContent
+			else if (
+				node instanceof HTMLElement &&
+				!node.classList.contains('sr-only') &&
+				getComputedStyle(node).display !== 'none'
+			)
+				node.childNodes.forEach(walk)
+		}
+		walk(h1)
+		return text.replace(/\s+/g, ' ').trim()
+	})
+
+/** The column's content edges: the list's box less its padding. */
+async function column(page: Page) {
+	return page.getByTestId('next-shopping-items').evaluate((list) => {
+		const box = list.parentElement!.getBoundingClientRect()
+		const style = getComputedStyle(list.parentElement!)
+		return {
+			left: box.left + parseFloat(style.paddingLeft),
+			right: box.right - parseFloat(style.paddingRight),
+		}
+	})
+}
+
+for (const screen of SCREENS) {
+	test.describe(`Shopping at ${screen.name}`, () => {
+		test.use({
+			viewport: { width: screen.width, height: screen.height },
+			hasTouch: screen.touch,
+		})
+
+		test('a row reads on one line, and the checked rows gather under Checked with its count and Clear checked', async ({
+			page,
+			login,
+		}) => {
+			const user = await login()
+			await seed(user, [
+				{ name: 'Bread', quantity: '2' },
+				{ name: 'Milk', quantity: '1' },
+				{ name: 'Soap' },
+				{ name: 'Rice', quantity: '1', checked: true },
+			])
+			await openShopping(page)
+			await page.evaluate(() => document.fonts.ready)
+
+			expect(await titleText(page)).toBe('Shopping 3 to buy')
+
+			// The amount follows the name on its line, in a 56px row.
+			const bread = row(page, 'Bread')
+			const name = await bread.getByText('Bread', { exact: true }).boundingBox()
+			const amount = await bread.getByText('2', { exact: true }).boundingBox()
+			expect(
+				Math.abs(name!.y + name!.height - amount!.y - amount!.height),
+			).toBeLessThan(4)
+			expect(amount!.x).toBeGreaterThan(name!.x + name!.width)
+			expect((await bread.boundingBox())!.height).toBe(56)
+
+			const heading = page.locator('[data-shopping-checked-heading]')
+			await expect(
+				heading.getByRole('heading', { name: 'Checked', exact: true }),
+			).toBeVisible()
+			await expect(heading.getByText('1 of 4', { exact: true })).toBeVisible()
+			expect(await namesIn(page, 'checked')).toEqual(['Rice'])
+			// Clear checked sits in the heading, and only there.
+			const clear = page.getByRole('button', {
+				name: 'Clear checked items from Next shop',
+			})
+			await expect(clear).toHaveCount(1)
+			await expect(
+				heading.getByRole('button', { name: /^Clear checked/ }),
+			).toBeVisible()
+
+			for (const item of ['Bread', 'Milk', 'Soap'])
+				await press(
+					row(page, item).getByRole('button', { name: `Check off ${item}` }),
+					screen.touch,
+				)
+			await expect.poll(() => titleText(page)).toBe('Shopping All checked')
+			await expect(page.getByText('Everything is checked')).toBeVisible()
+			await expect(
+				page.getByText(
+					'Clear the checked rows when you are home, or add what you forgot.',
+				),
+			).toBeVisible()
+			await expect(heading.getByText('4 of 4', { exact: true })).toBeVisible()
+			await expect
+				.poll(() => namesIn(page, 'checked'))
+				// Each arrives at the top of Checked.
+				.toEqual(['Soap', 'Milk', 'Bread', 'Rice'])
+			await expect
+				.poll(() => savedChecks(user.householdId))
+				.toEqual({ Bread: true, Milk: true, Rice: true, Soap: true })
+
+			await press(clear, screen.touch)
+			await expect(row(page, 'Rice')).toBeHidden()
+			await expect(heading).toBeHidden()
+			await expect(page.getByText('Nothing in Next shop')).toBeVisible()
+			await expect
+				.poll(() => savedChecks(user.householdId), { timeout: 10_000 })
+				.toEqual({})
+		})
+
+		test('from 15 rows the search field waits behind a magnifier, opens focused with Done, and Escape puts it away', async ({
+			page,
+			login,
+		}) => {
+			const user = await login()
+			await seed(
+				user,
+				Array.from({ length: 15 }, (_, index) => ({
+					name: `${index < 3 ? 'lime' : 'pear'} ${index + 1}`,
+					checked: index === 14,
+				})),
+			)
+			await openShopping(page)
+			const field = page.getByPlaceholder('Search Shopping…')
+			const magnifier = page.getByRole('button', { name: 'Search Shopping' })
+			await expect(field).toHaveCount(1)
+			await expect(field).toBeHidden()
+			await expect(magnifier).toHaveAttribute('aria-expanded', 'false')
+
+			await press(magnifier, screen.touch)
+			await expect(field).toBeFocused()
+			await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
+			if (!screen.touch) {
+				// The pointer still rests on the magnifier, which shows no fill.
+				expect(
+					await magnifier.evaluate((b) => getComputedStyle(b).backgroundColor),
+				).toBe('rgba(0, 0, 0, 0)')
+			}
+			await field.fill('lime')
+			await expect(
+				page.getByRole('group', { name: /shopping item$/ }),
+			).toHaveCount(3)
+			// A search narrows the list, not the count.
+			expect(await titleText(page)).toBe('Shopping 14 to buy')
+
+			await page.keyboard.press('Escape')
+			await expect(field).toBeHidden()
+			await expect(magnifier).toBeFocused()
+			await expect(
+				page.getByRole('group', { name: /shopping item$/ }),
+			).toHaveCount(15)
+
+			await press(magnifier, screen.touch)
+			await field.fill('pear')
+			await press(page.getByRole('button', { name: 'Done' }), screen.touch)
+			await expect(field).toBeHidden()
+			await expect(
+				page.getByRole('group', { name: /shopping item$/ }),
+			).toHaveCount(15)
+		})
+
+		test('a checked row keeps its place for half a second, then folds to the top of Checked', async ({
+			page,
+			login,
+		}) => {
+			const user = await login()
+			await seed(user, [
+				{ name: 'Apples' },
+				{ name: 'Bread', checked: true },
+				{ name: 'Rice' },
+			])
+			await page.clock.install()
+			await openShopping(page)
+			await pauseClock(page)
+
+			const saved = page.waitForResponse(isCheckWrite)
+			await press(
+				row(page, 'Rice').getByRole('button', { name: 'Check off Rice' }),
+				screen.touch,
+			)
+			await saved
+			await expect(page.locator('[id^="check-status-"]')).toHaveCount(0)
+			await page.clock.runFor(450)
+			expect(await namesIn(page, 'to-buy')).toEqual(['Apples', 'Rice'])
+
+			await page.clock.runFor(60)
+			await expect(wrapperIn(page, 'to-buy', 'Rice')).toHaveAttribute(
+				'data-hidden',
+				'',
+			)
+			await advanceUntil(page, 'checked', ['Rice', 'Bread'])
+			expect(await savedChecks(user.householdId)).toEqual({
+				Apples: false,
+				Bread: true,
+				Rice: true,
+			})
+		})
+
+		test('a second press in the same place inside the half second unchecks the same row', async ({
+			page,
+			login,
+		}) => {
+			const user = await login()
+			await seed(user, [
+				{ name: 'Apples' },
+				{ name: 'Rice' },
+				{ name: 'Soap' },
+				{ name: 'Bread', checked: true },
+			])
+			await page.clock.install()
+			await openShopping(page)
+			await pauseClock(page)
+
+			// Where Rice's check is now: if Rice moved, Soap would come up under it.
+			const box = (await row(page, 'Rice')
+				.getByRole('button', { name: 'Check off Rice' })
+				.boundingBox())!
+			const x = box.x + box.width / 2
+			const y = box.y + box.height / 2
+			const at = () =>
+				screen.touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)
+
+			const first = page.waitForResponse(isCheckWrite)
+			await at()
+			await first
+			// The first check has landed, so a row that moved now would have.
+			await expect(page.locator('[id^="check-status-"]')).toHaveCount(0)
+			const second = page.waitForResponse(isCheckWrite)
+			await at()
+			await second
+			await expect(page.locator('[id^="check-status-"]')).toHaveCount(0)
+			await page.clock.runFor(1500)
+			expect(await namesIn(page, 'to-buy')).toEqual(['Apples', 'Rice', 'Soap'])
+			expect(await namesIn(page, 'checked')).toEqual(['Bread'])
+			expect(await savedChecks(user.householdId)).toEqual({
+				Apples: false,
+				Bread: true,
+				Rice: false,
+				Soap: false,
+			})
+		})
+
+		test('a change from the other phone inside the half second does not move the row early', async ({
+			page,
+			login,
+		}) => {
+			const user = await login()
+			await seed(user, [
+				{ name: 'Apples' },
+				{ name: 'Bread', checked: true },
+				{ name: 'Rice' },
+			])
+			// The change arrives by the poll, whose timing the test controls.
+			await page.route('**/resources/household-events', (route) =>
+				route.abort(),
+			)
+			await page.clock.install()
+			await openShopping(page)
+			await pauseClock(page)
+
+			await page.request.post('/shopping', {
+				form: { intent: 'add', name: 'Cheese', originClientId: 'other-phone' },
+			})
+			const polled = page.waitForResponse((response) =>
+				response.url().includes('/resources/household-events-poll'),
+			)
+			await page.clock.fastForward(30_100)
+			await (await polled).finished()
+			// The refresh now waits out a 500ms debounce. Check Rice 100ms in.
+			await page.evaluate(() => 0)
+			await page.clock.runFor(100)
+			const saved = page.waitForResponse(isCheckWrite)
+			await press(
+				row(page, 'Rice').getByRole('button', { name: 'Check off Rice' }),
+				screen.touch,
+			)
+			await saved
+
+			const refreshed = page.waitForResponse(
+				(response) =>
+					response.request().method() === 'GET' &&
+					response.url().includes('/shopping.data'),
+			)
+			await page.clock.runFor(450)
+			await refreshed
+			await expect(row(page, 'Cheese')).toBeVisible()
+			expect(await namesIn(page, 'to-buy')).toEqual([
+				'Apples',
+				'Cheese',
+				'Rice',
+			])
+
+			await page.clock.runFor(60)
+			await advanceUntil(page, 'checked', ['Rice', 'Bread'])
+		})
+
+		test('a row checked from the keyboard keeps focus on its check once it has moved', async ({
+			page,
+			login,
+		}) => {
+			const user = await login()
+			await seed(user, [{ name: 'Apples' }, { name: 'Rice' }, { name: 'Soap' }])
+			await openShopping(page)
+			await row(page, 'Rice')
+				.getByRole('button', { name: 'Check off Rice' })
+				.focus()
+			await page.keyboard.press('Space')
+			await expect.poll(() => namesIn(page, 'checked')).toEqual(['Rice'])
+			await expect(
+				row(page, 'Rice').getByRole('button', { name: 'Uncheck Rice' }),
+			).toBeFocused()
+			await expect
+				.poll(() => savedChecks(user.householdId))
+				.toEqual({ Apples: false, Rice: true, Soap: false })
+		})
+	})
+}
+
+const POPOVER_SCREENS = [
+	...SCREENS,
+	{ name: '768 with touch', width: 768, height: 1024, touch: true },
+] as const
+for (const screen of POPOVER_SCREENS) {
+	test.describe(`Shopping's pickers at ${screen.name}`, () => {
+		test.use({
+			viewport: { width: screen.width, height: screen.height },
+			hasTouch: screen.touch,
+		})
+
+		test('From Staples and From Plan end the title row and open inside the column', async ({
+			page,
+			login,
+		}) => {
+			const user = await login()
+			await seed(user, [{ name: 'Bread' }])
+			await prisma.householdIngredient.create({
+				data: {
+					householdId: user.householdId,
+					displayName: 'Salt',
+					canonicalKey: 'salt',
+					isStaple: true,
+				},
+			})
+			const recipe = await prisma.recipe.create({
+				data: {
+					title: 'Rice bowl',
+					userId: user.id,
+					householdId: user.householdId,
+					ingredients: {
+						create: { name: 'rice', amount: '1', unit: 'cup', order: 0 },
+					},
+				},
+			})
+			const now = new Date()
+			const today = new Date(
+				Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
+			)
+			await prisma.mealPlan.create({
+				data: {
+					householdId: user.householdId,
+					weekStart: getWeekStart(today),
+					meals: {
+						create: {
+							date: today,
+							order: 0,
+							recipeItems: {
+								create: {
+									order: 0,
+									recipeId: recipe.id,
+									recipeTitle: recipe.title,
+									scaleMultiplier: 1,
+								},
+							},
+						},
+					},
+				},
+			})
+			await openShopping(page)
+			const edges = await column(page)
+			const title = (await page
+				.getByRole('heading', { level: 1 })
+				.boundingBox())!
+			const staples = page.getByRole('button', { name: /^From Staples/ })
+			const plan = page.getByRole('button', { name: /^From Plan/ })
+			const planBox = (await plan.boundingBox())!
+			// On the title's row, the last button ending on the content edge.
+			expect(planBox.y).toBeLessThan(title.y + title.height)
+			expect(Math.abs(planBox.x + planBox.width - edges.right)).toBeLessThan(1)
+
+			const popover = page.locator('[data-radix-popper-content-wrapper] > *')
+			for (const [button, heading] of [
+				[staples, 'Add from Staples'],
+				[plan, null],
+			] as const) {
+				await press(button, screen.touch)
+				if (heading)
+					await expect(
+						popover.getByRole('heading', { name: heading }),
+					).toBeVisible()
+				else await expect(page.locator('#plan-picker-title')).toBeVisible()
+				// Measured once its zoom has settled.
+				await animationsFinished(page)
+				const box = (await popover.boundingBox())!
+				expect(box.x).toBeGreaterThanOrEqual(edges.left - 0.5)
+				expect(box.x + box.width).toBeLessThanOrEqual(edges.right + 0.5)
+				await page.keyboard.press('Escape')
+				await expect(popover).toHaveCount(0)
+			}
+		})
+	})
+}

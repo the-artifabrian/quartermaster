@@ -58,7 +58,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const qaInputRef = useRef<HTMLInputElement>(null)
 
 	const [search, setSearch] = useState('')
-	// On a phone the search field waits behind the magnifier.
+	// On a screen the search field waits behind the magnifier.
 	const [searchOpen, setSearchOpen] = useState(false)
 	const searchRef = useRef<HTMLInputElement>(null)
 	const magnifierRef = useRef<HTMLButtonElement>(null)
@@ -189,8 +189,8 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const laterItems = allItems.filter((item) => item.horizon === LATER)
 	const pendingIds = new Set(checks.pendingIds)
 
-	// A row checked on a phone holds its place for half a second, then folds
-	// into Checked (useCheckMoves).
+	// A checked row holds its place for half a second, then folds into
+	// Checked (useCheckMoves).
 	const moves = useCheckMoves(
 		listedItems.map((item) => ({
 			id: item.id,
@@ -262,11 +262,11 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const rowChecks: typeof checks = {
 		...checks,
 		toggle(item) {
-			const canMove = moves.tap(item.id, doneIds.has(item.id), !item.checked)
+			moves.tap(item.id, doneIds.has(item.id), !item.checked)
 			const focusedRow = document.activeElement
 				?.closest('[role="group"]')
 				?.getAttribute('aria-label')
-			if (canMove && focusedRow === `${item.name} shopping item`)
+			if (focusedRow === `${item.name} shopping item`)
 				setFocusFollows((ids) => new Set(ids).add(item.id))
 			checks.toggle(item)
 		},
@@ -323,8 +323,9 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 				<div className="container-narrow md:container-form pt-4 pb-2 md:py-4">
 					<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
 						{/* On a phone the title row is the full width, so From Staples
-						    and From Plan sit under it; wider they follow the title. */}
-						<div className="flex min-w-0 items-center gap-3 max-md:w-full">
+						    and From Plan sit under it. On a wider screen they end the
+						    title row; a wide printed page sets them after the title. */}
+						<div className="wide:flex-1 flex min-w-0 items-center gap-3 max-md:w-full">
 							<TabTitle className="min-w-0 flex-1">
 								Shopping
 								{nextItems.length > 0 && (
@@ -333,13 +334,13 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 										    title it starts on the title's edge. */}{' '}
 										<span
 											aria-hidden="true"
-											className="text-muted-foreground inline-block font-sans text-base font-normal whitespace-nowrap tabular-nums md:hidden"
+											className="text-muted-foreground wide:inline-block inline-block font-sans text-base font-normal whitespace-nowrap tabular-nums md:hidden"
 										>
 											{toBuy > 0 ? `${toBuy} to buy` : 'All checked'}
 										</span>
 										<span
 											aria-hidden="true"
-											className="text-muted-foreground hidden font-sans text-lg font-normal tabular-nums md:inline"
+											className="text-muted-foreground wide:hidden hidden font-sans text-lg font-normal tabular-nums md:inline"
 										>
 											({checkedNextItems}/{nextItems.length})
 										</span>
@@ -358,15 +359,18 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									aria-label="Search Shopping"
 									aria-expanded={searchOpen}
 									aria-controls="shopping-search"
-									// The glyph ends on the content edge; the 44px target
-									// reaches into the gutter.
-									className="text-primary active:bg-muted -mr-3 ml-auto flex size-11 shrink-0 items-center justify-center rounded-full md:hidden"
+									// On a phone the glyph ends on the content edge, and the
+									// 44px target reaches into the gutter. Wider, From Staples
+									// and From Plan follow it. Its fill shows under the pointer
+									// only while the field is shut, so it goes on the click
+									// that opens it.
+									className="text-primary active:bg-muted not-aria-expanded:desktop:hover:bg-muted wide:mr-0 wide:flex -mr-3 ml-auto flex size-11 shrink-0 items-center justify-center rounded-full md:hidden"
 								>
 									<Icon name="magnifying-glass" className="size-5" />
 								</button>
 							)}
 						</div>
-						<div className="flex flex-wrap items-center gap-2">
+						<div className="wide:ml-auto flex flex-wrap items-center gap-2">
 							<ShoppingStaplesPicker
 								key={shoppingList.householdId ?? shoppingList.id}
 								shoppingIdentities={shoppingIdentities}
@@ -528,7 +532,8 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 						id="shopping-search"
 						className={cn(
 							'mt-2 flex items-center gap-1',
-							!searchOpen && 'max-md:hidden',
+							// A wide printed page shows it from 15 rows.
+							!searchOpen && 'wide:hidden max-md:hidden',
 						)}
 					>
 						<div className="relative min-w-0 flex-1">
@@ -547,11 +552,9 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								onChange={(e) => setSearch(e.target.value)}
 								onKeyDown={(e) => {
 									if (e.key !== 'Escape') return
-									// On a phone Escape puts the field away, as Done does;
-									// wider, the field stays and only empties.
+									// Escape puts the field away, as Done does.
 									e.preventDefault()
-									if (searchOpen) closeSearch()
-									else setSearch('')
+									closeSearch()
 								}}
 								className="pl-9"
 							/>
@@ -559,7 +562,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 						<button
 							type="button"
 							onClick={closeSearch}
-							className="text-primary -mr-3 flex min-h-11 shrink-0 items-center px-3 text-base font-medium md:hidden"
+							className="text-primary wide:flex -mr-3 flex min-h-11 shrink-0 items-center px-3 text-base font-medium md:hidden"
 						>
 							Done
 						</button>
@@ -588,7 +591,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 						{!openNextShowing &&
 							(doneNextShowing ? (
 								!search && (
-									<div className="py-8 text-center md:hidden">
+									<div className="wide:block py-8 text-center md:hidden">
 										<h2 className="font-serif text-[1.375rem]">
 											Everything is checked
 										</h2>
@@ -631,8 +634,8 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 							) : null)}
 						{next.open.length + next.done.length > 0 && (
 							// One keyed list, so a row its check moves stays the same
-							// element. On a phone the checked rows sit under their own
-							// heading; wider they carry on the list.
+							// element. On a screen the checked rows sit under their own
+							// heading; a wide printed page carries them on the list.
 							<ShoppingItems
 								checks={rowChecks}
 								rows={[
@@ -653,7 +656,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									doneNextShowing && (
 										<div
 											data-shopping-checked-heading=""
-											className="border-border flex min-h-11 items-center gap-2 border-b max-md:mt-6 md:hidden"
+											className="border-border wide:mt-6 wide:flex flex min-h-11 items-center gap-2 border-b max-md:mt-6 md:hidden"
 										>
 											<h2 className="text-[0.84375rem] font-semibold">
 												Checked
@@ -674,7 +677,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 							/>
 						)}
 						{!search && (
-							<div className="hidden md:block">
+							<div className="wide:hidden hidden md:block">
 								<ClearCheckedControl
 									checked={clearableNext}
 									horizon={NEXT_SHOP}

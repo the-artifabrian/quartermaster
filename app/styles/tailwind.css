@@ -887,10 +887,10 @@ html {
 	border-top-color: transparent;
 }
 
-/* On a phone Shopping's Checked heading starts a group of its own: the row
-   above it ends the rows to buy with no line under it. Wider, the heading is
-   hidden and the list reads as one. */
-@media (width < 48rem) {
+/* On a screen Shopping's Checked heading starts a group of its own: the row
+   above it ends the rows to buy with no line under it. A printed page 48rem
+   or wider hides the heading, and its list reads as one. */
+@media screen, (width < 48rem) {
 	[data-row-collapse]:has(+ [data-shopping-checked-heading]) {
 		border-bottom-color: transparent;
 	}

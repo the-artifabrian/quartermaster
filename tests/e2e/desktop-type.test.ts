@@ -170,10 +170,14 @@ for (const width of [1280, 768]) {
 					.getByText('nori', { exact: true })
 					.first(),
 			).toHaveCSS('font-size', '17px')
-			// The count beside the title is 18px; a row's Later and Delete,
-			// behind it until a swipe, are 12px as on a phone.
+			// The count beside the title is 16px and Later's heading 18px; a
+			// row's Later and Delete, behind it until a swipe, are 12px as on a
+			// phone.
+			await expect(
+				page.locator('#main-content').getByText('1 to buy', { exact: true }),
+			).toHaveCSS('font-size', '16px')
 			expect(await sizesInMain(page)).toEqual(
-				['12px', '14px', '17px', '18px', '40px'].sort(),
+				['12px', '14px', '16px', '17px', '18px', '40px'].sort(),
 			)
 
 			await ready(page, '/settings/profile', width)

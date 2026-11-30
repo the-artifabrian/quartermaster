@@ -340,7 +340,7 @@ html {
 
 /* The tabs and the screens pushed from them sit in one of three columns, each
    with 2rem of padding a side from 640px: wide (`container-grid`, 1080px) for
-   Plan, Recipes and Menus; reading (`container-content`, 880px) for a Recipe
+   Recipes and Menus; reading (`container-content`, 880px) for Plan, a Recipe
    and Staples; and form (`container-form`, 672px) for a Menu, the edit and New
    screens and Import, and from 768px for Shopping and Settings. */
 @utility container-form {

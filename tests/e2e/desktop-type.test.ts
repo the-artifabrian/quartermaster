@@ -157,10 +157,10 @@ for (const width of [1280, 768]) {
 			await expect(
 				agenda.locator('[data-meal-id] span', { hasText: 'Dinner' }).first(),
 			).toHaveCSS('font-size', '13.5px')
-			// The week's range and the day numbers are 18px serif; an empty
-			// day's line and the scale chip are 14px.
+			// The week's range is 20px serif and the day numbers 18px; the
+			// scale chip is 14px.
 			expect(await sizesInMain(page)).toEqual(
-				['13.5px', '14px', '16px', '17px', '18px', '40px'].sort(),
+				['13.5px', '14px', '16px', '17px', '18px', '20px', '40px'].sort(),
 			)
 
 			await ready(page, '/shopping', width)

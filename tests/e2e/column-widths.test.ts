@@ -65,14 +65,14 @@ type Screen = 'plan' | 'recipe' | 'shopping' | 'recipe-edit' | 'settings'
 /** Today's columns at each width, in px. */
 const COLUMNS: Record<number, Record<Screen, number>> = {
 	1280: {
-		plan: 1016,
+		plan: 816,
 		recipe: 816,
 		shopping: 608,
 		'recipe-edit': 608,
 		settings: 608,
 	},
 	1024: {
-		plan: 960,
+		plan: 816,
 		recipe: 816,
 		shopping: 608,
 		'recipe-edit': 608,
@@ -104,7 +104,7 @@ const COLUMNS: Record<number, Record<Screen, number>> = {
 	},
 }
 
-test('each screen sits in its column: wide for Plan, reading for a Recipe, form for Shopping, the edit screens and Settings', async ({
+test('each screen sits in its column: reading for Plan and a Recipe, form for Shopping, the edit screens and Settings', async ({
 	page,
 	login,
 }) => {

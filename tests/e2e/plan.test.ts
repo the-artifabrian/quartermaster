@@ -407,23 +407,12 @@ test('Meal plan: view Meals, add one fast, and mark as cooked', async ({
 		page.getByRole('button', { name: /suggest meals/i }),
 	).toHaveCount(0)
 
-	// An empty day stacks its Add Meal link under "Nothing planned", like a
-	// day with Meals puts it on its own row.
+	// An empty day shows only its Add Meal.
 	const emptyDay = desktopPlan
-		.getByRole('button', { name: /^Add Meal to/ })
-		.filter({ hasText: 'Nothing planned' })
+		.locator('section')
+		.filter({ hasNot: page.locator('[data-meal-id]') })
 		.first()
-	const nothingPlannedBox = await emptyDay
-		.getByText('Nothing planned', { exact: true })
-		.boundingBox()
-	const emptyDayAddBox = await emptyDay
-		.getByText('Add Meal', { exact: true })
-		.boundingBox()
-	expect(nothingPlannedBox).not.toBeNull()
-	expect(emptyDayAddBox).not.toBeNull()
-	expect(emptyDayAddBox!.y).toBeGreaterThan(
-		nothingPlannedBox!.y + nothingPlannedBox!.height / 2,
-	)
+	await expect(emptyDay.locator(':scope > div').nth(1)).toHaveText('Add Meal')
 
 	// 3. Add another Meal through the fast path: Add Meal → pick a Recipe.
 	// (Polling the first click instead of networkidle — household-events

@@ -79,7 +79,7 @@ let weekStripEntry: { side: -1 | 1; from: string } | null = null
 /** A week slower than this to load brings its old strip back meanwhile. */
 const WEEK_LOAD_GRACE_MS = 300
 
-type AddMealPresentation = 'title' | 'foot' | 'row' | 'empty-row'
+type AddMealPresentation = 'title' | 'foot' | 'row'
 
 type AddMealActionData = {
 	status: 'success' | 'error'
@@ -378,21 +378,6 @@ function AddMealControl({
 			>
 				<Icon name="plus" className="size-[18px]" />
 				Add Meal
-			</button>
-		) : presentation === 'empty-row' ? (
-			<button
-				type="button"
-				onClick={openComposer}
-				aria-label={`Add Meal to ${dateLabel}`}
-				className="group flex w-full flex-col items-start pt-2 text-left text-sm transition-colors"
-			>
-				<span className="text-muted-foreground group-hover:text-foreground">
-					Nothing planned
-				</span>
-				<span className="text-primary group-hover:text-primary/75 text-label flex min-h-9 items-center gap-1 font-semibold transition-colors">
-					<Icon name="plus" className="size-3" />
-					Add Meal
-				</span>
 			</button>
 		) : (
 			// 44px tall on a touch screen, 32px with a mouse.
@@ -819,35 +804,28 @@ export function MealPlanCalendar({
 								<p className="mt-0.5 font-serif text-lg">{date.getUTCDate()}</p>
 							</div>
 							<div
-								// The day's Meals stop at 640px, so a scale field and a trash
-								// stay near the names they belong to.
+								// The day's Meals fill the reading column, so their controls
+								// end on the same edge as the title row and the hairlines.
 								className={cn(
-									'max-w-[40rem] min-w-0',
+									'min-w-0',
 									shownCount(dayMeals) > 0 ? 'py-1.5' : 'py-1',
 								)}
 							>
+								{/* An empty day shows only its Add Meal. */}
 								{shownCount(dayMeals) > 0 ? (
-									<>
-										<div>
-											<MealCards
-												meals={dayMeals}
-												choices={choices}
-												layout="agenda"
-											/>
-										</div>
-										<AddMealControl
-											date={date}
+									<div>
+										<MealCards
+											meals={dayMeals}
 											choices={choices}
-											presentation="row"
+											layout="agenda"
 										/>
-									</>
-								) : (
-									<AddMealControl
-										date={date}
-										choices={choices}
-										presentation="empty-row"
-									/>
-								)}
+									</div>
+								) : null}
+								<AddMealControl
+									date={date}
+									choices={choices}
+									presentation="row"
+								/>
 							</div>
 						</section>
 					)

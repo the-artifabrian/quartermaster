@@ -731,32 +731,34 @@ Meal is 44px tall.
 
 - One centered flat list with hairline dividers. A row is a check circle (the
   control edge when empty, the green fill with a white tick when checked), the
-  name at weight 500, then the amount: on a phone after the name on the same
-  line when it fits, wider on the line under it. The whole row checks it.
-  Checked rows strike through in faint text, so they stay on the page, never on
-  a fill.
+  name at weight 500, then the amount after the name on the same line when it
+  fits. A printed page 768px or wider puts the amount on the line under the
+  name. The whole row checks it. Checked rows strike through in faint text, so
+  they stay on the page, never on a fill.
 - Sort the rows to buy alphabetically. Do not add aisle or category sections.
   Categories may remain internal.
-- On a phone the title carries the count in the sans (“7 to buy”, “All
-  checked”). From Staples and From Plan sit under it as two quiet 44px buttons.
-  From 15 rows the search field waits behind a magnifier at the right of the
-  title row; it opens focused, with Done beside it, and Done or Escape puts it
-  away and clears the search. Under 15 rows the field goes with its query.
-  Wider, the title shows checked/total, the buttons follow it and the field
-  shows from 15 rows.
-- On a phone checked rows gather under a small “Checked” heading with “3 of 12”
-  and Clear checked at its right. A row checked there keeps its place for half a
-  second, then folds where it was and opens at the top of Checked; unchecked, it
-  goes back to its place by name the same way. A second tap takes it back, and
-  it stays where it is while that tap is out. The half second outlasts the
-  check's answer, a reload and a change from the other phone, and a row whose
-  check isn't confirmed waits where it is. Next shop stays one list, so a row
-  keeps its open editor, menu or swipe whichever group it is in, and one checked
-  from the keyboard keeps focus on its check once it lands. With reduced motion
-  it moves without folding. When every row is checked, “Everything is checked”
+- The title carries the count in the sans (“7 to buy”, “All checked”); a screen
+  reader hears how many are checked. On a phone From Staples and From Plan sit
+  under the title as two quiet 44px buttons; wider, they end the title row as
+  outlined buttons, so their popovers open inside the column. From 15 rows the
+  search field waits behind a magnifier at the right of the title row (wider,
+  just before the two buttons); it opens focused, with Done beside it, and Done
+  or Escape puts it away and clears the search. Under 15 rows the field goes
+  with its query. A printed page 768px or wider shows checked/total, the buttons
+  after the title and the field from 15 rows.
+- Checked rows gather under a small “Checked” heading with “3 of 12” and Clear
+  checked at its right. A row checked there keeps its place for half a second,
+  then folds where it was and opens at the top of Checked; unchecked, it goes
+  back to its place by name the same way. A second tap takes it back, and it
+  stays where it is while that tap is out. The half second outlasts the check's
+  answer, a reload and a change from the other phone, and a row whose check
+  isn't confirmed waits where it is. Next shop stays one list, so a row keeps
+  its open editor, menu or swipe whichever group it is in, and one checked from
+  the keyboard keeps focus on its check once it lands. With reduced motion it
+  moves without folding. When every row is checked, “Everything is checked”
   takes the list's place. Later keeps its own checked rows at the end of its
-  list. Wider, the checked rows close the one list and Clear checked sits under
-  it.
+  list. A printed page 768px or wider closes the one list with the checked rows
+  and puts Clear checked under it.
 - On a phone adding is an “Add an item” pill floating at the bottom right, above
   the tab bar: a card with a hairline edge (lighter in dark) and a shadow, over
   the list, which shows past it and stays tappable beside it. The list's end and

@@ -547,21 +547,14 @@ test('Shopping list flow: pick from Plan → verify items → add manual → che
 		const label = (await checkOff.getAttribute('aria-label'))!
 		clearedNames.push(label.replace(/^Check off /, ''))
 		await checkOff.click()
-		// On a phone the row moves under Checked, whose heading counts it.
-		const phone = viewport.width < 768
-		await expect(
-			page.getByText(phone ? /^1 of \d+$/ : /\(1\/\d+\)/),
-		).toBeVisible()
+		// The row moves under Checked, whose heading counts it.
+		await expect(page.getByText(/^1 of \d+$/)).toBeVisible()
 
 		// Clear checked clears at once; Undo is on offer at the bottom.
 		await page.getByRole('button', { name: /clear checked/i }).click()
-		if (phone) {
-			await expect(
-				page.getByRole('heading', { name: 'Checked', exact: true }),
-			).toBeHidden()
-		} else {
-			await expect(page.getByText(/\(0\/\d+\)/)).toBeVisible()
-		}
+		await expect(
+			page.getByRole('heading', { name: 'Checked', exact: true }),
+		).toBeHidden()
 		await expect(
 			page.getByRole('button', { name: /clear checked/i }),
 		).toBeHidden()
@@ -1022,11 +1015,9 @@ test('Next shop and Later stay usable and search-revealable on phone and desktop
 		// A search reveals a collapsed Later match without changing the stored
 		// expansion preference; clearing it collapses Later again.
 		await page.goto('/shopping')
-		// On a phone the field waits behind the magnifier.
-		if (viewport.width < 768) {
-			await waitForHydration(page)
-			await page.getByRole('button', { name: 'Search Shopping' }).click()
-		}
+		// The field waits behind the magnifier.
+		await waitForHydration(page)
+		await page.getByRole('button', { name: 'Search Shopping' }).click()
 		const search = page.getByPlaceholder('Search Shopping…')
 		await search.fill('Solar eclipse glasses')
 		await expect(

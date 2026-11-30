@@ -410,12 +410,12 @@ export function ShoppingListItemCard({
 							className="group-enabled/check:group-active/check:scale-[0.97]"
 						/>
 
-						{/* On a phone the amount follows the name on its line when
-						    it fits; wider, it is the line under it. */}
-						<div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 md:block">
+						{/* The amount follows the name on its line when it fits; on a
+						    wide printed page it is the line under it. */}
+						<div className="wide:flex flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 md:block">
 							<span
 								className={cn(
-									'text-item-name font-medium break-words md:block',
+									'text-item-name wide:inline font-medium break-words md:block',
 									optimisticChecked
 										? 'text-faint decoration-faint line-through decoration-2'
 										: isVoiceAdded && 'text-primary',
@@ -432,7 +432,7 @@ export function ShoppingListItemCard({
 							{(display.quantity || display.unit) && (
 								<span
 									className={cn(
-										'text-sm md:block',
+										'wide:inline text-sm md:block',
 										optimisticChecked ? 'text-faint' : 'text-muted-foreground',
 									)}
 								>

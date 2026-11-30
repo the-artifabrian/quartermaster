@@ -496,9 +496,12 @@ for (const fallback of [false, true]) {
 			riceRow(phone).getByRole('button', { name: /^Uncheck / }),
 		).toBeVisible()
 		expect(originRefreshes).toBe(0)
+		// Its half second up, it folds into Checked.
 		await expect(
-			page.locator('[aria-label$=" shopping item"]').last(),
-		).toHaveAttribute('aria-label', 'Rice shopping item')
+			page.locator('[data-shopping-group="checked"]').filter({
+				has: page.getByRole('group', { name: 'Rice shopping item' }),
+			}),
+		).toBeVisible()
 		page.off('request', countOriginRefresh)
 		const clearChecked = page.getByRole('button', {
 			name: 'Clear checked items from Next shop',

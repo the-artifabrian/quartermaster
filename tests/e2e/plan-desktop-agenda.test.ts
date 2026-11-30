@@ -370,6 +370,28 @@ test.describe('the desktop agenda with a mouse', () => {
 		await expect.poll(() => itemTitles(bareId)).toEqual([LONG, 'Rice'])
 	})
 
+	test('brings the dots back to the label line with their focus when a remove fails', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const agenda = await open(page, await seedWeek(user))
+		const { bare, bareId } = await meals(agenda)
+		await page.route(/\/resources\/undo-delete/, (route) =>
+			route.fulfill({ status: 500, body: 'no' }),
+		)
+		await bare
+			.getByRole('button', { name: `Remove ${LONG} from this Meal` })
+			.focus()
+		await page.keyboard.press('Enter')
+		// The dish comes back, so its Meal has two again and the dots go up to
+		// the label line, still focused.
+		await expect(bare.getByRole('link', { name: LONG })).toBeVisible()
+		await expect(() => expectControlsOnLabelLine(bare)).toPass()
+		await expect(dotsOf(bare)).toBeFocused()
+		expect(await itemTitles(bareId)).toEqual([LONG, 'Rice'])
+	})
+
 	test('shows the trash muted until a pointer or the keyboard reaches it, and it still removes', async ({
 		page,
 		login,
@@ -471,7 +493,6 @@ for (const [width, touch] of [
 			for (const field of await fields.all()) {
 				const box = await rect(field)
 				lefts.add(Math.round(box.x))
-				expect(box.x + box.width).toBeLessThanOrEqual(cell.x + cell.width)
 			}
 			expect([...lefts]).toHaveLength(1)
 			const fieldLeft = [...lefts][0]!

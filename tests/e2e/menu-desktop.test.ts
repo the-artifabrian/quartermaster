@@ -74,7 +74,7 @@ async function createMenu(user: Owner) {
 
 /** The rows of a Menu: where the parts sit and how they are drawn. */
 async function rows(page: Page) {
-	await page.evaluate(() => document.fonts.ready)
+	await page.evaluate(() => document.fonts.ready.then(() => {}))
 	return page.evaluate(() => {
 		const list = document.querySelector('#main-content section > ul')!
 		const column = document.querySelector('#main-content h1')!

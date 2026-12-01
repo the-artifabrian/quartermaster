@@ -458,6 +458,7 @@ Typical square thumbnail sizes:
 - 52px at the end of a Recipe row on a phone; a desktop card puts the photo on
   top
 - 36–40px in pickers
+- 44px at the start of a Menu's Recipe row
 
 On a phone a Recipe's photo runs edge to edge, 244px tall, under the nav bar; a
 Recipe without one starts with its title. Desktop shows it beside the title.

@@ -1021,6 +1021,67 @@ test.describe('a row', () => {
 			page.getByRole('heading', { level: 1, name: 'Toast' }),
 		).toBeVisible()
 	})
+
+	test('on a desktop card, a favorite with a photo shows its green heart on a paper disc, and the photo adds nothing to what the link reads', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		await seedRecipes(user, [
+			{
+				title: 'Shakshuka',
+				description: 'Eggs in tomato.',
+				photo: true,
+				isFavorite: true,
+			},
+		])
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await page.goto('/recipes')
+		const card = recipeLink(page, 'Shakshuka')
+		const disc = card.locator('[data-favorite-disc]')
+		const token = (property: 'background-color' | 'color', name: string) =>
+			page.evaluate(
+				([property, name]) => {
+					const probe = document.createElement('div')
+					probe.style.setProperty(property!, `var(${name})`)
+					document.body.append(probe)
+					const value = getComputedStyle(probe).getPropertyValue(property!)
+					probe.remove()
+					return value
+				},
+				[property, name],
+			)
+		for (const scheme of ['dark', 'light'] as const) {
+			// The theme is chosen when the page loads.
+			await page.emulateMedia({ colorScheme: scheme })
+			await page.reload()
+			await expect(page.locator('html')).toHaveClass(
+				scheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/,
+			)
+			await expect(disc).toBeVisible()
+			await expect(disc).toHaveCSS(
+				'background-color',
+				await token('background-color', '--background'),
+			)
+			await expect(disc.locator('svg')).toHaveCSS(
+				'color',
+				await token('color', '--primary'),
+			)
+		}
+		// The heart is whole inside the photo's corner.
+		const [discBox, photoBox] = [
+			await box(disc),
+			await box(card.locator('img')),
+		]
+		expect(discBox.x + discBox.width).toBeLessThanOrEqual(
+			photoBox.x + photoBox.width,
+		)
+		expect(discBox.y).toBeGreaterThanOrEqual(photoBox.y)
+		// The photo is decorative, so the link reads the name once.
+		await expect(card.locator('img')).toHaveAttribute('alt', '')
+		await expect(card).not.toHaveAccessibleName(/Shakshuka.*Shakshuka/)
+		await expect(card).toHaveAccessibleName(/^Shakshuka/)
+	})
 })
 
 test.describe('a Menu row', () => {

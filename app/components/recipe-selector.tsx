@@ -58,24 +58,20 @@ type RecipeSelectorProps = {
 }
 
 /**
- * Small square recipe thumbnail: the image when one exists, the deterministic
- * warm monogram placeholder otherwise. Shared row language for anything that
- * lists recipes compactly (Plan selector, Menu picker).
+ * Small square recipe thumbnail: the image when one exists, otherwise the
+ * deterministic warm monogram on a phone and, from 768px on a screen, a plain
+ * `muted` square, as a desktop Recipes card without a photo. Print keeps the
+ * monogram. Shared row language for anything that lists recipes compactly
+ * (Plan selector, Menu picker, Menu form, a Menu's page).
  */
 export function RecipeThumb({
 	title,
 	image,
 	className,
-	plainOnWide = false,
 }: {
 	title: string
 	image: { objectKey: string } | null
 	className?: string
-	/**
-	 * From 768px on a screen, a plain `muted` square in place of the
-	 * monogram, as a desktop Recipes card without a photo.
-	 */
-	plainOnWide?: boolean
 }) {
 	if (image) {
 		return (
@@ -97,9 +93,8 @@ export function RecipeThumb({
 		<span
 			data-recipe-thumb=""
 			className={cn(
-				'flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md',
+				'wide:bg-muted wide:bg-none flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md',
 				placeholder.bgClass,
-				plainOnWide && 'wide:bg-muted wide:bg-none',
 				className,
 			)}
 		>
@@ -107,9 +102,8 @@ export function RecipeThumb({
 			<span
 				aria-hidden="true"
 				className={cn(
-					'font-serif text-sm',
+					'wide:opacity-0 font-serif text-sm',
 					placeholder.letterColorClass,
-					plainOnWide && 'wide:opacity-0',
 				)}
 			>
 				{placeholder.letter}

@@ -1,10 +1,16 @@
 import { type Locator, type Page } from '@playwright/test'
-import { getWeekStart, serializeDate } from '#app/utils/date.ts'
+import {
+	addDaysUTC,
+	formatShortDay,
+	getWeekStart,
+	serializeDate,
+} from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import {
 	browserToday,
 	expect,
 	expectThumbSized,
+	hydrated,
 	test,
 } from '#tests/playwright-utils.ts'
 
@@ -38,6 +44,43 @@ async function createRecipe(user: { id: string; householdId: string }) {
 		},
 	})
 }
+
+test('Add to Plan names the days after tomorrow as Shopping’s From Plan does, in its chips and its toast', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const recipe = await createRecipe(user)
+	const today = browserToday()
+
+	await page.goto(`/recipes/${recipe.id}`)
+	await hydrated(page.getByRole('button', { name: 'Add to Plan' }))
+	await page.getByRole('button', { name: 'Add to Plan' }).click()
+	const sheet = page.getByRole('dialog', { name: 'Add to Plan' })
+	await slidIn(sheet)
+	const days = sheet.getByRole('group', { name: 'Day' }).getByRole('button')
+	await expect(days).toHaveText([
+		'Today',
+		'Tomorrow',
+		...[2, 3, 4, 5, 6].map((n) => formatShortDay(addDaysUTC(today, n))),
+	])
+	await days.nth(2).tap()
+	await sheet.getByRole('button', { name: 'Lunch' }).tap()
+	await sheet.getByRole('button', { name: 'Add to Plan' }).click()
+	await expect(
+		page.getByText(`Added to ${formatShortDay(addDaysUTC(today, 2))} Lunch`, {
+			exact: true,
+		}),
+	).toBeVisible()
+	await expect
+		.poll(() =>
+			prisma.meal.findMany({
+				where: { mealPlan: { householdId: user.householdId } },
+				select: { date: true, label: true },
+			}),
+		)
+		.toEqual([{ date: addDaysUTC(today, 2), label: 'lunch' }])
+})
 
 test('on a phone, Add to Plan opens as a sheet with thumb-sized choices', async ({
 	page,

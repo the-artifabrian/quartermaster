@@ -201,6 +201,80 @@ test.describe('a Menu at a 1280px layout with a mouse', () => {
 		await visitor.context().close()
 	})
 
+	test('orders its actions as a Recipe does: Add to Plan, Edit, Share', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const menu = await createMenu(user)
+		await page.goto(`/recipes/menus/${menu.id}`)
+		await hydrated(page.getByRole('heading', { name: 'Taco night', level: 1 }))
+		const main = page.locator('#main-content')
+		const x = async (role: 'button' | 'link', name: string) =>
+			(await main
+				.getByRole(role, { name, exact: true })
+				.filter({ visible: true })
+				.boundingBox())!.x
+		// Add to Plan, Edit, Share: a Recipe's order.
+		const [plan, edit, share] = [
+			await x('button', 'Add to Plan'),
+			await x('link', 'Edit'),
+			await x('button', 'Share'),
+		]
+		expect(plan).toBeLessThan(edit)
+		expect(edit).toBeLessThan(share)
+	})
+
+	test('its edit form and Recipe picker show a plain square for a Recipe without a photo', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const menu = await createMenu(user)
+		await prisma.recipe.create({
+			data: {
+				title: 'Plain rice',
+				userId: user.id,
+				householdId: user.householdId,
+			},
+		})
+		/** How a thumbnail is drawn: a gradient and letter, or a plain square. */
+		const drawn = (thumb: ReturnType<Page['locator']>) =>
+			thumb.evaluate((el) => {
+				const probe = document.createElement('div')
+				probe.className = 'bg-muted'
+				document.body.append(probe)
+				const muted = getComputedStyle(probe).backgroundColor
+				probe.remove()
+				const cs = getComputedStyle(el)
+				return {
+					image: cs.backgroundImage.slice(0, 15),
+					plain: cs.backgroundColor === muted,
+					letterOpacity: getComputedStyle(el.querySelector('span')!).opacity,
+				}
+			})
+		const plainSquare = { image: 'none', plain: true, letterOpacity: '0' }
+
+		await page.goto(`/recipes/menus/${menu.id}/edit`)
+		await hydrated(page.locator('[data-nav-save]'))
+		const salad = page
+			.locator('#menu-form p', { hasText: /^Green salad$/ })
+			.locator('xpath=ancestor::li[1]')
+			.locator('[data-recipe-thumb]')
+		expect(await drawn(salad)).toEqual(plainSquare)
+
+		await page
+			.getByRole('button', { name: 'Add Recipe', exact: true })
+			.filter({ visible: true })
+			.first()
+			.click()
+		await expect(page.getByLabel('Search Recipes')).toBeVisible()
+		const rice = page
+			.getByRole('button', { name: /Plain rice/ })
+			.locator('[data-recipe-thumb]')
+		expect(await drawn(rice)).toEqual(plainSquare)
+	})
+
 	test('keeps the cards on a printed page', async ({ page, login }) => {
 		const user = await login()
 		const menu = await createMenu(user)

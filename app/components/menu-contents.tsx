@@ -175,7 +175,6 @@ function MenuRecipeCard({
 					title={title}
 					image={item.recipe.image}
 					className="wide:size-11 max-md:size-11"
-					plainOnWide
 				/>
 			) : (
 				<span className="bg-muted/70 wide:size-11 flex size-9 shrink-0 items-center justify-center rounded-md max-md:size-11">

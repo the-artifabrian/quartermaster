@@ -10,7 +10,6 @@ import {
 	isToday,
 	isPast,
 	loadedToday,
-	formatDayLabel,
 	formatMonthDay,
 	formatShortDay,
 	formatWeekdayName,
@@ -144,18 +143,6 @@ describe('getNextWeek / getPreviousWeek', () => {
 		const weekStart = new Date('2026-02-02T00:00:00.000Z')
 		const result = getPreviousWeek(getNextWeek(weekStart))
 		expect(serializeDate(result)).toBe(serializeDate(weekStart))
-	})
-})
-
-describe('formatDayLabel', () => {
-	test('formats using UTC fields', () => {
-		const mon = new Date('2026-02-02T00:00:00.000Z')
-		expect(formatDayLabel(mon)).toBe('Mon 2/2')
-	})
-
-	test('formats Sunday', () => {
-		const sun = new Date('2026-02-08T00:00:00.000Z')
-		expect(formatDayLabel(sun)).toBe('Sun 2/8')
 	})
 })
 

@@ -63,20 +63,26 @@ export function RecipeCard({
 				)}
 			>
 				<div className="absolute top-2 right-2 z-10 hidden items-center gap-1 md:flex">
-					{isFavorite && (
-						<Icon
-							name="heart-filled"
-							className={cn(
-								'size-4',
-								imageObjectKey ? 'text-white drop-shadow' : 'text-primary',
-							)}
-						/>
-					)}
+					{isFavorite ? (
+						imageObjectKey ? (
+							// On a photo the heart sits on a paper disc, so a light photo
+							// can't swallow it.
+							<span
+								data-favorite-disc=""
+								className="bg-background flex size-7 items-center justify-center rounded-full shadow-sm"
+							>
+								<Icon name="heart-filled" className="text-primary size-4" />
+							</span>
+						) : (
+							<Icon name="heart-filled" className="text-primary size-4" />
+						)
+					) : null}
 				</div>
 				{imageObjectKey ? (
 					<Img
 						src={`/resources/images?objectKey=${encodeURIComponent(imageObjectKey)}`}
-						alt={title}
+						// Decorative: the card's link already reads the title.
+						alt=""
 						className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]"
 						{...IMG_SIZES.card}
 					/>

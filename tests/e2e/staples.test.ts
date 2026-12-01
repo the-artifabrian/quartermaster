@@ -639,6 +639,52 @@ test.describe('with a mouse', () => {
 		await expect(salt).toBeHidden()
 		await expect.poll(() => isStaple(user.householdId, 'salt')).toBe(false)
 	})
+
+	test('the trash is grey until pointed at or reached by keyboard, and the list starts without a hairline', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		await seedStaples(user.householdId, ['Pepper', 'Salt'])
+		await page.goto('/staples')
+		const del = stapleRow(page, 'Salt').getByRole('button', {
+			name: 'Delete Salt',
+		})
+		await waitForHydration(page)
+		/** The colour a utility class gives, as the browser resolves it. */
+		const colour = (className: string) =>
+			page.evaluate((className) => {
+				const probe = document.createElement('div')
+				probe.className = className
+				document.body.append(probe)
+				const value = getComputedStyle(probe).color
+				probe.remove()
+				return value
+			}, className)
+		const grey = await colour('text-muted-foreground')
+		const red = await colour('text-foreground-destructive')
+		expect(grey).not.toBe(red)
+
+		await expect(del).toHaveCSS('color', grey)
+		await del.hover()
+		await expect(del).toHaveCSS('color', red)
+		await page.mouse.move(0, 0)
+		await expect(del).toHaveCSS('color', grey)
+		for (let i = 0; i < 40; i++) {
+			await page.keyboard.press('Tab')
+			const focused = await page.evaluate(() =>
+				document.activeElement?.getAttribute('aria-label'),
+			)
+			if (focused === 'Delete Salt') break
+		}
+		await expect(del).toBeFocused()
+		await expect(del).toHaveCSS('color', red)
+
+		await expect(page.getByRole('list', { name: 'Staples' })).toHaveCSS(
+			'border-top-width',
+			'0px',
+		)
+	})
 })
 
 // Staples used to live at /inventory. Bookmarks, the iOS app's saved page and

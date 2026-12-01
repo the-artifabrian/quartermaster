@@ -6,7 +6,12 @@ import {
 	setHomeIndicatorInset,
 	setShellSafeArea,
 } from '#tests/native-shell.ts'
-import { expect, openShopping, test } from '#tests/playwright-utils.ts'
+import {
+	expect,
+	hintCookies,
+	openShopping,
+	test,
+} from '#tests/playwright-utils.ts'
 
 // The iOS app registers `haptic`, `theme`, `refresh` and `launch` message
 // handlers on its web view. These stand-ins record what the page posts to them.
@@ -239,8 +244,15 @@ for (const theme of ['light', 'dark'] as const) {
 
 		test(`reports the ${theme} theme, as every other page does`, async ({
 			page,
+			colorScheme,
+			timezoneId,
 		}) => {
 			const messages = await recordBridgeMessages(page)
+			// Without the hint cookies the page would open on the hint check's
+			// reload, which Chromium can send without the cookies the check just
+			// wrote. The server then draws it light, and a dark page posts light
+			// before it loads its data again and posts dark.
+			await page.context().addCookies(hintCookies({ colorScheme, timezoneId }))
 			await page.goto('/')
 			await expect.poll(messages).toContain(`theme:${theme}`)
 			expect(await messages()).not.toContain(

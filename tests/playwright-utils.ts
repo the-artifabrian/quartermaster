@@ -2,6 +2,7 @@ import {
 	test as base,
 	type Locator,
 	type Page,
+	type PlaywrightTestOptions,
 	type Response,
 } from '@playwright/test'
 import { href, type Register } from 'react-router'
@@ -78,6 +79,31 @@ async function getOrInsertUser({
 }
 
 export type AppPages = keyof Register['pages']
+
+/**
+ * The hint cookies the page's own check writes on a first visit, for the
+ * test's color scheme and time zone. A test that sets them starts on a real
+ * page rather than on the check's reload, which Chromium can send without
+ * the cookies the check just wrote (first-visit-hints covers that reload).
+ */
+export function hintCookies({
+	colorScheme,
+	timezoneId,
+}: Pick<PlaywrightTestOptions, 'colorScheme' | 'timezoneId'>) {
+	const hint = (name: string, value: string) => ({
+		name,
+		value: encodeURIComponent(value),
+		domain: 'localhost',
+		path: '/',
+	})
+	return [
+		hint(
+			'CH-time-zone',
+			timezoneId ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+		),
+		hint('CH-prefers-color-scheme', colorScheme === 'dark' ? 'dark' : 'light'),
+	]
+}
 
 // `PW_CPU_THROTTLE=4` slows the page's CPU four times, to bring out the races
 // a slow CI runner hits: an effect landing after the test has moved on.
@@ -166,29 +192,10 @@ export const test = base.extend<{
 				expires: cookieConfig.expires?.getTime(),
 				sameSite: cookieConfig.sameSite as 'Strict' | 'Lax' | 'None',
 			}
-			// The hint cookies the page's own check would write on a first
-			// visit, so a signed-in test starts on a real page rather than on the
-			// check's reload, whose cookies Chromium can drop (first-visit-hints
-			// covers that reload).
-			const hint = (name: string, value: string) => ({
-				name,
-				value: encodeURIComponent(value),
-				domain: 'localhost',
-				path: '/',
-			})
+			// With the hint cookies, a signed-in test starts on a real page.
 			await page
 				.context()
-				.addCookies([
-					newConfig,
-					hint(
-						'CH-time-zone',
-						timezoneId ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-					),
-					hint(
-						'CH-prefers-color-scheme',
-						colorScheme === 'dark' ? 'dark' : 'light',
-					),
-				])
+				.addCookies([newConfig, ...hintCookies({ colorScheme, timezoneId })])
 			return { ...user, householdId }
 		})
 		// Close the page first, so live refresh and revalidation send no new

@@ -800,8 +800,10 @@ phone's day.
   then covers only the empty lower half. The sheet stays open between adds and
   lists each one under the field with an Undo that takes the add back, without a
   toast, while the row is still as it was added. A row someone has checked,
-  edited or added to since stays, and its line says so. Desktop keeps its inline
-  quick add.
+  edited or added to since stays, and its line says so. From 768px adding is a
+  row at the top of the list instead: the field, “+ Qty”, the microphone for
+  Pro, and the +, which ends on the content edge as each row's dots do. Its
+  fields and buttons are 44px on a touch screen and compact with a mouse.
 - Generated and manual demand can share a displayed total, but UI actions must
   make corrections understandable.
 

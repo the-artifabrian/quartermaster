@@ -124,7 +124,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 	)
 
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="wide:gap-8 flex flex-col gap-6">
 			{isDemo ? (
 				<div className="bg-muted/40 flex items-center gap-4 rounded-lg p-4">
 					{avatar}
@@ -183,7 +183,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 			</SettingsSection>
 
 			{isDemo ? (
-				<p className="text-muted-foreground px-1 text-base">
+				<p className="text-muted-foreground wide:px-0 px-1 text-base">
 					Account, Household and backup restore are off in the demo.
 				</p>
 			) : (
@@ -227,7 +227,10 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 				<Form action="/logout" method="POST">
 					<button
 						type="submit"
-						className="hover:bg-muted/60 flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors"
+						className={cn(
+							'hover:bg-muted/60 flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors',
+							settingsRowWide,
+						)}
 					>
 						<Icon
 							name="exit"
@@ -279,6 +282,9 @@ function KeepAwakeSwitch() {
 	)
 }
 
+/** From 768px every row is 56px, a Staple row's height, whatever it holds. */
+const settingsRowWide = 'wide:min-h-14 wide:py-1.5'
+
 function SettingsSection({
 	label,
 	children,
@@ -289,7 +295,7 @@ function SettingsSection({
 	return (
 		<div>
 			{label ? (
-				<h3 className="text-muted-foreground text-label mb-1.5 px-1 font-semibold">
+				<h3 className="text-muted-foreground text-label wide:mb-2 wide:px-0 mb-1.5 px-1 font-semibold">
 					{label}
 				</h3>
 			) : null}
@@ -341,8 +347,10 @@ function SettingsRow({
 		</>
 	)
 
-	const className =
-		'flex items-center gap-3 px-4 py-3 min-h-[44px] hover:bg-muted/60 transition-colors'
+	const className = cn(
+		'hover:bg-muted/60 flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors',
+		settingsRowWide,
+	)
 
 	if (to) {
 		return (

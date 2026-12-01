@@ -38,6 +38,7 @@ import { type Route } from './+types/upgrade.ts'
 export const handle: SEOHandle & NavBarHandle = {
 	getSitemapEntries: () => null,
 	nav: upgradeNav,
+	navColumn: 'upgrade',
 }
 
 export const meta: Route.MetaFunction = ({ error }) => {

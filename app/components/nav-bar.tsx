@@ -37,27 +37,46 @@ import { isNormalLinkActivation } from './bottom-nav.tsx'
 import { Icon } from './ui/icon.tsx'
 
 /**
- * A pushed page declares its nav bar in its route `handle`: the rule for
- * Back (nav-back.ts) and, on an edit screen, the id of the form the bar's
- * Save submits. Tab roots declare nothing; one inside a layout that declares
- * a bar for its other pages (Settings) declares `nav: null`.
+ * The page's column from 768px (`container-form`, `container-content`, or
+ * Upgrade's own), so the bar's two ends sit on the page's edges there.
  */
-export type NavBarHandle = {
-	nav: NavRule | ((match: { params: Params }) => NavRule) | null
-	/** Edit screens: Cancel replaces Back, and Save submits this form. */
-	navForm?: string
-	/**
-	 * The page's own buttons at the right of the bar on a phone, drawn from
-	 * its loader data. The bar draws them, so they come with the server's
-	 * HTML and with the page's first frame, before the page has run.
-	 */
-	navActions?: NavActions
+export type NavColumn = 'form' | 'reading' | 'upgrade'
+
+const navColumnClass: Record<NavColumn, string> = {
+	form: 'wide:max-w-[42rem]',
+	reading: 'wide:max-w-[55rem]',
+	// Upgrade's column keeps 16px of padding a side.
+	upgrade: 'wide:max-w-3xl wide:px-4',
 }
+
+/**
+ * A pushed page declares its nav bar in its route `handle`: the rule for
+ * Back (nav-back.ts), the column its page sits in and, on an edit screen,
+ * the id of the form the bar's Save submits. Tab roots declare nothing; one
+ * inside a layout that declares a bar for its other pages (Settings)
+ * declares `nav: null`.
+ */
+export type NavBarHandle =
+	| { nav: null }
+	| {
+			nav: NavRule | ((match: { params: Params }) => NavRule)
+			navColumn: NavColumn
+			/** Edit screens: Cancel replaces Back, and Save submits this form. */
+			navForm?: string
+			/**
+			 * The page's own buttons at the right of the bar on a phone, drawn
+			 * from its loader data. The bar draws them, so they come with the
+			 * server's HTML and with the page's first frame, before the page
+			 * has run.
+			 */
+			navActions?: NavActions
+	  }
 
 export type NavActions = ComponentType<{ data: unknown }>
 
 export type NavBarConfig = {
 	rule: NavRule
+	column?: NavColumn
 	form?: string
 	/** The route's loader returned its data, so it renders its page (and
 	 * form), not its error. */
@@ -86,6 +105,7 @@ export function useNavBarConfig(): NavBarConfig | null {
 				: handle.nav
 		return {
 			rule,
+			column: handle.navColumn,
 			form: handle.navForm,
 			loaded: match.loaderData !== undefined,
 			actions: handle.navActions,
@@ -340,8 +360,38 @@ function useActionsOnScreen(actions: NavActions | undefined, loaded: boolean) {
 const barTextButton =
 	'text-primary flex min-h-11 items-center rounded-md px-2 text-[17px] leading-none transition-opacity active:opacity-60'
 
+// With a mouse on a wide screen an edit screen's Cancel and Save are buttons
+// at the end of its title's row (see NavBar), drawn as the shared Button:
+// its weight, its focus ring, and no pointer while disabled.
+const deskButton =
+	'desktop:h-9 desktop:min-h-0 desktop:text-base desktop:font-medium desktop:transition-colors desktop:ring-ring desktop:ring-offset-background desktop:ring-offset-2 desktop:outline-hidden desktop:focus-visible:ring-2'
+const deskCancel = cn(
+	deskButton,
+	'desktop:ml-0 desktop:px-3.5 desktop:bg-secondary desktop:text-secondary-foreground desktop:hover:bg-secondary/80 desktop:aria-disabled:pointer-events-none',
+)
+// As wide as it is while saving, with its spinner, so Cancel stays put.
+const deskSave = cn(
+	deskButton,
+	'desktop:mr-0 desktop:px-4 desktop:min-w-[6.75rem] desktop:justify-center desktop:bg-primary-fill desktop:text-primary-foreground desktop:hover:bg-primary-fill/80 desktop:disabled:pointer-events-none',
+)
+
+function subscribeScroll(listener: () => void) {
+	window.addEventListener('scroll', listener, { passive: true })
+	return () => window.removeEventListener('scroll', listener)
+}
+
+/** Whether the page has scrolled at all. */
+function useScrolled() {
+	return useSyncExternalStore(
+		subscribeScroll,
+		() => window.scrollY > 0,
+		() => false,
+	)
+}
+
 export function NavBar({
 	rule,
+	column,
 	form,
 	loaded = true,
 	actions: Actions,
@@ -364,6 +414,7 @@ export function NavBar({
 	)
 	const formOnScreen = useEditFormOnScreen(form, loaded)
 	const editing = form && formOnScreen ? form : null
+	const scrolled = useScrolled()
 	const viaTabBar = isViaTabBar(location.state)
 	// The history entry this page committed on. The browser's own index moves
 	// as soon as a pop starts, while this page stays up until the next one has
@@ -430,21 +481,48 @@ export function NavBar({
 		<div
 			ref={barRef}
 			data-nav-bar=""
+			data-stuck={editing && scrolled ? '' : undefined}
 			// The sides keep room for "‹ Shopping" and Save, so the title stays
 			// centred on the bar and truncates before it reaches them. A page's
 			// own buttons (phones only) are wider than that side, so there the
-			// title takes what is left between Back and them. On a desktop
-			// (wide, with a mouse) the header's own tab links and the browser's
-			// Back do the bar's job, so only an edit screen keeps it, for Cancel
-			// and Save. A sideways iPhone is as wide but has no browser Back.
+			// title takes what is left between Back and them. From 768px the
+			// bar's ends sit on the page's column. On a desktop (wide, with a
+			// mouse) the header's own tab links and the browser's Back do the
+			// bar's job, so only an edit screen keeps it, for Cancel and Save. A
+			// sideways iPhone is as wide but has no browser Back.
 			className={cn(
 				'container grid h-11 grid-cols-[minmax(6.5rem,1fr)_minmax(0,auto)_minmax(6.5rem,1fr)] items-center gap-2 print:hidden',
+				column && navColumnClass[column],
 				pageActions &&
 					'max-md:grid-cols-[minmax(0,max-content)_minmax(0,1fr)_max-content] max-md:gap-1',
 				!editing && 'desktop:hidden',
+				// On a desktop an edit screen's bar leaves the header's flow and
+				// lies over the page's title row, under the header: clear while
+				// the page is at its top, so the page's own h1 shows through, and
+				// opaque once it scrolls, with the title drawn where the h1 was,
+				// so the row stays pinned. Its bottom edge is still the bar's,
+				// so focus, scroll margins and toasts clear it. `desktop:` reaches
+				// print, so its display goes through `wide:` too, and the bar
+				// stays hidden on paper. While clear it lets the pointer through
+				// to the h1 under it, all but Cancel and Save.
+				editing &&
+					'group desktop:pointer-events-none desktop:data-stuck:pointer-events-auto desktop:absolute desktop:inset-x-0 desktop:top-[calc(100%+1px)] wide:desktop:flex desktop:h-auto desktop:pt-6 desktop:pb-3 desktop:data-stuck:bg-background desktop:data-stuck:shadow-[0_1px_0_var(--color-border)]',
 			)}
 		>
-			<div className="flex min-w-0 justify-start">
+			{editing ? (
+				<span
+					aria-hidden="true"
+					data-nav-pinned-title={title}
+					// The page's h1 at its own size, in its place.
+					className="text-edit-title wide:desktop:block desktop:group-data-stuck:opacity-100 hidden min-w-0 flex-1 truncate font-serif opacity-0 before:content-[attr(data-nav-pinned-title)]"
+				/>
+			) : null}
+			<div
+				className={cn(
+					'flex min-w-0 justify-start',
+					editing && 'desktop:pointer-events-auto desktop:-my-0.5',
+				)}
+			>
 				<Link
 					to={rule.parent}
 					replace
@@ -463,7 +541,7 @@ export function NavBar({
 						// margin it hangs into the gutter by; a cap at the column's
 						// width would cut its label by that much.
 						pageActions && 'max-md:max-w-none',
-						editing ? '-ml-2' : '-ml-3 gap-0.5 pl-1',
+						editing ? cn('-ml-2', deskCancel) : '-ml-3 gap-0.5 pl-1',
 					)}
 				>
 					{editing ? (
@@ -489,9 +567,15 @@ export function NavBar({
 				className={cn(
 					'text-foreground min-w-0 truncate text-[17px] font-semibold opacity-0 transition-opacity duration-150 ease-out before:content-[attr(data-nav-title)] data-shown:opacity-100 motion-reduce:transition-none md:max-w-md',
 					pageActions && 'max-md:text-center',
+					editing && 'desktop:hidden',
 				)}
 			/>
-			<div className="flex min-w-0 justify-end">
+			<div
+				className={cn(
+					'flex min-w-0 justify-end',
+					editing && 'desktop:pointer-events-auto desktop:-my-0.5',
+				)}
+			>
 				{pageActions ? <PageActions Actions={pageActions} data={data} /> : null}
 				{editing ? (
 					<button
@@ -503,6 +587,7 @@ export function NavBar({
 						className={cn(
 							barTextButton,
 							'-mr-2 font-semibold disabled:opacity-40',
+							deskSave,
 						)}
 					>
 						{saving ? (

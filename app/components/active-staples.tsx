@@ -479,9 +479,10 @@ function StapleRow({
 			entering={entering.has(staple.id)}
 			className="w-full min-w-0"
 		>
-			{/* Reaches 14px into the right gutter, as a Shopping row does, so
-			    the Need button can end on the content edge with room for its
-			    focus ring inside the clip. */}
+			{/* Reaches 14px into the right gutter, as a Shopping row does: on
+			    touch the Need button ends on the content edge with room for its
+			    focus ring inside the clip; with a mouse the trash after it
+			    reaches to the clip so its glyph ends on the edge. */}
 			<div className="relative -mr-3.5 overflow-hidden">
 				<div
 					ref={swipe.ref}
@@ -533,10 +534,11 @@ function StapleRow({
 					<Button
 						type="button"
 						variant="ghost"
-						// Grey until pointed at, as the desktop Plan agenda's trash. Its
-						// glyph ends on the content edge and the button reaches 14px into
-						// the gutter, to the row's clip, so the focus ring sits inside it.
-						className="text-muted-foreground hover:text-foreground-destructive focus-visible:text-foreground-destructive -mr-3.5 hidden min-h-11 min-w-11 px-3 focus-visible:ring-offset-0 focus-visible:ring-inset pointer-fine:inline-flex"
+						// Grey until pointed at, as the desktop Plan agenda's trash. The
+						// button reaches 14px into the gutter, to the row's clip, so its
+						// glyph ends on the content edge; its ring is drawn inside so the
+						// clip can't cut it.
+						className="text-muted-foreground hover:text-foreground-destructive focus-visible:text-foreground-destructive -mr-3.5 hidden min-h-11 min-w-11 px-3 ring-offset-0 ring-inset pointer-fine:inline-flex"
 						aria-label={`Delete ${staple.displayName}`}
 						onClick={deleteStaple}
 					>

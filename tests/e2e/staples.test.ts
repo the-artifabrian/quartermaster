@@ -694,6 +694,9 @@ test.describe('with a mouse', () => {
 		expect(
 			Math.abs(glyph!.x + glyph!.width - (list!.x + list!.width)),
 		).toBeLessThan(1)
+		// Its focus ring is drawn inside the button, so the row's clip can't cut it.
+		await expect(del).toBeFocused()
+		await expect(del).toHaveCSS('box-shadow', /inset/)
 	})
 })
 

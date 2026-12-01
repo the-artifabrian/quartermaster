@@ -52,7 +52,7 @@ import { BottomSheet, opensAsSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { type PlannedMealResult } from '#app/routes/plan/plan-action.server.ts'
 import {
 	addDaysUTC,
-	formatDayLabel,
+	formatShortDay,
 	isToday,
 	loadedToday,
 	MEAL_TYPES,
@@ -649,7 +649,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 			setPlanPickerOpen(false)
 			const { date, label } = submittedPlanRef.current
 			const d = parseDate(date)
-			const dayLabel = isToday(d, today) ? 'Today' : formatDayLabel(d)
+			const dayLabel = isToday(d, today) ? 'Today' : formatShortDay(d)
 			const where = label ? `${dayLabel} ${MEAL_TYPE_LABELS[label]}` : dayLabel
 			const meal = data.meal
 			if (meal && !meal.created) {
@@ -737,7 +737,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						const d = addDaysUTC(todayUTC, i)
 						const val = serializeDate(d)
 						const label =
-							i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatDayLabel(d)
+							i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatShortDay(d)
 						return (
 							<Chip
 								key={val}

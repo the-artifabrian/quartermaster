@@ -374,7 +374,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 				<ul
 					aria-label="Staples"
 					className={cn(
-						'divide-border/40 divide-y md:mt-5 md:border-t',
+						'divide-border/40 divide-y md:mt-5',
 						!toolsShown && 'max-md:mt-3',
 					)}
 				>
@@ -533,7 +533,8 @@ function StapleRow({
 					<Button
 						type="button"
 						variant="ghost"
-						className="text-foreground-destructive hover:text-foreground-destructive hidden min-h-11 min-w-11 px-3 pointer-fine:inline-flex"
+						// Grey until pointed at, as Plan's trash.
+						className="text-muted-foreground hover:text-foreground-destructive focus-visible:text-foreground-destructive hidden min-h-11 min-w-11 px-3 pointer-fine:inline-flex"
 						aria-label={`Delete ${staple.displayName}`}
 						onClick={deleteStaple}
 					>

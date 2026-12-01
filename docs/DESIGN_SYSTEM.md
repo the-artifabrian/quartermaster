@@ -448,15 +448,16 @@ Save line up with the page under them.
 
 ## Imagery
 
-A Recipe thumbnail in a picker or a Menu's Recipe row shows either its photo or
-the deterministic warm-gradient monogram from `recipe-placeholder.ts`; a Menu's
-Recipe row on a screen 768px or wider shows a plain `muted` square instead
-(`RecipeThumb`'s `plainOnWide`). A Recipes card or row never shows the monogram:
-a phone's row without a photo shows nothing there, and a desktop card keeps a
-plain slot (see Recipes below). On a phone, a Dinner on Plan shows its first
-Recipe's photo full width, 152px tall, above its dishes, and the Plan picker
-puts a Recipe's photo at the end of its row and shows none for a Recipe without
-one. Other Meals, and the desktop agenda, are text only.
+A Recipe thumbnail in a picker, the Menu form or a Menu's Recipe row
+(`RecipeThumb`) shows its photo. Without one it shows the deterministic
+warm-gradient monogram from `recipe-placeholder.ts` on a phone and a plain
+`muted` square on a screen 768px or wider; a printed page keeps the monogram. A
+Recipes card or row never shows the monogram: a phone's row without a photo
+shows nothing there, and a desktop card keeps a plain slot (see Recipes below).
+On a phone, a Dinner on Plan shows its first Recipe's photo full width, 152px
+tall, above its dishes, and the Plan picker puts a Recipe's photo at the end of
+its row and shows none for a Recipe without one. Other Meals, and the desktop
+agenda, are text only.
 
 Typical square thumbnail sizes:
 
@@ -485,9 +486,10 @@ placeholder.
 - A desktop card without a photo keeps the photo's 4:3 slot as a plain `muted`
   surface, with no letter or icon, so the names in a row line up. It is hidden
   from screen readers. A favorite's heart sits in the slot's top-right corner in
-  green (`text-primary`), where a photo card has a white one. Both kinds of card
-  answer hover with the same green-tinted border; only a photo zooms. A printed
-  page 768px or wider prints the cards, plain slot included.
+  green (`text-primary`). A photo card puts the same green heart on a small disc
+  in the page color (`bg-background`), so a light photo can't hide it. Both
+  kinds of card answer hover with the same green-tinted border; only a photo
+  zooms. A printed page 768px or wider prints the cards, plain slot included.
 - Do not show availability text, match percentages, cook counts, or hidden
   availability ordering.
 - Recently updated is the real default sort.
@@ -543,6 +545,8 @@ On a phone the Recipes and Menus lists share a title and a row shape:
   Edit (named Edit Recipe) first, then Reset cooking checks while there are
   checks, Copy Recipe and Print, and for Pro the suggestion of a description and
   times.
+- Add to Plan names its days Today, Tomorrow, then as Plan's day headings do
+  ("Thu 3"), in its chips and in the toast after it.
 - From 768px the title, the description, the facts (set as on a phone) and the
   actions make one column beside the photo: 40% of the column, 360px from
   1024px. The photo is cut to the height of that text, never under 200px and
@@ -639,9 +643,9 @@ segmented control are 14px.
   and muted, section headings at 24px with more room above (32px) than between
   the heading and its first row. On a phone Add to Plan is the one full-width
   48px button; Share and Edit are in the nav bar, where Edit is a link that
-  works before the page has run script. Wider screens keep Share and Edit beside
-  the button. Between 640 and 767px Add to Plan opens its form in place, where
-  the button's row was.
+  works before the page has run script. Wider screens keep Edit and Share beside
+  the button, in a Recipe's order. Between 640 and 767px Add to Plan opens its
+  form in place, where the button's row was.
 - A Recipe row on a phone is at least 56px, its 44px photo on the content edge,
   the name at 17px and weight 500 on up to two lines, then at 13.5px and muted
   the quantity ("2× · makes 8 servings") and the note under it. From 768px a
@@ -833,8 +837,10 @@ the phone's day.
   that. The row's look comes from `app/components/staple-row-styles.ts`, which
   the homepage's picture of the screen uses too.
 - The row looks the same at every width: the same height, pill, “On list” and
-  17px name, and the trash after Need with a mouse. Only the pinned search row
-  and its + are phone only.
+  17px name, and the trash after Need with a mouse. That trash is grey
+  (`muted-foreground`) and turns red on hover or keyboard focus, as Plan's. The
+  list has hairlines between rows and none above the first. Only the pinned
+  search row and its + are phone only.
 - Each row carries its own Add control, its own state and its own errors. A
   shopper is usually scrolled somewhere down a long list, so a banner at the top
   of the page is a message they will never see.

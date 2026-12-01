@@ -427,6 +427,26 @@ test.describe('the desktop agenda with a mouse', () => {
 			.toEqual(['Miso Soup'])
 	})
 
+	test('the + opens the Recipe picker, where a Recipe without a photo has a plain square, not a letter', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const agenda = await open(page, await seedWeek(user))
+		const { lone } = await meals(agenda)
+		await plusOf(lone).click()
+		const thumb = page
+			.getByRole('button', { name: /Tofu Salad/ })
+			.locator('[data-recipe-thumb]')
+		await expect(thumb).toBeVisible()
+		await expect(thumb).toHaveCSS('background-image', 'none')
+		await expect(thumb).toHaveCSS(
+			'background-color',
+			await tokenColor(agenda, '--muted'),
+		)
+		await expect(thumb.locator('span')).toHaveCSS('opacity', '0')
+	})
+
 	test('keeps a seeded week within its height', async ({ page, login }) => {
 		const user = await login()
 		const agenda = await open(page, await seedWeek(user))

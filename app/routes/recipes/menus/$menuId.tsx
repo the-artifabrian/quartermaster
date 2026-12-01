@@ -510,20 +510,7 @@ export default function MenuDetail({
 						Add to Plan
 					</Button>
 				)}
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							variant="ghost"
-							size="icon"
-							aria-label="Share"
-							className="phone:hidden"
-							onClick={handleShare}
-						>
-							<Icon name="share" size="md" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Share</TooltipContent>
-				</Tooltip>
+				{/* Edit before Share, in a Recipe's order. */}
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button
@@ -539,6 +526,20 @@ export default function MenuDetail({
 						</Button>
 					</TooltipTrigger>
 					<TooltipContent>Edit Menu</TooltipContent>
+				</Tooltip>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							variant="ghost"
+							size="icon"
+							aria-label="Share"
+							className="phone:hidden"
+							onClick={handleShare}
+						>
+							<Icon name="share" size="md" />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>Share</TooltipContent>
 				</Tooltip>
 			</div>
 

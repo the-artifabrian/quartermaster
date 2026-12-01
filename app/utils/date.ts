@@ -53,12 +53,6 @@ export function getPreviousWeek(weekStart: Date): Date {
 	return addDaysUTC(weekStart, -7)
 }
 
-/** Format like "Mon 2/9" using UTC fields. */
-export function formatDayLabel(date: Date): string {
-	const day = DAY_NAMES[date.getUTCDay()]
-	return `${day} ${date.getUTCMonth() + 1}/${date.getUTCDate()}`
-}
-
 const FULL_DAY_NAMES = [
 	'Sunday',
 	'Monday',

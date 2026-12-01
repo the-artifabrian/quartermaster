@@ -658,10 +658,10 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 											data-shopping-checked-heading=""
 											className="border-border wide:mt-6 wide:flex flex min-h-11 items-center gap-2 border-b max-md:mt-6 md:hidden"
 										>
-											<h2 className="text-[0.84375rem] font-semibold">
+											<h2 className="text-label/normal font-semibold">
 												Checked
 											</h2>
-											<span className="text-muted-foreground text-[0.84375rem] tabular-nums">
+											<span className="text-muted-foreground text-label/normal tabular-nums">
 												{nextItems.length - toBuy} of {nextItems.length}
 											</span>
 											{!search && (

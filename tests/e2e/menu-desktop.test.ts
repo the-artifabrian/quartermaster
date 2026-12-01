@@ -53,7 +53,7 @@ async function createMenu(user: Owner) {
 					order: 0,
 					items: {
 						create: [
-							item(tacos, 0),
+							{ ...item(tacos, 0), note: 'Warm the tortillas last.' },
 							item(salad, 1),
 							{
 								kind: 'note',
@@ -89,6 +89,9 @@ async function rows(page: Page) {
 			const letter = thumb.querySelector('span')
 			const n = name.getBoundingClientRect()
 			const q = qty?.getBoundingClientRect()
+			const itemNote = [...link.querySelectorAll('p')].find(
+				(p) => p.textContent === 'Warm the tortillas last.',
+			)
 			return {
 				border: ls.borderTopWidth,
 				bg: ls.backgroundColor,
@@ -110,6 +113,11 @@ async function rows(page: Page) {
 				qtyUnderName: q
 					? q.top >= n.bottom - 1 && Math.round(q.left) === Math.round(n.left)
 					: null,
+				// As on a phone, the quantity comes before the item's note.
+				qtyAboveNote:
+					q && itemNote
+						? q.bottom <= itemNote.getBoundingClientRect().top + 1
+						: null,
 				name: link.textContent,
 			}
 		}
@@ -144,9 +152,10 @@ async function expectFlatRows(page: Page) {
 		expect(row.thumbLeft).toBe(0)
 		expect(row.thumbSize).toBe(44)
 	}
-	expect(at.photo.height).toBe(60)
+	expect(at.plain.height).toBe(60)
 	// The quantity sits under the name, as on a phone.
 	expect(at.photo.qtyUnderName).toBe(true)
+	expect(at.photo.qtyAboveNote).toBe(true)
 	// A hairline under the first row; none between the second and the note.
 	expect(at.photo.hairline).not.toBe('rgba(0, 0, 0, 0)')
 	expect(at.photo.hairline).not.toBeNull()

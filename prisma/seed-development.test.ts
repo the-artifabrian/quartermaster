@@ -49,13 +49,9 @@ afterAll(async () => {
 	await fs.rm(demoPhotoDir, { recursive: true, force: true })
 })
 
-// A seed commits about 120 write transactions, because every Recipe, Meal and
-// Shopping add goes through the app's own writer, each in a transaction of its
-// own. Here that takes under a second, but every commit waits on the disk. On
-// a CI runner with a busy disk, a seed was still planning the week, about two
-// thirds of the way through, after 8.6 s. Here, with four other processes
-// flushing the disk nonstop, a test that seeds takes 21 to 24 s. So the tests
-// that seed get the same 30 s as the other tests that fill a Household.
+// A seed makes about 120 commits through the app's own writers, each waiting
+// on the disk: under a second locally, past 8 s on a busy CI runner. So the
+// tests that seed get the 30 s the other Household-filling tests have.
 async function seed() {
 	await seedInfrastructure()
 	await seedDevelopment(prisma, { today: TODAY, demoPhotoDir })

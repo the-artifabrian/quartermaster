@@ -245,6 +245,7 @@ test.describe('a printed Plan', () => {
 			page.getByRole('button', { name: /^Meal actions for/ }).first(),
 		).toBeVisible()
 		await page.emulateMedia({ media: 'print' })
+		await page.evaluate(() => document.fonts.ready.then(() => {}))
 
 		await expect(page.getByTestId('desktop-plan')).toBeVisible()
 		await expect(page.getByTestId('mobile-plan')).toBeHidden()

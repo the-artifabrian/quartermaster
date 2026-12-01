@@ -141,7 +141,18 @@ for (const screen of SCREENS) {
 			const user = await login()
 			// Seeding makes the user Pro, which brings the microphone in.
 			await seed(user, [{ name: 'Bread', quantity: '2' }])
+			if (screen.touch) {
+				// Chromium can drop a touch screen's coarse pointer across a navigation.
+				const cdp = await page.context().newCDPSession(page)
+				await cdp.send('Emulation.setTouchEmulationEnabled', {
+					enabled: true,
+					maxTouchPoints: 5,
+				})
+			}
 			await openShopping(page)
+			expect(
+				await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+			).toBe(screen.touch)
 			await page.evaluate(() => document.fonts.ready)
 			const height = async (target: Locator) =>
 				Math.round((await target.boundingBox())!.height)
@@ -169,6 +180,10 @@ for (const screen of SCREENS) {
 				),
 			).toBe(edge)
 
+			// So does + Qty.
+			if (screen.touch)
+				expect((await qty.boundingBox())!.width).toBeGreaterThanOrEqual(44)
+
 			await press(qty, screen.touch)
 			const quantity = page.getByPlaceholder('Qty')
 			const unit = page.getByPlaceholder('Unit')
@@ -178,6 +193,9 @@ for (const screen of SCREENS) {
 				await height(unit),
 				await height(hide),
 			]).toEqual(screen.touch ? [44, 44, 44] : [32, 32, 20])
+			// Hide takes a finger's width too.
+			if (screen.touch)
+				expect((await hide.boundingBox())!.width).toBeGreaterThanOrEqual(44)
 			// Hide's word ends on the edge; its tap area reaches past it.
 			expect(
 				await hide.evaluate((button) => {

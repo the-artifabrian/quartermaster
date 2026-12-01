@@ -159,6 +159,28 @@ test.describe('a printed Shopping list', () => {
 					}
 				})
 				expect(Math.round(ends.column - ends.plus)).toBe(6)
+				// Printed from a touch screen, the row keeps its compact sizes:
+				// the 44px ones are for a finger on a screen.
+				const cdp = await page.context().newCDPSession(page)
+				await cdp.send('Emulation.setTouchEmulationEnabled', {
+					enabled: true,
+					maxTouchPoints: 5,
+				})
+				expect(
+					await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+				).toBe(true)
+				const height = async (name: string) =>
+					Math.round(
+						(await page.getByRole('button', { name }).boundingBox())!.height,
+					)
+				expect([
+					Math.round(
+						(await page.getByPlaceholder('Add an item…').boundingBox())!.height,
+					),
+					await height('+ Qty'),
+					await height('Voice input'),
+					await height('Add to Next shop'),
+				]).toEqual([40, 20, 32, 32])
 			} else {
 				expect(amount.x).toBeGreaterThan(name.x + name.width)
 				await expect(
@@ -170,9 +192,27 @@ test.describe('a printed Shopping list', () => {
 })
 
 test.describe('a printed Plan', () => {
+	/** The controls and links in the page that print, by name. */
+	const shownControls = (page: Page) =>
+		page.evaluate(() =>
+			[
+				...document.querySelectorAll(
+					'#main-content :is(a[href], button, input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"]))',
+				),
+			]
+				.filter(
+					(el) =>
+						el.getClientRects().length > 0 &&
+						getComputedStyle(el).visibility === 'visible',
+				)
+				.map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim())
+				.sort(),
+		)
+
 	/**
 	 * Next week, so the title row has "This week": a Dinner of two dishes,
-	 * the second at 2×, a typed Meal, and a Meal of one dish.
+	 * the second at 2×, a typed Meal, a Meal of one dish, and a Meal of two
+	 * dishes with no label. This week has one dish today.
 	 */
 	async function seedWeek(user: Owner) {
 		const recipe = (title: string) =>
@@ -184,6 +224,27 @@ test.describe('a printed Plan', () => {
 			await recipe('Steamed rice'),
 			await recipe('Lentil stew'),
 		]
+		const [pea, bread, tofu] = [
+			await recipe('Pea soup'),
+			await recipe('Flatbread'),
+			await recipe('Tofu salad'),
+		]
+		const today = browserToday()
+		await prisma.mealPlan.create({
+			data: {
+				householdId: user.householdId,
+				weekStart: getWeekStart(today),
+				meals: {
+					create: {
+						date: today,
+						order: 0,
+						recipeItems: {
+							create: { recipeId: tofu.id, recipeTitle: tofu.title, order: 0 },
+						},
+					},
+				},
+			},
+		})
 		const weekStart = addDaysUTC(getWeekStart(browserToday()), 7)
 		await prisma.mealPlan.create({
 			data: {
@@ -222,6 +283,16 @@ test.describe('a printed Plan', () => {
 								],
 							},
 						},
+						{
+							date: addDaysUTC(weekStart, 3),
+							order: 0,
+							recipeItems: {
+								create: [
+									{ recipeId: pea.id, recipeTitle: pea.title, order: 0 },
+									{ recipeId: bread.id, recipeTitle: bread.title, order: 1 },
+								],
+							},
+						},
 					],
 				},
 			},
@@ -253,21 +324,26 @@ test.describe('a printed Plan', () => {
 			page.locator('#main-content p').filter({ hasText: range }),
 		).toBeVisible()
 		// What is left to see in the page: the Recipes' names, as links.
-		const shown = await page.evaluate(() =>
-			[
-				...document.querySelectorAll(
-					'#main-content :is(a[href], button, input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"]))',
-				),
-			]
-				.filter(
-					(el) =>
-						el.getClientRects().length > 0 &&
-						getComputedStyle(el).visibility === 'visible',
-				)
-				.map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim()),
-		)
-		expect(shown.sort()).toEqual(['Lentil stew', 'Miso soup', 'Steamed rice'])
+		expect(await shownControls(page)).toEqual([
+			'Flatbread',
+			'Lentil stew',
+			'Miso soup',
+			'Pea soup',
+			'Steamed rice',
+		])
 		await expect(page.getByText('Leftovers')).toBeVisible()
+		// A scale other than 1× prints as text.
+		await expect(
+			page.getByTestId('desktop-plan').getByText('2×', { exact: true }),
+		).toBeVisible()
+		// A Meal of two dishes with no label prints no line above them: on a
+		// screen that line holds only the + and the dots.
+		const lineAbovePea = page
+			.locator('[data-meal-id]')
+			.filter({ has: page.getByRole('link', { name: 'Pea soup' }) })
+			.locator(':scope > div')
+			.first()
+		await expect(lineAbovePea).toBeHidden()
 		// The cooked dish still strikes through, and every title keeps its
 		// edge 32px in from the label line, where the circle was.
 		const rice = page.getByRole('link', { name: 'Steamed rice' })
@@ -286,9 +362,37 @@ test.describe('a printed Plan', () => {
 				),
 			}
 		})
-		expect(edges.titles).toHaveLength(3)
+		expect(edges.titles).toHaveLength(5)
 		for (const left of edges.titles)
 			expect(Math.round(left - edges.label)).toBe(32)
+	})
+
+	test('on a 794px page prints today’s row without its buttons and fields', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		await seedWeek(user)
+		await page.setViewportSize({ width: 794, height: 1123 })
+		await page.goto('/plan')
+		await hydrated(page.getByRole('button', { name: 'Mark Tofu salad cooked' }))
+		const today = page.locator('#main-content section[data-tinted]')
+		// A picker and a form left open in place don't print either.
+		await today.getByRole('button', { name: /^Add Meal to / }).click()
+		const composer = page.getByRole('region', { name: /^Add Meal for / })
+		await expect(composer).toBeVisible()
+		await today
+			.getByRole('button', { name: 'Add Recipe to Tofu salad' })
+			.click()
+		const picker = today.locator('[data-meal-id] [data-no-day-swipe]')
+		await expect(picker).toBeVisible()
+		await page.emulateMedia({ media: 'print' })
+		await page.evaluate(() => document.fonts.ready.then(() => {}))
+		await expect(today).toBeVisible()
+		await expect(today.getByText('Today', { exact: true })).toBeVisible()
+		await expect(composer).toBeHidden()
+		await expect(picker).toBeHidden()
+		expect(await shownControls(page)).toEqual(['Tofu salad'])
 	})
 
 	test('on a narrow page prints the day as a phone shows it', async ({

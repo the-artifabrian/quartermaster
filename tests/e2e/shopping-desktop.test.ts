@@ -204,6 +204,8 @@ for (const screen of SCREENS) {
 					return Math.round(range.getBoundingClientRect().right)
 				}),
 			).toBe(edge)
+			// With a mouse the button is only its word, as before.
+			expect(await right(hide)).toBe(screen.touch ? edge + 8 : edge)
 
 			await field.fill('Lemons')
 			await quantity.fill('3')

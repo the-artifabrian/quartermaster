@@ -484,7 +484,11 @@ test.describe('the nav bar at a 1024px layout with touch', () => {
 					// stroke sits about on the edge; Cancel's word starts on it.
 					start: chevron
 						? Math.round(chevron.getBoundingClientRect().left - colLeft)
-						: Math.round(backLink.getBoundingClientRect().left + 8 - colLeft),
+						: (() => {
+								const range = document.createRange()
+								range.selectNodeContents(backLink)
+								return Math.round(range.getBoundingClientRect().left - colLeft)
+							})(),
 					width: Math.round(c.width),
 				}
 			})

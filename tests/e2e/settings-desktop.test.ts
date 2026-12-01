@@ -142,9 +142,9 @@ test.describe('Settings at a 1280px layout with a mouse', () => {
 test.describe('Settings at a 1024px layout with touch', () => {
 	test.use({ viewport: { width: 1039, height: 900 }, hasTouch: true })
 
-	// Where Household's Back sits is in edit-title-row.test.ts, with the other
-	// pushed screens' bars.
-	test('keeps the same rows, and a tap opens Household under its Back', async ({
+	// edit-title-row.test.ts checks every pushed screen's bar, Household's
+	// among them, opened by its URL; this one gets there by a tap.
+	test('keeps the same rows, and a tap opens Household with its Back on the column’s edge', async ({
 		page,
 		login,
 	}) => {
@@ -158,6 +158,18 @@ test.describe('Settings at a 1024px layout with touch', () => {
 		await expect(
 			page.getByRole('link', { name: 'Back to Settings' }),
 		).toBeVisible()
+		const edges = await page.evaluate(() => {
+			const icon = document
+				.querySelector('[data-nav-back] svg')!
+				.getBoundingClientRect()
+			const column = document
+				.querySelector('#main-content h1')!
+				.getBoundingClientRect()
+			return { icon: icon.left, column: column.left }
+		})
+		// The chevron's 24px box starts 8px into the gutter, so its stroke sits
+		// about on the edge.
+		expect(Math.round(edges.icon - edges.column)).toBe(-8)
 	})
 
 	test('starts the titles where Recipes and a Recipe start theirs', async ({

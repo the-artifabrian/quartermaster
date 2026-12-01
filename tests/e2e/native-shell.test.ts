@@ -248,10 +248,8 @@ for (const theme of ['light', 'dark'] as const) {
 			timezoneId,
 		}) => {
 			const messages = await recordBridgeMessages(page)
-			// Without the hint cookies the page would open on the hint check's
-			// reload, which Chromium can send without the cookies the check just
-			// wrote. The server then draws it light, and a dark page posts light
-			// before it loads its data again and posts dark.
+			// Off the hint check's reload (see hintCookies), which could post light
+			// and then dark on a dark first visit.
 			await page.context().addCookies(hintCookies({ colorScheme, timezoneId }))
 			await page.goto('/')
 			await expect.poll(messages).toContain(`theme:${theme}`)

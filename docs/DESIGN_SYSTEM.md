@@ -285,12 +285,17 @@ each screen:
 - **Switch** is an iOS-style track and thumb for an on/off setting; never an
   “On”/“Off” pill.
 - Previous and next use chevrons, not arrows.
-- **Adding on a tab root** is one control (`TitleAddButton`): a round green +,
-  44px, at the right end of the big serif title's row on Recipes, Menus, Staples
-  and Plan. Its label says what it adds (“New Recipe”, “New Menu”, “Add Staple”,
-  “Add Meal to Thursday, Nov 19”). On a phone, while Staples' search row is
+- **Adding on a tab root** is one control (`TitleAddButton`) at the right end of
+  the big serif title's row. Its label says what it adds (“New Recipe”, “New
+  Menu”, “Add Staple”, “Add Meal to Thursday, Nov 19”). It is a round green +,
+  44px, on Staples at every width, on Recipes and Menus below 640px and on Plan
+  below 768px. From 640px Recipes and Menus widen it to a filled button with its
+  words, “New Recipe” with a chevron (it opens Import and Write a Recipe) and
+  “New Menu”. From 768px Plan's title row ends with the week instead, and each
+  day has its own Add Meal (see Plan). On a phone, while Staples' search row is
   pinned, the row ends with a second + of the same name (see Staples). Shopping
-  adds from its floating “Add an item” pill instead (see Shopping).
+  adds from its floating “Add an item” pill on a phone and from a row at the top
+  of its list wider (see Shopping).
 
 ## Sheets and deleting
 
@@ -481,7 +486,8 @@ placeholder.
   surface, with no letter or icon, so the names in a row line up. It is hidden
   from screen readers. A favorite's heart sits in the slot's top-right corner in
   green (`text-primary`), where a photo card has a white one. Both kinds of card
-  answer hover with the same green-tinted border; only a photo zooms.
+  answer hover with the same green-tinted border; only a photo zooms. A printed
+  page 768px or wider prints the cards, plain slot included.
 - Do not show availability text, match percentages, cook counts, or hidden
   availability ordering.
 - Recently updated is the real default sort.

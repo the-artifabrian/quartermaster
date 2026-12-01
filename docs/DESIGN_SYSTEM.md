@@ -840,8 +840,10 @@ the phone's day.
 - The row looks the same at every width: the same height, pill, “On list” and
   17px name, and the trash after Need with a mouse. That trash is grey
   (`muted-foreground`) and turns red on hover or keyboard focus, as the desktop
-  Plan agenda's. The list has hairlines between rows and none above the first.
-  Only the pinned search row and its + are phone only.
+  Plan agenda's, and its glyph ends on the content edge with the button reaching
+  into the gutter (its focus ring drawn inside). The list has hairlines between
+  rows and none above the first. Only the pinned search row and its + are phone
+  only.
 - Each row carries its own Add control, its own state and its own errors. A
   shopper is usually scrolled somewhere down a long list, so a banner at the top
   of the page is a message they will never see.

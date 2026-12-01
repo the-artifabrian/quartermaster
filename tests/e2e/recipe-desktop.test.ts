@@ -337,6 +337,53 @@ test.describe('a Recipe at a 1280px layout with a mouse', () => {
 		expect(sourdough).toHaveLength(1)
 	})
 
+	test('draws the hairlines between steps in the full border color, as a phone does', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const recipe = await prisma.recipe.create({
+			data: {
+				title: 'Miso soup',
+				userId: user.id,
+				householdId: user.householdId,
+				instructions: {
+					create: ['Warm the stock.', 'Whisk in the miso.', 'Serve.'].map(
+						(content, order) => ({ content, order }),
+					),
+				},
+			},
+			select: { id: true },
+		})
+		const lines = () =>
+			page.evaluate(() => {
+				const probe = document.createElement('div')
+				probe.className = 'border-border border'
+				document.body.append(probe)
+				const token = getComputedStyle(probe).borderTopColor
+				probe.remove()
+				const steps = [
+					...document.querySelectorAll(
+						'#main-content ol > li[role="checkbox"]',
+					),
+				]
+				return {
+					token,
+					// Each step but the last has a line under it.
+					lines: steps.slice(0, -1).map((li) => {
+						const cs = getComputedStyle(li)
+						return `${cs.borderBottomWidth} ${cs.borderBottomColor}`
+					}),
+				}
+			})
+		await page.goto(`/recipes/${recipe.id}`)
+		await hydrated(page.getByRole('heading', { name: 'Miso soup', level: 1 }))
+		const wide = await lines()
+		expect(wide.lines).toEqual([`1px ${wide.token}`, `1px ${wide.token}`])
+		await page.setViewportSize({ width: 405, height: 844 })
+		await expect.poll(async () => (await lines()).lines).toEqual(wide.lines)
+	})
+
 	test('at 768px keeps the actions on one line and fills the column without a photo', async ({
 		page,
 		login,

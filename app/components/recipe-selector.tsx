@@ -73,8 +73,7 @@ export function RecipeThumb({
 	className?: string
 	/**
 	 * From 768px on a screen, a plain `muted` square in place of the
-	 * monogram, as a desktop Recipes card without a photo. The letter stays
-	 * for a screen reader.
+	 * monogram, as a desktop Recipes card without a photo.
 	 */
 	plainOnWide?: boolean
 }) {
@@ -104,7 +103,9 @@ export function RecipeThumb({
 				className,
 			)}
 		>
+			{/* Decorative: the Recipe's name is always beside it. */}
 			<span
+				aria-hidden="true"
 				className={cn(
 					'font-serif text-sm',
 					placeholder.letterColorClass,

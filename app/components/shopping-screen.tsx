@@ -403,7 +403,10 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 						/>
 					)}
 
-				{/* Desktop only. The floating add pill replaces this on a phone. */}
+				{/* From 768px only; the floating add pill replaces it on a phone.
+				    Its fields and buttons are compact, and 44px on a touch screen
+				    (never on paper), and the + ends on the column's edge as the
+				    rows' dots do. */}
 				<div className="border-border/30 mb-2 hidden border-b md:block">
 					{showWarning && (
 						<WarningBanner
@@ -442,14 +445,14 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									placeholder="Add an item…"
 									enterKeyHint="go"
 									autoCapitalize="none"
-									className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+									className="wide:pointer-coarse:h-11 h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
 								/>
 							</div>
 							{!quickAddOpen && (
 								<button
 									type="button"
 									onClick={() => setQuickAddOpen(true)}
-									className="text-muted-foreground hover:text-foreground shrink-0 text-sm"
+									className="text-muted-foreground hover:text-foreground wide:pointer-coarse:-mx-2 wide:pointer-coarse:flex wide:pointer-coarse:min-h-11 wide:pointer-coarse:items-center wide:pointer-coarse:px-2 shrink-0 text-sm"
 								>
 									+ Qty
 								</button>
@@ -460,7 +463,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									onClick={isRecording ? stopRecording : startRecording}
 									disabled={isTranscribing}
 									className={cn(
-										'flex size-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
+										'wide:pointer-coarse:size-11 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
 										isRecording
 											? 'bg-destructive text-destructive-foreground animate-pulse'
 											: 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -483,7 +486,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 							<button
 								type="submit"
 								disabled={!qaName.trim() || quickAddFetcher.state !== 'idle'}
-								className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50"
+								className="text-muted-foreground hover:bg-muted hover:text-foreground wide:pointer-coarse:size-11 wide:pointer-coarse:-mr-3 wide:pointer-fine:-mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50"
 								aria-label={
 									canForceQuickAdd ? 'Add anyway' : 'Add to Next shop'
 								}
@@ -500,7 +503,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 										onChange={(e) => setQaQuantity(e.target.value)}
 										placeholder="Qty"
 										enterKeyHint="go"
-										className="h-8 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
+										className="wide:pointer-coarse:h-11 h-8 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
 									/>
 								</div>
 								<div className="min-w-0 flex-1">
@@ -512,13 +515,13 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 										enterKeyHint="go"
 										autoCapitalize="none"
 										autoCorrect="off"
-										className="h-8 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
+										className="wide:pointer-coarse:h-11 h-8 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
 									/>
 								</div>
 								<button
 									type="button"
 									onClick={() => setQuickAddOpen(false)}
-									className="text-muted-foreground hover:text-foreground shrink-0 text-sm"
+									className="text-muted-foreground hover:text-foreground wide:pointer-coarse:-mx-2 wide:pointer-coarse:flex wide:pointer-coarse:min-h-11 wide:pointer-coarse:items-center wide:pointer-coarse:px-2 shrink-0 text-sm"
 								>
 									Hide
 								</button>
@@ -658,10 +661,10 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 											data-shopping-checked-heading=""
 											className="border-border wide:mt-6 wide:flex flex min-h-11 items-center gap-2 border-b max-md:mt-6 md:hidden"
 										>
-											<h2 className="text-[0.84375rem] font-semibold">
+											<h2 className="text-label/normal font-semibold">
 												Checked
 											</h2>
-											<span className="text-muted-foreground text-[0.84375rem] tabular-nums">
+											<span className="text-muted-foreground text-label/normal tabular-nums">
 												{nextItems.length - toBuy} of {nextItems.length}
 											</span>
 											{!search && (

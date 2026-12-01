@@ -160,10 +160,14 @@ async function expectFlatRows(page: Page) {
 	expect(at.photo.hairline).not.toBe('rgba(0, 0, 0, 0)')
 	expect(at.photo.hairline).not.toBeNull()
 	expect(at.plain.hairline).toBe('rgba(0, 0, 0, 0)')
-	// A plain square in place of the letter tile; the letter is still read.
+	// A plain square in place of the letter tile, and the link reads only the
+	// Recipe's name.
 	expect(at.plain.thumbImage).toBe('none')
 	expect(at.plain.thumbBg).toBe(at.muted)
 	expect(at.plain.letter).toEqual({ text: 'G', opacity: '0' })
+	await expect(
+		page.locator('#main-content section > ul > li').nth(1).getByRole('link'),
+	).toHaveAccessibleName('Green salad')
 	// The note on a tint reaching 12px into the gutter, its text on the edge.
 	expect(at.note.left).toBe(-12)
 	expect(at.note.textLeft).toBe(0)
@@ -235,7 +239,10 @@ test.describe('a Menu at a 1024px layout with touch', () => {
 test.describe('a Menu on a phone', () => {
 	test.use({ viewport: { width: 405, height: 844 }, hasTouch: true })
 
-	test('keeps the letter tile', async ({ page, login }) => {
+	test('keeps the letter tile, read by the name beside it', async ({
+		page,
+		login,
+	}) => {
 		const user = await login()
 		const menu = await createMenu(user)
 		await page.goto(`/recipes/menus/${menu.id}`)
@@ -244,5 +251,9 @@ test.describe('a Menu on a phone', () => {
 		expect(at.plain.thumbImage).toBe('linear-gradient')
 		expect(at.plain.letter).toEqual({ text: 'G', opacity: '1' })
 		expect(at.note.left).toBe(0)
+		// The letter shows, but the name beside it is what is read.
+		await expect(
+			page.locator('#main-content section > ul > li').nth(1).getByRole('link'),
+		).toHaveAccessibleName('Green salad')
 	})
 })

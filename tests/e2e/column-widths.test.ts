@@ -60,24 +60,38 @@ async function columnEdges(el: Locator) {
 	}, COLUMN_WRAPPERS)
 }
 
-type Screen = 'plan' | 'recipe' | 'shopping' | 'recipe-edit' | 'settings'
+type Screen =
+	| 'plan'
+	| 'recipe'
+	| 'shopping'
+	| 'recipe-edit'
+	| 'settings'
+	| 'menu'
+	| 'import'
+	| 'staples'
+	| 'recipes'
+	| 'menus'
+
+/** The columns from 1080px up, where none of them is cut by the window. */
+const FULL: Record<Screen, number> = {
+	plan: 816,
+	recipe: 816,
+	shopping: 608,
+	'recipe-edit': 608,
+	settings: 608,
+	menu: 608,
+	import: 608,
+	staples: 816,
+	recipes: 1016,
+	menus: 1016,
+}
 
 /** Today's columns at each width, in px. */
 const COLUMNS: Record<number, Record<Screen, number>> = {
-	1280: {
-		plan: 816,
-		recipe: 816,
-		shopping: 608,
-		'recipe-edit': 608,
-		settings: 608,
-	},
-	1024: {
-		plan: 816,
-		recipe: 816,
-		shopping: 608,
-		'recipe-edit': 608,
-		settings: 608,
-	},
+	1440: FULL,
+	1280: FULL,
+	// The wide column is the page less its padding here.
+	1024: { ...FULL, recipes: 960, menus: 960 },
 	// From 768px, below the 1024px breakpoint.
 	800: {
 		plan: 736,
@@ -85,15 +99,26 @@ const COLUMNS: Record<number, Record<Screen, number>> = {
 		shopping: 608,
 		'recipe-edit': 608,
 		settings: 608,
+		menu: 608,
+		import: 608,
+		staples: 736,
+		recipes: 736,
+		menus: 736,
 	},
 	// The 481–767 band keeps a phone's columns: Shopping stays at 480 less
-	// its padding, Settings the page's width.
+	// its padding, the other form screens at 672, Settings and the rest the
+	// page's width.
 	740: {
 		plan: 676,
 		recipe: 676,
 		shopping: 416,
 		'recipe-edit': 608,
 		settings: 676,
+		menu: 608,
+		import: 608,
+		staples: 676,
+		recipes: 676,
+		menus: 676,
 	},
 	390: {
 		plan: 358,
@@ -101,14 +126,19 @@ const COLUMNS: Record<number, Record<Screen, number>> = {
 		shopping: 358,
 		'recipe-edit': 358,
 		settings: 358,
+		menu: 358,
+		import: 358,
+		staples: 358,
+		recipes: 358,
+		menus: 358,
 	},
 }
 
-test('each screen sits in its column: reading for Plan and a Recipe, form for Shopping, the edit screens and Settings', async ({
+test('each screen sits in its column: wide for Recipes and Menus, reading for Plan, a Recipe and Staples, form for the rest', async ({
 	page,
 	login,
 }) => {
-	test.setTimeout(60_000)
+	test.setTimeout(120_000)
 	const user = await login()
 	const recipe = await prisma.recipe.create({
 		data: {
@@ -128,6 +158,27 @@ test('each screen sits in its column: reading for Plan and a Recipe, form for Sh
 			},
 		},
 	})
+	const menu = await prisma.menu.create({
+		data: {
+			title: 'Friday supper',
+			titleKey: 'friday supper',
+			householdId: user.householdId,
+			sections: {
+				create: {
+					order: 0,
+					items: {
+						create: {
+							kind: 'recipe',
+							recipeId: recipe.id,
+							recipeTitle: recipe.title,
+							scaleMultiplier: 1,
+							order: 0,
+						},
+					},
+				},
+			},
+		},
+	})
 	await prisma.shoppingList.create({
 		data: {
 			userId: user.id,
@@ -141,17 +192,30 @@ test('each screen sits in its column: reading for Plan and a Recipe, form for Sh
 		shopping: '/shopping',
 		'recipe-edit': `/recipes/${recipe.id}/edit`,
 		settings: '/settings/profile',
+		menu: `/recipes/menus/${menu.id}`,
+		import: '/recipes/import',
+		staples: '/staples',
+		recipes: '/recipes',
+		menus: '/recipes/menus',
 	}
 
 	// A blank page has no scrollbar gutter, so size the window on a real one.
 	await page.goto(urls.plan)
-	for (const width of [1280, 1024, 800, 740, 390]) {
+	for (const width of [1440, 1280, 1024, 800, 740, 390]) {
 		const expected = COLUMNS[width]
 		await layoutWidth(page, width)
 		const measured: Partial<Record<Screen, number | null>> = {}
 		for (const screen of Object.keys(urls) as Screen[]) {
 			await page.goto(urls[screen])
-			const title = page.locator('#main-content h1:visible').first()
+			// On a phone Menus' title follows "Recipes" in one row, which starts
+			// on the column's edge.
+			const title = page
+				.locator(
+					screen === 'menus'
+						? '#main-content :is(h1, nav[aria-label="Library"]):visible'
+						: '#main-content h1:visible',
+				)
+				.first()
 			await hydrated(title)
 			await page.evaluate(() => document.fonts.ready)
 			measured[screen] = await column(title)

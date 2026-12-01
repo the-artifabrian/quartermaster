@@ -285,12 +285,17 @@ each screen:
 - **Switch** is an iOS-style track and thumb for an on/off setting; never an
   “On”/“Off” pill.
 - Previous and next use chevrons, not arrows.
-- **Adding on a tab root** is one control (`TitleAddButton`): a round green +,
-  44px, at the right end of the big serif title's row on Recipes, Menus, Staples
-  and Plan. Its label says what it adds (“New Recipe”, “New Menu”, “Add Staple”,
-  “Add Meal to Thursday, Nov 19”). On a phone, while Staples' search row is
+- **Adding on a tab root** is one control (`TitleAddButton`) at the right end of
+  the big serif title's row. Its label says what it adds (“New Recipe”, “New
+  Menu”, “Add Staple”, “Add Meal to Thursday, Nov 19”). It is a round green +,
+  44px, on Staples at every width, on Recipes and Menus below 640px and on Plan
+  below 768px. From 640px Recipes and Menus widen it to a filled button with its
+  words, “New Recipe” with a chevron (it opens Import and Write a Recipe) and
+  “New Menu”. From 768px Plan's title row ends with the week instead, and each
+  day has its own Add Meal (see Plan). On a phone, while Staples' search row is
   pinned, the row ends with a second + of the same name (see Staples). Shopping
-  adds from its floating “Add an item” pill instead (see Shopping).
+  adds from its floating “Add an item” pill on a phone and from a row at the top
+  of its list wider (see Shopping).
 
 ## Sheets and deleting
 
@@ -462,8 +467,9 @@ Typical square thumbnail sizes:
 
 On a phone a Recipe's photo runs edge to edge, 244px tall, under the nav bar; a
 Recipe without one starts with its title. Desktop shows it beside the title.
-Thumbnails beside visible titles are decorative (`alt=""`). Shopping, Staples,
-Menus, settings, and forms stay text-first; an upload preview is the exception.
+Thumbnails beside visible titles are decorative (`alt=""`), and so is a
+monogram's letter, which a screen reader skips. Shopping, Staples, Menus,
+settings, and forms stay text-first; an upload preview is the exception.
 
 Menus are intentionally imageless. Do not restore the old fixed Menu
 placeholder.
@@ -480,7 +486,8 @@ placeholder.
   surface, with no letter or icon, so the names in a row line up. It is hidden
   from screen readers. A favorite's heart sits in the slot's top-right corner in
   green (`text-primary`), where a photo card has a white one. Both kinds of card
-  answer hover with the same green-tinted border; only a photo zooms.
+  answer hover with the same green-tinted border; only a photo zooms. A printed
+  page 768px or wider prints the cards, plain slot included.
 - Do not show availability text, match percentages, cook counts, or hidden
   availability ordering.
 - Recently updated is the real default sort.
@@ -572,10 +579,11 @@ On a phone the Recipes and Menus lists share a title and a row shape:
   Recipe page draw the same rows.
 - On a phone a step is a green Newsreader numeral in a column as wide as an
   ingredient's circle and its gap, so the two texts line up, and the text in the
-  sans, with a hairline between steps. A finished step fades without a strike
-  and its numeral becomes a green check on its first line. Times and
-  temperatures are weight 600 over a green underline, in ink on a phone and
-  green wider. Wider screens set the numeral and the text in the same sizes.
+  sans, with a hairline between steps, as strong as wider screens draw it. A
+  finished step fades without a strike and its numeral becomes a green check on
+  its first line. Times and temperatures are weight 600 over a green underline,
+  in ink on a phone and green wider. Wider screens set the numeral and the text
+  in the same sizes.
 - Print keeps its own layout. A printed page is about as wide as a phone, so
   `max-md:` reaches print too; the Recipe page's phone layout goes through
   `phone:` (a screen below `md`), which print never matches. An A4 page printed
@@ -751,6 +759,14 @@ there is one. Each day keeps its own Add Meal; an empty day shows only that. On
 a touch screen the +, the dots and the trash take taps 44px around them, and Add
 Meal is 44px tall.
 
+A printed page 768px or wider prints this week, without its buttons and fields:
+no chevrons or "This week" beside the range, no +, dots, trash, scale field or
+Add Meal, and no picker or form left open in place. A scale other than 1× prints
+as text where the field was ("2×"). A label line that holds only the + and the
+dots stays off paper. The cooked circles keep their room unseen, so the titles
+keep their edge, and a cooked dish still strikes through. A narrower page prints
+the phone's day.
+
 ### Shopping
 
 - One centered flat list with hairline dividers. A row is a check circle (the
@@ -792,8 +808,10 @@ Meal is 44px tall.
   then covers only the empty lower half. The sheet stays open between adds and
   lists each one under the field with an Undo that takes the add back, without a
   toast, while the row is still as it was added. A row someone has checked,
-  edited or added to since stays, and its line says so. Desktop keeps its inline
-  quick add.
+  edited or added to since stays, and its line says so. From 768px adding is a
+  row at the top of the list instead: the field, “+ Qty”, the microphone for
+  Pro, and the +, which ends on the content edge as each row's dots do. Its
+  fields and buttons are 44px on a touch screen and compact with a mouse.
 - Generated and manual demand can share a displayed total, but UI actions must
   make corrections understandable.
 
@@ -852,7 +870,9 @@ Settings and its pages take the sizes of the other screens, at every width.
 
 - Settings is a tab, so its title is the 40px tab title. A page pushed from it
   (Edit profile, Password, Email, Passkeys, Household, Import data, Two-factor
-  auth) has a 28px serif title (`text-edit-title`).
+  auth) has a 28px serif title (`text-edit-title`). From 768px Settings starts
+  its title where Recipes does, and a pushed page where a Recipe and the edit
+  screens do.
 - On Settings itself a group's heading (General, Account, Data) is the small
   label in sentence case, muted. A row is at least 44px: its name at 17px and
   weight 500, its value at the right at 16px and muted. From 768px every row is

@@ -252,11 +252,14 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 					renderHeader={(titleAction) => (
 						// One row: the title, then the week at the right end. On a
 						// phone the round + follows the week; wider, "This week"
-						// goes before the chevrons on another week.
+						// goes before the chevrons on another week. A printed week
+						// keeps the title and the range, without the buttons.
 						<div className="flex items-center pt-4 md:py-4">
 							<TabTitle className="mr-auto shrink-0">Plan</TabTitle>
 							{thisWeek ? (
-								<div className="max-md:hidden md:mr-1">{thisWeek}</div>
+								<div className="max-md:hidden md:mr-1 print:hidden">
+									{thisWeek}
+								</div>
 							) : null}
 
 							{/* On a phone the chevrons' tap areas reach under the range,
@@ -266,7 +269,7 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 									asChild
 									variant="ghost"
 									size="icon"
-									className="max-md:text-muted-foreground -mr-2 shrink-0 rounded-full md:mr-0"
+									className="max-md:text-muted-foreground -mr-2 shrink-0 rounded-full md:mr-0 print:md:hidden"
 								>
 									<Link
 										to={`/plan?weekStart=${prevWeek}`}
@@ -303,7 +306,7 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 									asChild
 									variant="ghost"
 									size="icon"
-									className="max-md:text-muted-foreground -ml-2 shrink-0 rounded-full md:-mr-3 md:ml-0"
+									className="max-md:text-muted-foreground -ml-2 shrink-0 rounded-full md:-mr-3 md:ml-0 print:md:hidden"
 								>
 									<Link
 										to={`/plan?weekStart=${nextWeek}`}

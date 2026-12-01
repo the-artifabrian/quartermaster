@@ -751,6 +751,12 @@ there is one. Each day keeps its own Add Meal; an empty day shows only that. On
 a touch screen the +, the dots and the trash take taps 44px around them, and Add
 Meal is 44px tall.
 
+A printed page 768px or wider prints this week, without its buttons and fields:
+no chevrons or "This week" beside the range, no +, dots, trash, scale field or
+Add Meal. The cooked circles keep their room unseen, so the titles keep their
+edge, and a cooked dish still strikes through. A narrower page prints the
+phone's day.
+
 ### Shopping
 
 - One centered flat list with hairline dividers. A row is a check circle (the

@@ -138,10 +138,11 @@ export type MealLayout = 'day' | 'agenda'
 
 /**
  * In the agenda a Meal's rows share two left edges: the cooked circle (and
- * the icon of a note row) on the content edge, and every title 32px in.
+ * the icon of a note row) on the content edge, and every title 32px in. On
+ * paper the circle keeps its room, unseen, so the titles keep that edge.
  */
 const COOKED_TOGGLE =
-	'-ml-3 -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center desktop:mx-0 desktop:-ml-1 desktop:min-h-0 desktop:min-w-0 desktop:p-1'
+	'-ml-3 -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center desktop:mx-0 desktop:-ml-1 desktop:min-h-0 desktop:min-w-0 desktop:p-1 print:invisible'
 
 /**
  * The agenda's controls column: two fixed slots after the scale field, the
@@ -149,10 +150,10 @@ const COOKED_TOGGLE =
  * and the trash, the + and the dots line up down the week. The dots take the
  * last slot, with the trash under them, and the + the one before. The last
  * glyph ends on the content edge. On a touch screen the slots sit 12px apart,
- * so 44px tap areas meet without overlapping.
+ * so 44px tap areas meet without overlapping. Paper leaves the column out.
  */
 const AGENDA_CONTROLS =
-	'grid shrink-0 grid-cols-[repeat(2,2rem)] items-center gap-x-3 -mr-[9px] desktop:grid-cols-[repeat(2,1.5rem)] desktop:gap-x-1.5 desktop:-mr-[5px]'
+	'grid shrink-0 grid-cols-[repeat(2,2rem)] items-center gap-x-3 -mr-[9px] desktop:grid-cols-[repeat(2,1.5rem)] desktop:gap-x-1.5 desktop:-mr-[5px] print:hidden'
 
 /**
  * An icon button in the agenda's controls column: 24px to the eye with a
@@ -373,7 +374,11 @@ function ItemRow({
 			<div className="min-w-0 flex-1">
 				<div className="flex min-w-0 items-center gap-2">
 					{title}
-					{scale}
+					{missing ? (
+						scale
+					) : (
+						<div className="contents print:hidden">{scale}</div>
+					)}
 				</div>
 				{note}
 			</div>

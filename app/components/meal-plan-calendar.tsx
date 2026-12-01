@@ -380,12 +380,12 @@ function AddMealControl({
 				Add Meal
 			</button>
 		) : (
-			// 44px tall on a touch screen, 32px with a mouse.
+			// 44px tall on a touch screen, 32px with a mouse, and off paper.
 			<button
 				type="button"
 				onClick={openComposer}
 				aria-label={`Add Meal to ${dateLabel}`}
-				className="text-primary hover:text-primary/75 text-label desktop:min-h-8 flex min-h-11 items-center gap-1 font-semibold transition-colors"
+				className="text-primary hover:text-primary/75 text-label desktop:min-h-8 flex min-h-11 items-center gap-1 font-semibold transition-colors print:hidden"
 			>
 				<Icon name="plus" className="size-3" />
 				Add Meal
@@ -772,7 +772,8 @@ export function MealPlanCalendar({
 			</div>
 
 			{/* Desktop: the whole week as one compact chronological agenda, a
-			    flat row per day under a hairline. */}
+			    flat row per day under a hairline. A printed page 768px or wider
+			    shows it without its buttons and fields. */}
 			<div data-testid="desktop-plan" className="hidden md:block">
 				{weekDays.map((date) => {
 					const dateStr = serializeDate(date)

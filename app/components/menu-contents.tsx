@@ -38,7 +38,7 @@ export function MenuContents({
 					<section key={section.id}>
 						{/* The unnamed section stays headingless */}
 						{section.name ? (
-							<h2 className="border-border phone:pb-2 text-recipe-section mb-1 border-b pb-1.5 font-serif md:mb-3">
+							<h2 className="border-border phone:pb-2 wide:pb-2 wide:mb-1 text-recipe-section mb-1 border-b pb-1.5 font-serif print:md:mb-3">
 								{section.name}
 							</h2>
 						) : null}
@@ -48,13 +48,14 @@ export function MenuContents({
 									Nothing in this section yet.
 								</p>
 							) : (
-								// On a phone the line sits on the page, without the box.
-								<p className="text-muted-foreground border-border/60 phone:border-0 phone:px-0 rounded-lg border-2 border-dashed px-4 py-8 text-center text-base">
+								// On a screen the line sits on the page, without the box;
+								// a printed page 768px or wider keeps the box.
+								<p className="text-muted-foreground border-border/60 phone:border-0 phone:px-0 wide:border-0 wide:px-0 rounded-lg border-2 border-dashed px-4 py-8 text-center text-base">
 									Nothing on this Menu yet.
 								</p>
 							)
 						) : (
-							<ul className="max-md:divide-border/40 max-md:divide-y md:space-y-2">
+							<ul className="max-md:divide-border/40 wide:divide-border/40 wide:divide-y wide:[&>li:has(+[data-menu-note])]:border-transparent max-md:divide-y print:md:space-y-2">
 								{section.items.map((item) =>
 									item.kind === 'note' ? (
 										<MenuNoteCard key={item.id} item={item} />
@@ -101,7 +102,13 @@ type MenuDetailItem = {
  */
 function MenuNoteCard({ item }: { item: MenuDetailItem }) {
 	return (
-		<li className="md:border-border/60 md:bg-card min-w-0 py-3.5 md:rounded-lg md:border md:p-3">
+		<li
+			data-menu-note=""
+			// From 768px a note sits on a quiet tint that reaches into the gutter,
+			// so its text keeps the rows' edge; the hairlines either side go.
+			// A printed page 768px or wider keeps the card.
+			className="print:md:border-border/60 print:md:bg-card wide:bg-muted/55 wide:-mx-3 wide:my-2 wide:rounded-lg wide:border-transparent wide:p-3 min-w-0 py-3.5 print:md:rounded-lg print:md:border print:md:p-3"
+		>
 			<p className="min-w-0 text-[1.0625rem] leading-relaxed break-words whitespace-pre-wrap">
 				{item.note}
 			</p>
@@ -167,43 +174,44 @@ function MenuRecipeCard({
 				<RecipeThumb
 					title={title}
 					image={item.recipe.image}
-					className="max-md:size-11"
+					className="wide:size-11 max-md:size-11"
+					plainOnWide
 				/>
 			) : (
-				<span className="bg-muted/70 flex size-9 shrink-0 items-center justify-center rounded-md max-md:size-11">
+				<span className="bg-muted/70 wide:size-11 flex size-9 shrink-0 items-center justify-center rounded-md max-md:size-11">
 					<Icon
 						name="question-mark-circled"
 						className="text-muted-foreground size-4"
 					/>
 				</span>
 			)}
-			{/* A phone's screen stacks the lines under the name: the quantity,
-			    then the note. Off a phone (a wider screen, and print) the
-			    quantity sits at the right of the row from 640px. */}
-			<div className="phone:flex phone:flex-col not-phone:sm:flex not-phone:sm:items-center not-phone:sm:gap-3 min-w-0 flex-1">
+			{/* A screen stacks the lines under the name: the quantity, then the
+			    note. A printed page puts the quantity at the right of the row
+			    from 640px. */}
+			<div className="phone:flex phone:flex-col wide:flex wide:flex-col min-w-0 flex-1 print:sm:flex print:sm:items-center print:sm:gap-3">
 				{/* `contents` on a plain div, so on a phone the name, the note
 				    and the quantity are one column and `order` can put the
 				    quantity above the note. The DOM keeps the note first, as
 				    the wider row reads. */}
-				<div className="phone:contents min-w-0 flex-1">
-					<p className="phone:order-1 text-item-name line-clamp-2 min-w-0 leading-(--text-item-name--line-height) font-medium break-words">
+				<div className="phone:contents wide:contents min-w-0 flex-1">
+					<p className="phone:order-1 wide:order-1 text-item-name line-clamp-2 min-w-0 leading-(--text-item-name--line-height) font-medium break-words">
 						{title}
 					</p>
 					{item.recipe ? null : (
-						<p className="text-foreground-destructive phone:order-2 text-label mt-0.5">
+						<p className="text-foreground-destructive phone:order-2 wide:order-2 text-label mt-0.5">
 							{sharedMenuId
 								? 'Recipe unavailable'
 								: 'This Recipe isn’t in your Recipes any more. Edit the Menu to replace or remove it.'}
 						</p>
 					)}
 					{item.note ? (
-						<p className="text-muted-foreground phone:order-4 phone:break-words text-label mt-0.5 leading-snug">
+						<p className="text-muted-foreground phone:order-4 phone:break-words wide:order-4 wide:break-words text-label mt-0.5 leading-snug">
 							{item.note}
 						</p>
 					) : null}
 				</div>
 				{quantity ? (
-					<span className="text-muted-foreground phone:order-3 phone:mt-0.5 not-phone:sm:mt-0 not-phone:sm:shrink-0 text-label mt-1 block leading-snug font-normal tabular-nums">
+					<span className="text-muted-foreground phone:order-3 phone:mt-0.5 wide:order-3 wide:mt-0.5 text-label mt-1 block leading-snug font-normal tabular-nums print:sm:mt-0 print:sm:shrink-0">
 						{quantity}
 					</span>
 				) : null}
@@ -224,7 +232,10 @@ function MenuRecipeCard({
 								? `/recipes/${item.recipe.id}?scale=${formatScaleMultiplier(item.scaleMultiplier)}`
 								: `/recipes/${item.recipe.id}`
 					}
-					className="active:bg-muted/40 md:border-border/60 md:bg-card md:hover:bg-muted/40 phone:min-h-14 phone:py-2 flex items-center gap-3.5 py-3 transition-colors md:rounded-lg md:border md:p-3"
+					// From 768px the row's hover reaches 12px into the gutter, so
+					// the photo stays on the content edge. A printed page 768px
+					// or wider keeps the card.
+					className="active:bg-muted/40 print:md:border-border/60 print:md:bg-card wide:hover:bg-muted/40 phone:min-h-14 phone:py-2 wide:-mx-3 wide:min-h-14 wide:rounded-lg wide:px-3 wide:py-2 flex items-center gap-3.5 py-3 transition-colors print:md:rounded-lg print:md:border print:md:p-3"
 				>
 					{content}
 				</RecipeLink>
@@ -232,7 +243,7 @@ function MenuRecipeCard({
 		)
 	}
 	return (
-		<li className="md:border-border/60 md:bg-muted/30 phone:min-h-14 phone:py-2 flex items-center gap-3.5 py-3 md:rounded-lg md:border md:border-dashed md:p-3">
+		<li className="print:md:border-border/60 print:md:bg-muted/30 phone:min-h-14 phone:py-2 wide:min-h-14 wide:py-2 flex items-center gap-3.5 py-3 print:md:rounded-lg print:md:border print:md:border-dashed print:md:p-3">
 			{content}
 		</li>
 	)

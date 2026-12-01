@@ -66,10 +66,17 @@ export function RecipeThumb({
 	title,
 	image,
 	className,
+	plainOnWide = false,
 }: {
 	title: string
 	image: { objectKey: string } | null
 	className?: string
+	/**
+	 * From 768px on a screen, a plain `muted` square in place of the
+	 * monogram, as a desktop Recipes card without a photo. The letter stays
+	 * for a screen reader.
+	 */
+	plainOnWide?: boolean
 }) {
 	if (image) {
 		return (
@@ -93,10 +100,17 @@ export function RecipeThumb({
 			className={cn(
 				'flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md',
 				placeholder.bgClass,
+				plainOnWide && 'wide:bg-muted wide:bg-none',
 				className,
 			)}
 		>
-			<span className={cn('font-serif text-sm', placeholder.letterColorClass)}>
+			<span
+				className={cn(
+					'font-serif text-sm',
+					placeholder.letterColorClass,
+					plainOnWide && 'wide:opacity-0',
+				)}
+			>
 				{placeholder.letter}
 			</span>
 		</span>

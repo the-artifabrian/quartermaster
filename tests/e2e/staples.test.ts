@@ -640,7 +640,7 @@ test.describe('with a mouse', () => {
 		await expect.poll(() => isStaple(user.householdId, 'salt')).toBe(false)
 	})
 
-	test('the trash is grey until pointed at or reached by keyboard, and the list starts without a hairline', async ({
+	test('the trash is grey until pointed at or reached by keyboard, its glyph ends on the content edge, and the list starts without a hairline', async ({
 		page,
 		login,
 	}) => {
@@ -684,6 +684,16 @@ test.describe('with a mouse', () => {
 			'border-top-width',
 			'0px',
 		)
+
+		// The trash glyph ends on the content edge, where the hairlines end, as
+		// the desktop Plan agenda's does; its button reaches into the gutter.
+		const [glyph, list] = await Promise.all([
+			del.locator('svg').boundingBox(),
+			page.getByRole('list', { name: 'Staples' }).boundingBox(),
+		])
+		expect(
+			Math.abs(glyph!.x + glyph!.width - (list!.x + list!.width)),
+		).toBeLessThan(1)
 	})
 })
 

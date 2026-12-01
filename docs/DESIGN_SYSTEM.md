@@ -859,7 +859,9 @@ Settings and its pages take the sizes of the other screens, at every width.
 
 - Settings is a tab, so its title is the 40px tab title. A page pushed from it
   (Edit profile, Password, Email, Passkeys, Household, Import data, Two-factor
-  auth) has a 28px serif title (`text-edit-title`).
+  auth) has a 28px serif title (`text-edit-title`). From 768px Settings starts
+  its title where Recipes does, and a pushed page where a Recipe and the edit
+  screens do.
 - On Settings itself a group's heading (General, Account, Data) is the small
   label in sentence case, muted. A row is at least 44px: its name at 17px and
   weight 500, its value at the right at 16px and muted. From 768px every row is

@@ -45,9 +45,11 @@ export default function SettingsLayout() {
 				// `max-w-3xl` keeps the page's width below 768px, and the form
 				// column takes over from there.
 				'md:container-form container max-w-3xl pb-24',
-				// A tab's page starts its title near the top on a phone, as the
-				// other tabs do; its pushed pages keep their room under the bar.
-				pageTitle ? 'pt-8' : 'pt-4 md:pt-8',
+				// The tab's page starts its title where the other tabs start
+				// theirs. Its pushed pages keep their room under the bar on a
+				// phone; wider, they start where a Recipe and the edit screens
+				// do. A printed page keeps its own spacing.
+				pageTitle ? 'wide:pt-6 pt-8' : 'pt-4 print:md:pt-8',
 			)}
 		>
 			{pageTitle ? (

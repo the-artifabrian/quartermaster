@@ -430,45 +430,73 @@ test.describe('the nav bar at a 1024px layout with touch', () => {
 		await expect(page).toHaveURL(`/recipes/${recipe.id}`)
 	})
 
-	test('lines a Recipe’s and Household’s bar up with their own columns', async ({
+	test('lines every pushed screen’s bar up with its own column, Back’s chevron or Cancel’s word on the edge', async ({
 		page,
 		login,
 	}) => {
+		test.setTimeout(60_000)
 		const user = await login()
 		const recipe = await createLongRecipe(user)
-		const columns: Record<string, number> = {}
-		for (const [url, selector] of [
-			[`/recipes/${recipe.id}`, '.container-content'],
-			['/settings/profile/household', 'h1'],
-		] as const) {
+		const menu = await createMenu(user)
+		// The screen, what its bar starts with, and its column's width.
+		const screens = [
+			['a Recipe', `/recipes/${recipe.id}`, 'chevron', 880],
+			['Recipe edit', `/recipes/${recipe.id}/edit`, 'Cancel', 672],
+			['New Recipe', '/recipes/new', 'Cancel', 672],
+			['Import', '/recipes/import', 'chevron', 672],
+			['a Menu', `/recipes/menus/${menu.id}`, 'chevron', 672],
+			['Menu edit', `/recipes/menus/${menu.id}/edit`, 'Cancel', 672],
+			['New Menu', '/recipes/menus/new', 'Cancel', 672],
+			['Household', '/settings/profile/household', 'chevron', 672],
+			['Upgrade', '/upgrade', 'chevron', 768],
+		] as const
+		const measured: Record<string, unknown> = {}
+		const expected: Record<string, unknown> = {}
+		for (const [name, url, start, width] of screens) {
 			await touchOn(page)
 			await page.goto(url)
 			const back = page.locator('[data-nav-back]')
 			await hydrated(back)
-			const at = await page.evaluate((selector) => {
+			await page.evaluate(() => document.fonts.ready.then(() => {}))
+			const at = await page.evaluate(() => {
 				const bar = document.querySelector('[data-nav-bar]')!
 				const bs = getComputedStyle(bar)
-				let column = document.querySelector(selector)!
-				if (selector === 'h1') column = column.parentElement!
+				const column = document
+					.querySelector('#main-content h1')!
+					.closest(
+						'.container, .container-narrow, .container-form, .container-content, .container-grid',
+					)!
 				const cs = getComputedStyle(column)
 				const c = column.getBoundingClientRect()
 				const b = bar.getBoundingClientRect()
+				const backLink = document.querySelector('[data-nav-back]')!
+				const chevron = backLink.querySelector('svg')
+				const colLeft = c.left + parseFloat(cs.paddingLeft)
 				return {
 					coarse: matchMedia('(pointer: coarse)').matches,
-					barLeft: b.left + parseFloat(bs.paddingLeft),
-					barRight: b.right - parseFloat(bs.paddingRight),
-					colLeft: c.left + parseFloat(cs.paddingLeft),
-					colRight: c.right - parseFloat(cs.paddingRight),
-					width: c.width,
+					barLeft: Math.round(b.left + parseFloat(bs.paddingLeft) - colLeft),
+					barRight: Math.round(
+						b.right -
+							parseFloat(bs.paddingRight) -
+							(c.right - parseFloat(cs.paddingRight)),
+					),
+					// The chevron's 24px box starts 8px into the gutter, so its
+					// stroke sits about on the edge; Cancel's word starts on it.
+					start: chevron
+						? Math.round(chevron.getBoundingClientRect().left - colLeft)
+						: Math.round(backLink.getBoundingClientRect().left + 8 - colLeft),
+					width: Math.round(c.width),
 				}
-			}, selector)
-			expect(at.coarse).toBe(true)
-			expect(R(at.barLeft)).toBe(R(at.colLeft))
-			expect(R(at.barRight)).toBe(R(at.colRight))
-			columns[url.startsWith('/recipes') ? 'recipe' : 'household'] = Math.round(
-				at.width,
-			)
+			})
+			measured[name] = at
+			expected[name] = {
+				coarse: true,
+				barLeft: 0,
+				barRight: 0,
+				start: start === 'chevron' ? -8 : 0,
+				width,
+			}
 		}
-		expect(columns).toEqual({ recipe: 880, household: 672 })
+		expect(measured).toEqual(expected)
 	})
 })

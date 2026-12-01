@@ -393,6 +393,18 @@ of its own, and Return in its fields does not save (a Recipe's or a new Menu's
 title still does); Delete stays at the end of the form. Each pushed page has
 exactly one h1, its big title. Toasts open below the bar.
 
+With a mouse on a wide screen (`desktop:`) the same Cancel and Save end the
+title's row as two 36px buttons, Cancel on the quiet `secondary` fill and Save
+on the green fill, Save's edge on the column's. There is still one of each, in
+the bar: from `desktop:` the bar leaves the header's flow and lies over the
+page's title row, clear while the page is at its top, so the page's own h1 shows
+through. Once the page scrolls the row turns opaque, draws the title in the h1's
+place (generated content, hidden from assistive tech) and takes a hairline, so
+the title, Cancel and Save stay pinned under the header. The row's foot is the
+bar's, so focus, scroll margins, the scroll to a Save's first error and toasts
+all clear it. Its display goes through `wide:` as well, since `desktop:` reaches
+print, and the bar stays off paper.
+
 Edit screens hide the tab bar, as an iOS edit screen does, from the server's
 first paint (Import keeps it). Cancel and Save are the ways out, and anything
 that sits above the tab bar elsewhere sits above the home indicator here.
@@ -422,19 +434,24 @@ not add extra product destinations just because space exists. The desktop header
 keeps its brand row, its links and the avatar that opens Settings on every page.
 Its links and the browser's Back do the nav bar's job there, so on a desktop
 (wide, with a mouse: the `desktop:` variant) only an edit screen keeps the nav
-bar, as a second row under the header, for Cancel and Save. A sideways phone is
-as wide but has no browser Back, so it keeps the bar on every pushed page.
+bar, as its title row (see above). A touch screen from 768px (an iPad, a
+sideways phone) is as wide but has no browser Back, so it keeps the bar on every
+pushed page, as the header's second row. From 768px the bar's ends sit on the
+page's column, which each pushed route names in its handle (`navColumn`: the
+form column, the reading column, or Upgrade's), so Back's chevron, Cancel and
+Save line up with the page under them.
 
 ## Imagery
 
 A Recipe thumbnail in a picker or a Menu's Recipe row shows either its photo or
-the deterministic warm-gradient monogram from `recipe-placeholder.ts`. A Recipes
-card or row never shows the monogram: a phone's row without a photo shows
-nothing there, and a desktop card keeps a plain slot (see Recipes below). On a
-phone, a Dinner on Plan shows its first Recipe's photo full width, 152px tall,
-above its dishes, and the Plan picker puts a Recipe's photo at the end of its
-row and shows none for a Recipe without one. Other Meals, and the desktop
-agenda, are text only.
+the deterministic warm-gradient monogram from `recipe-placeholder.ts`; a Menu's
+Recipe row on a screen 768px or wider shows a plain `muted` square instead
+(`RecipeThumb`'s `plainOnWide`). A Recipes card or row never shows the monogram:
+a phone's row without a photo shows nothing there, and a desktop card keeps a
+plain slot (see Recipes below). On a phone, a Dinner on Plan shows its first
+Recipe's photo full width, 152px tall, above its dishes, and the Plan picker
+puts a Recipe's photo at the end of its row and shows none for a Recipe without
+one. Other Meals, and the desktop agenda, are text only.
 
 Typical square thumbnail sizes:
 
@@ -606,8 +623,8 @@ segmented control are 14px.
 
 - A Menu reads as ordered sections of Recipe and note rows.
 - A named section is a Newsreader heading over a hairline rule; its Recipes'
-  names are in the sans. On phones its rows are flat and divided, and 1× stays
-  implicit on Recipe rows.
+  names are in the sans. On a screen its rows are flat and divided at every
+  width, and 1× stays implicit on Recipe rows.
 - A Menu's page takes the Recipe page's sizes, with its title a step smaller at
   32px (`text-menu-title`): the guest line at 13.5px, the description at 16px
   and muted, section headings at 24px with more room above (32px) than between
@@ -618,12 +635,18 @@ segmented control are 14px.
   the button's row was.
 - A Recipe row on a phone is at least 56px, its 44px photo on the content edge,
   the name at 17px and weight 500 on up to two lines, then at 13.5px and muted
-  the quantity ("2× · makes 8 servings") and the note under it. A missing
-  Recipe's line is 13.5px in the error red, and its row is not a link. A note
-  card reads at 17px with its Shopping lines at 13.5px. An empty section's line
-  is 13.5px; an empty Menu's sits on the page without a box. Nothing is 12, 14
-  or 15px apart from shared controls (a sheet's line under its title, the letter
-  of a Recipe without a photo).
+  the quantity ("2× · makes 8 servings") and the note under it. From 768px a
+  screen draws the same flat rows under hairlines; a Recipe without a photo
+  shows a plain `muted` square there instead of the letter, as a desktop Recipes
+  card does, and the hover fill reaches 12px into the gutter. A note sits on a
+  quiet tint (`bg-muted/55`) that reaches 12px into the gutter, so its text
+  keeps the rows' edge, with no hairline either side. A printed page 768px or
+  wider keeps the bordered cards, the letter and the quantity at the right. A
+  missing Recipe's line is 13.5px in the error red, and its row is not a link. A
+  note card reads at 17px with its Shopping lines at 13.5px. An empty section's
+  line is 13.5px; an empty Menu's sits on the page without a box. Nothing is 12,
+  14 or 15px apart from shared controls (a sheet's line under its title, the
+  letter of a Recipe without a photo).
 - On a phone Add to Plan's sheet has 13.5px semibold labels over 44px fields and
   a 48px full-width button.
 - The shared Menu page draws the same rows, and its header follows on a phone:
@@ -831,9 +854,11 @@ Settings and its pages take the sizes of the other screens, at every width.
   auth) has a 28px serif title (`text-edit-title`).
 - On Settings itself a group's heading (General, Account, Data) is the small
   label in sentence case, muted. A row is at least 44px: its name at 17px and
-  weight 500, its value at the right at 16px and muted. The profile block has
-  the name at 17px over the email at 13.5px, and the tier pill reads at 13.5px.
-  The big initial keeps its 20px.
+  weight 500, its value at the right at 16px and muted. From 768px every row is
+  56px, a Staple row's height, whatever it holds, the group labels start on the
+  column's edge 8px above their group, and the groups are 32px apart. The
+  profile block has the name at 17px over the email at 13.5px, and the tier pill
+  reads at 13.5px. The big initial keeps its 20px.
 - A paragraph that explains a page or a section is 16px and muted; the steps of
   setting up two-factor are 17px, since they are read through. Small print (what
   deleting the account does, an invite's expiry, the notes on Import data) is

@@ -93,9 +93,8 @@ export function RecipeThumb({
 		<span
 			data-recipe-thumb=""
 			className={cn(
-				'flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md',
+				'wide:bg-muted wide:bg-none flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md',
 				placeholder.bgClass,
-				'wide:bg-muted wide:bg-none',
 				className,
 			)}
 		>
@@ -103,9 +102,8 @@ export function RecipeThumb({
 			<span
 				aria-hidden="true"
 				className={cn(
-					'font-serif text-sm',
+					'wide:opacity-0 font-serif text-sm',
 					placeholder.letterColorClass,
-					'wide:opacity-0',
 				)}
 			>
 				{placeholder.letter}

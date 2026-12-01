@@ -10,6 +10,7 @@ import {
 	browserToday,
 	expect,
 	expectThumbSized,
+	hydrated,
 	test,
 } from '#tests/playwright-utils.ts'
 
@@ -44,7 +45,7 @@ async function createRecipe(user: { id: string; householdId: string }) {
 	})
 }
 
-test('Add to Plan names the days after tomorrow as Plan’s day headings do, in its chips and its toast', async ({
+test('Add to Plan names the days after tomorrow as Shopping’s From Plan does, in its chips and its toast', async ({
 	page,
 	login,
 }) => {
@@ -53,6 +54,7 @@ test('Add to Plan names the days after tomorrow as Plan’s day headings do, in 
 	const today = browserToday()
 
 	await page.goto(`/recipes/${recipe.id}`)
+	await hydrated(page.getByRole('button', { name: 'Add to Plan' }))
 	await page.getByRole('button', { name: 'Add to Plan' }).click()
 	const sheet = page.getByRole('dialog', { name: 'Add to Plan' })
 	await slidIn(sheet)

@@ -545,8 +545,9 @@ On a phone the Recipes and Menus lists share a title and a row shape:
   Edit (named Edit Recipe) first, then Reset cooking checks while there are
   checks, Copy Recipe and Print, and for Pro the suggestion of a description and
   times.
-- Add to Plan names its days Today, Tomorrow, then as Plan's day headings do
-  ("Thu 3"), in its chips and in the toast after it.
+- Add to Plan's day chips read Today, Tomorrow, then the weekday and date ("Thu
+  3", as Shopping's From Plan writes a day). The toast after it says Today or
+  the weekday and date.
 - From 768px the title, the description, the facts (set as on a phone) and the
   actions make one column beside the photo: 40% of the column, 360px from
   1024px. The photo is cut to the height of that text, never under 200px and
@@ -838,9 +839,9 @@ the phone's day.
   the homepage's picture of the screen uses too.
 - The row looks the same at every width: the same height, pill, “On list” and
   17px name, and the trash after Need with a mouse. That trash is grey
-  (`muted-foreground`) and turns red on hover or keyboard focus, as Plan's. The
-  list has hairlines between rows and none above the first. Only the pinned
-  search row and its + are phone only.
+  (`muted-foreground`) and turns red on hover or keyboard focus, as the desktop
+  Plan agenda's. The list has hairlines between rows and none above the first.
+  Only the pinned search row and its + are phone only.
 - Each row carries its own Add control, its own state and its own errors. A
   shopper is usually scrolled somewhere down a long list, so a banner at the top
   of the page is a message they will never see.

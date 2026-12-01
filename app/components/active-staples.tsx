@@ -533,7 +533,7 @@ function StapleRow({
 					<Button
 						type="button"
 						variant="ghost"
-						// Grey until pointed at, as Plan's trash.
+						// Grey until pointed at, as the desktop Plan agenda's trash.
 						className="text-muted-foreground hover:text-foreground-destructive focus-visible:text-foreground-destructive hidden min-h-11 min-w-11 px-3 pointer-fine:inline-flex"
 						aria-label={`Delete ${staple.displayName}`}
 						onClick={deleteStaple}

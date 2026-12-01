@@ -201,19 +201,12 @@ test.describe('a Menu at a 1280px layout with a mouse', () => {
 		await visitor.context().close()
 	})
 
-	test('orders its actions as a Recipe does, and its edit form and Recipe picker show a plain square for a Recipe without a photo', async ({
+	test('orders its actions as a Recipe does: Add to Plan, Edit, Share', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
 		const menu = await createMenu(user)
-		await prisma.recipe.create({
-			data: {
-				title: 'Plain rice',
-				userId: user.id,
-				householdId: user.householdId,
-			},
-		})
 		await page.goto(`/recipes/menus/${menu.id}`)
 		await hydrated(page.getByRole('heading', { name: 'Taco night', level: 1 }))
 		const main = page.locator('#main-content')
@@ -230,7 +223,21 @@ test.describe('a Menu at a 1280px layout with a mouse', () => {
 		]
 		expect(plan).toBeLessThan(edit)
 		expect(edit).toBeLessThan(share)
+	})
 
+	test('its edit form and Recipe picker show a plain square for a Recipe without a photo', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const menu = await createMenu(user)
+		await prisma.recipe.create({
+			data: {
+				title: 'Plain rice',
+				userId: user.id,
+				householdId: user.householdId,
+			},
+		})
 		/** How a thumbnail is drawn: a gradient and letter, or a plain square. */
 		const drawn = (thumb: ReturnType<Page['locator']>) =>
 			thumb.evaluate((el) => {

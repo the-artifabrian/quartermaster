@@ -28,11 +28,40 @@ async function createLongRecipe(user: Owner) {
 	})
 }
 
+async function createMenu(user: Owner) {
+	return prisma.menu.create({
+		data: {
+			title: 'Friday supper',
+			titleKey: 'friday supper',
+			householdId: user.householdId,
+			sections: { create: { order: 0 } },
+		},
+		select: { id: true },
+	})
+}
+
 const R = (n: number) => Math.round(n * 10) / 10
+
+/** What the pointer lands on at the centre of the page's h1. */
+function underH1Centre(page: Page) {
+	return page.evaluate(() => {
+		const h1 = document.querySelector('#main-content h1')!
+		const r = h1.getBoundingClientRect()
+		const hit = document.elementFromPoint(
+			(r.left + r.right) / 2,
+			(r.top + r.bottom) / 2,
+		)
+		return hit === h1 || h1.contains(hit)
+			? 'h1'
+			: hit?.closest('[data-nav-bar]')
+				? 'bar'
+				: (hit?.tagName ?? null)
+	})
+}
 
 /** Where the edit screen's parts sit, in window pixels. */
 async function layout(page: Page) {
-	await page.evaluate(() => document.fonts.ready)
+	await page.evaluate(() => document.fonts.ready.then(() => {}))
 	return page.evaluate(() => {
 		const box = (el: Element) => {
 			const r = el.getBoundingClientRect()
@@ -59,6 +88,12 @@ async function layout(page: Page) {
 			},
 			header: box(header),
 			h1: box(h1),
+			// Where the title's words end; the h1 itself spans the column.
+			h1TextRight: (() => {
+				const range = document.createRange()
+				range.selectNodeContents(h1)
+				return range.getBoundingClientRect().right
+			})(),
 			column: {
 				left: column.getBoundingClientRect().left + parseFloat(cs.paddingLeft),
 				right:
@@ -86,37 +121,99 @@ async function layout(page: Page) {
 test.describe('an edit screen at a 1280px layout with a mouse', () => {
 	test.use({ viewport: { width: 1295, height: 900 }, hasTouch: false })
 
-	test('puts Cancel and Save at the end of the title row, on the column edge', async ({
+	test('puts Cancel and Save at the end of the title row, on the column edge, on every edit screen', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const recipe = await createLongRecipe(user)
+		const menu = await createMenu(user)
+		for (const [url, heading] of [
+			[`/recipes/${recipe.id}/edit`, 'Edit Recipe'],
+			['/recipes/new', 'New Recipe'],
+			['/recipes/menus/new', 'New Menu'],
+			[`/recipes/menus/${menu.id}/edit`, 'Edit Menu'],
+		] as const) {
+			await page.goto(url)
+			await hydrated(page.getByRole('heading', { name: heading, level: 1 }))
+			const at = await layout(page)
+			// The bar takes no room of its own: the title starts 24px under the header.
+			expect(R(at.h1.top - at.header.bottom)).toBe(24)
+			// Cancel then Save, both on the title's row, Save ending on the column's edge.
+			expect(R(at.save.right)).toBe(R(at.column.right))
+			expect(at.cancel.right).toBeLessThan(at.save.left)
+			expect(at.cancel.left).toBeGreaterThan(at.h1TextRight + 16)
+			const mid = (b: { top: number; bottom: number }) => (b.top + b.bottom) / 2
+			expect(Math.abs(mid(at.save) - mid(at.h1))).toBeLessThan(1)
+			expect(Math.abs(mid(at.cancel) - mid(at.h1))).toBeLessThan(1)
+			expect(R(at.save.bottom - at.save.top)).toBe(36)
+			// The row is clear at the top: no fill, no hairline, its title hidden,
+			// and the pointer reaches the page's h1 under it.
+			expect(at.barBg).toBe('rgba(0, 0, 0, 0)')
+			expect(at.barShadow).toBe('none')
+			expect(at.pinned?.opacity).toBe('0')
+			expect(await underH1Centre(page)).toBe('h1')
+			// Its title is drawn exactly where the page's h1 is.
+			expect(at.pinned).not.toBeNull()
+			expect(R(at.pinned!.left)).toBe(R(at.h1.left))
+			expect(R(at.pinned!.top)).toBe(R(at.h1.top))
+			expect(R(at.pinned!.bottom)).toBe(R(at.h1.bottom))
+			// The row's foot is what scroll margins and toasts clear.
+			expect(R(at.navBarBottom)).toBe(Math.round(at.bar.bottom))
+		}
+	})
+
+	test('draws Cancel and Save as the shared buttons, and keeps Cancel still while saving', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
 		const recipe = await createLongRecipe(user)
 		await page.goto(`/recipes/${recipe.id}/edit`)
-		await hydrated(page.getByRole('heading', { name: 'Edit Recipe', level: 1 }))
-		const at = await layout(page)
-		// The bar takes no room of its own: the title starts 24px under the header.
-		expect(R(at.h1.top - at.header.bottom)).toBe(24)
-		// Cancel then Save, both on the title's row, Save ending on the column's edge.
-		expect(R(at.save.right)).toBe(R(at.column.right))
-		expect(at.cancel.right).toBeLessThan(at.save.left)
-		expect(at.cancel.left).toBeGreaterThan(at.h1.left + 300)
-		const mid = (b: { top: number; bottom: number }) => (b.top + b.bottom) / 2
-		expect(Math.abs(mid(at.save) - mid(at.h1))).toBeLessThan(1)
-		expect(Math.abs(mid(at.cancel) - mid(at.h1))).toBeLessThan(1)
-		expect(R(at.save.bottom - at.save.top)).toBe(36)
-		// The row is clear at the top: no fill, no hairline, its title hidden.
-		expect(at.barBg).toBe('rgba(0, 0, 0, 0)')
-		expect(at.barShadow).toBe('none')
-		expect(at.pinned?.opacity).toBe('0')
-		// Its title is drawn exactly where the page's h1 is.
-		expect(at.pinned).not.toBeNull()
-		expect(R(at.pinned!.left)).toBe(R(at.h1.left))
-		expect(R(at.pinned!.top)).toBe(R(at.h1.top))
-		expect(R(at.pinned!.bottom)).toBe(R(at.h1.bottom))
-		// The row's foot is what scroll margins and toasts clear.
-		expect(R(at.navBarBottom)).toBe(Math.round(at.bar.bottom))
-		await expect(page.locator('[data-nav-save]')).toHaveText('Save')
+		const title = page.getByLabel('Title')
+		await hydrated(title)
+		const save = page.locator('[data-nav-save]')
+		const cancel = page.locator('[data-nav-back]')
+		const looks = () =>
+			page.evaluate(() => {
+				const style = (el: Element) => {
+					const cs = getComputedStyle(el)
+					return {
+						weight: cs.fontWeight,
+						size: cs.fontSize,
+						pointer: cs.pointerEvents,
+						ring: cs.boxShadow,
+					}
+				}
+				return {
+					save: style(document.querySelector('[data-nav-save]')!),
+					cancel: style(document.querySelector('[data-nav-back]')!),
+				}
+			})
+		const rest = await looks()
+		expect(rest.save.weight).toBe('500')
+		expect(rest.cancel.weight).toBe('500')
+		expect(rest.save.size).toBe('16px')
+		// The keyboard's ring, as the shared Button draws it.
+		await cancel.focus()
+		await page.keyboard.press('Tab')
+		await expect(save).toBeFocused()
+		expect((await looks()).save.ring).not.toBe('none')
+
+		const cancelAtRest = await cancel.boundingBox()
+		let release!: () => void
+		const held = new Promise<void>((resolve) => (release = resolve))
+		await page.route(`**/recipes/${recipe.id}/edit*`, async (route) => {
+			if (route.request().method() === 'POST') await held
+			await route.continue()
+		})
+		await title.fill('Slow-roasted tomato soup, again')
+		await save.click()
+		await expect(save).toHaveText('Saving')
+		expect(await cancel.boundingBox()).toEqual(cancelAtRest)
+		expect((await looks()).save.pointer).toBe('none')
+		release()
+		await expect(page).toHaveURL(`/recipes/${recipe.id}`)
 	})
 
 	test('keeps the row pinned under the header as the form scrolls', async ({
@@ -128,6 +225,7 @@ test.describe('an edit screen at a 1280px layout with a mouse', () => {
 		await page.goto(`/recipes/${recipe.id}/edit`)
 		await hydrated(page.getByRole('heading', { name: 'Edit Recipe', level: 1 }))
 		const rest = await layout(page)
+		expect(await underH1Centre(page)).toBe('h1')
 		await page.evaluate(() => window.scrollTo(0, 900))
 		await expect(page.locator('[data-nav-bar]')).toHaveAttribute(
 			'data-stuck',
@@ -141,6 +239,16 @@ test.describe('an edit screen at a 1280px layout with a mouse', () => {
 		expect(stuck.pinned!.top).toBe(rest.pinned!.top)
 		expect(stuck.barBg).not.toBe('rgba(0, 0, 0, 0)')
 		expect(stuck.barShadow).not.toBe('none')
+		// Once opaque the row takes the pointer, as the header does.
+		const hit = await page.evaluate(
+			({ x, y }) =>
+				Boolean(document.elementFromPoint(x, y)?.closest('[data-nav-bar]')),
+			{
+				x: (rest.h1.left + rest.h1.right) / 2,
+				y: (rest.h1.top + rest.h1.bottom) / 2,
+			},
+		)
+		expect(hit).toBe(true)
 		await page.evaluate(() => window.scrollTo(0, 0))
 		await expect(page.locator('[data-nav-bar]')).not.toHaveAttribute(
 			'data-stuck',
@@ -247,6 +355,25 @@ test.describe('an edit screen at a 1280px layout with a mouse', () => {
 		await page.emulateMedia({ media: 'print' })
 		await expect(page.locator('[data-nav-bar]')).toBeHidden()
 		await expect(page.locator('[data-nav-save]')).toBeHidden()
+	})
+})
+
+test.describe('an edit screen at a 768px layout with a mouse', () => {
+	test.use({ viewport: { width: 783, height: 900 }, hasTouch: false })
+
+	test('keeps Save on the column’s edge and Cancel clear of the title', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const recipe = await createLongRecipe(user)
+		await page.goto(`/recipes/${recipe.id}/edit`)
+		await hydrated(page.getByRole('heading', { name: 'Edit Recipe', level: 1 }))
+		const at = await layout(page)
+		expect(at.coarse).toBe(false)
+		expect(R(at.save.right)).toBe(R(at.column.right))
+		expect(at.cancel.left).toBeGreaterThan(at.h1TextRight + 16)
+		expect(R(at.h1.top - at.header.bottom)).toBe(24)
 	})
 })
 

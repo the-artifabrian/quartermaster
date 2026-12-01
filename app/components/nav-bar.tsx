@@ -361,11 +361,19 @@ const barTextButton =
 	'text-primary flex min-h-11 items-center rounded-md px-2 text-[17px] leading-none transition-opacity active:opacity-60'
 
 // With a mouse on a wide screen an edit screen's Cancel and Save are buttons
-// at the end of its title's row (see NavBar).
-const deskCancel =
-	'desktop:ml-0 desktop:h-9 desktop:min-h-0 desktop:px-3.5 desktop:bg-secondary desktop:text-secondary-foreground desktop:hover:bg-secondary/80 desktop:text-base desktop:font-medium desktop:transition-colors'
-const deskSave =
-	'desktop:mr-0 desktop:h-9 desktop:min-h-0 desktop:px-4 desktop:bg-primary-fill desktop:text-primary-foreground desktop:hover:bg-primary-fill/80 desktop:text-base desktop:transition-colors'
+// at the end of its title's row (see NavBar), drawn as the shared Button:
+// its weight, its focus ring, and no pointer while disabled.
+const deskButton =
+	'desktop:h-9 desktop:min-h-0 desktop:text-base desktop:font-medium desktop:transition-colors desktop:ring-ring desktop:ring-offset-background desktop:ring-offset-2 desktop:outline-hidden desktop:focus-visible:ring-2'
+const deskCancel = cn(
+	deskButton,
+	'desktop:ml-0 desktop:px-3.5 desktop:bg-secondary desktop:text-secondary-foreground desktop:hover:bg-secondary/80 desktop:aria-disabled:pointer-events-none',
+)
+// As wide as it is while saving, with its spinner, so Cancel stays put.
+const deskSave = cn(
+	deskButton,
+	'desktop:mr-0 desktop:px-4 desktop:min-w-[6.75rem] desktop:justify-center desktop:bg-primary-fill desktop:text-primary-foreground desktop:hover:bg-primary-fill/80 desktop:disabled:pointer-events-none',
+)
 
 function subscribeScroll(listener: () => void) {
 	window.addEventListener('scroll', listener, { passive: true })
@@ -495,9 +503,10 @@ export function NavBar({
 				// so the row stays pinned. Its bottom edge is still the bar's,
 				// so focus, scroll margins and toasts clear it. `desktop:` reaches
 				// print, so its display goes through `wide:` too, and the bar
-				// stays hidden on paper.
+				// stays hidden on paper. While clear it lets the pointer through
+				// to the h1 under it, all but Cancel and Save.
 				editing &&
-					'group desktop:absolute desktop:inset-x-0 desktop:top-[calc(100%+1px)] wide:desktop:flex desktop:h-auto desktop:pt-6 desktop:pb-3 desktop:data-stuck:bg-background desktop:data-stuck:shadow-[0_1px_0_var(--color-border)]',
+					'group desktop:pointer-events-none desktop:data-stuck:pointer-events-auto desktop:absolute desktop:inset-x-0 desktop:top-[calc(100%+1px)] wide:desktop:flex desktop:h-auto desktop:pt-6 desktop:pb-3 desktop:data-stuck:bg-background desktop:data-stuck:shadow-[0_1px_0_var(--color-border)]',
 			)}
 		>
 			{editing ? (
@@ -511,7 +520,7 @@ export function NavBar({
 			<div
 				className={cn(
 					'flex min-w-0 justify-start',
-					editing && 'desktop:-my-0.5',
+					editing && 'desktop:pointer-events-auto desktop:-my-0.5',
 				)}
 			>
 				<Link
@@ -562,7 +571,10 @@ export function NavBar({
 				)}
 			/>
 			<div
-				className={cn('flex min-w-0 justify-end', editing && 'desktop:-my-0.5')}
+				className={cn(
+					'flex min-w-0 justify-end',
+					editing && 'desktop:pointer-events-auto desktop:-my-0.5',
+				)}
 			>
 				{pageActions ? <PageActions Actions={pageActions} data={data} /> : null}
 				{editing ? (

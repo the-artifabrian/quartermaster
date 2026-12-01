@@ -153,6 +153,20 @@ test.describe('an edit screen at a 1280px layout with a mouse', () => {
 			expect(at.barShadow).toBe('none')
 			expect(at.pinned?.opacity).toBe('0')
 			expect(await underH1Centre(page)).toBe('h1')
+			// Cancel and Save still take the pointer there.
+			expect(
+				await page.evaluate(() =>
+					['[data-nav-back]', '[data-nav-save]'].map((selector) => {
+						const el = document.querySelector(selector)!
+						const r = el.getBoundingClientRect()
+						const hit = document.elementFromPoint(
+							(r.left + r.right) / 2,
+							(r.top + r.bottom) / 2,
+						)
+						return hit === el || el.contains(hit)
+					}),
+				),
+			).toEqual([true, true])
 			// Its title is drawn exactly where the page's h1 is.
 			expect(at.pinned).not.toBeNull()
 			expect(R(at.pinned!.left)).toBe(R(at.h1.left))

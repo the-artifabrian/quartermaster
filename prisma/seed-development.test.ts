@@ -49,6 +49,9 @@ afterAll(async () => {
 	await fs.rm(demoPhotoDir, { recursive: true, force: true })
 })
 
+// A seed makes about 120 commits through the app's own writers, each waiting
+// on the disk: under a second locally, past 8 s on a busy CI runner. So the
+// tests that seed get the 30 s the other Household-filling tests have.
 async function seed() {
 	await seedInfrastructure()
 	await seedDevelopment(prisma, { today: TODAY, demoPhotoDir })
@@ -107,7 +110,7 @@ test('the README’s logins work, and the owner is an admin on Pro', async () =>
 		shoppingLists: 0,
 		householdIngredients: 0,
 	})
-})
+}, 30_000)
 
 // The seed builds the demo template, so the demo works locally before the
 // server's first maintenance run.
@@ -141,7 +144,7 @@ test('seeding twice keeps one of each user, Household and Recipe, and one demo t
 				.householdMembers[0]!.household.id,
 		},
 	])
-})
+}, 30_000)
 
 // The README is public, so a production seed would make an admin anyone can
 // log in as.
@@ -196,4 +199,4 @@ test('a second seed fills the Household the owner owns, not one they joined', as
 	expect(await prisma.recipe.count({ where: { userId: sam.id } })).toBe(
 		SAMPLE_HOUSEHOLD.recipes.length,
 	)
-})
+}, 30_000)

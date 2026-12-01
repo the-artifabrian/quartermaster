@@ -462,8 +462,9 @@ Typical square thumbnail sizes:
 
 On a phone a Recipe's photo runs edge to edge, 244px tall, under the nav bar; a
 Recipe without one starts with its title. Desktop shows it beside the title.
-Thumbnails beside visible titles are decorative (`alt=""`). Shopping, Staples,
-Menus, settings, and forms stay text-first; an upload preview is the exception.
+Thumbnails beside visible titles are decorative (`alt=""`), and so is a
+monogram's letter, which a screen reader skips. Shopping, Staples, Menus,
+settings, and forms stay text-first; an upload preview is the exception.
 
 Menus are intentionally imageless. Do not restore the old fixed Menu
 placeholder.

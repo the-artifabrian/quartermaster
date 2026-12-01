@@ -134,6 +134,73 @@ for (const screen of SCREENS) {
 				.toEqual({})
 		})
 
+		test('the add row is 44px to a finger and compact with a mouse, with its + on the column’s edge', async ({
+			page,
+			login,
+		}) => {
+			const user = await login()
+			// Seeding makes the user Pro, which brings the microphone in.
+			await seed(user, [{ name: 'Bread', quantity: '2' }])
+			await openShopping(page)
+			await page.evaluate(() => document.fonts.ready)
+			const height = async (target: Locator) =>
+				Math.round((await target.boundingBox())!.height)
+			const right = (target: Locator) =>
+				target.evaluate((el) => Math.round(el.getBoundingClientRect().right))
+
+			const field = page.getByPlaceholder('Add an item…')
+			const qty = page.getByRole('button', { name: '+ Qty' })
+			const mic = page.getByRole('button', { name: 'Voice input' })
+			const add = page.getByRole('button', { name: 'Add to Next shop' })
+			expect([
+				await height(field),
+				await height(qty),
+				await height(mic),
+				await height(add),
+			]).toEqual(screen.touch ? [44, 44, 44, 44] : [40, 20, 32, 32])
+			// The + ends where every row's dots end: on the column's edge.
+			const edge = Math.round((await column(page)).right)
+			expect(await right(add.locator('svg'))).toBe(edge)
+			expect(
+				await right(
+					row(page, 'Bread')
+						.getByRole('button', { name: 'Item actions' })
+						.locator('svg'),
+				),
+			).toBe(edge)
+
+			await press(qty, screen.touch)
+			const quantity = page.getByPlaceholder('Qty')
+			const unit = page.getByPlaceholder('Unit')
+			const hide = page.getByRole('button', { name: 'Hide', exact: true })
+			expect([
+				await height(quantity),
+				await height(unit),
+				await height(hide),
+			]).toEqual(screen.touch ? [44, 44, 44] : [32, 32, 20])
+			// Hide's word ends on the edge; its tap area reaches past it.
+			expect(
+				await hide.evaluate((button) => {
+					const range = document.createRange()
+					range.selectNodeContents(button)
+					return Math.round(range.getBoundingClientRect().right)
+				}),
+			).toBe(edge)
+
+			await field.fill('Lemons')
+			await quantity.fill('3')
+			await press(add, screen.touch)
+			await expect(row(page, 'Lemons')).toBeVisible()
+			await expect
+				.poll(() =>
+					prisma.shoppingListItem.findFirst({
+						where: { name: 'Lemons', list: { householdId: user.householdId } },
+						select: { quantity: true },
+					}),
+				)
+				.toEqual({ quantity: '3' })
+		})
+
 		test('from 15 rows the search field waits behind a magnifier, opens focused with Done, and Escape puts it away', async ({
 			page,
 			login,

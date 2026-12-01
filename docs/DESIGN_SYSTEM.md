@@ -761,9 +761,11 @@ Meal is 44px tall.
 
 A printed page 768px or wider prints this week, without its buttons and fields:
 no chevrons or "This week" beside the range, no +, dots, trash, scale field or
-Add Meal. The cooked circles keep their room unseen, so the titles keep their
-edge, and a cooked dish still strikes through. A narrower page prints the
-phone's day.
+Add Meal, and no picker or form left open in place. A scale other than 1× prints
+as text where the field was ("2×"). A label line that holds only the + and the
+dots stays off paper. The cooked circles keep their room unseen, so the titles
+keep their edge, and a cooked dish still strikes through. A narrower page prints
+the phone's day.
 
 ### Shopping
 

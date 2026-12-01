@@ -415,7 +415,7 @@ function AddMealControl({
 	return (
 		<section
 			aria-label={`Add Meal for ${dateLabel}`}
-			className="border-border bg-muted/40 animate-fade-up-reveal my-2 rounded-lg border p-3"
+			className="border-border bg-muted/40 animate-fade-up-reveal my-2 rounded-lg border p-3 print:hidden"
 		>
 			{fields}
 		</section>

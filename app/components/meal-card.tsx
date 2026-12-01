@@ -379,6 +379,13 @@ function ItemRow({
 					) : (
 						<div className="contents print:hidden">{scale}</div>
 					)}
+					{/* Paper prints a scale other than 1× as text in place of the
+					    field. */}
+					{!missing && item.scaleMultiplier !== 1 ? (
+						<span className="text-muted-foreground hidden shrink-0 text-sm tabular-nums print:inline">
+							{formatScaleMultiplier(item.scaleMultiplier)}×
+						</span>
+					) : null}
 				</div>
 				{note}
 			</div>
@@ -876,7 +883,7 @@ export function MealCard({
 		// Opened in place, it keeps a sideways drag from stepping the day.
 		<div
 			data-no-day-swipe=""
-			className="border-border/50 bg-background mt-1 rounded-md border p-3"
+			className="border-border/50 bg-background mt-1 rounded-md border p-3 print:hidden"
 		>
 			<MealDetailsForm meal={meal} onDone={() => setEditingDetails(false)} />
 		</div>
@@ -1119,12 +1126,14 @@ export function MealCard({
 			)}
 		>
 			{/* Header: optional label, time and guests on the left (display only,
-			    never what orders the day), controls on the right. */}
+			    never what orders the day), controls on the right. In the agenda
+			    a line with only the controls stays off paper. */}
 			{controlsRowKey == null ? (
 				<div
 					className={cn(
 						'flex items-center',
 						day ? '-mb-1 min-h-11' : 'min-h-7 gap-2',
+						!day && !hasLabelText && 'print:hidden',
 					)}
 				>
 					<div className="text-muted-foreground text-label flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 font-semibold">
@@ -1303,7 +1312,7 @@ export function MealCard({
 						<div
 							ref={recipePanelRef}
 							data-no-day-swipe=""
-							className="bg-card animate-fade-up-reveal shadow-warm-lg mt-2 rounded-lg border p-3"
+							className="bg-card animate-fade-up-reveal shadow-warm-lg mt-2 rounded-lg border p-3 print:hidden"
 						>
 							{recipePicker}
 						</div>

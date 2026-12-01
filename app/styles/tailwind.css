@@ -154,7 +154,6 @@
 	--font-sans: 'Schibsted Grotesk', system-ui, sans-serif;
 	--font-serif: 'Newsreader', Georgia, serif;
 
-	--shadow-warm: 0 1px 2px rgb(0 0 0 / 0.06);
 	--shadow-warm-md: 0 2px 8px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04);
 	--shadow-warm-lg: 0 4px 16px rgb(0 0 0 / 0.08), 0 1px 4px rgb(0 0 0 / 0.05);
 
@@ -206,11 +205,7 @@
 	--text-step-number: 1.5rem;
 	--text-step-number--line-height: 1;
 
-	--animate-roll-reveal: roll-reveal 0.4s cubic-bezier(0.22, 1.28, 0.54, 0.99);
-	--animate-slide-left: slide-left 0.3s ease-out;
-	--animate-slide-top: slide-top 0.3s ease-out;
 	--animate-caret-blink: caret-blink 1.25s ease-out infinite;
-	--animate-fade-up: fade-up 0.4s var(--ease-reveal);
 	--animate-fade-up-reveal: fade-up-reveal 280ms var(--ease-reveal);
 	--animate-slide-up-reveal: slide-up-reveal 280ms var(--ease-reveal);
 
@@ -226,42 +221,6 @@
 		}
 	}
 
-	@keyframes roll-reveal {
-		from {
-			transform: rotate(12deg) scale(0);
-			opacity: 0;
-		}
-
-		to {
-			transform: rotate(0deg) scale(1);
-			opacity: 1;
-		}
-	}
-
-	@keyframes slide-left {
-		from {
-			transform: translateX(20px);
-			opacity: 0;
-		}
-
-		to {
-			transform: translateX(0px);
-			opacity: 1;
-		}
-	}
-
-	@keyframes slide-top {
-		from {
-			transform: translateY(20px);
-			opacity: 0;
-		}
-
-		to {
-			transform: translateY(0px);
-			opacity: 1;
-		}
-	}
-
 	@keyframes caret-blink {
 		0%,
 		70%,
@@ -272,18 +231,6 @@
 		20%,
 		50% {
 			opacity: 0;
-		}
-	}
-
-	@keyframes fade-up {
-		from {
-			transform: translateY(8px);
-			opacity: 0;
-		}
-
-		to {
-			transform: translateY(0);
-			opacity: 1;
 		}
 	}
 

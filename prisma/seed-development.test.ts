@@ -49,6 +49,13 @@ afterAll(async () => {
 	await fs.rm(demoPhotoDir, { recursive: true, force: true })
 })
 
+// A seed commits about 120 write transactions, because every Recipe, Meal and
+// Shopping add goes through the app's own writer, each in a transaction of its
+// own. Here that takes under a second, but every commit waits on the disk. On
+// a CI runner with a busy disk, a seed was still planning the week, about two
+// thirds of the way through, after 8.6 s. Here, with four other processes
+// flushing the disk nonstop, a test that seeds takes 21 to 24 s. So the tests
+// that seed get the same 30 s as the other tests that fill a Household.
 async function seed() {
 	await seedInfrastructure()
 	await seedDevelopment(prisma, { today: TODAY, demoPhotoDir })
@@ -107,7 +114,7 @@ test('the README’s logins work, and the owner is an admin on Pro', async () =>
 		shoppingLists: 0,
 		householdIngredients: 0,
 	})
-})
+}, 30_000)
 
 // The seed builds the demo template, so the demo works locally before the
 // server's first maintenance run.
@@ -141,7 +148,7 @@ test('seeding twice keeps one of each user, Household and Recipe, and one demo t
 				.householdMembers[0]!.household.id,
 		},
 	])
-})
+}, 30_000)
 
 // The README is public, so a production seed would make an admin anyone can
 // log in as.
@@ -196,4 +203,4 @@ test('a second seed fills the Household the owner owns, not one they joined', as
 	expect(await prisma.recipe.count({ where: { userId: sam.id } })).toBe(
 		SAMPLE_HOUSEHOLD.recipes.length,
 	)
-})
+}, 30_000)

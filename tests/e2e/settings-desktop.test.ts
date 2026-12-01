@@ -3,7 +3,7 @@ import { expect, hydrated, test } from '#tests/playwright-utils.ts'
 
 /** Settings' rows, group labels and the gaps between groups. */
 async function settingsLayout(page: Page) {
-	await page.evaluate(() => document.fonts.ready)
+	await page.evaluate(() => document.fonts.ready.then(() => {}))
 	return page.evaluate(() => {
 		const insets = [
 			...document.querySelectorAll('#main-content .divide-y.rounded-lg'),
@@ -103,7 +103,8 @@ test.describe('Settings at a 1024px layout with touch', () => {
 				.getBoundingClientRect()
 			return { icon: icon.left, column: column.left }
 		})
-		// The chevron's 24px box starts 4px into the gutter; its stroke sits on the edge.
+		// The chevron's 24px box starts 8px into the gutter, so its stroke sits
+		// about on the edge.
 		expect(Math.round(edges.icon - edges.column)).toBe(-8)
 	})
 })

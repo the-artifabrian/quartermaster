@@ -183,7 +183,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 			</SettingsSection>
 
 			{isDemo ? (
-				<p className="text-muted-foreground px-1 text-base">
+				<p className="text-muted-foreground wide:px-0 px-1 text-base">
 					Account, Household and backup restore are off in the demo.
 				</p>
 			) : (

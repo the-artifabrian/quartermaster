@@ -36,6 +36,7 @@ import { PushLink } from '#app/components/push-link.tsx'
 export const handle: SEOHandle & NavBarHandle = {
 	getSitemapEntries: () => null,
 	nav: recipeImportNav,
+	navColumn: 'form',
 }
 
 export const meta: Route.MetaFunction = () => {

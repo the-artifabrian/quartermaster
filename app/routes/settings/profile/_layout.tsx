@@ -15,6 +15,7 @@ export type SettingsPageHandle = { pageTitle: string }
 export const handle: SEOHandle & NavBarHandle = {
 	getSitemapEntries: () => null,
 	nav: settingsPageNav,
+	navColumn: 'form',
 }
 
 // A tab's boundary: offline, a page this device has not loaded yet says so

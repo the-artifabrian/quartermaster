@@ -23,6 +23,7 @@ import { type Route } from './+types/new.ts'
 export const handle: SEOHandle & NavBarHandle = {
 	getSitemapEntries: () => null,
 	nav: menuNewNav,
+	navColumn: 'form',
 	navForm: MENU_FORM_ID,
 }
 

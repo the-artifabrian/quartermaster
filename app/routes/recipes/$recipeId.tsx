@@ -105,6 +105,7 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
 export const handle: SEOHandle & NavBarHandle = {
 	getSitemapEntries: () => null,
 	nav: recipeDetailNav,
+	navColumn: 'reading',
 	navActions: RecipeBarActions,
 }
 

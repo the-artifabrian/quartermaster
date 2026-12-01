@@ -573,10 +573,11 @@ On a phone the Recipes and Menus lists share a title and a row shape:
   Recipe page draw the same rows.
 - On a phone a step is a green Newsreader numeral in a column as wide as an
   ingredient's circle and its gap, so the two texts line up, and the text in the
-  sans, with a hairline between steps. A finished step fades without a strike
-  and its numeral becomes a green check on its first line. Times and
-  temperatures are weight 600 over a green underline, in ink on a phone and
-  green wider. Wider screens set the numeral and the text in the same sizes.
+  sans, with a hairline between steps, as strong as wider screens draw it. A
+  finished step fades without a strike and its numeral becomes a green check on
+  its first line. Times and temperatures are weight 600 over a green underline,
+  in ink on a phone and green wider. Wider screens set the numeral and the text
+  in the same sizes.
 - Print keeps its own layout. A printed page is about as wide as a phone, so
   `max-md:` reaches print too; the Recipe page's phone layout goes through
   `phone:` (a screen below `md`), which print never matches. An A4 page printed

@@ -51,10 +51,10 @@ export function RecipeInstructionsList({
 							aria-checked={isChecked}
 							tabIndex={0}
 							className={cn(
-								'border-border/30 flex cursor-pointer gap-3 border-b py-3 transition-colors select-none last:border-b-0 print:gap-2 print:border-b-0 print:px-0 print:py-0',
+								'border-border flex cursor-pointer gap-3 border-b py-3 transition-colors select-none last:border-b-0 print:gap-2 print:border-b-0 print:px-0 print:py-0',
 								// A phone sets the numeral large in its own column, as wide as
 								// an ingredient's circle and its gap, so the texts line up.
-								'phone:border-border phone:grid phone:grid-cols-[2.25rem_minmax(0,1fr)] phone:gap-0 phone:py-3.5',
+								'phone:grid phone:grid-cols-[2.25rem_minmax(0,1fr)] phone:gap-0 phone:py-3.5',
 								'focus-visible:ring-primary/50 focus-visible:rounded-lg focus-visible:ring-2 focus-visible:outline-none',
 							)}
 							onClick={() => handleToggle(instruction.id)}

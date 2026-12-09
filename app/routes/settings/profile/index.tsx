@@ -338,7 +338,7 @@ function SettingsRow({
 			) : null}
 			{badge}
 			{children}
-			{to && !children ? (
+			{(to || (href && !download)) && !children ? (
 				<Icon
 					name="chevron-right"
 					className="text-muted-foreground size-4 shrink-0"

@@ -35,6 +35,27 @@ function isAddressRefused(error: ResendError) {
 	)
 }
 
+// Anything shaped like an email address, wherever it sits in a string.
+const EMAIL_ADDRESS = /[^\s@<>()[\]{}"'`,;:]+@[^\s@<>()[\]{}"'`,;:]+/g
+
+function redactEmailAddresses(text: string) {
+	return text.replace(EMAIL_ADDRESS, '[email]')
+}
+
+/**
+ * A response body in no shape the provider documents, described without its
+ * values, which could hold an address or a key: its type, and an object's
+ * top-level keys.
+ */
+function describeBody(body: unknown) {
+	if (Array.isArray(body)) return { type: 'array', length: body.length }
+	if (body === null) return { type: 'null' }
+	if (typeof body === 'object') {
+		return { type: 'object', keys: Object.keys(body).map(redactEmailAddresses) }
+	}
+	return { type: typeof body }
+}
+
 const resendSuccessSchema = z.object({
 	id: z.string(),
 })
@@ -51,17 +72,23 @@ function reportEmailFailure(
 	{
 		cause,
 		providerMessage,
-	}: { cause?: unknown; providerMessage?: string } = {},
+		body,
+	}: { cause?: unknown; providerMessage?: string; body?: unknown } = {},
 ) {
 	console.error('❌ Email send failed:', {
 		// The domain is enough to spot a provider-side block; the address
-		// itself stays out of the logs.
+		// itself stays out of the logs, and so does any address the provider
+		// quotes back.
 		toDomain: email.to.split('@').pop(),
 		subject: email.subject,
 		name: error.name,
 		statusCode: error.statusCode,
 		message: error.message,
-		providerMessage,
+		providerMessage:
+			providerMessage === undefined
+				? undefined
+				: redactEmailAddresses(providerMessage),
+		body: body === undefined ? undefined : describeBody(body),
 		cause,
 	})
 	captureServerEvent('server', 'email_send_failed', {
@@ -207,7 +234,7 @@ export async function sendEmail({
 		message: SEND_FAILED,
 		statusCode: 500,
 	} satisfies ResendError
-	reportEmailFailure(email, unknownError, { cause: data })
+	reportEmailFailure(email, unknownError, { body: data })
 	return { status: 'error', error: unknownError } as const
 }
 

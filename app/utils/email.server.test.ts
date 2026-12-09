@@ -197,7 +197,10 @@ const ADDRESS_REFUSED =
 	'We couldn’t send email to this address. Check it and try again.'
 const SEND_FAILED = 'We couldn’t send the email. Try again in a minute.'
 
-async function sendAgainst(status: number, body: Record<string, unknown>) {
+async function sendAgainst(
+	status: number,
+	body: Record<string, unknown> | string,
+) {
 	consoleError.mockImplementation(() => {})
 	server.use(http.post(RESEND_URL, () => HttpResponse.json(body, { status })))
 	const result = await sendEmail(message)
@@ -334,10 +337,73 @@ test('a refused send keeps the provider’s own words in the log', async () => {
 	)
 })
 
-test('a response in no documented shape reaches the log as it came', async () => {
-	await sendAgainst(500, { error: 'boom' })
+test('a provider message naming an email address reaches the log without it', async () => {
+	await sendAgainst(403, {
+		name: 'validation_error',
+		message:
+			'You can only send testing emails to your own email address (owner@example.com).',
+		statusCode: 403,
+	})
 
-	expect(JSON.stringify(consoleError.mock.calls)).toContain('boom')
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({
+			providerMessage:
+				'You can only send testing emails to your own email address ([email]).',
+		}),
+	)
+})
+
+test('every address in a provider message is redacted, whatever its form', async () => {
+	await sendAgainst(422, {
+		name: 'validation_error',
+		message:
+			'Sam <sam.o+mail@mail.example.co.uk> and zoë@exämple.org were refused.',
+		statusCode: 422,
+	})
+
+	const logged = JSON.stringify(consoleError.mock.calls)
+	expect(logged).toContain('Sam <[email]> and [email] were refused.')
+	expect(logged).not.toContain('@')
+})
+
+test('a response in no documented shape logs its shape, never its values', async () => {
+	await sendAgainst(500, {
+		error: 'boom',
+		detail: 'sam@example.com',
+		apiKey: 're_live_8f2c1d9e7b6a5f4e3d2c1b0a',
+	})
+
+	const logged = JSON.stringify(consoleError.mock.calls)
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({
+			body: { type: 'object', keys: ['error', 'detail', 'apiKey'] },
+		}),
+	)
+	expect(logged).not.toContain('boom')
+	expect(logged).not.toContain('sam@')
+	expect(logged).not.toContain('re_live_')
+})
+
+test('a bare string in no documented shape is logged as a string, not its text', async () => {
+	await sendAgainst(500, 're_live_8f2c1d9e7b6a5f4e3d2c1b0a sam@example.com')
+
+	const logged = JSON.stringify(consoleError.mock.calls)
+	expect(logged).not.toContain('re_live_')
+	expect(logged).not.toContain('sam@')
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({ body: { type: 'string' } }),
+	)
+})
+
+test('an email address used as a key in an unknown body is redacted', async () => {
+	await sendAgainst(500, { 'sam@example.com': 'refused' })
+
+	const logged = JSON.stringify(consoleError.mock.calls)
+	expect(logged).not.toContain('sam@')
+	expect(logged).not.toContain('refused')
 })
 
 test('timeouts and network failures keep their own wording', async () => {

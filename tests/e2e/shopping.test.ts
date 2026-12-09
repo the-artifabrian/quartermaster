@@ -824,7 +824,7 @@ test('household Staples can be added together from the quiet Shopping picker', a
 	// Production hydration is asynchronous and `networkidle` never settles due
 	// to live refresh, so retry the first interaction until the popover responds.
 	await expect(async () => {
-		// Next shop is empty, and the button still reads just its words.
+		// With Next shop empty, the button’s name is just its words.
 		await page
 			.getByRole('button', { name: 'From Staples', exact: true })
 			.click()

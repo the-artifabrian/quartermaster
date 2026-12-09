@@ -882,7 +882,7 @@ describe('household Staples recovery', () => {
 		).toEqual(exported.householdIngredients)
 	})
 
-	test('target and first-imported canonical identities win collisions without changing the source household', async () => {
+	test('the Household’s own name and the first Staple imported win collisions, without changing the source household', async () => {
 		const source = await setupUser()
 		await prisma.householdIngredient.createMany({
 			data: [
@@ -920,8 +920,8 @@ describe('household Staples recovery', () => {
 		const result = (await importPayload(target, exported)) as any
 
 		expect(result.results.householdIngredients).toEqual({
-			created: 1,
-			skipped: 1,
+			created: 2,
+			skipped: 0,
 		})
 		expect(
 			await prisma.householdIngredient.findMany({
@@ -930,9 +930,11 @@ describe('household Staples recovery', () => {
 				select: { displayName: true, canonicalKey: true, isStaple: true },
 			}),
 		).toEqual([
+			// The later 'cumin' row isn't a Staple, and doesn't unmark this one.
 			{ displayName: 'Cumin', canonicalKey: 'cumin', isStaple: true },
-			// The target's own row for this identity is not rewritten.
-			{ displayName: 'Table salt', canonicalKey: 'salt', isStaple: false },
+			// The target keeps its own name for this identity, and the file's
+			// Staple marks it a Staple again.
+			{ displayName: 'Table salt', canonicalKey: 'salt', isStaple: true },
 		])
 		expect(
 			await prisma.householdIngredient.findMany({
@@ -987,6 +989,46 @@ describe('household Staples recovery', () => {
 			{ displayName: 'Lemons', canonicalKey: 'lemons', isStaple: false },
 			{ displayName: 'Salt', canonicalKey: 'salt', isStaple: true },
 		])
+	})
+
+	test('a Staple deleted since the export comes back as a Staple', async () => {
+		const target = await setupUser()
+		const other = await setupUser()
+		for (const { householdId } of [target, other]) {
+			// Deleting a Staple only unmarks its row.
+			await prisma.householdIngredient.create({
+				data: {
+					displayName: 'Salt',
+					canonicalKey: 'salt',
+					isStaple: false,
+					householdId,
+				},
+			})
+		}
+
+		const result = (await importPayload(target, {
+			format: 'quartermaster-full-export-v1',
+			recipes: [],
+			householdIngredients: [
+				{ displayName: 'Salt', canonicalKey: 'salt', isStaple: true },
+			],
+		})) as any
+
+		expect(result.results.householdIngredients).toEqual({
+			created: 1,
+			skipped: 0,
+		})
+		expect(
+			await prisma.householdIngredient.findMany({
+				where: { canonicalKey: 'salt' },
+				select: { householdId: true, isStaple: true },
+			}),
+		).toEqual(
+			expect.arrayContaining([
+				{ householdId: target.householdId, isStaple: true },
+				{ householdId: other.householdId, isStaple: false },
+			]),
+		)
 	})
 
 	test('a Staple the Household has is skipped, and a row that isn’t a Staple never unmarks one', async () => {

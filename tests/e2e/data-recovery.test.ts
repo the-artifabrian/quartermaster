@@ -2,7 +2,12 @@ import { readFile } from 'node:fs/promises'
 import { type Page } from '@playwright/test'
 import { getWeekStart } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
-import { expect, test, waitForHydration } from '#tests/playwright-utils.ts'
+import {
+	expect,
+	hydrated,
+	test,
+	waitForHydration,
+} from '#tests/playwright-utils.ts'
 
 // "Salsa verde" trips none of the name heuristics (the parser's "For the …",
 // trailing colon, all caps; Shopping's exact list of words like "Garnish"), so
@@ -295,6 +300,53 @@ test('a Free user restores Plan and Shopping from a full export, and sees which 
 function importRow(page: Page, label: string) {
 	return page.getByRole('main').getByText(label, { exact: true }).locator('..')
 }
+
+test('a Staple deleted after a full export comes back as a Staple', async ({
+	page,
+	login,
+}) => {
+	test.setTimeout(30_000)
+	const user = await login()
+	await prisma.householdIngredient.createMany({
+		data: [
+			{ displayName: 'Salt', canonicalKey: 'salt', isStaple: true },
+			{ displayName: 'Olive oil', canonicalKey: 'olive oil', isStaple: true },
+		].map((staple) => ({ ...staple, householdId: user.householdId })),
+	})
+	const exportFile = await (
+		await page.request.get('/resources/export-all-data')
+	).body()
+	const isSalt = () =>
+		prisma.householdIngredient
+			.findFirstOrThrow({
+				where: { householdId: user.householdId, canonicalKey: 'salt' },
+				select: { isStaple: true },
+			})
+			.then((row) => row.isStaple)
+
+	await page.goto('/staples')
+	const deleteSalt = page.getByRole('button', { name: 'Delete Salt' })
+	await hydrated(deleteSalt)
+	await deleteSalt.click()
+	await expect.poll(isSalt).toBe(false)
+
+	await page.goto('/settings/profile/import')
+	await waitForHydration(page)
+	await page.getByLabel('Select export file').setInputFiles({
+		name: 'quartermaster-export.json',
+		mimeType: 'application/json',
+		buffer: exportFile,
+	})
+	await expect(importRow(page, 'Staples')).toContainText('2')
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
+	await expect(page.getByRole('link', { name: 'View Recipes' })).toBeVisible()
+	await expect(importRow(page, 'Staples')).toContainText('1 imported')
+	await expect(importRow(page, 'Staples')).toContainText('1 skipped')
+	expect(await isSalt()).toBe(true)
+
+	await page.goto('/staples')
+	await expect(page.getByRole('button', { name: 'Delete Salt' })).toBeVisible()
+})
 
 test('an older file’s planned Recipes and the Shopping items are counted one by one', async ({
 	page,

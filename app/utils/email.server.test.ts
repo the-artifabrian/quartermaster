@@ -190,6 +190,312 @@ test('a non-2xx with an unreadable body keeps the real HTTP status', async () =>
 	expect(result.error.name).toBe('EmailDeliveryError')
 	// A rate limit must stay distinguishable from a DNS failure.
 	expect(result.error.statusCode).toBe(429)
+	expect(result.error.message).toBe(SEND_FAILED)
+})
+
+const ADDRESS_REFUSED =
+	'We couldn’t send email to this address. Check it and try again.'
+const SEND_FAILED = 'We couldn’t send the email. Try again in a minute.'
+
+async function sendAgainst(
+	status: number,
+	body: Record<string, unknown> | string,
+) {
+	consoleError.mockImplementation(() => {})
+	server.use(http.post(RESEND_URL, () => HttpResponse.json(body, { status })))
+	const result = await sendEmail(message)
+	if (result.status !== 'error') throw new Error('expected an error result')
+	return result.error
+}
+
+const badTo = {
+	name: 'validation_error',
+	message:
+		'Invalid `to` field. The email address needs to follow the `email@example.com` or `Name <email@example.com>` format.',
+}
+
+test.each([
+	['422', 422],
+	['400', 400],
+])(
+	'a recipient address the provider refuses (%s) asks the user to check it',
+	async (_label, status) => {
+		const error = await sendAgainst(status, { ...badTo, statusCode: status })
+
+		expect(error.message).toBe(ADDRESS_REFUSED)
+		expect(error.name).toBe('validation_error')
+		expect(error.statusCode).toBe(status)
+	},
+)
+
+test.each([
+	[
+		'an invalid key, which shares the address error’s name',
+		401,
+		{ name: 'validation_error', message: 'API key is invalid' },
+	],
+	[
+		'an invalid key reported as 400',
+		400,
+		{ name: 'validation_error', message: 'API key is invalid' },
+	],
+	[
+		'another field the provider refuses',
+		422,
+		{ name: 'validation_error', message: 'Invalid `from` field.' },
+	],
+	[
+		'an unverified sending account',
+		403,
+		{
+			name: 'validation_error',
+			message:
+				'You can only send testing emails to your own email address (owner@example.com).',
+		},
+	],
+	[
+		'an unverified sending account whose message names the `to` field',
+		403,
+		{
+			name: 'validation_error',
+			message:
+				'Testing emails can only go to your own address. Change the `to` field or verify a domain.',
+		},
+	],
+	[
+		'a missing field that the message names as `to`',
+		422,
+		{ name: 'missing_required_field', message: 'Missing `to` field.' },
+	],
+	[
+		'a suspended key',
+		403,
+		{ name: 'suspended_api_key', message: 'This API key is suspended' },
+	],
+	[
+		'a missing key',
+		401,
+		{ name: 'missing_api_key', message: 'Missing API key' },
+	],
+	[
+		'a rate limit',
+		429,
+		{ name: 'rate_limit_exceeded', message: 'Too many requests.' },
+	],
+	[
+		'a used-up daily quota',
+		429,
+		{
+			name: 'daily_quota_exceeded',
+			message: 'You have reached your daily quota.',
+		},
+	],
+	[
+		'a provider error',
+		500,
+		{ name: 'application_error', message: 'An unexpected error occurred.' },
+	],
+	[
+		'a provider outage',
+		503,
+		{ name: 'service_unavailable', message: 'The API is unavailable.' },
+	],
+])(
+	'%s never blames the address and keeps its name and status',
+	async (_label, status, body) => {
+		const error = await sendAgainst(status, { ...body, statusCode: status })
+
+		expect(error.message).toBe(SEND_FAILED)
+		expect(error.name).toBe(body.name)
+		expect(error.statusCode).toBe(status)
+	},
+)
+
+test('a response in no shape the provider documents says the send failed', async () => {
+	const error = await sendAgainst(500, { error: 'boom' })
+
+	expect(error.message).toBe(SEND_FAILED)
+	expect(error.statusCode).toBe(500)
+})
+
+test('a 2xx without a message id says the send failed', async () => {
+	const error = await sendAgainst(200, { ok: true })
+
+	expect(error.message).toBe(SEND_FAILED)
+	// The request was fine; the provider's answer wasn't.
+	expect(error.statusCode).toBe(500)
+})
+
+test('a response in no documented shape takes its HTTP status', async () => {
+	const error = await sendAgainst(503, { error: 'down' })
+
+	expect(error.statusCode).toBe(503)
+})
+
+test('a provider error without a status keeps its name and takes the HTTP status', async () => {
+	const error = await sendAgainst(429, {
+		name: 'rate_limit_exceeded',
+		message: 'Too many requests.',
+		statusCode: null,
+	})
+
+	expect(error).toEqual({
+		name: 'rate_limit_exceeded',
+		message: SEND_FAILED,
+		statusCode: 429,
+	})
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({
+			name: 'rate_limit_exceeded',
+			providerMessage: 'Too many requests.',
+			httpStatus: 429,
+		}),
+	)
+})
+
+test('a refused address without a status still asks the user to check it', async () => {
+	const error = await sendAgainst(422, { ...badTo, statusCode: null })
+
+	expect(error.message).toBe(ADDRESS_REFUSED)
+	expect(error.statusCode).toBe(422)
+})
+
+test.each([
+	['a provider error', { name: 'application_error', message: 'Oops.' }],
+	['a body in no documented shape', { error: 'boom' }],
+])('%s logs the HTTP status it came with', async (_label, body) => {
+	await sendAgainst(502, { ...body, statusCode: 500 })
+
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({ httpStatus: 502 }),
+	)
+})
+
+test('an unreadable body logs its HTTP status and only the parse error’s name', async () => {
+	consoleError.mockImplementation(() => {})
+	server.use(
+		http.post(
+			RESEND_URL,
+			() =>
+				new HttpResponse('<html>Blocked: sam@example.com</html>', {
+					status: 429,
+				}),
+		),
+	)
+
+	await sendEmail(message)
+
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({ httpStatus: 429, cause: 'SyntaxError' }),
+	)
+	expect(JSON.stringify(consoleError.mock.calls)).not.toContain('sam@')
+})
+
+test.each([
+	[
+		'its message',
+		{ message: 'Mail to sam@example.com was refused.', code: 7 },
+		{ providerMessage: 'Mail to [email] was refused.' },
+	],
+	[
+		'its name',
+		{ name: 'refused: sam@example.com', detail: { code: 7 } },
+		{ providerName: 'refused: [email]' },
+	],
+])(
+	'a body in no documented shape logs %s, redacted',
+	async (_label, body, logged) => {
+		await sendAgainst(500, body)
+
+		expect(consoleError).toHaveBeenCalledWith(
+			expect.stringContaining('Email send failed'),
+			expect.objectContaining({
+				...logged,
+				body: { type: 'object', keys: Object.keys(body) },
+			}),
+		)
+		expect(JSON.stringify(consoleError.mock.calls)).not.toContain('sam@')
+	},
+)
+
+test('a version number and a sentence’s last period are not taken for an address', async () => {
+	await sendAgainst(400, {
+		name: 'validation_error',
+		message: 'Upgrade to resend@4.0.0 or write to help@example.com.',
+		statusCode: 400,
+	})
+
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({
+			providerMessage: 'Upgrade to resend@4.0.0 or write to [email].',
+		}),
+	)
+})
+
+test('a response in no documented shape logs its shape, never its values', async () => {
+	await sendAgainst(500, {
+		error: 'boom',
+		detail: 'sam@example.com',
+		apiKey: 're_live_8f2c1d9e7b6a5f4e3d2c1b0a',
+	})
+
+	const logged = JSON.stringify(consoleError.mock.calls)
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({
+			body: { type: 'object', keys: ['error', 'detail', 'apiKey'] },
+		}),
+	)
+	expect(logged).not.toContain('boom')
+	expect(logged).not.toContain('sam@')
+	expect(logged).not.toContain('re_live_')
+})
+
+test('a bare string in no documented shape is logged as a string, not its text', async () => {
+	await sendAgainst(500, 're_live_8f2c1d9e7b6a5f4e3d2c1b0a sam@example.com')
+
+	const logged = JSON.stringify(consoleError.mock.calls)
+	expect(logged).not.toContain('re_live_')
+	expect(logged).not.toContain('sam@')
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({ body: { type: 'string' } }),
+	)
+})
+
+test('an email address used as a key in an unknown body is redacted', async () => {
+	await sendAgainst(500, { 'sam@example.com': 'refused' })
+
+	const logged = JSON.stringify(consoleError.mock.calls)
+	expect(logged).not.toContain('sam@')
+	expect(logged).not.toContain('refused')
+})
+
+test('timeouts and network failures keep their own wording', async () => {
+	consoleError.mockImplementation(() => {})
+	server.use(http.post(RESEND_URL, () => HttpResponse.error()))
+	const network = await sendEmail(message)
+	if (network.status !== 'error') throw new Error('expected an error result')
+	expect(network.error.message).toBe(
+		'We couldn’t reach the email service. Try again.',
+	)
+
+	vi.stubEnv('RESEND_TIMEOUT_MS', '50')
+	server.use(
+		http.post(RESEND_URL, async () => {
+			await delay(5000)
+			return HttpResponse.json({ id: 'never-arrives' })
+		}),
+	)
+	const timedOut = await sendEmail(message)
+	if (timedOut.status !== 'error') throw new Error('expected an error result')
+	expect(timedOut.error.message).toBe(
+		'Sending the email took too long. Try again.',
+	)
 })
 
 test('a failed send logs the recipient domain, not the address', async () => {
@@ -219,6 +525,8 @@ test('a send to an .invalid address never reaches the provider', async () => {
 	const result = await sendEmail({ ...message, to: 'guest@demo.invalid' })
 
 	expect(result.status).toBe('error')
+	if (result.status !== 'error') throw new Error('expected an error result')
+	expect(result.error.message).toBe('This address can’t receive email.')
 	expect(requests).toBe(0)
 	expect(consoleError).not.toHaveBeenCalled()
 })

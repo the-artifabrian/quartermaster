@@ -59,10 +59,9 @@ test.describe('in the iOS app', () => {
 
 		// Parsing pasted text is free; extracting with AI is Pro.
 		await page.goto('/recipes/import')
-		await expect(
-			page.getByText('Paste a Recipe’s link or its text.'),
-		).toBeVisible()
+		const main = page.locator('#main-content')
 		await expect(page.getByLabel('Recipe link')).toBeVisible()
+		await expect(main.getByText(/screenshot/i)).toHaveCount(0)
 		await expect(
 			page.getByRole('tab', { name: 'From image', exact: true }),
 		).toHaveCount(0)
@@ -75,6 +74,7 @@ test.describe('in the iOS app', () => {
 		await expect(
 			page.getByRole('button', { name: 'Read as written', exact: true }),
 		).toBeVisible()
+		await expect(main.getByText(/screenshot/i)).toHaveCount(0)
 		await expect(page.getByText('Read with AI')).toHaveCount(0)
 		await expect(page.getByText(/\bPro\b/)).toHaveCount(0)
 		await expect(page.locator('a[href="/upgrade"]')).toHaveCount(0)

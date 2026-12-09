@@ -386,8 +386,8 @@ function AddToPlanPanel({
 				</div>
 			</div>
 			<p className="text-muted-foreground phone:mt-3 text-label mt-2">
-				Recipe multipliers copy from this Menu and remain manually editable in
-				Plan.
+				The number of guests doesn’t change the amounts. You can change each
+				Recipe’s scale on the Plan.
 			</p>
 			{errors.length > 0 ? (
 				<ul className="text-foreground-destructive text-label mt-2 space-y-0.5">

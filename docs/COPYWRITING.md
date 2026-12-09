@@ -10,7 +10,7 @@ Use the terms in [GLOSSARY.md](../GLOSSARY.md). In user-facing copy:
 - **Menu**: a reusable group of Recipes and notes served together.
 - **Meal**: one scheduled item in the Plan.
 - **Staples**: household ingredients normally assumed available, kept as a
-  quick-add list. Tapping one adds it to Next shop.
+  quick-add list. Tapping Need on one adds it to Next shop.
 - **Plan**: the household's week-by-week schedule of Meals. Not “Meal Plan.”
 - **Shopping**: the household's one list, and the name of its tab. Not “Shopping
   List” or “Shop.” Its two horizons are **Next shop** and **Later**.

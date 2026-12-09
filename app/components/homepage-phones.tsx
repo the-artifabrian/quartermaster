@@ -617,7 +617,7 @@ export function StaplesPhone({ scale, className }: PhoneProps) {
 					<AddButton />
 				</div>
 				<p className="text-muted-foreground mt-1 text-[0.9375rem] leading-normal">
-					Things you usually have. Add one to put it on Next shop.
+					Things you usually have.
 				</p>
 				{/* The search row as it rests under the title, before it pins. */}
 				<div className="border-border -mx-4 mt-4 border-b px-4 py-3.5">

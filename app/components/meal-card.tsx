@@ -1151,7 +1151,7 @@ export function MealCard({
 								to={`/recipes/menus/${meal.sourceMenu.id}`}
 								className="hover:text-foreground inline-flex max-w-full min-w-0 items-center gap-0.5 transition-colors"
 							>
-								<Icon name="file-text" className="size-3 shrink-0" />
+								<Icon name="rows" className="size-3 shrink-0" />
 								<span className="truncate">{meal.sourceMenu.title}</span>
 							</PushLink>
 						)}

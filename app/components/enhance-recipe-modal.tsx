@@ -36,12 +36,7 @@ export function EnhanceRecipeModal({
 			open={open && suggestions != null}
 			onClose={onClose}
 			labelledBy="enhance-title"
-			title={
-				<span className="flex items-center gap-2">
-					<Icon name="sparkles" className="text-primary size-5" />
-					Suggest description & times
-				</span>
-			}
+			title="Suggest description & times"
 		>
 			{suggestions ? (
 				<EnhanceSuggestions

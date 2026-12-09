@@ -311,7 +311,7 @@ test('small buttons keep 14px on a phone and full-size ones read at 16px', async
 	}
 })
 
-test('Delete my account has its box to itself until another device is logged in', async ({
+test('Delete my account has its box to itself unless another device is logged in, and logging that one out says so', async ({
 	page,
 	login,
 }) => {
@@ -331,7 +331,19 @@ test('Delete my account has its box to itself until another device is logged in'
 	await page.reload()
 	await hydrated(deleteAccount)
 	expect(await rowsInBox()).toBe(2)
+	const logOutOthers = page.getByRole('button', {
+		name: /^Log out of 1 other session/,
+	})
+	await expect(logOutOthers).toBeVisible()
+
+	await logOutOthers.click()
+	const sheet = page.getByRole('dialog')
+	await sheet.getByRole('button', { name: 'Log out', exact: true }).click()
+	await expect(sheet).toBeHidden()
 	await expect(
-		page.getByRole('button', { name: /^Log out of 1 other session/ }),
+		page.getByText('Logged out of other sessions.', { exact: true }),
 	).toBeVisible()
+	await expect(logOutOthers).toHaveCount(0)
+	expect(await rowsInBox()).toBe(1)
+	expect(await prisma.session.count({ where: { userId: user.id } })).toBe(1)
 })

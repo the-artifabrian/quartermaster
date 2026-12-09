@@ -288,7 +288,10 @@ test('a Free user restores Plan and Shopping from a full export, and sees which 
 	await expect(page.getByLabel('lemons shopping item')).toContainText('2')
 })
 
-/** The count or outcome shown next to `label` on the Import data page. */
+/**
+ * A row of the Import data preview or results. Its text runs the label and
+ * what follows it together, such as "Meals1 imported".
+ */
 function importRow(page: Page, label: string) {
 	return page.getByRole('main').getByText(label, { exact: true }).locator('..')
 }
@@ -353,21 +356,23 @@ test('an older file’s planned Recipes and the Shopping items are counted one b
 		mimeType: 'application/json',
 		buffer: Buffer.from(exportFile),
 	})
-	await expect(importRow(page, 'Meals')).toContainText('1')
-	await expect(importRow(page, 'Planned Recipes (older file)')).toContainText(
-		'2',
+	await expect(importRow(page, 'Meals')).toHaveText('Meals1')
+	await expect(importRow(page, 'Planned Recipes (older file)')).toHaveText(
+		'Planned Recipes (older file)2',
 	)
-	await expect(importRow(page, 'Shopping items')).toContainText('2')
+	await expect(importRow(page, 'Shopping items')).toHaveText('Shopping items2')
 
 	await page.getByRole('button', { name: 'Import', exact: true }).click()
 	await expect(page.getByRole('link', { name: 'View Recipes' })).toBeVisible()
-	await expect(importRow(page, 'Meals')).toContainText('1 imported')
-	const older = importRow(page, 'Planned Recipes (older file)')
-	await expect(older).toContainText('1 imported')
-	await expect(older).toContainText('1 failed')
-	await expect(importRow(page, 'Shopping items')).toContainText('2 imported')
+	await expect(importRow(page, 'Meals')).toHaveText('Meals1 imported')
+	await expect(importRow(page, 'Planned Recipes (older file)')).toHaveText(
+		'Planned Recipes (older file)1 imported1 failed',
+	)
+	await expect(importRow(page, 'Shopping items')).toHaveText(
+		'Shopping items2 imported',
+	)
 	await expect(
-		page.getByText('Imported 5 items. 1 Planned Recipe couldn’t be restored.'),
+		page.getByText('Imported 5 items. 1 planned Recipe couldn’t be restored.'),
 	).toBeVisible()
 
 	const meals = await prisma.meal.findMany({

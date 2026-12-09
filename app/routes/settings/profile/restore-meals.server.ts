@@ -227,8 +227,13 @@ async function importMeals(
 ) {
 	const stats = { created: 0, skipped: 0, errored: 0 }
 	const fail = (index: number, failure: Omit<RestoreFailure, 'at'>) => {
-		recordFailure({ at: locate(index), ...failure })
-		stats.errored += count(index)
+		const items = count(index)
+		recordFailure({
+			at: locate(index),
+			...failure,
+			...(items > 1 ? { count: items } : {}),
+		})
+		stats.errored += items
 	}
 
 	const existingMeals = await prisma.meal.findMany({

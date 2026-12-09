@@ -412,7 +412,7 @@ function notRestoredMessage(results: ImportResults) {
 		[
 			[results.recipes.errored, 'Recipe', 'Recipes'],
 			[results.menus.errored, 'Menu', 'Menus'],
-			[results.mealPlans.errored, 'Planned Recipe', 'Planned Recipes'],
+			[results.mealPlans.errored, 'planned Recipe', 'planned Recipes'],
 			[results.meals.errored, 'Meal', 'Meals'],
 		] as const
 	)

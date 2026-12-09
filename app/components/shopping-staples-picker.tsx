@@ -197,6 +197,8 @@ export function ShoppingStaplesPicker({
 		setOpen(nextOpen)
 	}
 
+	// In the sheet the header's own padding is the gap above the first row,
+	// as in every sheet; the popover's bare title needs one.
 	const panel = (
 		<>
 			{choiceState.status === 'loading' && (
@@ -231,7 +233,7 @@ export function ShoppingStaplesPicker({
 				</div>
 			)}
 			{choiceState.status === 'success' && staples.length >= 10 && (
-				<div className="relative mt-3">
+				<div className={cn('relative', !inSheet && 'mt-3')}>
 					<Icon
 						name="magnifying-glass"
 						size="sm"
@@ -250,7 +252,12 @@ export function ShoppingStaplesPicker({
 				</div>
 			)}
 			{choiceState.status === 'success' && staples.length > 0 && (
-				<div className="mt-3 max-h-64 scrollbar-thin divide-y overflow-y-auto overscroll-contain pr-1">
+				<div
+					className={cn(
+						'max-h-64 scrollbar-thin divide-y overflow-y-auto overscroll-contain pr-1',
+						(!inSheet || staples.length >= 10) && 'mt-3',
+					)}
+				>
 					{visibleStaples.length > 0 ? (
 						visibleStaples.map((staple) => {
 							const isSelected =

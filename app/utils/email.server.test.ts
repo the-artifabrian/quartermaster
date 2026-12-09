@@ -190,6 +190,177 @@ test('a non-2xx with an unreadable body keeps the real HTTP status', async () =>
 	expect(result.error.name).toBe('EmailDeliveryError')
 	// A rate limit must stay distinguishable from a DNS failure.
 	expect(result.error.statusCode).toBe(429)
+	expect(result.error.message).toBe(SEND_FAILED)
+})
+
+const ADDRESS_REFUSED =
+	'We couldn’t send email to this address. Check it and try again.'
+const SEND_FAILED = 'We couldn’t send the email. Try again in a minute.'
+
+async function sendAgainst(status: number, body: Record<string, unknown>) {
+	consoleError.mockImplementation(() => {})
+	server.use(http.post(RESEND_URL, () => HttpResponse.json(body, { status })))
+	const result = await sendEmail(message)
+	if (result.status !== 'error') throw new Error('expected an error result')
+	return result.error
+}
+
+const badTo = {
+	name: 'validation_error',
+	message:
+		'Invalid `to` field. The email address needs to follow the `email@example.com` or `Name <email@example.com>` format.',
+}
+
+test.each([
+	['422', 422],
+	['400', 400],
+])(
+	'a recipient address the provider refuses (%s) asks the user to check it',
+	async (_label, status) => {
+		const error = await sendAgainst(status, { ...badTo, statusCode: status })
+
+		expect(error.message).toBe(ADDRESS_REFUSED)
+		expect(error.name).toBe('validation_error')
+		expect(error.statusCode).toBe(status)
+	},
+)
+
+test.each([
+	[
+		'an invalid key, which shares the address error’s name',
+		401,
+		{ name: 'validation_error', message: 'API key is invalid' },
+	],
+	[
+		'an invalid key reported as 400',
+		400,
+		{ name: 'validation_error', message: 'API key is invalid' },
+	],
+	[
+		'another field the provider refuses',
+		422,
+		{ name: 'validation_error', message: 'Invalid `from` field.' },
+	],
+	[
+		'an unverified sending account',
+		403,
+		{
+			name: 'validation_error',
+			message:
+				'You can only send testing emails to your own email address (owner@example.com).',
+		},
+	],
+	[
+		'an unverified sending account whose message names the `to` field',
+		403,
+		{
+			name: 'validation_error',
+			message:
+				'Testing emails can only go to your own address. Change the `to` field or verify a domain.',
+		},
+	],
+	[
+		'a suspended key',
+		403,
+		{ name: 'suspended_api_key', message: 'This API key is suspended' },
+	],
+	[
+		'a missing key',
+		401,
+		{ name: 'missing_api_key', message: 'Missing API key' },
+	],
+	[
+		'a rate limit',
+		429,
+		{ name: 'rate_limit_exceeded', message: 'Too many requests.' },
+	],
+	[
+		'a used-up daily quota',
+		429,
+		{
+			name: 'daily_quota_exceeded',
+			message: 'You have reached your daily quota.',
+		},
+	],
+	[
+		'a provider error',
+		500,
+		{ name: 'application_error', message: 'An unexpected error occurred.' },
+	],
+	[
+		'a provider outage',
+		503,
+		{ name: 'service_unavailable', message: 'The API is unavailable.' },
+	],
+])(
+	'%s never blames the address and keeps its name and status',
+	async (_label, status, body) => {
+		const error = await sendAgainst(status, { ...body, statusCode: status })
+
+		expect(error.message).toBe(SEND_FAILED)
+		expect(error.name).toBe(body.name)
+		expect(error.statusCode).toBe(status)
+	},
+)
+
+test('a response in no shape the provider documents says the send failed', async () => {
+	const error = await sendAgainst(500, { error: 'boom' })
+
+	expect(error.message).toBe(SEND_FAILED)
+	expect(error.statusCode).toBe(500)
+})
+
+test('a 2xx without a message id says the send failed', async () => {
+	const error = await sendAgainst(200, { ok: true })
+
+	expect(error.message).toBe(SEND_FAILED)
+})
+
+test('a refused send keeps the provider’s own words in the log', async () => {
+	await sendAgainst(429, {
+		name: 'rate_limit_exceeded',
+		message: 'Too many requests. You can only make 2 requests per second.',
+		statusCode: 429,
+	})
+
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({
+			name: 'rate_limit_exceeded',
+			statusCode: 429,
+			providerMessage:
+				'Too many requests. You can only make 2 requests per second.',
+		}),
+	)
+})
+
+test('a response in no documented shape reaches the log as it came', async () => {
+	await sendAgainst(500, { error: 'boom' })
+
+	expect(JSON.stringify(consoleError.mock.calls)).toContain('boom')
+})
+
+test('timeouts and network failures keep their own wording', async () => {
+	consoleError.mockImplementation(() => {})
+	server.use(http.post(RESEND_URL, () => HttpResponse.error()))
+	const network = await sendEmail(message)
+	if (network.status !== 'error') throw new Error('expected an error result')
+	expect(network.error.message).toBe(
+		'We couldn’t reach the email service. Try again.',
+	)
+
+	vi.stubEnv('RESEND_TIMEOUT_MS', '50')
+	server.use(
+		http.post(RESEND_URL, async () => {
+			await delay(5000)
+			return HttpResponse.json({ id: 'never-arrives' })
+		}),
+	)
+	const timedOut = await sendEmail(message)
+	if (timedOut.status !== 'error') throw new Error('expected an error result')
+	expect(timedOut.error.message).toBe(
+		'Sending the email took too long. Try again.',
+	)
 })
 
 test('a failed send logs the recipient domain, not the address', async () => {
@@ -219,6 +390,8 @@ test('a send to an .invalid address never reaches the provider', async () => {
 	const result = await sendEmail({ ...message, to: 'guest@demo.invalid' })
 
 	expect(result.status).toBe('error')
+	if (result.status !== 'error') throw new Error('expected an error result')
+	expect(result.error.message).toBe('This address can’t receive email.')
 	expect(requests).toBe(0)
 	expect(consoleError).not.toHaveBeenCalled()
 })

@@ -3,20 +3,37 @@ import { type ReactElement } from 'react'
 import { z } from 'zod'
 import { captureServerEvent } from './posthog.server.ts'
 
-const resendErrorSchema = z.union([
-	z.object({
-		name: z.string(),
-		message: z.string(),
-		statusCode: z.number(),
-	}),
-	z.object({
-		name: z.literal('UnknownError'),
-		message: z.literal('Unknown Error'),
-		statusCode: z.literal(500),
-		cause: z.any(),
-	}),
-])
+// What the provider says when it refuses a send. Its `message` is written for
+// developers and may name the account or the key, so it goes to the log and
+// never to the user.
+const resendErrorSchema = z.object({
+	name: z.string(),
+	message: z.string(),
+	statusCode: z.number(),
+})
 type ResendError = z.infer<typeof resendErrorSchema>
+
+// Callers show `message` as a form error, so every error result carries one of
+// these, or one of the timeout, network and `.invalid` messages in sendEmail.
+const ADDRESS_REFUSED =
+	'We couldn’t send email to this address. Check it and try again.'
+const SEND_FAILED = 'We couldn’t send the email. Try again in a minute.'
+
+/**
+ * Whether the provider refused the recipient address itself. Resend reports
+ * that as a `validation_error` (400, or 422 in older responses) whose message
+ * names the `to` field. The same name also covers a bad key (400 or 401) and
+ * an unverified sending account (403), so name and status alone aren't
+ * enough. If the wording ever changes, the user gets the general message,
+ * which blames nothing.
+ */
+function isAddressRefused(error: ResendError) {
+	return (
+		error.name === 'validation_error' &&
+		(error.statusCode === 400 || error.statusCode === 422) &&
+		error.message.includes('`to`')
+	)
+}
 
 const resendSuccessSchema = z.object({
 	id: z.string(),
@@ -31,7 +48,10 @@ const DEFAULT_TIMEOUT_MS = 10_000
 function reportEmailFailure(
 	email: { to: string; subject: string },
 	error: ResendError,
-	cause?: unknown,
+	{
+		cause,
+		providerMessage,
+	}: { cause?: unknown; providerMessage?: string } = {},
 ) {
 	console.error('❌ Email send failed:', {
 		// The domain is enough to spot a provider-side block; the address
@@ -41,6 +61,7 @@ function reportEmailFailure(
 		name: error.name,
 		statusCode: error.statusCode,
 		message: error.message,
+		providerMessage,
 		cause,
 	})
 	captureServerEvent('server', 'email_send_failed', {
@@ -132,7 +153,7 @@ export async function sendEmail({
 				: 'We couldn’t reach the email service. Try again.',
 			statusCode: timedOut ? 504 : 502,
 		} satisfies ResendError
-		reportEmailFailure(email, resendError, error)
+		reportEmailFailure(email, resendError, { cause: error })
 		return { status: 'error', error: resendError } as const
 	}
 
@@ -153,10 +174,10 @@ export async function sendEmail({
 		}
 		const resendError = {
 			name: 'EmailDeliveryError',
-			message: `The email service returned an unexpected response (HTTP ${response.status})`,
+			message: SEND_FAILED,
 			statusCode: response.status,
 		} satisfies ResendError
-		reportEmailFailure(email, resendError, error)
+		reportEmailFailure(email, resendError, { cause: error })
 		return { status: 'error', error: resendError } as const
 	}
 
@@ -170,23 +191,24 @@ export async function sendEmail({
 
 	const parseResult = resendErrorSchema.safeParse(data)
 	if (parseResult.success) {
-		reportEmailFailure(email, parseResult.data)
-		return {
-			status: 'error',
-			error: parseResult.data,
-		} as const
+		const refused = parseResult.data
+		const resendError = {
+			name: refused.name,
+			message: isAddressRefused(refused) ? ADDRESS_REFUSED : SEND_FAILED,
+			statusCode: refused.statusCode,
+		} satisfies ResendError
+		reportEmailFailure(email, resendError, {
+			providerMessage: refused.message,
+		})
+		return { status: 'error', error: resendError } as const
 	}
 	const unknownError = {
 		name: 'UnknownError',
-		message: 'Unknown Error',
+		message: SEND_FAILED,
 		statusCode: 500,
-		cause: data,
 	} satisfies ResendError
-	reportEmailFailure(email, unknownError)
-	return {
-		status: 'error',
-		error: unknownError,
-	} as const
+	reportEmailFailure(email, unknownError, { cause: data })
+	return { status: 'error', error: unknownError } as const
 }
 
 async function renderReactEmail(react: ReactElement) {

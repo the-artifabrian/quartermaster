@@ -215,8 +215,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 		sort,
 		totalRecipeCount,
 		// For pages still on the previous build, whose Getting started checklist
-		// reads this and shows nothing once every step is done. It can go after
-		// the next deploy.
+		// reads this and shows nothing once every step is done. It can go on or
+		// after 2026-12-23, once open pages have had time to update.
 		onboarding: { hasRecipes: true, hasStaples: true, hasMealPlan: true },
 	}
 }

@@ -97,7 +97,7 @@ test('Log out of other sessions counts them, says “1 other session” for one,
 	login,
 }) => {
 	const user = await login()
-	const [kept, gone] = await Promise.all(
+	const [otherDevice, thirdDevice] = await Promise.all(
 		[0, 1].map(() =>
 			prisma.session.create({
 				data: { expirationDate: getSessionExpirationDate(), userId: user.id },
@@ -105,7 +105,7 @@ test('Log out of other sessions counts them, says “1 other session” for one,
 			}),
 		),
 	)
-	invariant(kept && gone, 'Sessions not created')
+	invariant(otherDevice && thirdDevice, 'Sessions not created')
 	await navigate('/settings/profile')
 	await expect(
 		page.getByRole('button', {
@@ -114,7 +114,7 @@ test('Log out of other sessions counts them, says “1 other session” for one,
 		}),
 	).toBeVisible()
 
-	await prisma.session.delete({ where: { id: gone.id } })
+	await prisma.session.delete({ where: { id: thirdDevice.id } })
 	await page.reload()
 	const logOutOthers = page.getByRole('button', {
 		name: 'Log out of 1 other session',
@@ -137,7 +137,7 @@ test('Log out of other sessions counts them, says “1 other session” for one,
 			where: { userId: user.id },
 			select: { id: true },
 		}),
-	).toEqual([expect.not.objectContaining({ id: kept.id })])
+	).toEqual([expect.not.objectContaining({ id: otherDevice.id })])
 })
 
 test('Users can change their email address', async ({

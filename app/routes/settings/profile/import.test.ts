@@ -9,6 +9,7 @@ import { BASE_URL, getSessionCookieHeader } from '#tests/utils.ts'
 import { loader as exportLoader } from '../../resources/export-all-data.tsx'
 import { loader as recipeExportLoader } from '../../resources/export-recipes.tsx'
 import { loader as shoppingLoader } from '../../shopping.tsx'
+import { getImportPreview } from './+import-preview.ts'
 import { action } from './import.tsx'
 import '#tests/setup/db-setup.ts'
 
@@ -850,8 +851,10 @@ describe('household Staples recovery', () => {
 
 		const target = await setupUser()
 		const result = (await importPayload(target, exported)) as any
+		// Only Staples are counted. Lemons comes back too, as a row that isn't
+		// one.
 		expect(result.results.householdIngredients).toEqual({
-			created: 3,
+			created: 2,
 			skipped: 0,
 		})
 		expect(
@@ -918,7 +921,7 @@ describe('household Staples recovery', () => {
 
 		expect(result.results.householdIngredients).toEqual({
 			created: 1,
-			skipped: 2,
+			skipped: 1,
 		})
 		expect(
 			await prisma.householdIngredient.findMany({
@@ -969,7 +972,7 @@ describe('household Staples recovery', () => {
 		})) as any
 
 		expect(result.results.householdIngredients).toEqual({
-			created: 2,
+			created: 1,
 			skipped: 0,
 		})
 		expect(result.results).not.toHaveProperty('inventory')
@@ -983,6 +986,54 @@ describe('household Staples recovery', () => {
 		).toEqual([
 			{ displayName: 'Lemons', canonicalKey: 'lemons', isStaple: false },
 			{ displayName: 'Salt', canonicalKey: 'salt', isStaple: true },
+		])
+	})
+
+	test('a Staple the Household has is skipped, and a row that isn’t a Staple never unmarks one', async () => {
+		const target = await setupUser()
+		await prisma.householdIngredient.createMany({
+			data: [
+				{
+					displayName: 'Salt',
+					canonicalKey: 'salt',
+					isStaple: true,
+					householdId: target.householdId,
+				},
+				{
+					displayName: 'Olive oil',
+					canonicalKey: 'olive oil',
+					isStaple: true,
+					householdId: target.householdId,
+				},
+			],
+		})
+
+		const result = (await importPayload(target, {
+			format: 'quartermaster-full-export-v1',
+			recipes: [],
+			householdIngredients: [
+				{ displayName: 'Salt', canonicalKey: 'salt', isStaple: true },
+				{
+					displayName: 'Olive oil',
+					canonicalKey: 'olive oil',
+					isStaple: false,
+				},
+			],
+		})) as any
+
+		expect(result.results.householdIngredients).toEqual({
+			created: 0,
+			skipped: 1,
+		})
+		expect(
+			await prisma.householdIngredient.findMany({
+				where: { householdId: target.householdId },
+				orderBy: { canonicalKey: 'asc' },
+				select: { canonicalKey: true, isStaple: true },
+			}),
+		).toEqual([
+			{ canonicalKey: 'olive oil', isStaple: true },
+			{ canonicalKey: 'salt', isStaple: true },
 		])
 	})
 
@@ -1831,13 +1882,15 @@ describe('meal import', () => {
 			],
 		}
 		const result = (await importPayload(session, legacyPayload)) as any
-		expect(result.results.meals).toEqual({ created: 2, skipped: 0, errored: 0 })
-		// The entry whose Recipe isn't in the file couldn't be restored.
+		// Each entry is one planned Recipe, counted on its own row rather than
+		// as the Meals it becomes. The entry whose Recipe isn't in the file
+		// couldn't be restored.
 		expect(result.results.mealPlans).toEqual({
-			created: 0,
+			created: 3,
 			skipped: 0,
 			errored: 1,
 		})
+		expect(result.results.meals).toEqual({ created: 0, skipped: 0, errored: 0 })
 
 		const meals = await prisma.meal.findMany({
 			where: { mealPlan: { householdId: session.householdId } },
@@ -1873,7 +1926,12 @@ describe('meal import', () => {
 
 		// Re-importing the same legacy file is idempotent.
 		const again = (await importPayload(session, legacyPayload)) as any
-		expect(again.results.meals).toEqual({ created: 0, skipped: 2, errored: 0 })
+		expect(again.results.mealPlans).toEqual({
+			created: 0,
+			skipped: 3,
+			errored: 1,
+		})
+		expect(again.results.meals).toEqual({ created: 0, skipped: 0, errored: 0 })
 		expect(
 			await prisma.meal.count({
 				where: { mealPlan: { householdId: session.householdId } },
@@ -2356,4 +2414,80 @@ describe('Shopping contribution recovery', () => {
 		const reExported = await exportHousehold(target)
 		expect(reExported.shoppingLists).toEqual(exported.shoppingLists)
 	})
+})
+
+test('each preview count is what its results row adds up to, on a first import and again', async () => {
+	consoleError.mockImplementation(() => {})
+	const session = await setupUser()
+	const file = {
+		format: 'quartermaster-full-export-v1',
+		recipes: [
+			{ title: 'Kofta', ingredients: [], instructions: [] },
+			{ title: 'Salad', ingredients: [], instructions: [] },
+		],
+		householdIngredients: [
+			{ displayName: 'Salt', canonicalKey: 'salt', isStaple: true },
+			{ displayName: 'Lemons', canonicalKey: 'lemons', isStaple: false },
+		],
+		mealPlans: [
+			{
+				weekStart: '2026-08-17T00:00:00.000Z',
+				meals: [
+					{
+						date: '2026-08-19T00:00:00.000Z',
+						items: [{ recipeTitle: 'Kofta', scaleMultiplier: 1 }],
+					},
+				],
+				entries: [
+					{
+						date: '2026-08-19T00:00:00.000Z',
+						mealType: 'dinner',
+						recipe: 'Kofta',
+					},
+				],
+			},
+			{
+				weekStart: '2026-08-24T00:00:00.000Z',
+				entries: [
+					{
+						date: '2026-08-26T00:00:00.000Z',
+						mealType: 'dinner',
+						recipe: 'Kofta',
+					},
+					{
+						date: '2026-08-26T00:00:00.000Z',
+						mealType: 'dinner',
+						recipe: 'Salad',
+					},
+					{
+						date: '2026-08-26T00:00:00.000Z',
+						mealType: 'lunch',
+						recipe: 'Ghost',
+					},
+				],
+			},
+		],
+		shoppingLists: [
+			{ name: 'Shopping', items: [{ name: 'lemons' }, { name: 'bread' }] },
+		],
+	}
+	const preview = getImportPreview(file)
+	if ('error' in preview) throw new Error(preview.error)
+	const total = (counts: {
+		created: number
+		skipped: number
+		errored?: number
+	}) => counts.created + counts.skipped + (counts.errored ?? 0)
+
+	for (const attempt of ['first', 'again']) {
+		const { results } = (await importPayload(session, file)) as any
+		expect({ attempt, ...preview }).toMatchObject({
+			attempt,
+			recipes: total(results.recipes),
+			staples: total(results.householdIngredients),
+			meals: total(results.meals),
+			olderPlannedRecipes: total(results.mealPlans),
+			shoppingItems: total(results.shoppingLists),
+		})
+	}
 })

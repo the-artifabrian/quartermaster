@@ -11,6 +11,7 @@ import {
 	parseImportData,
 	RESTORE_MAX_FILE_BYTES,
 } from './+backup-format.ts'
+import { getImportPreview, type ImportPreview } from './+import-preview.ts'
 import { type Route } from './+types/import.ts'
 import { type SettingsPageHandle } from './_layout.tsx'
 import { jsonShapeError, readRestoreFile } from './restore-file.server.ts'
@@ -29,17 +30,6 @@ export const meta: Route.MetaFunction = () => {
 export async function loader({ request }: Route.LoaderArgs) {
 	await requireUserWithHousehold(request)
 	return {}
-}
-
-interface ImportPreview {
-	recipes: number
-	menus: number
-	recipeMetadataValues: number
-	householdIngredients: number
-	mealPlans: number
-	meals: number
-	shoppingLists: number
-	isFullExport: boolean
 }
 
 // One restore at a time in this process: each holds a parsed file in memory
@@ -123,33 +113,6 @@ function describeError(error: unknown) {
 	}
 }
 
-function getPreview(jsonData: unknown): ImportPreview | { error: string } {
-	const result = parseImportData(jsonData)
-	if ('error' in result) return result
-
-	const isFullExport = result.type === 'full'
-	const fullData = isFullExport ? result.data : null
-
-	return {
-		recipes: result.data.recipes.length,
-		menus: fullData?.menus?.length ?? 0,
-		recipeMetadataValues: fullData?.recipeMetadataValues?.length ?? 0,
-		householdIngredients: fullData?.householdIngredients?.length ?? 0,
-		mealPlans:
-			fullData?.mealPlans?.reduce(
-				(sum, p) => sum + (p.entries?.length ?? 0),
-				0,
-			) ?? 0,
-		meals:
-			fullData?.mealPlans?.reduce(
-				(sum, p) => sum + (p.meals?.length ?? 0),
-				0,
-			) ?? 0,
-		shoppingLists: fullData?.shoppingLists?.length ?? 0,
-		isFullExport,
-	}
-}
-
 export default function ImportData() {
 	const fetcher = useFetcher<typeof action>()
 	const fileInputRef = useRef<HTMLInputElement>(null)
@@ -230,7 +193,7 @@ export default function ImportData() {
 				return
 			}
 
-			const previewData = getPreview(parsed)
+			const previewData = getImportPreview(parsed)
 			if ('error' in previewData) {
 				setFileError(previewData.error)
 				return
@@ -304,7 +267,7 @@ export default function ImportData() {
 							{(results.householdIngredients.created > 0 ||
 								results.householdIngredients.skipped > 0) && (
 								<ResultRow
-									label="Household ingredients"
+									label="Staples"
 									created={results.householdIngredients.created}
 									skipped={results.householdIngredients.skipped}
 								/>
@@ -313,7 +276,7 @@ export default function ImportData() {
 								results.mealPlans.skipped > 0 ||
 								results.mealPlans.errored > 0) && (
 								<ResultRow
-									label="Plan entries"
+									label="Planned Recipes (older file)"
 									created={results.mealPlans.created}
 									skipped={results.mealPlans.skipped}
 									errored={results.mealPlans.errored}
@@ -391,31 +354,28 @@ export default function ImportData() {
 									{preview.menus > 0 && (
 										<PreviewRow label="Menus" count={preview.menus} />
 									)}
-									{preview.recipeMetadataValues > 0 && (
+									{preview.recipeClassifications > 0 && (
 										<PreviewRow
 											label="Recipe classifications"
-											count={preview.recipeMetadataValues}
+											count={preview.recipeClassifications}
 										/>
 									)}
-									{preview.householdIngredients > 0 && (
-										<PreviewRow
-											label="Household ingredients"
-											count={preview.householdIngredients}
-										/>
+									{preview.staples > 0 && (
+										<PreviewRow label="Staples" count={preview.staples} />
 									)}
-									{preview.mealPlans > 0 && (
+									{preview.olderPlannedRecipes > 0 && (
 										<PreviewRow
-											label="Plan entries"
-											count={preview.mealPlans}
+											label="Planned Recipes (older file)"
+											count={preview.olderPlannedRecipes}
 										/>
 									)}
 									{preview.meals > 0 && (
 										<PreviewRow label="Meals" count={preview.meals} />
 									)}
-									{preview.shoppingLists > 0 && (
+									{preview.shoppingItems > 0 && (
 										<PreviewRow
-											label="Shopping"
-											count={preview.shoppingLists}
+											label="Shopping items"
+											count={preview.shoppingItems}
 										/>
 									)}
 								</div>
@@ -452,7 +412,7 @@ function notRestoredMessage(results: ImportResults) {
 		[
 			[results.recipes.errored, 'Recipe', 'Recipes'],
 			[results.menus.errored, 'Menu', 'Menus'],
-			[results.mealPlans.errored, 'Plan entry', 'Plan entries'],
+			[results.mealPlans.errored, 'Planned Recipe', 'Planned Recipes'],
 			[results.meals.errored, 'Meal', 'Meals'],
 		] as const
 	)
@@ -491,9 +451,7 @@ function ResultRow({
 			<span>{label}</span>
 			<span className="flex gap-3">
 				{created > 0 && (
-					<span className="text-green-600 dark:text-green-400">
-						{created} imported
-					</span>
+					<span className="text-primary">{created} imported</span>
 				)}
 				{skipped > 0 && (
 					<span className="text-muted-foreground">{skipped} skipped</span>

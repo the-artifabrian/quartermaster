@@ -8,8 +8,10 @@ import { type ImportHouseholdIngredientSchema } from './+backup-format.ts'
 type ImportHouseholdIngredient = z.infer<typeof ImportHouseholdIngredientSchema>
 
 /**
- * Household ingredients (Staples included): rows the Household already has
+ * Household ingredients, Staples included: rows the Household already has
  * win, so a restore never rewrites a choice the Household has already made.
+ * Only Staples are counted, since they are all anyone sees: deleting a Staple
+ * only unmarks its row, and the export keeps those rows too.
  */
 export async function importHouseholdIngredients(
 	householdIngredients: ImportHouseholdIngredient[],
@@ -24,14 +26,14 @@ export async function importHouseholdIngredients(
 		const existingKeys = new Set(existing.map((item) => item.canonicalKey))
 		for (const ingredient of householdIngredients) {
 			if (existingKeys.has(ingredient.canonicalKey)) {
-				stats.skipped++
+				if (ingredient.isStaple) stats.skipped++
 				continue
 			}
 			await tx.householdIngredient.create({
 				data: { ...ingredient, householdId },
 			})
 			existingKeys.add(ingredient.canonicalKey)
-			stats.created++
+			if (ingredient.isStaple) stats.created++
 		}
 	})
 	return stats

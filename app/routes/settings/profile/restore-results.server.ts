@@ -12,7 +12,9 @@ export interface ImportResults {
 	recipes: RestoreCounts
 	menus: RestoreCounts
 	recipeMetadataValues: { created: number; skipped: number }
+	/** Staples only: rows that aren't Staples restore uncounted. */
 	householdIngredients: { created: number; skipped: number }
+	/** Planned Recipes from weeks that have only older, pre-Meal entries. */
 	mealPlans: RestoreCounts
 	meals: RestoreCounts
 	shoppingLists: { created: number; skipped: number }

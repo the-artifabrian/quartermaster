@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
+import { type Page } from '@playwright/test'
 import { getWeekStart } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
-import { expect, test } from '#tests/playwright-utils.ts'
+import { expect, test, waitForHydration } from '#tests/playwright-utils.ts'
 
 // "Salsa verde" trips none of the name heuristics (the parser's "For the …",
 // trailing colon, all caps; Shopping's exact list of words like "Garnish"), so
@@ -285,4 +286,108 @@ test('a Free user restores Plan and Shopping from a full export, and sees which 
 
 	await page.goto('/shopping')
 	await expect(page.getByLabel('lemons shopping item')).toContainText('2')
+})
+
+/** The count or outcome shown next to `label` on the Import data page. */
+function importRow(page: Page, label: string) {
+	return page.getByRole('main').getByText(label, { exact: true }).locator('..')
+}
+
+test('an older file’s planned Recipes and the Shopping items are counted one by one', async ({
+	page,
+	login,
+}) => {
+	test.setTimeout(30_000)
+	const user = await login()
+	const lentils = { date: '2026-10-21T00:00:00.000Z', mealType: 'dinner' }
+	const exportFile = JSON.stringify({
+		format: 'quartermaster-full-export-v1',
+		recipes: [
+			{
+				ref: 'r1',
+				title: 'Lentil soup',
+				ingredients: [{ name: 'lentils' }],
+				instructions: ['Simmer.'],
+			},
+		],
+		mealPlans: [
+			// This week has Meals, so its entries are only a copy of them.
+			{
+				weekStart: '2026-10-19T00:00:00.000Z',
+				meals: [
+					{
+						date: lentils.date,
+						label: 'dinner',
+						items: [{ recipeRef: 'r1', recipeTitle: 'Lentil soup' }],
+					},
+				],
+				entries: [{ ...lentils, recipe: 'Lentil soup' }],
+			},
+			// A week saved before Meals: one entry per planned Recipe.
+			{
+				weekStart: '2026-10-26T00:00:00.000Z',
+				entries: [
+					{
+						date: '2026-10-28T00:00:00.000Z',
+						mealType: 'dinner',
+						recipe: 'Lentil soup',
+					},
+					// Not in the file, so it can't be planned.
+					{
+						date: '2026-10-28T00:00:00.000Z',
+						mealType: 'lunch',
+						recipe: 'Pancakes',
+					},
+				],
+			},
+		],
+		shoppingLists: [
+			{ name: 'Shopping', items: [{ name: 'lemons' }, { name: 'bread' }] },
+		],
+	})
+
+	await page.goto('/settings/profile/import')
+	await waitForHydration(page)
+	await page.getByLabel('Select export file').setInputFiles({
+		name: 'quartermaster-export.json',
+		mimeType: 'application/json',
+		buffer: Buffer.from(exportFile),
+	})
+	await expect(importRow(page, 'Meals')).toContainText('1')
+	await expect(importRow(page, 'Planned Recipes (older file)')).toContainText(
+		'2',
+	)
+	await expect(importRow(page, 'Shopping items')).toContainText('2')
+
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
+	await expect(page.getByRole('link', { name: 'View Recipes' })).toBeVisible()
+	await expect(importRow(page, 'Meals')).toContainText('1 imported')
+	const older = importRow(page, 'Planned Recipes (older file)')
+	await expect(older).toContainText('1 imported')
+	await expect(older).toContainText('1 failed')
+	await expect(importRow(page, 'Shopping items')).toContainText('2 imported')
+	await expect(
+		page.getByText('Imported 5 items. 1 Planned Recipe couldn’t be restored.'),
+	).toBeVisible()
+
+	const meals = await prisma.meal.findMany({
+		where: { mealPlan: { householdId: user.householdId } },
+		orderBy: { date: 'asc' },
+		select: { date: true, recipeItems: { select: { recipeTitle: true } } },
+	})
+	expect(meals).toEqual([
+		{
+			date: new Date(lentils.date),
+			recipeItems: [{ recipeTitle: 'Lentil soup' }],
+		},
+		{
+			date: new Date('2026-10-28T00:00:00.000Z'),
+			recipeItems: [{ recipeTitle: 'Lentil soup' }],
+		},
+	])
+	expect(
+		await prisma.shoppingListItem.count({
+			where: { list: { householdId: user.householdId } },
+		}),
+	).toBe(2)
 })

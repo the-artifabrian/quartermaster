@@ -451,7 +451,11 @@ describe('skipped and failed', () => {
 				],
 			}),
 		)
-		expect(body.results.meals).toEqual({ created: 1, skipped: 0, errored: 0 })
+		expect(body.results.mealPlans).toEqual({
+			created: 1,
+			skipped: 0,
+			errored: 0,
+		})
 		expect(await storedMeals(session)).toEqual([
 			{ weekStart: new Date(WEEK), date: new Date(WEDNESDAY) },
 		])
@@ -478,11 +482,43 @@ describe('skipped and failed', () => {
 			}),
 		)
 		expect(body.results.mealPlans).toEqual({
+			created: 1,
+			skipped: 0,
+			errored: 2,
+		})
+		expect(body.results.meals).toEqual({ created: 0, skipped: 0, errored: 0 })
+	})
+
+	test('a Meal grouped from older entries that can’t be restored fails each of its entries', async () => {
+		consoleError.mockImplementation(() => {})
+		const session = await setupUser()
+		const nextWednesday = '2026-08-26T00:00:00.000Z'
+		const { body } = await restore(
+			session,
+			fullExport({
+				recipes: [
+					{ title: 'Kofta', ingredients: [], instructions: [] },
+					{ title: 'Salad', ingredients: [], instructions: [] },
+				],
+				mealPlans: [
+					{
+						weekStart: WEEK,
+						// Both land in one dinner Meal, on a day outside the week.
+						entries: [
+							{ date: nextWednesday, mealType: 'dinner', recipe: 'Kofta' },
+							{ date: nextWednesday, mealType: 'dinner', recipe: 'Salad' },
+						],
+					},
+				],
+			}),
+		)
+		expect(body.results.mealPlans).toEqual({
 			created: 0,
 			skipped: 0,
 			errored: 2,
 		})
-		expect(body.results.meals).toEqual({ created: 1, skipped: 0, errored: 0 })
+		expect(body.results.meals).toEqual({ created: 0, skipped: 0, errored: 0 })
+		expect(await countMeals(session)).toBe(0)
 	})
 
 	test('a malformed Shopping item refuses the file, says where, and writes nothing', async () => {

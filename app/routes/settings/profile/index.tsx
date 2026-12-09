@@ -397,6 +397,7 @@ function SignOutOfSessions({
 	const [confirming, setConfirming] = useState(false)
 	const fetcher = useFetcher<typeof signOutOfSessionsAction>()
 	const otherSessionsCount = loaderData.user._count.sessions - 1
+	const otherSessions = `${otherSessionsCount} other session${otherSessionsCount === 1 ? '' : 's'}`
 	const pending = fetcher.state !== 'idle'
 	// Done: the sheet goes and the button shows the result.
 	useEffect(() => {
@@ -416,13 +417,13 @@ function SignOutOfSessions({
 						size="sm"
 					>
 						<Icon name="avatar" className="size-3.5">
-							Log out of {otherSessionsCount} other sessions
+							Log out of {otherSessions}
 						</Icon>
 					</StatusButton>
 					<ConfirmSheet
 						open={confirming}
 						onCancel={() => setConfirming(false)}
-						title={`Log out of ${otherSessionsCount} other sessions?`}
+						title={`Log out of ${otherSessions}?`}
 						description="Those devices will need to log in again."
 						confirmLabel="Log out"
 						formId="sign-out-other-sessions"

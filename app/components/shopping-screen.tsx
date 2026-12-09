@@ -590,8 +590,8 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								)
 							) : !search ? (
 								<div className="py-10 text-center">
-									<h3 className="font-serif text-lg">Nothing in Next shop</h3>
-									<p className="text-muted-foreground mx-auto mt-1 max-w-sm text-sm">
+									<h3 className="font-serif text-xl">Nothing in Next shop</h3>
+									<p className="text-muted-foreground mx-auto mt-2 max-w-sm text-base">
 										{hasMealPlan ? (
 											<>
 												Open <strong>From Plan</strong> to pick Meals, or add an

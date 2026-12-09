@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test'
+import { type Locator, type Page } from '@playwright/test'
 import { prisma } from '#app/utils/db.server.ts'
 import {
 	expect,
@@ -676,6 +676,30 @@ test('with nothing checked yet, the first item sits right under From Staples', a
 	const above = (await fromStaples.boundingBox())!
 	const below = (await first.boundingBox())!
 	expect(below.y - (above.y + above.height)).toBeLessThan(32)
+})
+
+test('an empty Next shop reads at the size of the other empty states: a 20px serif heading over a 16px line', async ({
+	page,
+	login,
+}) => {
+	await login()
+	await openShopping(page)
+	const heading = page.getByRole('heading', { name: 'Nothing in Next shop' })
+	const line = page.getByText('or add an item by hand.')
+	await expect(heading).toBeVisible()
+	await expect(line.getByRole('link', { name: 'Plan a Meal' })).toHaveAttribute(
+		'href',
+		'/plan',
+	)
+	const look = (locator: Locator) =>
+		locator.evaluate((element) => {
+			const style = getComputedStyle(element)
+			return { size: style.fontSize, family: style.fontFamily }
+		})
+	const headingLook = await look(heading)
+	expect(headingLook.size).toBe('20px')
+	expect(headingLook.family).toMatch(/Newsreader/)
+	expect((await look(line)).size).toBe('16px')
 })
 
 test('the Checked group counts, clears and leaves "Everything is checked"; Later keeps its own checked rows', async ({

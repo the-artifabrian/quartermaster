@@ -9,45 +9,12 @@ function DropdownMenu(
 	return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
 }
 
-function DropdownMenuPortal(
-	props: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>,
-) {
-	return (
-		<DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
-	)
-}
-
 function DropdownMenuTrigger(
 	props: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>,
 ) {
 	return (
 		<DropdownMenuPrimitive.Trigger
 			data-slot="dropdown-menu-trigger"
-			{...props}
-		/>
-	)
-}
-
-function DropdownMenuGroup(
-	props: React.ComponentProps<typeof DropdownMenuPrimitive.Group>,
-) {
-	return (
-		<DropdownMenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
-	)
-}
-
-function DropdownMenuSub(
-	props: React.ComponentProps<typeof DropdownMenuPrimitive.Sub>,
-) {
-	return <DropdownMenuPrimitive.Sub data-slot="dropdown-menu-sub" {...props} />
-}
-
-function DropdownMenuRadioGroup(
-	props: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>,
-) {
-	return (
-		<DropdownMenuPrimitive.RadioGroup
-			data-slot="dropdown-menu-radio-group"
 			{...props}
 		/>
 	)
@@ -69,43 +36,6 @@ const DropdownMenuContent = ({
 			{...props}
 		/>
 	</DropdownMenuPrimitive.Portal>
-)
-
-const DropdownMenuSubTrigger = ({
-	className,
-	inset,
-	children,
-	...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.SubTrigger> & {
-	inset?: boolean
-}) => (
-	<DropdownMenuPrimitive.SubTrigger
-		data-slot="dropdown-menu-sub-trigger"
-		data-inset={inset}
-		className={cn(
-			'focus:bg-muted data-[state=open]:bg-muted flex items-center rounded-lg px-2 py-2.5 text-sm outline-hidden select-none',
-			inset && 'pl-8',
-			className,
-		)}
-		{...props}
-	>
-		{children}
-		<span className="ml-auto size-4">▶️</span>
-	</DropdownMenuPrimitive.SubTrigger>
-)
-
-const DropdownMenuSubContent = ({
-	className,
-	...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) => (
-	<DropdownMenuPrimitive.SubContent
-		data-slot="dropdown-menu-sub-content"
-		className={cn(
-			'bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 shadow-warm-md z-50 min-w-[8rem] overflow-hidden rounded-lg border p-1',
-			className,
-		)}
-		{...props}
-	/>
 )
 
 const DropdownMenuItem = ({
@@ -166,28 +96,6 @@ const DropdownMenuCheckboxItem = ({
 	</DropdownMenuPrimitive.CheckboxItem>
 )
 
-const DropdownMenuRadioItem = ({
-	className,
-	children,
-	...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) => (
-	<DropdownMenuPrimitive.RadioItem
-		data-slot="dropdown-menu-radio-item"
-		className={cn(
-			'focus:bg-muted focus:text-foreground relative flex items-center rounded-lg py-2.5 pr-2 pl-8 text-sm outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50',
-			className,
-		)}
-		{...props}
-	>
-		<span className="absolute left-2 flex size-3.5 items-center justify-center">
-			<DropdownMenuPrimitive.ItemIndicator>
-				<span className="size-2">⚪</span>
-			</DropdownMenuPrimitive.ItemIndicator>
-		</span>
-		{children}
-	</DropdownMenuPrimitive.RadioItem>
-)
-
 const DropdownMenuLabel = ({
 	className,
 	inset,
@@ -218,32 +126,12 @@ const DropdownMenuSeparator = ({
 	/>
 )
 
-const DropdownMenuShortcut = ({
-	className,
-	...props
-}: React.HTMLAttributes<HTMLSpanElement>) => {
-	return (
-		<span
-			className={cn('ml-auto text-xs tracking-widest opacity-60', className)}
-			{...props}
-		/>
-	)
-}
-
 export {
 	DropdownMenu,
 	DropdownMenuTrigger,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuCheckboxItem,
-	DropdownMenuRadioItem,
 	DropdownMenuLabel,
 	DropdownMenuSeparator,
-	DropdownMenuShortcut,
-	DropdownMenuGroup,
-	DropdownMenuPortal,
-	DropdownMenuSub,
-	DropdownMenuSubContent,
-	DropdownMenuSubTrigger,
-	DropdownMenuRadioGroup,
 }

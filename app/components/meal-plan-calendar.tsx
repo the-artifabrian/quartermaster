@@ -758,9 +758,6 @@ export function MealPlanCalendar({
 					// Flat, like the Meals it stands in for.
 					<div className="border-border border-t pt-[22px] pb-5">
 						<p className="text-xl leading-tight font-medium">Nothing planned</p>
-						<p className="text-muted-foreground mt-1 text-[15.5px]">
-							Tap + to plan a Recipe, Menu, or note.
-						</p>
 					</div>
 				)}
 				<AddMealControl

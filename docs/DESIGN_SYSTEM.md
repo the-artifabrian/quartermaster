@@ -727,8 +727,8 @@ On a phone Plan shows one day at a time:
   and fades its text to faint, on the page, never on a fill.
 - "+ Add Meal" in green ends the day and opens the same Add Meal sheet as the
   title's +. An empty day reads "Nothing planned" in the sans at 20px, weight
-  500 (a line of text, where other empty states have a serif heading), over the
-  line pointing at the +.
+  500 (a line of text, where other empty states have a serif heading), and only
+  "+ Add Meal" follows it.
 - A sideways swipe anywhere on the day, its bare foot included, steps to the
   next day or the one before, and past Sunday or before Monday into the next or
   last week. The day stays still under the finger and changes at once, as a tap

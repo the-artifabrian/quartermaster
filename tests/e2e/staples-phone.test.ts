@@ -600,7 +600,9 @@ test.describe('the search row', () => {
 		await hydrated(field)
 		await field.fill('Staple')
 		await field.blur()
-		await scrollTo(page, 300)
+		// Past the search row's resting place, so it pins, and short of the
+		// page's end once a row goes, so the browser doesn't pull the page up.
+		await scrollTo(page, 250)
 		const reference = stapleRow(page, 'Staple 008')
 		const target = stapleRow(page, 'Staple 009')
 		const before = await box(reference)

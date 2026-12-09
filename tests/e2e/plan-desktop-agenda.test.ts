@@ -745,8 +745,5 @@ test.describe('an empty day', () => {
 		await expect(
 			day.getByText('Nothing planned', { exact: true }),
 		).toBeVisible()
-		await expect(
-			day.getByText('Tap + to plan a Recipe, Menu, or note.'),
-		).toBeVisible()
 	})
 })

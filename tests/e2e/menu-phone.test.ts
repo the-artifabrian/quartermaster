@@ -524,10 +524,9 @@ test('a Menu’s page, its Add to Plan sheet and its shared page set their text 
 			44,
 		)
 	}
-	await expect(sheet.getByText(/^Recipe multipliers copy/)).toHaveCSS(
-		'font-size',
-		'13.5px',
-	)
+	await expect(
+		sheet.getByText(/^The number of guests doesn’t change the amounts/),
+	).toHaveCSS('font-size', '13.5px')
 	const inSheet = await textSizes(page)
 
 	// The shared page, signed out.

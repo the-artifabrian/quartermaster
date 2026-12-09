@@ -446,18 +446,27 @@ function ResultRow({
 	skipped?: number
 	errored?: number
 }) {
+	// An outcome never breaks inside itself. When the outcomes don't fit beside
+	// the label they move under it, and break between each other only if they
+	// don't fit a line either.
 	return (
-		<div className="flex items-center justify-between text-base">
+		<div className="flex flex-wrap items-center justify-between gap-x-3 text-base">
 			<span>{label}</span>
-			<span className="flex gap-3">
+			<span className="ml-auto flex flex-wrap justify-end gap-x-3">
 				{created > 0 && (
-					<span className="text-primary">{created} imported</span>
+					<span className="text-primary whitespace-nowrap">
+						{created} imported
+					</span>
 				)}
 				{skipped > 0 && (
-					<span className="text-muted-foreground">{skipped} skipped</span>
+					<span className="text-muted-foreground whitespace-nowrap">
+						{skipped} skipped
+					</span>
 				)}
 				{errored > 0 && (
-					<span className="text-foreground-destructive">{errored} failed</span>
+					<span className="text-foreground-destructive whitespace-nowrap">
+						{errored} failed
+					</span>
 				)}
 				{created === 0 && skipped === 0 && errored === 0 && (
 					<span className="text-muted-foreground">none</span>

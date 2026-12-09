@@ -579,27 +579,19 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 							(doneNextShowing ? (
 								!search && (
 									<div className="wide:block py-8 text-center md:hidden">
-										<h2 className="font-serif text-[1.375rem]">
+										<h2 className="font-serif text-xl">
 											Everything is checked
 										</h2>
-										<p className="text-muted-foreground mx-auto mt-1 max-w-sm text-base">
+										<p className="text-muted-foreground mx-auto mt-2 max-w-sm text-base">
 											Clear the checked rows when you are home, or add what you
 											forgot.
 										</p>
 									</div>
 								)
 							) : !search ? (
-								<div className="py-10 text-center">
-									<div className="border-border mx-auto flex size-14 items-center justify-center rounded-full border-2 border-dashed">
-										<Icon
-											name="cart"
-											className="text-muted-foreground/40 size-6"
-										/>
-									</div>
-									<h3 className="mt-3 font-serif text-lg">
-										Nothing in Next shop
-									</h3>
-									<p className="text-muted-foreground mx-auto mt-1 max-w-sm text-sm">
+								<div className="py-8 text-center">
+									<h2 className="font-serif text-xl">Nothing in Next shop</h2>
+									<p className="text-muted-foreground mx-auto mt-2 max-w-sm text-base">
 										{hasMealPlan ? (
 											<>
 												Open <strong>From Plan</strong> to pick Meals, or add an

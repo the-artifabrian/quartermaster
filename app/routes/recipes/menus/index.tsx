@@ -114,10 +114,7 @@ export default function MenusIndex({ loaderData }: Route.ComponentProps) {
 					</RecipeCardGrid>
 				) : (
 					<div className="flex flex-col items-center justify-center py-16 text-center">
-						<div className="border-border flex size-20 items-center justify-center rounded-full border-2 border-dashed">
-							<Icon name="rows" className="text-muted-foreground/40 size-8" />
-						</div>
-						<h2 className="mt-4 font-serif text-xl">No Menus yet</h2>
+						<h2 className="font-serif text-xl">No Menus yet</h2>
 						<p className="text-muted-foreground mt-2 max-w-sm">
 							Create a Menu for Recipes and notes you serve together.
 						</p>

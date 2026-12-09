@@ -1,6 +1,7 @@
-import { type Page } from '@playwright/test'
+import { type Locator, type Page } from '@playwright/test'
 import { prisma } from '#app/utils/db.server.ts'
 import {
+	animationsFinished,
 	expect,
 	openShopping,
 	test,
@@ -676,6 +677,60 @@ test('with nothing checked yet, the first item sits right under From Staples', a
 	const above = (await fromStaples.boundingBox())!
 	const below = (await first.boundingBox())!
 	expect(below.y - (above.y + above.height)).toBeLessThan(32)
+})
+
+test('Everything is checked and Nothing in Next shop share one slot: a 20px serif heading that stays put across Clear checked, over a 16px line', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	await seed(user, [{ name: 'Milk', checked: true }])
+	await openShopping(page)
+	const look = (locator: Locator) =>
+		locator.evaluate((element) => {
+			const style = getComputedStyle(element)
+			return {
+				top: Math.round(element.getBoundingClientRect().top),
+				size: style.fontSize,
+				family: style.fontFamily,
+				level: element.tagName,
+			}
+		})
+
+	const allChecked = page.getByRole('heading', {
+		name: 'Everything is checked',
+	})
+	await expect(allChecked).toBeVisible()
+	await animationsFinished(page)
+	const before = await look(allChecked)
+	expect(before).toMatchObject({ size: '20px', level: 'H2' })
+	expect(before.family).toMatch(/Newsreader/)
+	expect(
+		(await look(page.getByText('Clear the checked rows when you are home')))
+			.size,
+	).toBe('16px')
+
+	await page
+		.getByRole('button', { name: 'Clear checked items from Next shop' })
+		.click()
+	const empty = page.getByRole('heading', { name: 'Nothing in Next shop' })
+	await expect(empty).toBeVisible()
+	await animationsFinished(page)
+	const after = await look(empty)
+	expect(after).toEqual(before)
+	const line = page.getByText('or add an item by hand.')
+	expect((await look(line)).size).toBe('16px')
+	await expect(line.getByRole('link', { name: 'Plan a Meal' })).toHaveAttribute(
+		'href',
+		'/plan',
+	)
+	await expect
+		.poll(() =>
+			prisma.shoppingListItem.count({
+				where: { list: { householdId: user.householdId } },
+			}),
+		)
+		.toBe(0)
 })
 
 test('the Checked group counts, clears and leaves "Everything is checked"; Later keeps its own checked rows', async ({

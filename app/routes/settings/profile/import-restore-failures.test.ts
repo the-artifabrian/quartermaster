@@ -427,13 +427,17 @@ describe('skipped and failed', () => {
 				],
 			}),
 		)
-		expect(body.results.meals).toEqual({ created: 1, skipped: 0, errored: 0 })
+		expect(body.results.mealPlans).toEqual({
+			created: 1,
+			skipped: 0,
+			errored: 0,
+		})
 		expect(await storedMeals(session)).toEqual([
 			{ weekStart: new Date(WEEK), date: new Date(WEDNESDAY) },
 		])
 	})
 
-	test('a fixed-slot entry whose Recipe is not in the file counts as a failed Plan entry', async () => {
+	test('a fixed-slot entry whose Recipe is not in the file counts as a failed planned Recipe', async () => {
 		// Each failure is logged; the logging test checks what the lines say.
 		consoleError.mockImplementation(() => {})
 		const session = await setupUser()
@@ -454,11 +458,58 @@ describe('skipped and failed', () => {
 			}),
 		)
 		expect(body.results.mealPlans).toEqual({
+			created: 1,
+			skipped: 0,
+			errored: 2,
+		})
+		expect(body.results.meals).toEqual({ created: 0, skipped: 0, errored: 0 })
+	})
+
+	test('a Meal grouped from older entries that can’t be restored fails each of its entries', async () => {
+		consoleError.mockImplementation(() => {})
+		posthog.captureServerEvent.mockClear()
+		const session = await setupUser()
+		const nextWednesday = '2026-08-26T00:00:00.000Z'
+		const { body } = await restore(
+			session,
+			fullExport({
+				recipes: [
+					{ title: 'Kofta', ingredients: [], instructions: [] },
+					{ title: 'Salad', ingredients: [], instructions: [] },
+				],
+				mealPlans: [
+					{
+						weekStart: WEEK,
+						// Both land in one dinner Meal, on a day outside the week.
+						entries: [
+							{ date: nextWednesday, mealType: 'dinner', recipe: 'Kofta' },
+							{ date: nextWednesday, mealType: 'dinner', recipe: 'Salad' },
+						],
+					},
+				],
+			}),
+		)
+		expect(body.results.mealPlans).toEqual({
 			created: 0,
 			skipped: 0,
 			errored: 2,
 		})
-		expect(body.results.meals).toEqual({ created: 1, skipped: 0, errored: 0 })
+		expect(body.results.meals).toEqual({ created: 0, skipped: 0, errored: 0 })
+		expect(await countMeals(session)).toBe(0)
+		// The log and the event count it as the user sees it.
+		expect(posthog.captureServerEvent.mock.calls[0]![2]).toMatchObject({
+			failures: [
+				{
+					at: 'mealPlans[0].entries (Meal 1)',
+					reason: 'outside-week',
+					count: 2,
+				},
+			],
+		})
+		expect(consoleError).toHaveBeenCalledWith(
+			expect.stringContaining('mealPlans[0].entries (Meal 1)'),
+			expect.objectContaining({ count: 2 }),
+		)
 	})
 
 	test('a malformed Shopping item refuses the file, says where, and writes nothing', async () => {

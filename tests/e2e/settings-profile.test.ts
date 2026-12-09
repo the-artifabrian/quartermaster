@@ -13,6 +13,7 @@ import {
 	expect,
 	expectThumbSized,
 	expectThumbTall,
+	hydrated,
 	test,
 	waitFor,
 } from '#tests/playwright-utils.ts'
@@ -88,6 +89,55 @@ test('Users can update their password', async ({ page, navigate, login }) => {
 		await verifyUserPassword({ username }, newPassword),
 		'New password does not work',
 	).toEqual({ id: user.id })
+})
+
+test('Log out of other sessions counts them, says “1 other session” for one, and logs that device out', async ({
+	page,
+	navigate,
+	login,
+}) => {
+	const user = await login()
+	const [otherDevice, thirdDevice] = await Promise.all(
+		[0, 1].map(() =>
+			prisma.session.create({
+				data: { expirationDate: getSessionExpirationDate(), userId: user.id },
+				select: { id: true },
+			}),
+		),
+	)
+	invariant(otherDevice && thirdDevice, 'Sessions not created')
+	await navigate('/settings/profile')
+	await expect(
+		page.getByRole('button', {
+			name: 'Log out of 2 other sessions',
+			exact: true,
+		}),
+	).toBeVisible()
+
+	await prisma.session.delete({ where: { id: thirdDevice.id } })
+	await page.reload()
+	const logOutOthers = page.getByRole('button', {
+		name: 'Log out of 1 other session',
+		exact: true,
+	})
+	await hydrated(logOutOthers)
+	await logOutOthers.click()
+	const sheet = page.getByRole('dialog', {
+		name: 'Log out of 1 other session?',
+		exact: true,
+	})
+	await expect(sheet).toBeVisible()
+	await sheet.getByRole('button', { name: 'Log out', exact: true }).click()
+	await expect(sheet).toBeHidden()
+	await expect(page.getByRole('button', { name: /^Log out of / })).toHaveCount(
+		0,
+	)
+	expect(
+		await prisma.session.findMany({
+			where: { userId: user.id },
+			select: { id: true },
+		}),
+	).toEqual([expect.not.objectContaining({ id: otherDevice.id })])
 })
 
 test('Users can change their email address', async ({

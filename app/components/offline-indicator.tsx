@@ -37,7 +37,7 @@ export function OfflineIndicator() {
 		if (!isOnline) {
 			toast.warning("You're offline", {
 				id: TOAST_ID,
-				description: 'Some features may be unavailable.',
+				description: 'Changes won’t save while you’re offline.',
 				duration: Infinity,
 			})
 			shown = true

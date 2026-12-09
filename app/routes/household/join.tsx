@@ -24,7 +24,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	if (!token) {
 		throw await redirectWithToast('/', {
 			type: 'error',
-			description: 'No invite token provided',
+			description: 'This invite link is invalid or has expired',
 		})
 	}
 
@@ -64,7 +64,7 @@ export async function action({ request }: Route.ActionArgs) {
 	if (typeof token !== 'string') {
 		throw await redirectWithToast('/', {
 			type: 'error',
-			description: 'No invite token provided',
+			description: 'This invite link is invalid or has expired',
 		})
 	}
 

@@ -462,13 +462,11 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 									value="extract-text"
 									className={primaryActionClass}
 								>
-									<Icon name="sparkles" className="mr-1.5 inline h-4 w-4" />
 									Read with AI
 								</Button>
 							) : hideAi ? null : (
 								<Button asChild className={primaryActionClass}>
 									<PushLink to="/upgrade">
-										<Icon name="sparkles" className="mr-1.5 inline h-4 w-4" />
 										Read with AI
 										<span className={proBadgeClass}>Pro</span>
 									</PushLink>
@@ -513,13 +511,11 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 									disabled={preparingImages}
 									className={primaryActionClass}
 								>
-									<Icon name="sparkles" className="mr-1.5 inline h-4 w-4" />
 									Read with AI
 								</Button>
 							) : (
 								<Button asChild className={primaryActionClass}>
 									<PushLink to="/upgrade">
-										<Icon name="sparkles" className="mr-1.5 inline h-4 w-4" />
 										Read with AI
 										<span className={proBadgeClass}>Pro</span>
 									</PushLink>

@@ -1,6 +1,7 @@
 import { type Locator, type Page } from '@playwright/test'
 import { prisma } from '#app/utils/db.server.ts'
 import {
+	animationsFinished,
 	expect,
 	openShopping,
 	test,
@@ -678,28 +679,58 @@ test('with nothing checked yet, the first item sits right under From Staples', a
 	expect(below.y - (above.y + above.height)).toBeLessThan(32)
 })
 
-test('an empty Next shop reads at the size of the other empty states: a 20px serif heading over a 16px line', async ({
+test('Everything is checked and Nothing in Next shop share one slot: a 20px serif heading that stays put across Clear checked, over a 16px line', async ({
 	page,
 	login,
 }) => {
-	await login()
+	const user = await login()
+	await seed(user, [{ name: 'Milk', checked: true }])
 	await openShopping(page)
-	const heading = page.getByRole('heading', { name: 'Nothing in Next shop' })
+	const look = (locator: Locator) =>
+		locator.evaluate((element) => {
+			const style = getComputedStyle(element)
+			return {
+				top: Math.round(element.getBoundingClientRect().top),
+				size: style.fontSize,
+				family: style.fontFamily,
+				level: element.tagName,
+			}
+		})
+
+	const allChecked = page.getByRole('heading', {
+		name: 'Everything is checked',
+	})
+	await expect(allChecked).toBeVisible()
+	await animationsFinished(page)
+	const before = await look(allChecked)
+	expect(before).toMatchObject({ size: '20px', level: 'H2' })
+	expect(before.family).toMatch(/Newsreader/)
+	expect(
+		(await look(page.getByText('Clear the checked rows when you are home')))
+			.size,
+	).toBe('16px')
+
+	await page
+		.getByRole('button', { name: 'Clear checked items from Next shop' })
+		.click()
+	const empty = page.getByRole('heading', { name: 'Nothing in Next shop' })
+	await expect(empty).toBeVisible()
+	await animationsFinished(page)
+	const after = await look(empty)
+	expect(after).toEqual(before)
 	const line = page.getByText('or add an item by hand.')
-	await expect(heading).toBeVisible()
+	expect((await look(line)).size).toBe('16px')
 	await expect(line.getByRole('link', { name: 'Plan a Meal' })).toHaveAttribute(
 		'href',
 		'/plan',
 	)
-	const look = (locator: Locator) =>
-		locator.evaluate((element) => {
-			const style = getComputedStyle(element)
-			return { size: style.fontSize, family: style.fontFamily }
-		})
-	const headingLook = await look(heading)
-	expect(headingLook.size).toBe('20px')
-	expect(headingLook.family).toMatch(/Newsreader/)
-	expect((await look(line)).size).toBe('16px')
+	await expect
+		.poll(() =>
+			prisma.shoppingListItem.count({
+				where: { list: { householdId: user.householdId } },
+			}),
+		)
+		.toBe(0)
 })
 
 test('the Checked group counts, clears and leaves "Everything is checked"; Later keeps its own checked rows', async ({

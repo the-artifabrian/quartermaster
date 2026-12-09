@@ -225,7 +225,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 					/>
 				</TitleRow>
 				<p className="text-muted-foreground mt-1 max-w-xl text-[0.9375rem] leading-normal">
-					Things you usually have. Add one to put it on Next shop.
+					Things you usually have.
 				</p>
 
 				{addOpen ? (

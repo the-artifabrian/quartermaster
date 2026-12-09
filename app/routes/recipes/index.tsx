@@ -704,13 +704,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 				) : hasFilters ? (
 					// "Clear search and filters" above the list is the way out.
 					<div className="flex flex-col items-center justify-center py-16 text-center">
-						<div className="border-border flex size-20 items-center justify-center rounded-full border-2 border-dashed">
-							<Icon
-								name="magnifying-glass"
-								className="text-muted-foreground/40 size-8"
-							/>
-						</div>
-						<h2 className="mt-4 font-serif text-xl">
+						<h2 className="font-serif text-xl">
 							No Recipes match these filters
 						</h2>
 						{maxTime || favoritesOnly ? (
@@ -721,10 +715,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 					</div>
 				) : (
 					<div className="flex flex-col items-center justify-center py-16 text-center">
-						<div className="border-border flex size-20 items-center justify-center rounded-full border-2 border-dashed">
-							<Icon name="cookie" className="text-muted-foreground/40 size-8" />
-						</div>
-						<h2 className="mt-4 font-serif text-xl">No Recipes yet</h2>
+						<h2 className="font-serif text-xl">No Recipes yet</h2>
 						<p className="text-muted-foreground mt-2 max-w-sm">
 							Add one you already cook.
 						</p>
@@ -760,13 +751,7 @@ function SearchEmptyState({
 }) {
 	return (
 		<div className="flex flex-col items-center justify-center py-16 text-center">
-			<div className="border-border flex size-20 items-center justify-center rounded-full border-2 border-dashed">
-				<Icon
-					name="magnifying-glass"
-					className="text-muted-foreground/40 size-8"
-				/>
-			</div>
-			<h2 className="mt-4 font-serif text-xl">
+			<h2 className="font-serif text-xl">
 				No Recipes match &ldquo;{query}&rdquo;
 			</h2>
 			<p className="text-muted-foreground mt-2 max-w-sm">

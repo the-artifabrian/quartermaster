@@ -590,15 +590,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								)
 							) : !search ? (
 								<div className="py-10 text-center">
-									<div className="border-border mx-auto flex size-14 items-center justify-center rounded-full border-2 border-dashed">
-										<Icon
-											name="cart"
-											className="text-muted-foreground/40 size-6"
-										/>
-									</div>
-									<h3 className="mt-3 font-serif text-lg">
-										Nothing in Next shop
-									</h3>
+									<h3 className="font-serif text-lg">Nothing in Next shop</h3>
 									<p className="text-muted-foreground mx-auto mt-1 max-w-sm text-sm">
 										{hasMealPlan ? (
 											<>

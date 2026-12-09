@@ -11,7 +11,6 @@ export function OnboardingNudge({
 	description,
 	ctaText,
 	ctaHref,
-	dismissText = 'Dismiss',
 	className,
 }: {
 	nudgeId: string
@@ -20,7 +19,6 @@ export function OnboardingNudge({
 	description: string
 	ctaText?: string
 	ctaHref?: string
-	dismissText?: string
 	className?: string
 }) {
 	const user = useUser()
@@ -64,7 +62,7 @@ export function OnboardingNudge({
 				onClick={handleDismiss}
 				className="text-muted-foreground hover:text-foreground -my-3 -mr-2 flex min-h-11 shrink-0 items-center px-2 text-sm font-medium"
 			>
-				{dismissText}
+				Dismiss
 			</button>
 		</div>
 	)

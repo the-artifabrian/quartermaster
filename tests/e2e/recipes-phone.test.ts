@@ -403,9 +403,6 @@ test.describe('the search row', () => {
 	}) => {
 		const user = await login()
 		await seedRecipes(user, many(40))
-		await page.addInitScript((id) => {
-			localStorage.setItem(`getting-started-dismissed:${id}`, 'true')
-		}, user.id)
 		await page.goto('/recipes')
 		await hydrated(searchField(page))
 		await page.evaluate(() => window.scrollTo(0, 2200))
@@ -738,8 +735,29 @@ test.describe('the filters', () => {
 	})
 })
 
-test.describe('the Getting started checklist', () => {
-	test('keeps its space under the search row and the count line, and the list follows it', async ({
+test.describe('a new account', () => {
+	test('sees No Recipes yet, one line, and Write a Recipe and Import', async ({
+		page,
+		login,
+	}) => {
+		await login()
+		await page.goto('/recipes')
+		await expect(
+			page.getByRole('heading', { name: 'No Recipes yet' }),
+		).toBeVisible()
+		await expect(
+			page.getByText('Add one you already cook.', { exact: true }),
+		).toBeVisible()
+		await expect(
+			page.getByRole('link', { name: 'Write a Recipe' }),
+		).toHaveAttribute('href', '/recipes/new')
+		await expect(page.getByRole('link', { name: 'Import' })).toHaveAttribute(
+			'href',
+			'/recipes/import',
+		)
+	})
+
+	test('with a few Recipes, the list starts right under the search row, and so does the line a filter adds', async ({
 		page,
 		login,
 	}) => {
@@ -748,31 +766,22 @@ test.describe('the Getting started checklist', () => {
 			{ title: 'Lemon rice', totalTime: 25 },
 			{ title: 'Toast' },
 		])
-		const checklist = page.locator('[data-getting-started]')
 		const first = recipeLink(page, 'Lemon rice')
+		const line = page.locator('[data-recipes-filtered]')
 		const gap = async (above: Locator, below: Locator) => {
 			const a = await box(above)
 			return Math.round((await box(below)).y - (a.y + a.height))
 		}
 		await page.goto('/recipes')
-		await expect(checklist).toBeVisible()
-		expect(await gap(pinnedRow(page), checklist)).toBe(12)
-		expect(await gap(checklist, first)).toBeGreaterThan(0)
-
-		await page.goto('/recipes?maxTime=30')
-		await expect(checklist).toBeVisible()
-		const line = page.locator('[data-recipes-filtered]')
-		expect(await gap(pinnedRow(page), line)).toBe(0)
-		expect(await gap(line, checklist)).toBe(12)
-
-		// Without it the list starts right under the search row.
-		await page
-			.getByRole('button', { name: 'Dismiss getting started checklist' })
-			.click()
-		await expect(checklist).toHaveCount(0)
-		await page.goto('/recipes')
+		await hydrated(searchField(page))
 		await expect(first).toBeVisible()
 		expect(await gap(pinnedRow(page), first)).toBe(0)
+
+		await page.goto('/recipes?maxTime=30')
+		await hydrated(searchField(page))
+		await expect(line).toBeVisible()
+		expect(await gap(pinnedRow(page), line)).toBe(0)
+		expect(await gap(line, first)).toBe(0)
 	})
 })
 

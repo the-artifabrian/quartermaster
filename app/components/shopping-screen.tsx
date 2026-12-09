@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useFetcher, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
-import { OnboardingNudge } from '#app/components/onboarding-nudge.tsx'
 import { useHiddenRows } from '#app/components/undo-delete.tsx'
 import { ShoppingListLiveRefresh } from '#app/components/shopping-live-refresh.tsx'
 import { ShoppingAddBar } from '#app/components/shopping-add-bar.tsx'
@@ -374,7 +373,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 							<ShoppingStaplesPicker
 								key={shoppingList.householdId ?? shoppingList.id}
 								shoppingIdentities={shoppingIdentities}
-								showQuietCue={nextItems.length === 0}
 								triggerClassName={pickerTrigger}
 							/>
 							{hasMealPlan && (
@@ -389,20 +387,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			</div>
 
 			<div className="container-narrow md:container-form py-4 max-md:pt-2">
-				{shoppingList.items.some((item) => item.horizon === NEXT_SHOP) &&
-					shoppingList.items
-						.filter((item) => item.horizon === NEXT_SHOP)
-						.every((item) => !item.checked) && (
-						<OnboardingNudge
-							nudgeId="check-items-off"
-							icon="check"
-							title="Check items off as you shop"
-							description="Tap an item to check it off, then clear the checked rows when you're done."
-							dismissText="Got it"
-							className="mb-4"
-						/>
-					)}
-
 				{/* From 768px only; the floating add pill replaces it on a phone.
 				    Its fields and buttons are compact, and 44px on a touch screen
 				    (never on paper), and the + ends on the column's edge as the

@@ -63,11 +63,9 @@ type BulkAddResponse =
 
 export function ShoppingStaplesPicker({
 	shoppingIdentities,
-	showQuietCue,
 	triggerClassName,
 }: {
 	shoppingIdentities: string[]
-	showQuietCue: boolean
 	/** Classes for the From Staples button. */
 	triggerClassName?: string
 }) {
@@ -80,7 +78,6 @@ export function ShoppingStaplesPicker({
 	const [open, setOpen] = useState(false)
 	// A popover on wider screens, a bottom sheet on a phone (set on open).
 	const [inSheet, setInSheet] = useState(false)
-	const [cueDismissed, setCueDismissed] = useState(false)
 	const [selected, setSelected] = useState<Set<string>>(() => new Set())
 	const [search, setSearch] = useState('')
 	const clearPicksOnOpen = useRef(false)
@@ -130,7 +127,6 @@ export function ShoppingStaplesPicker({
 	const selectedStaples = availableStaples.filter((staple) =>
 		selected.has(staple.id),
 	)
-	const showCue = showQuietCue && !cueDismissed
 	const visibleStaples = useMemo(() => {
 		const query = search.trim().toLowerCase()
 		return query
@@ -191,7 +187,6 @@ export function ShoppingStaplesPicker({
 			clearPicksOnOpen.current = false
 			setSearch('')
 			setInSheet(opensAsSheet())
-			setCueDismissed(true)
 			if (choiceState.status === 'idle') void loadStaples()
 		}
 		setOpen(nextOpen)
@@ -337,22 +332,13 @@ export function ShoppingStaplesPicker({
 						type="button"
 						variant="outline"
 						size="sm"
-						className={cn('relative', triggerClassName)}
-						aria-label={
-							showCue ? 'From Staples, reminder available' : 'From Staples'
-						}
+						className={triggerClassName}
 						// Radix reports its own state, which is closed while the
 						// sheet stands in for the popover.
 						aria-expanded={open}
 					>
 						<Icon name="file-text" size="sm" />
 						From Staples
-						{showCue && (
-							<span
-								className="bg-primary ring-background absolute -top-1 -right-1 size-2.5 rounded-full ring-2"
-								aria-hidden="true"
-							/>
-						)}
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent

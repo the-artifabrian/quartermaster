@@ -1,7 +1,6 @@
 import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router'
-import { GettingStartedChecklist } from '#app/components/getting-started-checklist.tsx'
 import { LibrarySwitch, LibraryTitle } from '#app/components/library-switch.tsx'
 import { RecipeCard, RecipeCardGrid } from '#app/components/recipe-card.tsx'
 import { Button } from '#app/components/ui/button.tsx'
@@ -98,32 +97,27 @@ export async function loader({ request }: Route.LoaderArgs) {
 		}
 	})()
 
-	const [householdMetadata, stapleCount, mealCount, totalRecipeCount] =
-		await Promise.all([
-			prisma.household.findUniqueOrThrow({
-				where: { id: householdId },
-				select: {
-					recipeMetadataValues: {
-						select: {
-							id: true,
-							dimension: true,
-							name: true,
-							nameKey: true,
-						},
-						orderBy: [
-							{ dimension: 'asc' },
-							{ sortOrder: 'asc' },
-							{ name: 'asc' },
-						],
+	const [householdMetadata, totalRecipeCount] = await Promise.all([
+		prisma.household.findUniqueOrThrow({
+			where: { id: householdId },
+			select: {
+				recipeMetadataValues: {
+					select: {
+						id: true,
+						dimension: true,
+						name: true,
+						nameKey: true,
 					},
+					orderBy: [
+						{ dimension: 'asc' },
+						{ sortOrder: 'asc' },
+						{ name: 'asc' },
+					],
 				},
-			}),
-			prisma.householdIngredient.count({
-				where: { householdId, isStaple: true },
-			}),
-			prisma.meal.count({ where: { mealPlan: { householdId } } }),
-			prisma.recipe.count({ where: { householdId } }),
-		])
+			},
+		}),
+		prisma.recipe.count({ where: { householdId } }),
+	])
 
 	const metadataOptions = householdMetadata.recipeMetadataValues
 	const metadataFilters = Object.fromEntries(
@@ -220,11 +214,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 		metadataFilters,
 		sort,
 		totalRecipeCount,
-		onboarding: {
-			hasRecipes: totalRecipeCount > 0,
-			hasStaples: stapleCount > 0,
-			hasMealPlan: mealCount > 0,
-		},
+		// For pages still on the previous build, whose Getting started checklist
+		// reads this and shows nothing once every step is done. It can go on or
+		// after 2026-12-23, once open pages have had time to update.
+		onboarding: { hasRecipes: true, hasStaples: true, hasMealPlan: true },
 	}
 }
 
@@ -253,7 +246,6 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 		metadataFilters,
 		sort,
 		totalRecipeCount,
-		onboarding,
 	} = loaderData
 	const [searchParams, setSearchParams] = useSearchParams()
 	const location = useLocation()
@@ -686,12 +678,6 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 					)}
 				</div>
 
-				<GettingStartedChecklist
-					onboarding={onboarding}
-					// On a phone the wrapper above steps aside, so its margin goes too.
-					className="max-md:mt-3"
-				/>
-
 				{displayRecipes.length > 0 ? (
 					<RecipeCardGrid>
 						{displayRecipes.map((recipe) => (
@@ -740,7 +726,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 						</div>
 						<h2 className="mt-4 font-serif text-xl">No Recipes yet</h2>
 						<p className="text-muted-foreground mt-2 max-w-sm">
-							Add one you already cook by hand or import it from a URL.
+							Add one you already cook.
 						</p>
 						<div className="mt-6 flex gap-3">
 							<Button asChild>

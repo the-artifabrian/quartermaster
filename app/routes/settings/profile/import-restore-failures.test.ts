@@ -8,7 +8,6 @@ import { prisma } from '#app/utils/db.server.ts'
 import { createSignedInHousehold } from '#tests/db-utils.ts'
 import { consoleError } from '#tests/setup/setup-test-env.ts'
 import { BASE_URL, getSessionCookieHeader } from '#tests/utils.ts'
-import { loader as recipesLoader } from '../../recipes/index.tsx'
 import { z } from 'zod'
 import {
 	boundedArray,
@@ -125,29 +124,6 @@ describe('Plan and Shopping restore on every tier', () => {
 				select: { name: true },
 			}),
 		).toEqual([{ name: 'apples' }])
-	})
-
-	test('a Free Household with one Meal ticks "Plan a Meal" in Getting Started', async () => {
-		const session = await setupUser({ tier: null })
-		await prisma.mealPlan.create({
-			data: {
-				householdId: session.householdId,
-				weekStart: new Date(WEEK),
-				meals: {
-					create: { date: new Date(WEDNESDAY), order: 0, genericText: 'Soup' },
-				},
-			},
-		})
-
-		const result = await recipesLoader({
-			request: new Request(`${BASE_URL}/recipes`, {
-				headers: { cookie: await getSessionCookieHeader(session) },
-			}),
-			...ARGS_BASE,
-			pattern: '/recipes',
-			url: new URL(`${BASE_URL}/recipes`),
-		})
-		expect(result.onboarding.hasMealPlan).toBe(true)
 	})
 })
 

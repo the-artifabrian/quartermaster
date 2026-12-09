@@ -304,11 +304,9 @@ export function ShoppingPlanPicker({
 			{/* The sheet brings its own header. */}
 			{!isSheet && (
 				<div className="flex items-start justify-between gap-3">
-					<div className="min-w-0">
-						<h2 id="plan-picker-title" className="font-serif text-lg">
-							{PICKER_TITLE}
-						</h2>
-					</div>
+					<h2 id="plan-picker-title" className="min-w-0 font-serif text-lg">
+						{PICKER_TITLE}
+					</h2>
 					<button
 						type="button"
 						onClick={closePicker}

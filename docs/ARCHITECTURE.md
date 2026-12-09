@@ -929,15 +929,18 @@ as a multipart file part. Before parsing it checks the JSON's depth and its
 count of objects, arrays and commas against `RESTORE_JSON_LIMITS`. After parsing
 it checks the lists against `RESTORE_LIMITS` before the schema runs, and the
 schema stops at the first bad element of each list. What the Household already
-has counts as skipped. Anything else that doesn't land counts as failed and is
-logged with where it sits in the file. A write error it doesn't expect stops the
-restore with a reply on the page, and running it again picks up the rest. One
-thing a rerun can't bring back: a sub-Recipe link to a Recipe later in the file
-than the error, because the rerun matches the Recipes already saved by title and
-leaves them as they are. A Meal's day is the date written in the file, a plain
-day or the date part of a full ISO string, and a plan's week is the Monday of
-the day it names. A day that isn't one counts as failed (`invalid-date`), and so
-does a real day outside its plan's week (`outside-week`).
+has counts as skipped. Among household ingredients only Staples are counted; the
+other rows are restored without a count. An older file's plan entries are
+grouped into Meals but count once per planned Recipe, the way the file lists
+them. Anything else that doesn't land counts as failed and is logged with where
+it sits in the file. A write error it doesn't expect stops the restore with a
+reply on the page, and running it again picks up the rest. One thing a rerun
+can't bring back: a sub-Recipe link to a Recipe later in the file than the
+error, because the rerun matches the Recipes already saved by title and leaves
+them as they are. A Meal's day is the date written in the file, a plain day or
+the date part of a full ISO string, and a plan's week is the Monday of the day
+it names. A day that isn't one counts as failed (`invalid-date`), and so does a
+real day outside its plan's week (`outside-week`).
 
 ## Deployment and recovery
 

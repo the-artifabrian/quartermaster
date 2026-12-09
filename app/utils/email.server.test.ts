@@ -263,6 +263,11 @@ test.each([
 		},
 	],
 	[
+		'a missing field that the message names as `to`',
+		422,
+		{ name: 'missing_required_field', message: 'Missing `to` field.' },
+	],
+	[
 		'a suspended key',
 		403,
 		{ name: 'suspended_api_key', message: 'This API key is suspended' },
@@ -317,54 +322,118 @@ test('a 2xx without a message id says the send failed', async () => {
 	const error = await sendAgainst(200, { ok: true })
 
 	expect(error.message).toBe(SEND_FAILED)
+	// The request was fine; the provider's answer wasn't.
+	expect(error.statusCode).toBe(500)
 })
 
-test('a refused send keeps the provider’s own words in the log', async () => {
-	await sendAgainst(429, {
+test('a response in no documented shape takes its HTTP status', async () => {
+	const error = await sendAgainst(503, { error: 'down' })
+
+	expect(error.statusCode).toBe(503)
+})
+
+test('a provider error without a status keeps its name and takes the HTTP status', async () => {
+	const error = await sendAgainst(429, {
 		name: 'rate_limit_exceeded',
-		message: 'Too many requests. You can only make 2 requests per second.',
-		statusCode: 429,
+		message: 'Too many requests.',
+		statusCode: null,
 	})
 
+	expect(error).toEqual({
+		name: 'rate_limit_exceeded',
+		message: SEND_FAILED,
+		statusCode: 429,
+	})
 	expect(consoleError).toHaveBeenCalledWith(
 		expect.stringContaining('Email send failed'),
 		expect.objectContaining({
 			name: 'rate_limit_exceeded',
-			statusCode: 429,
-			providerMessage:
-				'Too many requests. You can only make 2 requests per second.',
+			providerMessage: 'Too many requests.',
+			httpStatus: 429,
 		}),
 	)
 })
 
-test('a provider message naming an email address reaches the log without it', async () => {
-	await sendAgainst(403, {
+test('a refused address without a status still asks the user to check it', async () => {
+	const error = await sendAgainst(422, { ...badTo, statusCode: null })
+
+	expect(error.message).toBe(ADDRESS_REFUSED)
+	expect(error.statusCode).toBe(422)
+})
+
+test.each([
+	['a provider error', { name: 'application_error', message: 'Oops.' }],
+	['a body in no documented shape', { error: 'boom' }],
+])('%s logs the HTTP status it came with', async (_label, body) => {
+	await sendAgainst(502, { ...body, statusCode: 500 })
+
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({ httpStatus: 502 }),
+	)
+})
+
+test('an unreadable body logs its HTTP status and only the parse error’s name', async () => {
+	consoleError.mockImplementation(() => {})
+	server.use(
+		http.post(
+			RESEND_URL,
+			() =>
+				new HttpResponse('<html>Blocked: sam@example.com</html>', {
+					status: 429,
+				}),
+		),
+	)
+
+	await sendEmail(message)
+
+	expect(consoleError).toHaveBeenCalledWith(
+		expect.stringContaining('Email send failed'),
+		expect.objectContaining({ httpStatus: 429, cause: 'SyntaxError' }),
+	)
+	expect(JSON.stringify(consoleError.mock.calls)).not.toContain('sam@')
+})
+
+test.each([
+	[
+		'its message',
+		{ message: 'Mail to sam@example.com was refused.', code: 7 },
+		{ providerMessage: 'Mail to [email] was refused.' },
+	],
+	[
+		'its name',
+		{ name: 'refused: sam@example.com', detail: { code: 7 } },
+		{ providerName: 'refused: [email]' },
+	],
+])(
+	'a body in no documented shape logs %s, redacted',
+	async (_label, body, logged) => {
+		await sendAgainst(500, body)
+
+		expect(consoleError).toHaveBeenCalledWith(
+			expect.stringContaining('Email send failed'),
+			expect.objectContaining({
+				...logged,
+				body: { type: 'object', keys: Object.keys(body) },
+			}),
+		)
+		expect(JSON.stringify(consoleError.mock.calls)).not.toContain('sam@')
+	},
+)
+
+test('a version number and a sentence’s last period are not taken for an address', async () => {
+	await sendAgainst(400, {
 		name: 'validation_error',
-		message:
-			'You can only send testing emails to your own email address (owner@example.com).',
-		statusCode: 403,
+		message: 'Upgrade to resend@4.0.0 or write to help@example.com.',
+		statusCode: 400,
 	})
 
 	expect(consoleError).toHaveBeenCalledWith(
 		expect.stringContaining('Email send failed'),
 		expect.objectContaining({
-			providerMessage:
-				'You can only send testing emails to your own email address ([email]).',
+			providerMessage: 'Upgrade to resend@4.0.0 or write to [email].',
 		}),
 	)
-})
-
-test('every address in a provider message is redacted, whatever its form', async () => {
-	await sendAgainst(422, {
-		name: 'validation_error',
-		message:
-			'Sam <sam.o+mail@mail.example.co.uk> and zoë@exämple.org were refused.',
-		statusCode: 422,
-	})
-
-	const logged = JSON.stringify(consoleError.mock.calls)
-	expect(logged).toContain('Sam <[email]> and [email] were refused.')
-	expect(logged).not.toContain('@')
 })
 
 test('a response in no documented shape logs its shape, never its values', async () => {

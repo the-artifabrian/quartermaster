@@ -939,6 +939,10 @@ day or the date part of a full ISO string, and a plan's week is the Monday of
 the day it names. A day that isn't one counts as failed (`invalid-date`), and so
 does a real day outside its plan's week (`outside-week`).
 
+A Staple deleted since the export is only an unmarked row, so restore marks it a
+Staple again. A Household merge keeps the target's row as it is
+(`household.server.ts`).
+
 ## Deployment and recovery
 
 How the machine boots, backs up and restarts is under

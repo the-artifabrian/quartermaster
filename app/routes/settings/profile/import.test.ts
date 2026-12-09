@@ -1031,6 +1031,32 @@ describe('household Staples recovery', () => {
 		)
 	})
 
+	test('a deleted Staple that the file lists twice comes back once', async () => {
+		const target = await setupUser()
+		await prisma.householdIngredient.create({
+			data: {
+				displayName: 'Salt',
+				canonicalKey: 'salt',
+				isStaple: false,
+				householdId: target.householdId,
+			},
+		})
+
+		const result = (await importPayload(target, {
+			format: 'quartermaster-full-export-v1',
+			recipes: [],
+			householdIngredients: [
+				{ displayName: 'Salt', canonicalKey: 'salt', isStaple: true },
+				{ displayName: 'salt', canonicalKey: 'salt', isStaple: true },
+			],
+		})) as any
+
+		expect(result.results.householdIngredients).toEqual({
+			created: 1,
+			skipped: 1,
+		})
+	})
+
 	test('a Staple the Household has is skipped, and a row that isn’t a Staple never unmarks one', async () => {
 		const target = await setupUser()
 		await prisma.householdIngredient.createMany({

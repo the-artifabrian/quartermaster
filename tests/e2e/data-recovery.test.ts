@@ -337,11 +337,12 @@ test('a Staple deleted after a full export comes back as a Staple', async ({
 		mimeType: 'application/json',
 		buffer: exportFile,
 	})
-	await expect(importRow(page, 'Staples')).toContainText('2')
+	await expect(importRow(page, 'Staples')).toHaveText('Staples2')
 	await page.getByRole('button', { name: 'Import', exact: true }).click()
 	await expect(page.getByRole('link', { name: 'View Recipes' })).toBeVisible()
-	await expect(importRow(page, 'Staples')).toContainText('1 imported')
-	await expect(importRow(page, 'Staples')).toContainText('1 skipped')
+	await expect(importRow(page, 'Staples')).toHaveText(
+		'Staples1 imported1 skipped',
+	)
 	expect(await isSalt()).toBe(true)
 
 	await page.goto('/staples')

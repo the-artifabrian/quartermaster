@@ -29,9 +29,7 @@ test('offers an accessible retry and empty state after a choice request fails', 
 	const Stub = createRoutesStub([
 		{
 			path: '/',
-			Component: () => (
-				<ShoppingStaplesPicker shoppingIdentities={[]} showQuietCue={false} />
-			),
+			Component: () => <ShoppingStaplesPicker shoppingIdentities={[]} />,
 		},
 	])
 	const user = userEvent.setup()
@@ -49,7 +47,7 @@ test('offers an accessible retry and empty state after a choice request fails', 
 	expect(requestCount).toBe(2)
 })
 
-test('selects available Staples in one batch and quietly dismisses the empty-list cue', async () => {
+test('selects available Staples in one batch', async () => {
 	const submissions: Array<Record<string, FormDataEntryValue>> = []
 	server.use(
 		http.get('*/resources/shopping-staples', () =>
@@ -77,9 +75,7 @@ test('selects available Staples in one batch and quietly dismisses the empty-lis
 	const Stub = createRoutesStub([
 		{
 			path: '/',
-			Component: () => (
-				<ShoppingStaplesPicker shoppingIdentities={['salt']} showQuietCue />
-			),
+			Component: () => <ShoppingStaplesPicker shoppingIdentities={['salt']} />,
 			action: async ({ request }) => {
 				const submitted = Object.fromEntries(await request.formData())
 				submissions.push(submitted)
@@ -90,12 +86,7 @@ test('selects available Staples in one batch and quietly dismisses the empty-lis
 	const user = userEvent.setup()
 	render(<Stub initialEntries={['/']} />)
 
-	await user.click(
-		screen.getByRole('button', {
-			name: 'From Staples, reminder available',
-		}),
-	)
-	expect(screen.getByRole('button', { name: 'From Staples' })).toBeVisible()
+	await user.click(screen.getByRole('button', { name: 'From Staples' }))
 	expect(
 		screen.getByRole('heading', { name: 'Add from Staples' }),
 	).toBeVisible()

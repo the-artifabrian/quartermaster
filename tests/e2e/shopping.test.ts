@@ -824,14 +824,14 @@ test('household Staples can be added together from the quiet Shopping picker', a
 	// Production hydration is asynchronous and `networkidle` never settles due
 	// to live refresh, so retry the first interaction until the popover responds.
 	await expect(async () => {
+		// Next shop is empty, and the button still reads just its words.
 		await page
-			.getByRole('button', { name: 'From Staples, reminder available' })
+			.getByRole('button', { name: 'From Staples', exact: true })
 			.click()
 		await expect(
 			page.getByRole('heading', { name: 'Add from Staples' }),
 		).toBeVisible({ timeout: 2000 })
 	}).toPass({ timeout: 15_000 })
-	await expect(page.getByRole('button', { name: 'From Staples' })).toBeVisible()
 	await expect(page.getByRole('status')).toContainText('Loading Staples')
 	await expect(page.getByRole('alert')).toContainText('Couldn’t load Staples')
 	await page.getByRole('button', { name: 'Try again' }).click()

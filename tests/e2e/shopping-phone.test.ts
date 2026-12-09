@@ -1,6 +1,11 @@
 import { type Page } from '@playwright/test'
 import { prisma } from '#app/utils/db.server.ts'
-import { expect, openShopping, test } from '#tests/playwright-utils.ts'
+import {
+	expect,
+	openShopping,
+	test,
+	waitForHydration,
+} from '#tests/playwright-utils.ts'
 import {
 	advanceUntil,
 	isCheckWrite,
@@ -655,6 +660,22 @@ test.describe('a row checked off on a phone', () => {
 			),
 		).toEqual([])
 	})
+})
+
+test('with nothing checked yet, the first item sits right under From Staples', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	await seed(user, [{ name: 'Milk' }, { name: 'Bread' }])
+	await openShopping(page)
+	await waitForHydration(page)
+	const fromStaples = page.getByRole('button', { name: /^From Staples/ })
+	const first = row(page, 'Bread')
+	await expect(first).toBeVisible()
+	const above = (await fromStaples.boundingBox())!
+	const below = (await first.boundingBox())!
+	expect(below.y - (above.y + above.height)).toBeLessThan(32)
 })
 
 test('the Checked group counts, clears and leaves "Everything is checked"; Later keeps its own checked rows', async ({

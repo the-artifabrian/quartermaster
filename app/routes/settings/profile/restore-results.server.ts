@@ -12,7 +12,9 @@ export interface ImportResults {
 	recipes: RestoreCounts
 	menus: RestoreCounts
 	recipeMetadataValues: { created: number; skipped: number }
+	/** Staples only: rows that aren't Staples restore uncounted. */
 	householdIngredients: { created: number; skipped: number }
+	/** Planned Recipes from weeks that have only older, pre-Meal entries. */
 	mealPlans: RestoreCounts
 	meals: RestoreCounts
 	shoppingLists: { created: number; skipped: number }
@@ -37,7 +39,10 @@ export interface RestoreFailure {
 		| 'write-refused'
 		// A Shopping item's link to a Meal deleted while the restore ran.
 		| 'meal-gone'
-	/** How many items it stands for, when a whole week fails at once. */
+	/**
+	 * How many items it stands for, when it is more than one: a whole week, or
+	 * a Meal grouped from several older entries.
+	 */
 	count?: number
 	/** The Prisma error code, for a write the database refused. */
 	code?: string

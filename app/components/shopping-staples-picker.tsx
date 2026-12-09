@@ -52,7 +52,6 @@ function isChoiceResponse(
 }
 
 const STAPLES_TITLE = 'Add from Staples'
-const STAPLES_DESCRIPTION = 'Pick Staples to add to Next shop.'
 
 type BulkAddResponse =
 	| {
@@ -193,6 +192,8 @@ export function ShoppingStaplesPicker({
 		setOpen(nextOpen)
 	}
 
+	// In the sheet the header's own padding is the gap above the first row,
+	// as in every sheet; the popover's bare title needs one.
 	const panel = (
 		<>
 			{choiceState.status === 'loading' && (
@@ -227,7 +228,7 @@ export function ShoppingStaplesPicker({
 				</div>
 			)}
 			{choiceState.status === 'success' && staples.length >= 10 && (
-				<div className="relative mt-3">
+				<div className={cn('relative', !inSheet && 'mt-3')}>
 					<Icon
 						name="magnifying-glass"
 						size="sm"
@@ -246,7 +247,12 @@ export function ShoppingStaplesPicker({
 				</div>
 			)}
 			{choiceState.status === 'success' && staples.length > 0 && (
-				<div className="mt-3 max-h-64 scrollbar-thin divide-y overflow-y-auto overscroll-contain pr-1">
+				<div
+					className={cn(
+						'max-h-64 scrollbar-thin divide-y overflow-y-auto overscroll-contain pr-1',
+						(!inSheet || staples.length >= 10) && 'mt-3',
+					)}
+				>
 					{visibleStaples.length > 0 ? (
 						visibleStaples.map((staple) => {
 							const isSelected =
@@ -343,9 +349,6 @@ export function ShoppingStaplesPicker({
 					<h2 id="staples-picker-title" className="font-serif text-lg">
 						{STAPLES_TITLE}
 					</h2>
-					<p className="text-muted-foreground mt-1 text-sm">
-						{STAPLES_DESCRIPTION}
-					</p>
 					{panel}
 				</PopoverContent>
 			</Popover>
@@ -355,7 +358,6 @@ export function ShoppingStaplesPicker({
 					onClose={() => setPickerOpen(false)}
 					labelledBy="staples-sheet-title"
 					title={STAPLES_TITLE}
-					description={STAPLES_DESCRIPTION}
 				>
 					{panel}
 				</BottomSheet>

@@ -68,10 +68,7 @@ export default function AboutRoute() {
 			</h2>
 			<div className="mt-4 space-y-3">
 				<div className="flex gap-3">
-					<Icon
-						name="file-text"
-						className="text-primary mt-0.5 size-5 shrink-0"
-					/>
+					<Icon name="cookie" className="text-primary mt-0.5 size-5 shrink-0" />
 					<p className="text-muted-foreground text-sm">
 						<span className="text-foreground font-medium">Keep Recipes.</span>{' '}
 						Import one from a link or pasted text, or write your own with a
@@ -80,7 +77,10 @@ export default function AboutRoute() {
 					</p>
 				</div>
 				<div className="flex gap-3">
-					<Icon name="home" className="text-primary mt-0.5 size-5 shrink-0" />
+					<Icon
+						name="file-text"
+						className="text-primary mt-0.5 size-5 shrink-0"
+					/>
 					<p className="text-muted-foreground text-sm">
 						<span className="text-foreground font-medium">Keep Staples.</span>{' '}
 						Save the ingredients your Household normally has. Shopping leaves
@@ -98,7 +98,10 @@ export default function AboutRoute() {
 					</p>
 				</div>
 				<div className="flex gap-3">
-					<Icon name="clock" className="text-primary mt-0.5 size-5 shrink-0" />
+					<Icon
+						name="calendar"
+						className="text-primary mt-0.5 size-5 shrink-0"
+					/>
 					<p className="text-muted-foreground text-sm">
 						<span className="text-foreground font-medium">Plan and shop.</span>{' '}
 						Plan Meals for the week. Quartermaster spots shared ingredients
@@ -106,7 +109,7 @@ export default function AboutRoute() {
 					</p>
 				</div>
 				<div className="flex gap-3">
-					<Icon name="avatar" className="text-primary mt-0.5 size-5 shrink-0" />
+					<Icon name="home" className="text-primary mt-0.5 size-5 shrink-0" />
 					<p className="text-muted-foreground text-sm">
 						<span className="text-foreground font-medium">Cook together.</span>{' '}
 						Invite your partner or housemates to share Recipes, Staples, the

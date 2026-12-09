@@ -52,7 +52,6 @@ function isChoiceResponse(
 }
 
 const STAPLES_TITLE = 'Add from Staples'
-const STAPLES_DESCRIPTION = 'Pick Staples to add to Next shop.'
 
 type BulkAddResponse =
 	| {
@@ -357,9 +356,6 @@ export function ShoppingStaplesPicker({
 					<h2 id="staples-picker-title" className="font-serif text-lg">
 						{STAPLES_TITLE}
 					</h2>
-					<p className="text-muted-foreground mt-1 text-sm">
-						{STAPLES_DESCRIPTION}
-					</p>
 					{panel}
 				</PopoverContent>
 			</Popover>
@@ -369,7 +365,6 @@ export function ShoppingStaplesPicker({
 					onClose={() => setPickerOpen(false)}
 					labelledBy="staples-sheet-title"
 					title={STAPLES_TITLE}
-					description={STAPLES_DESCRIPTION}
 				>
 					{panel}
 				</BottomSheet>

@@ -248,11 +248,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 			    deletes it. */}
 			{isDemo ? null : (
 				<SettingsSection>
-					{loaderData.user._count.sessions > 1 ? (
-						<div className="px-4 py-3">
-							<SignOutOfSessions loaderData={loaderData} />
-						</div>
-					) : null}
+					<SignOutOfSessions loaderData={loaderData} />
 					<div className="px-4 py-3">
 						<DeleteData outcome={loaderData.deletionOutcome} />
 					</div>
@@ -414,9 +410,13 @@ function SignOutOfSessions({
 	}, [fetcher.state, fetcher.data])
 
 	return (
-		<div>
+		<>
 			{otherSessionsCount ? (
-				<fetcher.Form method="POST" id="sign-out-other-sessions">
+				<fetcher.Form
+					method="POST"
+					id="sign-out-other-sessions"
+					className="px-4 py-3"
+				>
 					<StatusButton
 						type="button"
 						onClick={() => setConfirming(true)}
@@ -442,7 +442,7 @@ function SignOutOfSessions({
 					/>
 				</fetcher.Form>
 			) : null}
-		</div>
+		</>
 	)
 }
 

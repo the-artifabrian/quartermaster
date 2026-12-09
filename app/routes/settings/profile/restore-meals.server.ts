@@ -215,17 +215,25 @@ async function importMeals(
 		weekStart,
 		locate,
 		recordFailure,
+		count = () => 1,
 	}: {
 		/** The plan's Monday. A Meal dated outside its week would never show. */
 		weekStart: Date
 		locate: (index: number) => string
 		recordFailure: RecordFailure
+		/** How many items the Meal at `index` counts as. One by default. */
+		count?: (index: number) => number
 	},
 ) {
 	const stats = { created: 0, skipped: 0, errored: 0 }
 	const fail = (index: number, failure: Omit<RestoreFailure, 'at'>) => {
-		recordFailure({ at: locate(index), ...failure })
-		stats.errored++
+		const items = count(index)
+		recordFailure({
+			at: locate(index),
+			...failure,
+			...(items > 1 ? { count: items } : {}),
+		})
+		stats.errored += items
 	}
 
 	const existingMeals = await prisma.meal.findMany({
@@ -449,7 +457,7 @@ async function importMeals(
 			if (meal.ref && !mealIdByRef.has(meal.ref)) {
 				mealIdByRef.set(meal.ref, existingMealId)
 			}
-			stats.skipped++
+			stats.skipped += count(index)
 			continue
 		}
 
@@ -478,7 +486,7 @@ async function importMeals(
 				mealIdByRef.set(meal.ref, createdMealId)
 			}
 			nextOrderByDay.set(day, order + 1)
-			stats.created++
+			stats.created += count(index)
 		} catch (error) {
 			const code = refusedWriteCode(error)
 			if (!code) throw error
@@ -542,10 +550,10 @@ export async function importMealPlans(
 		}
 	}
 
-	const addMealStats = (mealStats: RestoreCounts) => {
-		stats.meals.created += mealStats.created
-		stats.meals.skipped += mealStats.skipped
-		stats.meals.errored += mealStats.errored
+	const addStats = (into: RestoreCounts, counts: RestoreCounts) => {
+		into.created += counts.created
+		into.skipped += counts.skipped
+		into.errored += counts.errored
 	}
 
 	for (const [planIndex, plan] of mealPlans.entries()) {
@@ -572,7 +580,8 @@ export async function importMealPlans(
 			// A file that carries Meals restores only them. Some exports carry
 			// `entries` too, as a second copy of the same Meals in the fixed-slot
 			// shape.
-			addMealStats(
+			addStats(
+				stats.meals,
 				await importMeals(
 					plan.meals,
 					mealPlan.id,
@@ -596,7 +605,11 @@ export async function importMealPlans(
 				recordFailure({ at: `${at}.entries[${index}]`, reason })
 			}
 			stats.mealPlans.errored += failedEntries.length
-			addMealStats(
+			// Each entry is one planned Recipe, and it is counted as one in
+			// whatever happens to the Meal it is grouped into. Counting the Meals
+			// would give a number the file doesn't show.
+			addStats(
+				stats.mealPlans,
 				await importMeals(
 					meals,
 					mealPlan.id,
@@ -609,6 +622,7 @@ export async function importMealPlans(
 						// place in the file.
 						locate: (index) => `${at}.entries (Meal ${index + 1})`,
 						recordFailure,
+						count: (index) => meals[index]?.items?.length ?? 1,
 					},
 				),
 			)

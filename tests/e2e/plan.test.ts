@@ -1275,11 +1275,6 @@ test.describe('in the iOS app on a phone', () => {
 				.getByRole('button', { name: 'Add Meal', exact: true }),
 		).toBeVisible()
 
-		// The empty day points at the +.
-		await expect(
-			page.getByText('Tap + to plan a Recipe, Menu, or note.'),
-		).toBeVisible()
-
 		await plus.tap()
 		const sheet = page.getByRole('dialog', { name: 'Add Meal' })
 		await expect(sheet).toBeVisible()
@@ -1890,7 +1885,7 @@ test.describe('on a phone', () => {
 		await page.goto('/plan?weekStart=2026-11-16&day=2026-11-18')
 		const mobile = page.getByTestId('mobile-plan')
 		await expect(
-			mobile.getByText('Tap + to plan a Recipe, Menu, or note.'),
+			mobile.getByText('Nothing planned', { exact: true }),
 		).toBeVisible()
 		const addMeal = mobile.getByRole('button', {
 			name: 'Add Meal',

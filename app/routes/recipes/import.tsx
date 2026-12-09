@@ -298,10 +298,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		<div className="container-form py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
 			<h1 className="text-edit-title mb-2 font-serif">Import Recipe</h1>
 			<p className="text-muted-foreground mb-6">
-				{hideAi
-					? 'Paste a Recipe’s link or its text.'
-					: 'Paste a Recipe’s link or its text, or upload screenshots.'}{' '}
-				Quartermaster saves it to your Recipes, ready to edit.
+				Imports save straight to your Recipes, ready to edit.
 			</p>
 
 			{progress ? (

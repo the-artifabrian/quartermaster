@@ -62,7 +62,6 @@ type Picks = Map<string, Set<string>>
  * the server never has to guess the viewport.
  */
 const PICKER_TITLE = 'Add from the Plan'
-const PICKER_DESCRIPTION = 'Pick the Meals and lines to add to Next shop.'
 type Presentation = 'popover' | 'sheet'
 
 function isWeekChoices(value: unknown): value is WeekChoices {
@@ -309,9 +308,6 @@ export function ShoppingPlanPicker({
 						<h2 id="plan-picker-title" className="font-serif text-lg">
 							{PICKER_TITLE}
 						</h2>
-						<p className="text-muted-foreground mt-1 text-sm">
-							{PICKER_DESCRIPTION}
-						</p>
 					</div>
 					<button
 						type="button"
@@ -644,7 +640,6 @@ export function ShoppingPlanPicker({
 				onClose={closePicker}
 				labelledBy="plan-picker-title"
 				title={PICKER_TITLE}
-				description={PICKER_DESCRIPTION}
 				className="h-[calc(100dvh-var(--safe-top)-2.5rem)]"
 				bodyClassName="flex flex-col"
 			>

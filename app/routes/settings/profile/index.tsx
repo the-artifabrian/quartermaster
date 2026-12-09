@@ -3,7 +3,7 @@ import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useIsDemo } from '#app/components/demo.tsx'
 import { type NavBarHandle } from '#app/components/nav-bar.tsx'
 import { useEffect, useState } from 'react'
-import { Form, useFetcher } from 'react-router'
+import { data, Form, useFetcher } from 'react-router'
 import { ConfirmSheet } from '#app/components/ui/confirm-sheet.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { StatusButton } from '#app/components/ui/status-button.tsx'
@@ -24,7 +24,10 @@ import { cn } from '#app/utils/misc.tsx'
 import { useIsNativeShell, useRequestInfo } from '#app/utils/request-info.ts'
 import { authSessionStorage } from '#app/utils/session.server.ts'
 import { getUserTier } from '#app/utils/subscription.server.ts'
-import { redirectWithToast } from '#app/utils/toast.server.ts'
+import {
+	createToastHeaders,
+	redirectWithToast,
+} from '#app/utils/toast.server.ts'
 import {
 	getKeepAwakePreference,
 	setKeepAwakePreference,
@@ -245,9 +248,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 			    deletes it. */}
 			{isDemo ? null : (
 				<SettingsSection>
-					<div className="px-4 py-3">
-						<SignOutOfSessions loaderData={loaderData} />
-					</div>
+					<SignOutOfSessions loaderData={loaderData} />
 					<div className="px-4 py-3">
 						<DeleteData outcome={loaderData.deletionOutcome} />
 					</div>
@@ -386,7 +387,12 @@ async function signOutOfSessionsAction({ request, userId }: ProfileActionArgs) {
 			id: { not: sessionId },
 		},
 	})
-	return { status: 'success' } as const
+	return data({ status: 'success' } as const, {
+		headers: await createToastHeaders({
+			type: 'success',
+			description: 'Logged out of other sessions.',
+		}),
+	})
 }
 
 function SignOutOfSessions({
@@ -399,15 +405,19 @@ function SignOutOfSessions({
 	const otherSessionsCount = loaderData.user._count.sessions - 1
 	const otherSessions = `${otherSessionsCount} other session${otherSessionsCount === 1 ? '' : 's'}`
 	const pending = fetcher.state !== 'idle'
-	// Done: the sheet goes and the button shows the result.
+	// Done: the sheet goes, and the toast says so.
 	useEffect(() => {
 		if (fetcher.state === 'idle' && fetcher.data) setConfirming(false)
 	}, [fetcher.state, fetcher.data])
 
 	return (
-		<div>
+		<>
 			{otherSessionsCount ? (
-				<fetcher.Form method="POST" id="sign-out-other-sessions">
+				<fetcher.Form
+					method="POST"
+					id="sign-out-other-sessions"
+					className="px-4 py-3"
+				>
 					<StatusButton
 						type="button"
 						onClick={() => setConfirming(true)}
@@ -432,12 +442,8 @@ function SignOutOfSessions({
 						pending={pending}
 					/>
 				</fetcher.Form>
-			) : (
-				<p className="text-muted-foreground text-base">
-					<Icon name="avatar">This is your only session</Icon>
-				</p>
-			)}
-		</div>
+			) : null}
+		</>
 	)
 }
 

@@ -207,7 +207,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 
 			<SettingsSection label="Data">
 				{isDemo ? null : (
-					<SettingsRow to="import" icon="update" label="Import data" />
+					<SettingsRow to="import" icon="upload" label="Import data" />
 				)}
 				<SettingsRow
 					href="/resources/export-all-data"
@@ -338,9 +338,9 @@ function SettingsRow({
 			) : null}
 			{badge}
 			{children}
-			{(to || href) && !children ? (
+			{(to || (href && !download)) && !children ? (
 				<Icon
-					name={download ? 'download' : 'chevron-right'}
+					name="chevron-right"
 					className="text-muted-foreground size-4 shrink-0"
 				/>
 			) : null}

@@ -524,7 +524,7 @@ test('a Menu’s page, its Add to Plan sheet and its shared page set their text 
 			44,
 		)
 	}
-	await expect(sheet.getByText(/^Recipe multipliers copy/)).toHaveCSS(
+	await expect(sheet.getByText(/^Guests doesn’t change the amounts/)).toHaveCSS(
 		'font-size',
 		'13.5px',
 	)

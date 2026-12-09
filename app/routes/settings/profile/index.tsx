@@ -408,7 +408,7 @@ function SignOutOfSessions({
 	const fetcher = useFetcher<typeof signOutOfSessionsAction>()
 	const otherSessionsCount = loaderData.user._count.sessions - 1
 	const pending = fetcher.state !== 'idle'
-	// Done: the sheet goes and the button shows the result.
+	// Done: the sheet goes, and the toast says so.
 	useEffect(() => {
 		if (fetcher.state === 'idle' && fetcher.data) setConfirming(false)
 	}, [fetcher.state, fetcher.data])

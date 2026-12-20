@@ -365,8 +365,8 @@ Checks by hand, on the Simulator and then a device:
    still attached; airplane mode before sharing, and again by leaving the app
    mid-import: "Couldn’t reach Quartermaster to confirm the import. Check your
    Recipes before you try again.", the screenshot still attached and the image
-   tab showing, and Read with AI works once back online. Same for a link,
-   with the link still in the URL field.
+   tab showing, and Read with AI works once back online. Same for a link, with
+   the link still in the URL field.
 8. Each of the above with the app killed first (cold start) and with it already
    open, and once while logged out: after logging in, the import runs.
 9. `xcrun simctl openurl booted 'quartermaster://import?url=https%3A%2F%2Fexample.com%2Frecipe'`
@@ -405,12 +405,12 @@ xcodebuild -exportArchive -archivePath /tmp/Quartermaster.xcarchive \
 
 `ios/ExportOptions.plist` uploads straight to App Store Connect and lets it pick
 the build number (`manageAppVersionAndBuildNumber`), so the project's
-`CURRENT_PROJECT_VERSION` can stay at 2 (App Store Connect manages build numbers regardless). The App Store Connect app record for
-`app.useqm.ios` exists; the export fails with "App record … not found" if it is
-ever removed. Testers are the team's App Store Connect users (internal testing),
-which needs no Beta App Review. Both Info.plists set
-`ITSAppUsesNonExemptEncryption` to false (HTTPS only), so no export-compliance
-question per build.
+`CURRENT_PROJECT_VERSION` can stay at 2 (App Store Connect manages build numbers
+regardless). The App Store Connect app record for `app.useqm.ios` exists; the
+export fails with "App record … not found" if it is ever removed. Testers are
+the team's App Store Connect users (internal testing), which needs no Beta App
+Review. Both Info.plists set `ITSAppUsesNonExemptEncryption` to false (HTTPS
+only), so no export-compliance question per build.
 
 ## App icon
 

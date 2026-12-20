@@ -526,7 +526,7 @@ test.describe('the check square on a phone', () => {
 		page
 			.getByRole('group', { name: `${name} shopping item` })
 			.getByRole('button', { name: /^(Check off|Uncheck) / })
-			.locator('> div')
+			.locator('> span')
 			.first()
 	const scale = (page: Page, name: string) =>
 		square(page, name).evaluate((element) => {

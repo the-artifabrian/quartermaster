@@ -1,6 +1,9 @@
 import { RouterContextProvider } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { closeEventStreams } from '#app/utils/event-streams.server.ts'
+import {
+	closeEventStreams,
+	runWithDisconnectSignal,
+} from '#app/utils/event-streams.server.ts'
 import * as householdEvents from '#app/utils/household-events.server.ts'
 import { createSignedInHousehold } from '#tests/db-utils.ts'
 import { getSessionCookieHeader, BASE_URL } from '#tests/utils.ts'
@@ -164,6 +167,40 @@ describe('household-events SSE loader', () => {
 		for (const entry of opened) {
 			await entry.reader.cancel()
 		}
+		expect(vi.getTimerCount()).toBe(0)
+	})
+
+	test('cleans up immediately when the request disconnect signal aborts', async () => {
+		vi.useFakeTimers()
+		const disconnectController = new AbortController()
+		const { response, householdId } = await runWithDisconnectSignal(
+			disconnectController.signal,
+			() => makeStream(),
+		)
+		const reader = response.body!.getReader()
+		await reader.read() // connected
+		expect(busListeners(householdId)).toBe(1)
+		expect(vi.getTimerCount()).toBe(1)
+
+		disconnectController.abort()
+
+		expect(busListeners(householdId)).toBe(0)
+		expect(vi.getTimerCount()).toBe(0)
+		expect(await reader.read()).toEqual({ done: true, value: undefined })
+	})
+
+	test('returns 204 without opening a stream when the disconnect signal is already aborted', async () => {
+		vi.useFakeTimers()
+		const disconnectController = new AbortController()
+		disconnectController.abort()
+
+		const { response, householdId } = await runWithDisconnectSignal(
+			disconnectController.signal,
+			() => makeStream(),
+		)
+
+		expect(response.status).toBe(204)
+		expect(busListeners(householdId)).toBe(0)
 		expect(vi.getTimerCount()).toBe(0)
 	})
 

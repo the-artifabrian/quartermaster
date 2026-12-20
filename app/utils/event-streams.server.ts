@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { remember } from '@epic-web/remember'
 
 type CloseEventStream = () => void
@@ -114,4 +115,20 @@ export function registerEventStream(
 
 export function closeEventStreams() {
 	eventStreamRegistry.closeAll()
+}
+
+const disconnectSignalStorage = remember(
+	'eventStreamDisconnectSignal',
+	() => new AsyncLocalStorage<AbortSignal>(),
+)
+
+export function runWithDisconnectSignal<T>(
+	signal: AbortSignal,
+	fn: () => T,
+): T {
+	return disconnectSignalStorage.run(signal, fn)
+}
+
+export function getRequestDisconnectSignal(): AbortSignal | undefined {
+	return disconnectSignalStorage.getStore()
 }

@@ -19,8 +19,9 @@ gets a feature check and a fallback.
   Change it there first, then both sides. The Web side must keep working with
   the previous TestFlight build.
 - A mutation sent with a plain `fetch`, not a Router submission, calls
-  `invalidateServiceWorkerData()` itself. The Shopping check is the one
-  exception, and by design clears only the loader cache (see
+  `invalidateServiceWorkerData()` itself. Shopping checks and Shopping
+  undo/take-back (`undo-delete.tsx`, `shopping-add-bar.tsx`) are the exceptions,
+  and by design clear only the loader cache (see
   [Keeping loader data fresh](docs/ARCHITECTURE.md#keeping-loader-data-fresh)).
 - A migration that rebuilds a table keeps its CHECK constraints and triggers.
   `app/utils/schema-constraints.test.ts` fails when one goes missing.

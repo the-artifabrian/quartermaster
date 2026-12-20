@@ -61,7 +61,9 @@ describe('loadMealShoppingDemand deterministic ordering', () => {
 		})
 
 		const demand = await loadMealShoppingDemand(prisma, { mealIds: [meal.id] })
-		const line = demand.get(meal.id)?.lines.find((l) => l.name.toLowerCase().includes('oil'))
+		const line = demand
+			.get(meal.id)
+			?.lines.find((l) => l.name.toLowerCase().includes('oil'))
 		expect(line?.quantity).toBe('1 tbsp + 2 glug')
 	})
 
@@ -83,7 +85,9 @@ describe('loadMealShoppingDemand deterministic ordering', () => {
 				userId: user.id,
 				householdId: household.id,
 				ingredients: {
-					create: [{ name: 'Chili oil', amount: '2', unit: 'drizzle', order: 0 }],
+					create: [
+						{ name: 'Chili oil', amount: '2', unit: 'drizzle', order: 0 },
+					],
 				},
 			},
 		})
@@ -116,7 +120,9 @@ describe('loadMealShoppingDemand deterministic ordering', () => {
 		})
 
 		const demand = await loadMealShoppingDemand(prisma, { mealIds: [meal.id] })
-		const line = demand.get(meal.id)?.lines.find((l) => l.name.toLowerCase().includes('chili oil'))
+		const line = demand
+			.get(meal.id)
+			?.lines.find((l) => l.name.toLowerCase().includes('chili oil'))
 		expect(line?.quantity).toBe('1 tsp + 2 drizzle')
 	})
 })

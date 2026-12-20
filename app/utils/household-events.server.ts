@@ -20,8 +20,7 @@ export type HouseholdEventPayloadMap = {
 		| { count: number; source?: 'voice' | 'staples' }
 	shopping_list_item_toggled: { name: string; checked: boolean }
 	shopping_list_item_edited:
-		| { name: string; horizon?: string }
-		| { count: number; horizon?: string }
+		{ name: string; horizon?: string } | { count: number; horizon?: string }
 	shopping_list_item_deleted: { name: string }
 	shopping_list_cleared: { count?: number }
 	shopping_list_restored: { name: string }

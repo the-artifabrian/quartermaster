@@ -20,6 +20,7 @@ import {
 } from '#app/components/plan-choices.tsx'
 import { useDaySwipe } from '#app/hooks/use-day-swipe.ts'
 import { useHorizontalSwipe } from '#app/hooks/use-horizontal-swipe.ts'
+import { usePinnedHeaderOffset } from '#app/hooks/use-pinned-header-offset.ts'
 import { type PlannedMealResult } from '#app/routes/plan/plan-action.server.ts'
 import {
 	MEAL_TYPES,
@@ -45,11 +46,11 @@ import { type MealLayout, type PlanMeal, MealCard } from './meal-card.tsx'
 import { RowCollapse } from './ui/row-collapse.tsx'
 import { useEnteringRows, useHiddenRows } from './undo-delete.tsx'
 import { type PlanItemChoice, PlanItemSelector } from './recipe-selector.tsx'
-import { BottomSheet, opensAsSheet } from './ui/bottom-sheet.tsx'
 import { Button } from './ui/button.tsx'
 import { Chip } from './ui/chip.tsx'
 import { Icon } from './ui/icon.tsx'
 import { Input } from './ui/input.tsx'
+import { ResponsiveOverlay } from './ui/responsive-overlay.tsx'
 import { TitleAddButton } from './ui/title-add-button.tsx'
 
 type MealPlanCalendarProps = {
@@ -106,8 +107,6 @@ function AddMealControl({
 	const fetcher = useFetcher<AddMealActionData>()
 	const navigate = useNavigate()
 	const [open, setOpen] = useState(false)
-	// On a phone the composer is a bottom sheet; wider, it opens in place.
-	const [asSheet, setAsSheet] = useState(false)
 	const [mode, setMode] = useState<'item' | 'text'>('item')
 	const [label, setLabel] = useState<MealType | null>(null)
 	const [text, setText] = useState('')
@@ -181,11 +180,6 @@ function AddMealControl({
 		setLabel(null)
 		setText('')
 		setMenuError(null)
-		// The phone day's two always open the sheet: the title row has no room
-		// for the composer, and the foot row opens the same one.
-		setAsSheet(
-			presentation === 'title' || presentation === 'foot' || opensAsSheet(),
-		)
 		setOpen(true)
 	}
 
@@ -235,7 +229,7 @@ function AddMealControl({
 		close()
 	}
 
-	const fields = (
+	const renderFields = (asSheet: boolean) => (
 		<>
 			<fieldset className="mb-3">
 				<legend className="text-muted-foreground text-label mb-1.5 font-semibold">
@@ -393,32 +387,34 @@ function AddMealControl({
 		)
 
 	// On a phone, upright or on its side, the composer is a sheet over the day.
-	if (!open || asSheet) {
-		return (
-			<>
-				{trigger}
-				{asSheet && (
-					<BottomSheet
-						open={open}
-						onClose={close}
-						labelledBy={`add-meal-${presentation}-${serializeDate(date)}-title`}
-						title="Add Meal"
-						description={`${formatWeekdayName(date)} · ${formatMonthDay(date)}`}
-					>
-						{fields}
-					</BottomSheet>
-				)}
-			</>
-		)
-	}
-
+	// The phone day's two always open the sheet: the title row has no room
+	// for the composer, and the foot row opens the same one.
 	return (
-		<section
-			aria-label={`Add Meal for ${dateLabel}`}
-			className="border-border bg-muted/40 animate-fade-up-reveal my-2 rounded-lg border p-3 print:hidden"
+		<ResponsiveOverlay
+			open={open}
+			onOpenChange={(nextOpen) => {
+				if (!nextOpen) close()
+			}}
+			trigger={trigger}
+			widePresentation="inline"
+			alwaysSheet={presentation === 'title' || presentation === 'foot'}
+			labelledBy={`add-meal-${presentation}-${serializeDate(date)}-title`}
+			title="Add Meal"
+			description={`${formatWeekdayName(date)} · ${formatMonthDay(date)}`}
 		>
-			{fields}
-		</section>
+			{({ inSheet }) =>
+				inSheet ? (
+					renderFields(true)
+				) : (
+					<section
+						aria-label={`Add Meal for ${dateLabel}`}
+						className="border-border bg-muted/40 animate-fade-up-reveal my-2 rounded-lg border p-3 print:hidden"
+					>
+						{renderFields(false)}
+					</section>
+				)
+			}
+		</ResponsiveOverlay>
 	)
 }
 
@@ -642,11 +638,16 @@ export function MealPlanCalendar({
 
 	const selectedIsToday = isToday(selectedDay, todayDate)
 
+	const headerRef = useRef<HTMLDivElement>(null)
+	usePinnedHeaderOffset(headerRef)
+
 	return (
 		<>
 			{/* On a phone the title row and the strip stay pinned under the
 			    status bar, opaque, edge to edge; wider, they scroll as before. */}
 			<div
+				ref={headerRef}
+				data-pinned-header=""
 				data-plan-header=""
 				className="max-md:bg-background max-md:border-border max-md:sticky max-md:top-(--safe-top) max-md:z-30 max-md:-mx-4 max-md:border-b max-md:px-4 sm:max-md:-mx-8 sm:max-md:px-8"
 			>

@@ -1,5 +1,5 @@
-import { Form } from 'react-router'
-import { Button } from '#app/components/ui/button.tsx'
+import { Form, useNavigation } from 'react-router'
+import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { requireUserId } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { emitHouseholdEvent } from '#app/utils/household-events.server.ts'
@@ -114,6 +114,11 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function JoinHousehold({ loaderData }: Route.ComponentProps) {
 	const { householdName, token } = loaderData
+	const navigation = useNavigation()
+	const isSubmitting = navigation.state === 'submitting'
+	const submittingIntent = isSubmitting
+		? navigation.formData?.get('intent')
+		: null
 
 	return (
 		<div className="m-auto mt-16 mb-24 max-w-md">
@@ -128,25 +133,29 @@ export default function JoinHousehold({ loaderData }: Route.ComponentProps) {
 						<input type="hidden" name="token" value={token} />
 						{/* Two wide buttons share this row: their labels stay 14px so
 						    the pair fits a small screen. */}
-						<Button
+						<StatusButton
 							type="submit"
 							name="intent"
 							value="accept"
 							size="lg"
 							className="text-sm"
+							status={submittingIntent === 'accept' ? 'pending' : 'idle'}
+							disabled={isSubmitting}
 						>
 							Accept
-						</Button>
-						<Button
+						</StatusButton>
+						<StatusButton
 							type="submit"
 							name="intent"
 							value="decline"
 							variant="outline"
 							size="lg"
 							className="text-sm"
+							status={submittingIntent === 'decline' ? 'pending' : 'idle'}
+							disabled={isSubmitting}
 						>
 							Decline
-						</Button>
+						</StatusButton>
 					</Form>
 				</div>
 			</div>

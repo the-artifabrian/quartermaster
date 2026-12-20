@@ -20,6 +20,7 @@ import {
 	stapleRowClassName,
 } from './staple-row-styles.ts'
 import { StapleSuggestions } from './staple-suggestions.tsx'
+import { usePinnedHeaderOffset } from '#app/hooks/use-pinned-header-offset.ts'
 import { useSwipeRow } from '#app/hooks/use-swipe-row.ts'
 
 type StaplesResponse = {
@@ -88,6 +89,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 	if (staples.length >= SEARCH_FROM && !searchKept) setSearchKept(true)
 	const showSearch = searchKept && staples.length > 0
 	const toolsShown = showSearch && !addOpen
+	usePinnedHeaderOffset(toolsRef, toolsShown)
 	const heldNames = staples.map((staple) => staple.displayName)
 
 	const filteredStaples = useMemo(() => {
@@ -292,6 +294,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 				// below it, and the top toasts under it).
 				<div
 					ref={toolsRef}
+					data-pinned-header=""
 					data-staples-tools=""
 					className="max-md:border-border max-md:bg-background mt-4 flex items-center gap-2 max-md:sticky max-md:top-(--safe-top) max-md:z-30 max-md:-mx-4 max-md:border-b max-md:px-4 max-md:py-3.5 sm:max-md:-mx-8 sm:max-md:px-8"
 				>

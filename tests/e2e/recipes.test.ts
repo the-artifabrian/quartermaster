@@ -3,7 +3,7 @@ import path from 'node:path'
 import { type Locator } from '@playwright/test'
 import sharp from 'sharp'
 import { prisma } from '#app/utils/db.server.ts'
-import { expect, test } from '#tests/playwright-utils.ts'
+import { expect, hydrated, test } from '#tests/playwright-utils.ts'
 
 test('Recipe CRUD flow: create → list → detail → edit → delete', async ({
 	page,
@@ -756,17 +756,9 @@ test('going back to phone Recipes lands on the old position without scrolling th
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto('/recipes')
 	await expect(page.getByText('Weeknight Recipe 30')).toBeVisible()
-	// Scrolls before hydration go unrecorded, so scroll again until one is.
-	await expect(async () => {
-		await page.evaluate(() => window.scrollTo(0, 0))
-		await page.evaluate(() => window.scrollTo(0, 1200))
-		await expect
-			.poll(
-				() => page.evaluate(() => sessionStorage.getItem('scroll:/recipes')),
-				{ timeout: 500 },
-			)
-			.toBe('1200')
-	}).toPass()
+	await hydrated(page.locator('#main-content'))
+	await page.evaluate(() => window.scrollTo(0, 1200))
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(1200)
 	// The first Recipe card fully on screen and clear of the pinned search
 	// row by more than a row's scroll margin, so clicking it scrolls nothing.
 	const href = await page.evaluate(
@@ -797,9 +789,6 @@ test('going back to phone Recipes lands on the old position without scrolling th
 	)
 	expect(href).not.toBeNull()
 	await page.locator(`a[href="${href}"]`).click()
-	expect(
-		await page.evaluate(() => sessionStorage.getItem('scroll:/recipes')),
-	).toBe('1200')
 	await expect(page).toHaveURL(href!)
 	await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 

@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { createRoutesStub } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { RECIPE_FORM_ID, RecipeForm } from './recipe-form.tsx'
+import { TooltipProvider } from './ui/tooltip.tsx'
 
 test('Recipe form reopens explicit time and typed yield values for editing', () => {
 	const Stub = createRoutesStub([
@@ -27,7 +28,11 @@ test('Recipe form reopens explicit time and typed yield values for editing', () 
 			),
 		},
 	])
-	render(<Stub />)
+	render(
+		<TooltipProvider>
+			<Stub />
+		</TooltipProvider>,
+	)
 	fireEvent.click(screen.getByText('Details', { exact: true }))
 
 	expect(
@@ -62,7 +67,11 @@ test('invalid optional details reopen and focus the field before saving', async 
 			),
 		},
 	])
-	render(<Stub />)
+	render(
+		<TooltipProvider>
+			<Stub />
+		</TooltipProvider>,
+	)
 	await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Pasta')
 	await user.type(screen.getByPlaceholderText('Ingredient name'), 'pasta')
 	await user.type(screen.getByPlaceholderText('Step 1'), 'Boil.')
@@ -108,7 +117,11 @@ async function saveRefusedPhoto(photoRefusal: string | undefined) {
 			),
 		},
 	])
-	const { container } = render(<Stub />)
+	const { container } = render(
+		<TooltipProvider>
+			<Stub />
+		</TooltipProvider>,
+	)
 	await user.type(screen.getByRole('textbox', { name: 'Title' }), 'Pasta')
 	await user.type(screen.getByPlaceholderText('Ingredient name'), 'pasta')
 	await user.type(screen.getByPlaceholderText('Step 1'), 'Boil.')

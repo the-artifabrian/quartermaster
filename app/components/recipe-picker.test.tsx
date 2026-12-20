@@ -38,9 +38,7 @@ test('Menu Recipe picker finds accented titles with unaccented text', async () =
 	])
 	render(<Stub />)
 
-	await user.click(
-		screen.getAllByRole('button', { name: 'Add Recipe' }).at(-1)!,
-	)
+	await user.click(screen.getByRole('button', { name: 'Add Recipe' }))
 	const picker = screen.getByRole('dialog', { name: 'Add a Recipe' })
 	await user.type(
 		within(picker).getByPlaceholderText('Search Recipes…'),

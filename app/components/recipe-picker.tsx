@@ -3,15 +3,10 @@ import {
 	getRecipeTotalTime,
 	RecipeThumb,
 } from '#app/components/recipe-selector.tsx'
-import { BottomSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from '#app/components/ui/popover.tsx'
+import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
 import { formatDuration } from '#app/utils/format-duration.ts'
 import { rankRecipeTitleMatches } from '#app/utils/recipe-search.ts'
 
@@ -50,67 +45,36 @@ export function RecipePicker({
 	triggerVariant = 'outline',
 	triggerClassName,
 }: RecipePickerProps) {
-	const [popoverOpen, setPopoverOpen] = useState(false)
-	const [sheetOpen, setSheetOpen] = useState(false)
-
-	function pick(recipe: RecipePickerRecipe) {
-		setPopoverOpen(false)
-		setSheetOpen(false)
-		onPick(recipe)
-	}
-
 	return (
-		<>
-			{/* Desktop: popover keeps the builder in view while composing */}
-			<div className="hidden md:block">
-				<Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-					<PopoverTrigger asChild>
-						{/* type=button: the picker renders inside the builder form and
-						    must never submit it */}
-						<Button
-							type="button"
-							variant={triggerVariant}
-							className={triggerClassName}
-						>
-							<Icon name="plus" size="sm" />
-							{label}
-						</Button>
-					</PopoverTrigger>
-					<PopoverContent align="start" className="w-96 p-2">
-						<PickerList
-							recipes={recipes}
-							excludeRecipeIds={excludeRecipeIds}
-							onPick={pick}
-						/>
-					</PopoverContent>
-				</Popover>
-			</div>
-
-			{/* Phone: bottom sheet so several picks don't crowd the builder */}
-			<div className="md:hidden">
+		<ResponsiveOverlay
+			trigger={
+				/* type=button: the picker renders inside the builder form and
+				   must never submit it */
 				<Button
 					type="button"
 					variant={triggerVariant}
 					className={triggerClassName}
-					onClick={() => setSheetOpen(true)}
 				>
 					<Icon name="plus" size="sm" />
 					{label}
 				</Button>
-				<BottomSheet
-					open={sheetOpen}
-					onClose={() => setSheetOpen(false)}
-					labelledBy="recipe-picker-sheet-title"
-					title="Add a Recipe"
-				>
-					<PickerList
-						recipes={recipes}
-						excludeRecipeIds={excludeRecipeIds}
-						onPick={pick}
-					/>
-				</BottomSheet>
-			</div>
-		</>
+			}
+			labelledBy="recipe-picker-sheet-title"
+			title="Add a Recipe"
+			align="start"
+			popoverClassName="w-96 p-2"
+		>
+			{({ close }) => (
+				<PickerList
+					recipes={recipes}
+					excludeRecipeIds={excludeRecipeIds}
+					onPick={(recipe) => {
+						close()
+						onPick(recipe)
+					}}
+				/>
+			)}
+		</ResponsiveOverlay>
 	)
 }
 

@@ -11,9 +11,9 @@ export function CheckCircle({
 	checked,
 	className,
 	...props
-}: Omit<ComponentProps<'div'>, 'children'> & { checked: boolean }) {
+}: Omit<ComponentProps<'span'>, 'children'> & { checked: boolean }) {
 	return (
-		<div
+		<span
 			{...props}
 			className={cn(
 				'flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-[scale,background-color,border-color] duration-150 ease-(--ease-micro)',
@@ -29,6 +29,6 @@ export function CheckCircle({
 					checked ? '[clip-path:inset(0)]' : '[clip-path:inset(0_100%_0_0)]',
 				)}
 			/>
-		</div>
+		</span>
 	)
 }

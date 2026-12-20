@@ -42,12 +42,7 @@ import { RecipeIngredientsControls } from '#app/components/recipe-scale-control.
 import { Button } from '#app/components/ui/button.tsx'
 import { Chip } from '#app/components/ui/chip.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
-import {
-	Popover,
-	PopoverAnchor,
-	PopoverContent,
-} from '#app/components/ui/popover.tsx'
-import { BottomSheet, opensAsSheet } from '#app/components/ui/bottom-sheet.tsx'
+import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
 import { type PlannedMealResult } from '#app/routes/plan/plan-action.server.ts'
 import {
 	addDaysUTC,
@@ -546,9 +541,6 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 
 	const navigate = useNavigate()
 	const [planPickerOpen, setPlanPickerOpen] = useState(false)
-	// A phone gets the picker as a bottom sheet, like every other picker in
-	// the app, with room for thumb-sized chips; wider screens keep the popover.
-	const [planPickerAsSheet, setPlanPickerAsSheet] = useState(false)
 	const planFetcher = useFetcher<{
 		status: 'success' | 'error'
 		meal?: PlannedMealResult
@@ -677,8 +669,6 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	}
 
 	function openPlanPicker() {
-		// A sheet on a phone, upright or on its side; a popover elsewhere.
-		setPlanPickerAsSheet(opensAsSheet())
 		// Each opening starts on today, so a day picked before midnight can't
 		// send yesterday.
 		setPlanDate(null)
@@ -858,47 +848,47 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						className="phone:flex wide:flex wide:col-start-1 wide:row-start-3 mt-4 hidden"
 					/>
 
-					<Popover
-						open={planPickerOpen && !planPickerAsSheet}
+					<ResponsiveOverlay
+						open={planPickerOpen}
 						onOpenChange={setPlanPickerOpen}
+						/* Around whichever row shows, so the popover (640 to 767px)
+						   opens under the phone's Add to Plan too. */
+						anchorClassName="wide:col-start-1 wide:row-start-4"
+						anchor={
+							<>
+								{/* A phone's Edit is in the nav bar's ⋯. */}
+								<div className="phone:flex mt-5 hidden">
+									<Button
+										onClick={openPlanPicker}
+										className="h-12 min-w-0 flex-1 font-semibold"
+									>
+										<Icon name="calendar" size="md" />
+										Add to Plan
+									</Button>
+								</div>
+								<RecipeActionBar
+									recipe={recipe}
+									onAddToPlan={openPlanPicker}
+									onResetCookingChecks={hasCookingChecks ? reset : undefined}
+								/>
+							</>
+						}
+						labelledBy="recipe-plan-picker-title"
+						title="Add to Plan"
+						align="start"
+						collisionPadding={16}
+						popoverClassName="max-h-(--radix-popover-content-available-height) w-96 overflow-y-auto p-4"
 					>
-						{/* Around whichever row shows, so the popover (640 to 767px)
-						    opens under the phone's Add to Plan too. */}
-						<PopoverAnchor className="wide:col-start-1 wide:row-start-4">
-							{/* A phone's Edit is in the nav bar's ⋯. */}
-							<div className="phone:flex mt-5 hidden">
-								<Button
-									onClick={openPlanPicker}
-									className="h-12 min-w-0 flex-1 font-semibold"
-								>
-									<Icon name="calendar" size="md" />
-									Add to Plan
-								</Button>
-							</div>
-							<RecipeActionBar
-								recipe={recipe}
-								onAddToPlan={openPlanPicker}
-								onResetCookingChecks={hasCookingChecks ? reset : undefined}
-							/>
-						</PopoverAnchor>
-						<PopoverContent
-							align="start"
-							collisionPadding={16}
-							className="max-h-(--radix-popover-content-available-height) w-96 overflow-y-auto p-4"
-						>
-							<p className="mb-3 text-sm font-medium">Add to Plan</p>
-							{planPickerBody}
-						</PopoverContent>
-					</Popover>
+						{({ inSheet }) => (
+							<>
+								{!inSheet ? (
+									<p className="mb-3 text-sm font-medium">Add to Plan</p>
+								) : null}
+								{planPickerBody}
+							</>
+						)}
+					</ResponsiveOverlay>
 				</div>
-				<BottomSheet
-					open={planPickerOpen && planPickerAsSheet}
-					onClose={() => setPlanPickerOpen(false)}
-					labelledBy="recipe-plan-picker-title"
-					title="Add to Plan"
-				>
-					{planPickerBody}
-				</BottomSheet>
 
 				{/* Personal notes sit under the actions, collapsed, so the header
 				    stays compact and Ingredients start within the first screen. */}

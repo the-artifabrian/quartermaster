@@ -30,18 +30,16 @@ function Tooltip({
 	const [openState, setOpenState] = React.useState(defaultOpen)
 	const open = openProp ?? openState
 	return (
-		<TooltipProvider>
-			<TooltipPrimitive.Root
-				data-slot="tooltip"
-				{...props}
-				open={open}
-				onOpenChange={(nextOpen) => {
-					if (nextOpen && !canShowTooltips()) return
-					setOpenState(nextOpen)
-					onOpenChange?.(nextOpen)
-				}}
-			/>
-		</TooltipProvider>
+		<TooltipPrimitive.Root
+			data-slot="tooltip"
+			{...props}
+			open={open}
+			onOpenChange={(nextOpen) => {
+				if (nextOpen && !canShowTooltips()) return
+				setOpenState(nextOpen)
+				onOpenChange?.(nextOpen)
+			}}
+		/>
 	)
 }
 

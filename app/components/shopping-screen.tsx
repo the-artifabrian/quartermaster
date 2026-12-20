@@ -1,14 +1,8 @@
 // The Shopping screen, which routes/shopping.tsx renders.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import {
-	Link,
-	useFetcher,
-	useRevalidator,
-	useRouteLoaderData,
-} from 'react-router'
+import { Link, useRouteLoaderData } from 'react-router'
 import { type loader as rootLoader } from '#app/root.tsx'
-import { toast } from 'sonner'
 import { useHiddenRows } from '#app/components/undo-delete.tsx'
 import { ShoppingListLiveRefresh } from '#app/components/shopping-live-refresh.tsx'
 import { ShoppingAddBar } from '#app/components/shopping-add-bar.tsx'
@@ -24,17 +18,10 @@ import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
 import { TabTitle } from '#app/components/ui/title-add-button.tsx'
 import { useCheckMoves } from '#app/hooks/use-check-moves.ts'
-import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { usePendingShoppingItems } from '#app/hooks/use-pending-shopping-items.ts'
 import { useShoppingChecks } from '#app/hooks/use-shopping-checks.tsx'
-import {
-	useSpeechToText,
-	type TranscribedItem,
-} from '#app/hooks/use-speech-to-text.ts'
-import {
-	getHouseholdClientId,
-	HouseholdClientInput,
-} from '#app/utils/household-client.tsx'
+import { useShoppingQuickAdd } from '#app/hooks/use-shopping-quick-add.ts'
+import { HouseholdClientInput } from '#app/utils/household-client.tsx'
 import { cn } from '#app/utils/misc.tsx'
 import {
 	clearableRows,
@@ -52,12 +39,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const { shoppingList, hasMealPlan, weeksWithPlans, shoppingIdentities } =
 		loaderData
 	const checks = useShoppingChecks(shoppingList.items, shoppingList.id)
-	// Quick-add uses fetcher so form state survives SSE-triggered revalidations
-	const quickAddFetcher = useFetcher<Record<string, unknown>>()
-	const [qaName, setQaName] = useState('')
-	const [qaQuantity, setQaQuantity] = useState('')
-	const [qaUnit, setQaUnit] = useState('')
-	const qaInputRef = useRef<HTMLInputElement>(null)
 
 	const [search, setSearch] = useState('')
 	// On a screen the search field waits behind the magnifier.
@@ -67,7 +48,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const [laterExpanded, setLaterExpanded] = useState(false)
 	const [quickAddOpen, setQuickAddOpen] = useState(false)
 	const [addSheetOpen, setAddSheetOpen] = useState(false)
-	const [warningDismissed, setWarningDismissed] = useState(false)
 	const [voiceAddedNames, setVoiceAddedNames] = useState<Set<string>>(new Set())
 
 	// Auto-clear voice highlights after 60 seconds
@@ -77,104 +57,30 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 		return () => clearTimeout(timer)
 	}, [voiceAddedNames])
 
-	const bulkAddFetcher = useFetcher()
-	const moveItemsFetcher = useFetcher()
-	const revalidator = useRevalidator()
-
-	// Revalidate after bulk-add completes so the new items appear
-	useFetcherSettled(bulkAddFetcher, (answer) => {
-		void revalidator.revalidate()
-		const result = answer as
-			| { addedCount?: number; moveItemIds?: string[]; message?: string }
-			| undefined
-		if (result?.message) toast.error(result.message)
-		const moveItemIds = result?.moveItemIds ?? []
-		if (typeof result?.addedCount === 'number' && result.addedCount > 0) {
-			toast.success(
-				`Added ${result.addedCount} item${result.addedCount === 1 ? '' : 's'}`,
-			)
-		}
-		if (moveItemIds.length > 0) {
-			toast.info(
-				`${moveItemIds.length} item${moveItemIds.length === 1 ? ' is' : 's are'} already in Later`,
-				{
-					action: {
-						label: 'Move to Next shop',
-						onClick: () => {
-							const data = new FormData()
-							data.set('originClientId', getHouseholdClientId())
-							data.set('intent', 'move-items')
-							data.set('itemIds', JSON.stringify(moveItemIds))
-							data.set('horizon', NEXT_SHOP)
-							void moveItemsFetcher.submit(data, { method: 'POST' })
-						},
-					},
-				},
-			)
-		}
-	})
-
-	const handleSpeechResult = useCallback(
-		(items: TranscribedItem[], transcription: string | null) => {
-			if (items.length === 1) {
-				// Single item: populate the input for review
-				const item = items[0]!
-				setQaName(item.name)
-				if (item.quantity || item.unit) {
-					setQaQuantity(item.quantity)
-					setQaUnit(item.unit)
-					setQuickAddOpen(true)
-				}
-				if (transcription) {
-					toast.info(`Heard: "${transcription}"`)
-				}
-				qaInputRef.current?.focus()
-			} else {
-				// Multiple items: bulk-add directly
-				const fd = new FormData()
-				fd.set('originClientId', getHouseholdClientId())
-				fd.set('intent', 'bulk-add')
-				fd.set('items', JSON.stringify(items))
-				fd.set('horizon', NEXT_SHOP)
-				void bulkAddFetcher.submit(fd, { method: 'POST' })
-				setVoiceAddedNames(
-					(prev) =>
-						new Set([
-							...prev,
-							...items.map((i) => i.name.toLowerCase().trim()),
-						]),
-				)
-				const heard =
-					transcription &&
-					(transcription.length > 60
-						? transcription.slice(0, 60) + '…'
-						: transcription)
-				if (heard) toast.info(`Heard: "${heard}"`)
-			}
-		},
-		[bulkAddFetcher],
-	)
-	const handleMobileVoiceItems = useCallback((names: string[]) => {
+	const handleShowQuantity = useCallback(() => setQuickAddOpen(true), [])
+	const handleVoiceItemsAdded = useCallback((names: string[]) => {
 		setVoiceAddedNames(
 			(prev) => new Set([...prev, ...names.map((n) => n.toLowerCase().trim())]),
 		)
 	}, [])
-	const handleSpeechError = useCallback((msg: string) => toast.error(msg), [])
-	const { isRecording, isTranscribing, startRecording, stopRecording } =
-		useSpeechToText({
-			onResult: handleSpeechResult,
-			onError: handleSpeechError,
-		})
-
-	// Reset quick-add on success, preserve values on warning
-	useFetcherSettled(quickAddFetcher, (data) => {
-		if (data?.status === 'success') {
-			setQaName('')
-			setQaQuantity('')
-			setQaUnit('')
-			setWarningDismissed(false)
-			qaInputRef.current?.focus()
-		}
+	const {
+		addFetcher: quickAddFetcher,
+		name: qaName,
+		setName: setQaName,
+		quantity: qaQuantity,
+		setQuantity: setQaQuantity,
+		unit: qaUnit,
+		setUnit: setQaUnit,
+		warningDismissed,
+		setWarningDismissed,
+		inputRef: qaInputRef,
+		isRecording,
+		isTranscribing,
+		startRecording,
+		stopRecording,
+	} = useShoppingQuickAdd({
+		onShowQuantity: handleShowQuantity,
+		onVoiceItemsAdded: handleVoiceItemsAdded,
 	})
 
 	const pendingAddedItems = usePendingShoppingItems(shoppingList.id)
@@ -336,13 +242,13 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 										    title it starts on the title's edge. */}{' '}
 										<span
 											aria-hidden="true"
-											className="text-muted-foreground wide:inline-block inline-block font-sans text-base font-normal whitespace-nowrap tabular-nums md:hidden"
+											className="text-muted-foreground inline-block font-sans text-base font-normal whitespace-nowrap tabular-nums print:md:hidden"
 										>
 											{toBuy > 0 ? `${toBuy} to buy` : 'All checked'}
 										</span>
 										<span
 											aria-hidden="true"
-											className="text-muted-foreground wide:hidden hidden font-sans text-lg font-normal tabular-nums md:inline"
+											className="text-muted-foreground hidden font-sans text-lg font-normal tabular-nums print:md:inline"
 										>
 											({checkedNextItems}/{nextItems.length})
 										</span>
@@ -366,7 +272,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									// and From Plan follow it. Its fill shows under the pointer
 									// only while the field is shut, so it goes on the click
 									// that opens it.
-									className="text-primary active:bg-muted not-aria-expanded:desktop:hover:bg-muted wide:mr-0 wide:flex -mr-3 ml-auto flex size-11 shrink-0 items-center justify-center rounded-full md:hidden"
+									className="text-primary active:bg-muted not-aria-expanded:desktop:hover:bg-muted wide:mr-0 -mr-3 ml-auto flex size-11 shrink-0 items-center justify-center rounded-full print:md:hidden"
 								>
 									<Icon name="magnifying-glass" className="size-5" />
 								</button>
@@ -550,7 +456,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 						<button
 							type="button"
 							onClick={closeSearch}
-							className="text-primary wide:flex -mr-3 flex min-h-11 shrink-0 items-center px-3 text-base font-medium md:hidden"
+							className="text-primary -mr-3 flex min-h-11 shrink-0 items-center px-3 text-base font-medium print:md:hidden"
 						>
 							Done
 						</button>
@@ -579,7 +485,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 						{!openNextShowing &&
 							(doneNextShowing ? (
 								!search && (
-									<div className="wide:block py-8 text-center md:hidden">
+									<div className="block py-8 text-center print:md:hidden">
 										<h2 className="font-serif text-xl">
 											Everything is checked
 										</h2>
@@ -636,7 +542,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									doneNextShowing && (
 										<div
 											data-shopping-checked-heading=""
-											className="border-border wide:mt-6 wide:flex flex min-h-11 items-center gap-2 border-b max-md:mt-6 md:hidden"
+											className="border-border mt-6 flex min-h-11 items-center gap-2 border-b print:md:hidden"
 										>
 											<h2 className="text-label/normal font-semibold">
 												Checked
@@ -657,7 +563,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 							/>
 						)}
 						{!search && (
-							<div className="wide:hidden hidden md:block">
+							<div className="hidden print:md:block">
 								<ClearCheckedControl
 									checked={clearableNext}
 									horizon={NEXT_SHOP}
@@ -724,7 +630,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			<ShoppingAddBar
 				open={addSheetOpen}
 				onOpenChange={setAddSheetOpen}
-				onVoiceItemsAdded={handleMobileVoiceItems}
+				onVoiceItemsAdded={handleVoiceItemsAdded}
 			/>
 		</div>
 	)

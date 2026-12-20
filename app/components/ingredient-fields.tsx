@@ -15,11 +15,10 @@ import {
 	INGREDIENT_NAME_REQUIRED_MESSAGE,
 } from '#app/utils/recipe-validation.ts'
 import { ErrorList, withoutRemoveOffer } from './forms.tsx'
-import { BottomSheet, opensAsSheet } from './ui/bottom-sheet.tsx'
 import { Button } from './ui/button.tsx'
 import { Icon } from './ui/icon.tsx'
 import { Input } from './ui/input.tsx'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.tsx'
+import { ResponsiveOverlay } from './ui/responsive-overlay.tsx'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.tsx'
 
 export type IngredientFieldValue = {
@@ -598,8 +597,6 @@ function RecipeLinkPicker({
 	excludeRecipeId?: string
 }) {
 	const [open, setOpen] = useState(false)
-	// A popover on wider screens, a bottom sheet on a phone (set on open).
-	const [inSheet, setInSheet] = useState(false)
 	const [query, setQuery] = useState('')
 	const fetcher = useFetcher<{
 		recipes: Array<{ id: string; title: string }>
@@ -649,7 +646,7 @@ function RecipeLinkPicker({
 		</div>
 	) : null
 
-	const search = (
+	const renderSearch = (inSheet: boolean) => (
 		<>
 			<Input
 				ref={inputRef}
@@ -705,25 +702,25 @@ function RecipeLinkPicker({
 
 	return (
 		<>
-			{linkedBox ?? (
-				<Popover
-					open={open && !inSheet}
-					onOpenChange={(nextOpen) => {
-						if (nextOpen) {
-							// The last search clears here, not on close, so a sheet
-							// leaves as it was.
-							setQuery('')
-							setInSheet(opensAsSheet())
-						}
-						setOpen(nextOpen)
-					}}
-				>
-					<PopoverTrigger asChild>
+			{linkedBox}
+			{/* Stays mounted beside the linked Recipe, so a pick still sees the
+			    sheet leave. BottomSheet renders on the body, out of the Recipe
+			    form (Enter in the search would submit it) and the sortable
+			    row. */}
+			<ResponsiveOverlay
+				open={open}
+				onOpenChange={(nextOpen) => {
+					if (nextOpen) {
+						// The last search clears here, not on close, so a sheet
+						// leaves as it was.
+						setQuery('')
+					}
+					setOpen(nextOpen)
+				}}
+				trigger={
+					linked ? undefined : (
 						<button
 							type="button"
-							// Radix reports its own state, which is closed while the
-							// sheet stands in for the popover.
-							aria-expanded={open}
 							// Small to the eye, 44px to the thumb: the tap area reaches
 							// into the gap above and the row's padding below.
 							className="text-muted-foreground hover:text-foreground relative flex items-center gap-1.5 rounded-md px-1 py-1 text-base transition-colors before:absolute before:inset-x-0 before:-top-2 before:-bottom-3 before:content-['']"
@@ -731,28 +728,17 @@ function RecipeLinkPicker({
 							<Icon name="link-2" size="sm" />
 							Link Recipe
 						</button>
-					</PopoverTrigger>
-					<PopoverContent align="start" className="w-72 p-2">
-						{search}
-					</PopoverContent>
-				</Popover>
-			)}
-			{/* Stays mounted beside the linked Recipe, so a pick still sees the
-			    sheet leave. BottomSheet renders on the body, out of the Recipe
-			    form (Enter in the search would submit it) and the sortable
-			    row. */}
-			{inSheet && (
-				<BottomSheet
-					open={open}
-					onClose={() => setOpen(false)}
-					labelledBy={sheetTitleId}
-					title="Link a Recipe"
-					initialFocusRef={inputRef}
-					returnFocusRef={removeLinkRef}
-				>
-					{search}
-				</BottomSheet>
-			)}
+					)
+				}
+				labelledBy={sheetTitleId}
+				title="Link a Recipe"
+				initialFocusRef={inputRef}
+				returnFocusRef={removeLinkRef}
+				align="start"
+				popoverClassName="w-72 p-2"
+			>
+				{({ inSheet }) => renderSearch(inSheet)}
+			</ResponsiveOverlay>
 		</>
 	)
 }

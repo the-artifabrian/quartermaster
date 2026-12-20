@@ -1047,7 +1047,6 @@ test('adding a duplicate item warns with combined display quantity/unit for mult
 			name: 'carrots',
 			quantity: '200',
 			unit: 'g',
-			category: 'produce',
 			source: 'meal',
 			horizon: 'next',
 			mealContributions: {
@@ -1076,7 +1075,6 @@ test('adding a duplicate item warns with combined display quantity/unit for mult
 			name: 'milk',
 			quantity: '1',
 			unit: 'l',
-			category: 'dairy',
 			source: 'manual',
 			horizon: 'later',
 			mealContributions: {

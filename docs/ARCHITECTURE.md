@@ -353,20 +353,19 @@ A root middleware in `app/utils/demo-guard.server.ts` refuses a demo user's POST
 (or any method but GET and HEAD) to a route on its blocked list, keyed on the
 route pattern, before the action runs: email, username and name, password,
 passkeys, two-factor, every Household action and joining by invite, restoring a
-JSON backup, and admin. A form goes back
-to its page with a toast that says it's turned off in the demo; a JSON caller
-gets a 403 with the same message. Every other route with an action is on an
-allowed list with its reason, and a test fails on a route that is on neither.
-Inside allowed routes, a demo user's Recipe photo is dropped without being
-checked or stored, with a toast; a Recipe they save from a share page points at
-the source's photo instead of storing a copy, reading its key again in the
-transaction that writes the copy; Recipes and Menus in a Household with a demo
-user or the template's owner are not found on the public share pages; an invite
-into a demo Household reads as invalid; and no email goes to an `.invalid`
-address. `aiUsageLimitsFor` gives the three AI call sites their caps:
-a demo user gets three uses of each feature, and each use also takes one of the
-60 uses all demo users share in a day, counted in `DemoAiUsage` in the same
-write transaction.
+JSON backup, and admin. A form goes back to its page with a toast that says it's
+turned off in the demo; a JSON caller gets a 403 with the same message. Every
+other route with an action is on an allowed list with its reason, and a test
+fails on a route that is on neither. Inside allowed routes, a demo user's Recipe
+photo is dropped without being checked or stored, with a toast; a Recipe they
+save from a share page points at the source's photo instead of storing a copy,
+reading its key again in the transaction that writes the copy; Recipes and Menus
+in a Household with a demo user or the template's owner are not found on the
+public share pages; an invite into a demo Household reads as invalid; and no
+email goes to an `.invalid` address. `aiUsageLimitsFor` gives the three AI call
+sites their caps: a demo user gets three uses of each feature, and each use also
+takes one of the 60 uses all demo users share in a day, counted in `DemoAiUsage`
+in the same write transaction.
 
 A POST to `/demo` starts a demo for a signed-out browser and signs it in. Each
 client gets five starts an hour, counted in memory under the client key
@@ -529,13 +528,10 @@ characters of an error message when it redacts the URLs in it.
 ```text
 requireUserId(request)
     → requireUserWithHousehold(request)
-    → optional requireUserWithTier(request)
-      or requireProTierOrNativeShellNull(request)
 ```
 
-Authorization happens in loaders and actions, not only in the UI. Pro limits are
-feature-specific, and losing Pro never makes household data unreadable. The
-guessing bounds for passwords and codes, and the rate limits behind them, are in
+Authorization happens in loaders and actions, not only in the UI. The guessing
+bounds for passwords and codes, and the rate limits behind them, are in
 [SECURITY.md](./SECURITY.md).
 
 **Sessions.** `app/utils/session.server.ts` is the cookie storage.
@@ -771,15 +767,15 @@ the fast model to split into items, falling back to the rule-based parser.
 
 Each paid feature has a daily limit per user: 10 AI imports, 10 enhancements and
 30 voice inputs, counted from the server's local midnight. Non-admin real users
-also share a global daily cap of 100 AI uses across all features; admins skip the
-global cap, and neither admin nor demo rows count toward it. `claimAiUsage` in
-`app/utils/ai-rate-limit.server.ts` counts today's `UsageEvent` rows and writes
-a new one in one write transaction, so parallel requests queue rather than all
-passing; a claim it can't record is refused. A voice row covers the Whisper call
-and the parse that follows it. A call that fails in a way the user can't cause
-(no key, a dropped connection, a provider 429 or 5xx, a bad key) gives its row
-back. A timeout, other 4xx and anything after a 200 stay spent, so slow or bad
-input can't buy unlimited calls. Hourly maintenance in
+also share a global daily cap of 100 AI uses across all features; admins skip
+the global cap, and neither admin nor demo rows count toward it. `claimAiUsage`
+in `app/utils/ai-rate-limit.server.ts` counts today's `UsageEvent` rows and
+writes a new one in one write transaction, so parallel requests queue rather
+than all passing; a claim it can't record is refused. A voice row covers the
+Whisper call and the parse that follows it. A call that fails in a way the user
+can't cause (no key, a dropped connection, a provider 429 or 5xx, a bad key)
+gives its row back. A timeout, other 4xx and anything after a 200 stay spent, so
+slow or bad input can't buy unlimited calls. Hourly maintenance in
 `server/scheduled-maintenance.ts` deletes rows from earlier days.
 
 An image sent to the import gets the photo upload's checks: its first bytes,

@@ -106,7 +106,11 @@ export async function action({ request }: Route.ActionArgs) {
 
 	if (submission.status !== 'success' || !submission.value.session) {
 		return data(
-			{ result: submission.reply({ hideFields: ['password', 'confirmPassword'] }) },
+			{
+				result: submission.reply({
+					hideFields: ['password', 'confirmPassword'],
+				}),
+			},
 			{ status: submission.status === 'error' ? 400 : 200 },
 		)
 	}

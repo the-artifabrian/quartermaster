@@ -155,11 +155,17 @@ test('replaying the same passkey assertion and challenge cookie fails even with 
 		counter: 0,
 	})
 
-	const first = await postAuth({ authResponse, remember: false, redirectTo: null }, cookie)
+	const first = await postAuth(
+		{ authResponse, remember: false, redirectTo: null },
+		cookie,
+	)
 	expect(first.status).toBe(200)
 	expect(await prisma.session.count({ where: { userId: user.id } })).toBe(1)
 
-	const replay = await postAuth({ authResponse, remember: false, redirectTo: null }, cookie)
+	const replay = await postAuth(
+		{ authResponse, remember: false, redirectTo: null },
+		cookie,
+	)
 	expect(replay.status).toBe(400)
 	expect(await prisma.session.count({ where: { userId: user.id } })).toBe(1)
 })

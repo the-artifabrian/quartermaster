@@ -1,7 +1,13 @@
 // The Shopping screen, which routes/shopping.tsx renders.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useFetcher, useRevalidator } from 'react-router'
+import {
+	Link,
+	useFetcher,
+	useRevalidator,
+	useRouteLoaderData,
+} from 'react-router'
+import { type loader as rootLoader } from '#app/root.tsx'
 import { toast } from 'sonner'
 import { useHiddenRows } from '#app/components/undo-delete.tsx'
 import { ShoppingListLiveRefresh } from '#app/components/shopping-live-refresh.tsx'
@@ -41,6 +47,8 @@ import { type Route } from '../routes/+types/shopping.ts'
 
 export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData)
+	const rootData = useRouteLoaderData<typeof rootLoader>('root')
+	const isDemo = rootData?.demoExpiresAt != null
 	const { shoppingList, hasMealPlan, weeksWithPlans, shoppingIdentities } =
 		loaderData
 	const checks = useShoppingChecks(shoppingList.items, shoppingList.id)
@@ -302,7 +310,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 		// 12px under it reach 60px above the tab bar, and 20px more spare the
 		// last row's dots and Later's heading.
 		<div className="pb-[calc(var(--bottom-nav-h)+var(--bottom-nav-inset)+5rem)] md:pb-6">
-			<ShoppingListLiveRefresh />
+			{!isDemo && <ShoppingListLiveRefresh />}
 			{checks.notices.length > 0 && (
 				<div
 					role="alert"
@@ -457,7 +465,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								{isTranscribing ? (
 									<Icon name="update" className="size-4 animate-spin" />
 								) : (
-										<Icon name="microphone" className="size-4" />
+									<Icon name="microphone" className="size-4" />
 								)}
 							</button>
 							<button

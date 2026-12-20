@@ -8,15 +8,12 @@ import { BASE_URL, getSessionCookieHeader } from '#tests/utils.ts'
 import { action } from './transcribe.tsx'
 import '#tests/setup/db-setup.ts'
 
-async function signedInProUser() {
+async function signedInUser() {
 	return prisma.session.create({
 		data: {
 			expirationDate: getSessionExpirationDate(),
 			user: {
-				create: {
-					...createUser(),
-					subscription: { create: { tier: 'pro' } },
-				},
+				create: createUser(),
 			},
 		},
 		select: { id: true, userId: true },
@@ -25,7 +22,7 @@ async function signedInProUser() {
 
 describe('/resources/transcribe upload limits', () => {
 	test('oversized (>5 MB) audio upload returns 400 JSON instead of throwing 500', async () => {
-		const session = await signedInProUser()
+		const session = await signedInUser()
 		const formData = new FormData()
 		const oversized = new File(
 			[new Uint8Array(5 * 1024 * 1024 + 1)],

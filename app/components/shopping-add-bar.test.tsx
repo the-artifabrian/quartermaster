@@ -39,9 +39,7 @@ function invalidationsSent(postMessage: ReturnType<typeof vi.fn>) {
 function renderAddBar() {
 	function Page() {
 		const [open, setOpen] = useState(true)
-		return (
-			<ShoppingAddBar open={open} onOpenChange={setOpen} isProActive={false} />
-		)
+		return <ShoppingAddBar open={open} onOpenChange={setOpen} />
 	}
 	const Stub = createRoutesStub([
 		{

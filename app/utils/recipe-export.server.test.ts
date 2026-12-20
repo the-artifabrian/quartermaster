@@ -16,8 +16,8 @@ const ROUTE_ARGS_BASE = {
 }
 
 async function seedRichHousehold() {
-	const household = await createSignedInHousehold({ tier: 'pro' })
-	const other = await createSignedInHousehold({ tier: 'pro' })
+	const household = await createSignedInHousehold()
+	const other = await createSignedInHousehold()
 
 	const cuisine = await prisma.recipeMetadataValue.create({
 		data: {
@@ -158,7 +158,7 @@ describe('exportHouseholdRecipes', () => {
 			household,
 			'/resources/export-recipes',
 		)
-		const recipient = await createSignedInHousehold({ tier: 'pro' })
+		const recipient = await createSignedInHousehold()
 		const cookie = await getSessionCookieHeader(recipient)
 		const formData = new FormData()
 		formData.set(

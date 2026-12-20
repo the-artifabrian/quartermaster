@@ -166,7 +166,7 @@ const AGENDA_ICON_BUTTON =
 /**
  * On a phone's day the cooked circle ends each dish row: its 44px tap box
  * hangs 10px into the gutter, so the 24px circle ends on the content edge.
- * Plan is the one screen whose check sits at the right (DESIGN_SYSTEM, Plan).
+ * Plan is the one screen whose check sits at the right.
  */
 const DAY_COOKED_TOGGLE =
 	'group/cooked -mr-2.5 flex size-11 shrink-0 items-center justify-center'

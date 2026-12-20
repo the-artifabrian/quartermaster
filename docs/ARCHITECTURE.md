@@ -24,7 +24,7 @@ in [SECURITY.md](./SECURITY.md).
 - [Shopping](#shopping)
 - [Staples](#staples)
 - [Ingredient parsing and identity](#ingredient-parsing-and-identity)
-- [Auth and subscriptions](#auth-and-subscriptions)
+- [Auth](#auth)
 - [Logs and analytics](#logs-and-analytics)
 - [Keeping loader data fresh](#keeping-loader-data-fresh)
 - [AI](#ai)

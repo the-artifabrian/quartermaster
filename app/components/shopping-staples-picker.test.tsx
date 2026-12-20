@@ -102,6 +102,7 @@ test('selects available Staples in one batch', async () => {
 		expect(submissions).toContainEqual({
 			originClientId: getHouseholdClientId(),
 			intent: 'bulk-add',
+			source: 'staples',
 			horizon: 'next',
 			items: JSON.stringify([{ name: 'Milk' }, { name: 'Yogurt' }]),
 		}),

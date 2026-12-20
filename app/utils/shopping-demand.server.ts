@@ -9,7 +9,7 @@ import { scaleUpMetric } from './metric-conversion.ts'
 import {
 	getCanonicalIngredientName,
 	isOptionalIngredient,
-} from './recipe-matching.server.ts'
+} from './ingredient-identity.server.ts'
 import { guessCategory } from './shopping-list-validation.ts'
 import { keepsOwnAmount } from './shopping-row-source.ts'
 import { getUnitFamily, convertAndSum, isCountUnit } from './unit-conversion.ts'

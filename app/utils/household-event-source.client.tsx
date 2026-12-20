@@ -19,6 +19,20 @@ const SEEN_IDS_MAX = 500
 // Cursor for polling, updated on every event received from either source
 let lastSeenTimestamp: string | null = null
 
+// Undefined until initialized so isolated unit tests that subscribe directly
+// keep working; null means signed out / no active Household.
+let currentIdentity: string | null | undefined = undefined
+
+export function setHouseholdEventIdentity(token: string | null) {
+	if (token === currentIdentity) return
+	currentIdentity = token
+	teardownConnection()
+	resetState()
+	if (token !== null && listeners.size > 0) {
+		connect()
+	}
+}
+
 function addSeenId(id: string) {
 	seenEventIds.add(id)
 	if (seenEventIds.size > SEEN_IDS_MAX) {
@@ -76,7 +90,7 @@ function resetState() {
 }
 
 function connect() {
-	if (eventSource) return
+	if (eventSource || currentIdentity === null) return
 
 	// Don't open a stream while the tab/PWA is backgrounded. iOS suspends it
 	// anyway, so reopening on resume avoids churn. visibilitychange handles resume.

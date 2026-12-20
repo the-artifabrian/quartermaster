@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import {
+	INGREDIENT_SYNONYMS,
 	normalizeIngredientName,
 	getCanonicalIngredientName,
 	isOptionalIngredient,
-	isStapleIngredient,
-} from './recipe-matching.server.ts'
+	isPlainBasicIngredient,
+} from './ingredient-identity.server.ts'
 
 describe('normalizeIngredientName', () => {
 	test('lowercases and trims', () => {
@@ -80,10 +81,13 @@ describe('normalizeIngredientName', () => {
 		expect(normalizeIngredientName('large green onions')).toBe('green onion')
 	})
 
-	test('strips sugar/grain type modifiers', () => {
+	test('protects sugar type compounds from modifier stripping', () => {
 		expect(normalizeIngredientName('granulated sugar')).toBe('sugar')
-		expect(normalizeIngredientName('powdered sugar')).toBe('sugar')
-		expect(normalizeIngredientName('confectioners sugar')).toBe('sugar')
+		expect(normalizeIngredientName('powdered sugar')).toBe('powdered sugar')
+		expect(normalizeIngredientName('confectioners sugar')).toBe(
+			'confectioners sugar',
+		)
+		expect(normalizeIngredientName('icing sugar')).toBe('icing sugar')
 	})
 
 	test('handles irregular plurals', () => {
@@ -142,10 +146,11 @@ describe('normalizeIngredientName', () => {
 		expect(normalizeIngredientName('ground turkey')).toBe('ground turkey')
 	})
 
-	test('strips ground from spices (not protected)', () => {
+	test('strips ground from spices unless identity-changing', () => {
 		expect(normalizeIngredientName('ground cumin')).toBe('cumin')
 		expect(normalizeIngredientName('ground nutmeg')).toBe('nutmeg')
-		expect(normalizeIngredientName('ground coriander')).toBe('coriander')
+		expect(normalizeIngredientName('ground coriander')).toBe('ground coriander')
+		expect(normalizeIngredientName('coriander seeds')).toBe('coriander seed')
 	})
 
 	test('strips "cracked" and "freshly" modifiers', () => {
@@ -205,11 +210,96 @@ describe('getCanonicalIngredientName', () => {
 		expect(getCanonicalIngredientName('cilantro')).toBe('chinese parsley')
 	})
 
-	test('handles modifier-stripped names that land on synonym keys', () => {
-		// "powdered sugar" → modifier stripped → "sugar" → synonym: "icing sugar"
-		expect(getCanonicalIngredientName('powdered sugar')).toBe(
+	test('distinct ingredients never share a canonical name', () => {
+		expect(getCanonicalIngredientName('chicken breast')).not.toBe(
+			getCanonicalIngredientName('chicken thigh'),
+		)
+		expect(getCanonicalIngredientName('chicken breast')).not.toBe(
+			getCanonicalIngredientName('chicken'),
+		)
+		expect(getCanonicalIngredientName('chicken thigh')).not.toBe(
+			getCanonicalIngredientName('chicken'),
+		)
+		expect(getCanonicalIngredientName('shallot')).not.toBe(
+			getCanonicalIngredientName('onion'),
+		)
+		expect(getCanonicalIngredientName('granulated sugar')).not.toBe(
 			getCanonicalIngredientName('icing sugar'),
 		)
+		expect(getCanonicalIngredientName('granulated sugar')).not.toBe(
+			getCanonicalIngredientName('powdered sugar'),
+		)
+		expect(getCanonicalIngredientName('icing sugar')).not.toBe(
+			getCanonicalIngredientName('powdered sugar'),
+		)
+		expect(getCanonicalIngredientName('parmesan')).not.toBe(
+			getCanonicalIngredientName('pecorino'),
+		)
+		expect(getCanonicalIngredientName('parmesan')).not.toBe(
+			getCanonicalIngredientName('grana padano'),
+		)
+		expect(getCanonicalIngredientName('pecorino')).not.toBe(
+			getCanonicalIngredientName('grana padano'),
+		)
+		expect(getCanonicalIngredientName('peanut oil')).not.toBe(
+			getCanonicalIngredientName('avocado oil'),
+		)
+		expect(getCanonicalIngredientName('peanut oil')).not.toBe(
+			getCanonicalIngredientName('canola oil'),
+		)
+		expect(getCanonicalIngredientName('avocado oil')).not.toBe(
+			getCanonicalIngredientName('canola oil'),
+		)
+		expect(getCanonicalIngredientName('mirin')).not.toBe(
+			getCanonicalIngredientName('sake'),
+		)
+		expect(getCanonicalIngredientName('ground coriander')).not.toBe(
+			getCanonicalIngredientName('cilantro'),
+		)
+		expect(getCanonicalIngredientName('coriander seed')).not.toBe(
+			getCanonicalIngredientName('cilantro'),
+		)
+		expect(getCanonicalIngredientName('greek yogurt')).not.toBe(
+			getCanonicalIngredientName('yogurt'),
+		)
+		expect(getCanonicalIngredientName('soy sauce')).not.toBe(
+			getCanonicalIngredientName('tamari'),
+		)
+	})
+
+	test('true synonyms are symmetric and share one canonical name', () => {
+		const groups = [
+			['spring onion', 'green onion', 'scallion'],
+			['whipping cream', 'heavy whipping cream', 'heavy cream'],
+			['capsicum', 'sweet pepper', 'bell pepper'],
+			['ap flour', 'plain flour', 'all-purpose flour', 'flour'],
+			['cilantro', 'coriander', 'chinese parsley'],
+			['eggplant', 'aubergine'],
+			['arugula', 'rocket'],
+			['green bean', 'string bean', 'french bean'],
+			['parmesan', 'parmigiano reggiano'],
+			['baking soda', 'bicarbonate of soda'],
+			['cornstarch', 'corn starch'],
+			['stock', 'broth'],
+			['chicken stock', 'chicken broth'],
+		]
+		for (const group of groups) {
+			const canonical = getCanonicalIngredientName(group[0]!)
+			for (const member of group) {
+				expect(getCanonicalIngredientName(member)).toBe(canonical)
+			}
+		}
+	})
+
+	test('every entry in INGREDIENT_SYNONYMS is symmetric', () => {
+		for (const [key, synonyms] of Object.entries(INGREDIENT_SYNONYMS)) {
+			for (const synonym of synonyms) {
+				expect(
+					INGREDIENT_SYNONYMS[synonym]?.includes(key),
+					`${key} -> ${synonym} is missing reverse entry`,
+				).toBe(true)
+			}
+		}
 	})
 
 	test('"garlic cloves" and "garlic" share canonical name', () => {
@@ -226,41 +316,41 @@ describe('getCanonicalIngredientName', () => {
 	})
 })
 
-describe('isStapleIngredient', () => {
-	test('recognizes common staples', () => {
-		expect(isStapleIngredient({ name: 'salt' })).toBe(true)
-		expect(isStapleIngredient({ name: 'water' })).toBe(true)
-		expect(isStapleIngredient({ name: 'olive oil' })).toBe(true)
-		expect(isStapleIngredient({ name: 'black pepper' })).toBe(true)
+describe('isPlainBasicIngredient', () => {
+	test('recognizes common plain basics', () => {
+		expect(isPlainBasicIngredient({ name: 'salt' })).toBe(true)
+		expect(isPlainBasicIngredient({ name: 'water' })).toBe(true)
+		expect(isPlainBasicIngredient({ name: 'olive oil' })).toBe(true)
+		expect(isPlainBasicIngredient({ name: 'black pepper' })).toBe(true)
 	})
 
 	test('handles case and modifiers', () => {
-		expect(isStapleIngredient({ name: 'Kosher Salt' })).toBe(true)
-		expect(isStapleIngredient({ name: 'freshly ground black pepper' })).toBe(
-			true,
-		)
-	})
-
-	test('recognizes compound staples with "and"/"&"', () => {
-		expect(isStapleIngredient({ name: 'salt and pepper' })).toBe(true)
-		expect(isStapleIngredient({ name: 'salt and black pepper' })).toBe(true)
-		expect(isStapleIngredient({ name: 'Salt & Pepper' })).toBe(true)
-	})
-
-	test('compound with non-staple part returns false', () => {
-		expect(isStapleIngredient({ name: 'salt and garlic' })).toBe(false)
-	})
-
-	test('freshly cracked black pepper is a staple', () => {
+		expect(isPlainBasicIngredient({ name: 'Kosher Salt' })).toBe(true)
 		expect(
-			isStapleIngredient({ name: 'Freshly cracked black pepper to taste' }),
+			isPlainBasicIngredient({ name: 'freshly ground black pepper' }),
 		).toBe(true)
 	})
 
-	test('non-staples return false', () => {
-		expect(isStapleIngredient({ name: 'chicken' })).toBe(false)
-		expect(isStapleIngredient({ name: 'flour' })).toBe(false)
-		expect(isStapleIngredient({ name: 'butter' })).toBe(false)
+	test('recognizes compound plain basics with "and"/"&"', () => {
+		expect(isPlainBasicIngredient({ name: 'salt and pepper' })).toBe(true)
+		expect(isPlainBasicIngredient({ name: 'salt and black pepper' })).toBe(true)
+		expect(isPlainBasicIngredient({ name: 'Salt & Pepper' })).toBe(true)
+	})
+
+	test('compound with non-basic part returns false', () => {
+		expect(isPlainBasicIngredient({ name: 'salt and garlic' })).toBe(false)
+	})
+
+	test('freshly cracked black pepper is a plain basic', () => {
+		expect(
+			isPlainBasicIngredient({ name: 'Freshly cracked black pepper to taste' }),
+		).toBe(true)
+	})
+
+	test('non-basics return false', () => {
+		expect(isPlainBasicIngredient({ name: 'chicken' })).toBe(false)
+		expect(isPlainBasicIngredient({ name: 'flour' })).toBe(false)
+		expect(isPlainBasicIngredient({ name: 'butter' })).toBe(false)
 	})
 })
 

@@ -986,3 +986,140 @@ test('an old page that deletes a row gets a 400, and the row stays', async () =>
 		expect.objectContaining({ householdId: session.householdId }),
 	)
 })
+
+test('bulk-add emits source staples when requested and defaults to voice', async () => {
+	const session = await setupUser()
+	vi.mocked(emitHouseholdEvent).mockClear()
+
+	await action({
+		request: await makeRequest(session, {
+			intent: 'bulk-add',
+			source: 'staples',
+			items: JSON.stringify([{ name: 'Oats' }]),
+		}),
+		...ACTION_ARGS_BASE,
+	})
+	expect(emitHouseholdEvent).toHaveBeenLastCalledWith(
+		expect.objectContaining({
+			type: 'shopping_list_item_added',
+			payload: { count: 1, source: 'staples' },
+		}),
+	)
+
+	await action({
+		request: await makeRequest(session, {
+			intent: 'bulk-add',
+			items: JSON.stringify([{ name: 'Eggs' }]),
+		}),
+		...ACTION_ARGS_BASE,
+	})
+	expect(emitHouseholdEvent).toHaveBeenLastCalledWith(
+		expect.objectContaining({
+			type: 'shopping_list_item_added',
+			payload: { count: 1, source: 'voice' },
+		}),
+	)
+})
+
+test('adding a duplicate item warns with combined display quantity/unit for multi-meal and mixed rows', async () => {
+	const session = await setupUser()
+	const list = await prisma.shoppingList.create({
+		data: {
+			userId: session.userId,
+			householdId: session.householdId,
+		},
+	})
+	const plan = await prisma.mealPlan.create({
+		data: {
+			householdId: session.householdId,
+			weekStart: new Date('2026-11-16'),
+		},
+	})
+	const mealA = await prisma.meal.create({
+		data: { mealPlanId: plan.id, date: new Date('2026-11-17'), order: 0 },
+	})
+	const mealB = await prisma.meal.create({
+		data: { mealPlanId: plan.id, date: new Date('2026-11-18'), order: 0 },
+	})
+	await prisma.shoppingListItem.create({
+		data: {
+			listId: list.id,
+			name: 'carrots',
+			quantity: '200',
+			unit: 'g',
+			category: 'produce',
+			source: 'meal',
+			horizon: 'next',
+			mealContributions: {
+				create: [
+					{
+						mealId: mealA.id,
+						canonicalName: 'carrot',
+						name: 'carrots',
+						quantity: '200',
+						unit: 'g',
+					},
+					{
+						mealId: mealB.id,
+						canonicalName: 'carrot',
+						name: 'carrots',
+						quantity: '300',
+						unit: 'g',
+					},
+				],
+			},
+		},
+	})
+	await prisma.shoppingListItem.create({
+		data: {
+			listId: list.id,
+			name: 'milk',
+			quantity: '1',
+			unit: 'l',
+			category: 'dairy',
+			source: 'manual',
+			horizon: 'later',
+			mealContributions: {
+				create: [
+					{
+						mealId: mealA.id,
+						canonicalName: 'milk',
+						name: 'milk',
+						quantity: '0.5',
+						unit: 'l',
+					},
+				],
+			},
+		},
+	})
+
+	const sameSectionWarning = await action({
+		request: await makeRequest(session, {
+			intent: 'add',
+			name: 'carrots',
+			horizon: 'next',
+		}),
+		...ACTION_ARGS_BASE,
+	})
+	expect(sameSectionWarning).toMatchObject({
+		status: 'warning',
+		warningType: 'already_on_list',
+		existingQuantity: '500',
+		existingUnit: 'g',
+	})
+
+	const crossSectionWarning = await action({
+		request: await makeRequest(session, {
+			intent: 'add',
+			name: 'milk',
+			horizon: 'next',
+		}),
+		...ACTION_ARGS_BASE,
+	})
+	expect(crossSectionWarning).toMatchObject({
+		status: 'warning',
+		warningType: 'move_to_section',
+		existingQuantity: '1.5',
+		existingUnit: 'l',
+	})
+})

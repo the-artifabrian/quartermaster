@@ -2491,3 +2491,157 @@ test('each preview count is what its results row adds up to, on a first import a
 		})
 	}
 })
+
+test('export and restore preserve Recipe.copiedFromRecipeId and skip renamed duplicates', async () => {
+	const source = await setupUser()
+	const copiedId = 'shared-recipe-source-123'
+	await prisma.recipe.create({
+		data: {
+			title: 'Shared Soup',
+			userId: source.userId,
+			householdId: source.householdId,
+			copiedFromRecipeId: copiedId,
+			ingredients: { create: [{ name: 'Water', order: 0 }] },
+			instructions: { create: [{ content: 'Boil', order: 0 }] },
+		},
+	})
+	const exportRes = await exportLoader({
+		request: new Request(`${BASE_URL}/resources/export-all-data`, {
+			headers: { cookie: await getSessionCookieHeader(source) },
+		}),
+		params: {},
+		context: new RouterContextProvider(),
+		pattern: '/resources/export-all-data',
+		url: new URL(`${BASE_URL}/resources/export-all-data`),
+	})
+	const exported = (await exportRes.json()) as {
+		recipes: Array<{ ref: string; title: string; copiedFromRecipeId?: string }>
+	}
+	const exportedSoup = exported.recipes.find((r) => r.title === 'Shared Soup')
+	expect(exportedSoup?.copiedFromRecipeId).toBe(copiedId)
+
+	// Recipe-only export also preserves copiedFromRecipeId.
+	const recipeExportRes = await recipeExportLoader({
+		request: new Request(`${BASE_URL}/resources/export-recipes`, {
+			headers: { cookie: await getSessionCookieHeader(source) },
+		}),
+		params: {},
+		context: new RouterContextProvider(),
+		pattern: '/resources/export-recipes',
+		url: new URL(`${BASE_URL}/resources/export-recipes`),
+	})
+	const recipeOnlyExport = (await recipeExportRes.json()) as {
+		recipes: Array<{ title: string; copiedFromRecipeId?: string }>
+	}
+	expect(
+		recipeOnlyExport.recipes.find((r) => r.title === 'Shared Soup')
+			?.copiedFromRecipeId,
+	).toBe(copiedId)
+
+	const target = await setupUser()
+	const firstImport = (await importPayload(target, exported)) as {
+		results: { recipes: { created: number; skipped: number } }
+	}
+	expect(firstImport.results.recipes).toMatchObject({ created: 1, skipped: 0 })
+	const restored = await prisma.recipe.findFirstOrThrow({
+		where: { householdId: target.householdId, copiedFromRecipeId: copiedId },
+	})
+	// Rename the restored copy locally, then re-import with a Menu pointing at ref.
+	await prisma.recipe.update({
+		where: { id: restored.id },
+		data: { title: 'My Renamed Soup' },
+	})
+	const secondPayload = {
+		...exported,
+		menus: [
+			{
+				title: 'Winter Dinner',
+				sections: [
+					{
+						name: null,
+						items: [
+							{
+								kind: 'recipe',
+								recipeRef: exportedSoup!.ref,
+								recipeTitle: 'Shared Soup',
+							},
+						],
+					},
+				],
+			},
+		],
+	}
+	const secondImport = (await importPayload(target, secondPayload)) as {
+		results: { recipes: { created: number; skipped: number } }
+	}
+	expect(secondImport.results.recipes).toMatchObject({ created: 0, skipped: 1 })
+	expect(
+		await prisma.recipe.count({ where: { householdId: target.householdId } }),
+	).toBe(1)
+	const menuItem = await prisma.menuItem.findFirstOrThrow({
+		where: { section: { menu: { householdId: target.householdId } } },
+	})
+	expect(menuItem.recipeId).toBe(restored.id)
+})
+
+test('restore accepts composite Shopping quantities longer than 50 characters', async () => {
+	const session = await setupUser()
+	const longQuantity =
+		'2 cups + 3 tbsp + 1/2 tsp + 4 oz + 250 g + 100 ml + 1 bunch + 2 sprigs'
+	expect(longQuantity.length).toBeGreaterThan(50)
+	const payload = {
+		format: 'quartermaster-full-export-v1',
+		recipes: [],
+		mealPlans: [
+			{
+				weekStart: '2026-11-16T00:00:00.000Z',
+				meals: [
+					{
+						ref: 'm1',
+						date: '2026-11-17T00:00:00.000Z',
+						genericText: 'Feast',
+					},
+				],
+			},
+		],
+		shoppingLists: [
+			{
+				name: 'Shopping List',
+				items: [
+					{
+						name: 'Herbs',
+						quantity: longQuantity,
+						unit: null,
+						category: 'produce',
+						checked: false,
+						source: 'meal',
+						mealContributions: [
+							{
+								sourceMealRef: 'm1',
+								orphaned: false,
+								fingerprint: {
+									canonicalName: 'herb',
+									name: 'Herbs',
+									quantity: longQuantity,
+									unit: null,
+								},
+							},
+						],
+					},
+				],
+			},
+		],
+	}
+	const result = (await importPayload(session, payload)) as {
+		error?: string | null
+		results?: { shoppingLists: { created: number; skipped: number } }
+	}
+	expect(result.error ?? null).toBeNull()
+	expect(result.results?.shoppingLists).toEqual({ created: 1, skipped: 0 })
+	const saved = await prisma.shoppingListItem.findFirstOrThrow({
+		where: { list: { householdId: session.householdId }, name: 'Herbs' },
+		include: { mealContributions: true },
+	})
+	expect(saved.quantity).toBe(longQuantity)
+	expect(saved.mealContributions[0]?.quantity).toBe(longQuantity)
+})

@@ -19,6 +19,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 			sourceUrl: true,
 			rawText: true,
 			notes: true,
+			copiedFromRecipeId: true,
 			ingredients: {
 				select: {
 					name: true,
@@ -73,6 +74,9 @@ export async function loader({ request }: Route.LoaderArgs) {
 			sourceUrl: recipe.sourceUrl,
 			rawText: recipe.rawText,
 			notes: recipe.notes,
+			...(recipe.copiedFromRecipeId
+				? { copiedFromRecipeId: recipe.copiedFromRecipeId }
+				: {}),
 			metadataValues: recipe.metadataAssignments.map(
 				(assignment) => assignment.value,
 			),

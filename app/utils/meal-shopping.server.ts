@@ -56,7 +56,14 @@ export async function loadMealShoppingDemand(
 			// Demand part order (and so composite quantities) must be
 			// deterministic across identical adds.
 			orderBy: [{ order: 'asc' }, { id: 'asc' }],
-			include: { recipe: { include: { ingredients: true } } },
+			include: {
+				section: { select: { order: true } },
+				recipe: {
+					include: {
+						ingredients: { orderBy: [{ order: 'asc' }, { id: 'asc' }] },
+					},
+				},
+			},
 		}),
 		db.mealShoppingLine.findMany({
 			where: { noteItem: { mealId: { in: ids } } },
@@ -89,7 +96,14 @@ export async function loadMealShoppingDemand(
 
 	const demand = new Map<string, MealShoppingDemand>()
 	for (const mealId of ids) {
-		const items = recipeItems.filter((item) => item.mealId === mealId)
+		const items = recipeItems
+			.filter((item) => item.mealId === mealId)
+			.sort(
+				(a, b) =>
+					(a.section?.order ?? -1) - (b.section?.order ?? -1) ||
+					a.order - b.order ||
+					a.id.localeCompare(b.id),
+			)
 		const cooked = items.filter((item) => item.cooked)
 		demand.set(mealId, {
 			lines: buildShoppingDemand({

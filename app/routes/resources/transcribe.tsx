@@ -1,4 +1,8 @@
-import { parseFormData, type FileUpload } from '@mjackson/form-data-parser'
+import {
+	MaxFileSizeExceededError,
+	parseFormData,
+	type FileUpload,
+} from '@mjackson/form-data-parser'
 import { data } from 'react-router'
 import {
 	aiUsageLimitsFor,
@@ -35,23 +39,38 @@ export async function action({ request }: Route.ActionArgs) {
 
 	let audioFile: FileUpload | null = null
 
-	const formData = await parseFormData(
-		request,
-		{ maxFileSize: MAX_AUDIO_SIZE },
-		async (file) => {
-			if (file.fieldName === 'audio') {
-				if (file.size > MAX_AUDIO_SIZE) {
-					return undefined
+	let formData: FormData
+	try {
+		formData = await parseFormData(
+			request,
+			{ maxFileSize: MAX_AUDIO_SIZE },
+			async (file) => {
+				if (file.fieldName === 'audio') {
+					if (file.size > MAX_AUDIO_SIZE) {
+						return undefined
+					}
+					if (!ACCEPTED_AUDIO_TYPES.some((t) => file.type.startsWith(t))) {
+						return undefined
+					}
+					audioFile = file
+					return file
 				}
-				if (!ACCEPTED_AUDIO_TYPES.some((t) => file.type.startsWith(t))) {
-					return undefined
-				}
-				audioFile = file
-				return file
-			}
-			return undefined
-		},
-	).catch(rethrowUnreadableUpload)
+				return undefined
+			},
+		)
+	} catch (error) {
+		if (!(error instanceof MaxFileSizeExceededError)) {
+			rethrowUnreadableUpload(error)
+		}
+		return data(
+			{
+				error: 'Recording is too long. Try a shorter clip.',
+				items: [] as ParsedItem[],
+				transcription: null as string | null,
+			},
+			{ status: 400 },
+		)
+	}
 
 	void formData // consumed for side-effect of parsing the audio file
 

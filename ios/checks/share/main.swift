@@ -1,14 +1,9 @@
 // Checks for the share handoff's pure parts (ShareStore, ShareIntent,
-// IncomingURL, SharedImageEncoder) and the Share Extension's activation rule.
-// There is no Xcode test target; this compiles the sources with them and runs
-// on the Mac (ios/README.md, "Share import"):
+// IncomingURL, LinkPolicy, DownloadFilename, SharedImageEncoder) and the Share
+// Extension's activation rule. There is no Xcode test target; run on the Mac
+// with:
 //
-//   cd ios/Quartermaster
-//   xcrun swiftc -o /tmp/share-checks Shared/ShareStore.swift \
-//     Quartermaster/ShareIntent.swift Quartermaster/IncomingURL.swift \
-//     Quartermaster/LinkPolicy.swift QuartermasterShare/SharedImageEncoder.swift \
-//     QuartermasterShare/SharePick.swift ../checks/share/main.swift
-//   /tmp/share-checks QuartermasterShare/Info.plist
+//   sh ios/checks/run.sh
 
 import CoreGraphics
 import CoreText
@@ -116,6 +111,52 @@ check(!names().contains("0123456789abcdef0123456789abcdef"), "put prunes a folde
 check(names().contains("\(fresh).json"), "put keeps the fresh share")
 check(store.take("../\(fresh)", now: now.addingTimeInterval(301)) == .missing, "take refuses a non-nonce")
 check(store.take(fresh, now: now.addingTimeInterval(301)) == .accepted(.link(link)), "fresh share still taken after a refused lookup")
+
+// Pruning grace period for concurrent Share Extension writes
+let graceNow = Date()
+let recentOrphan = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+let recentOrphanDir = dir.appending(path: recentOrphan)
+try! FileManager.default.createDirectory(at: recentOrphanDir, withIntermediateDirectories: true)
+try! FileManager.default.setAttributes([.modificationDate: graceNow.addingTimeInterval(-5)], ofItemAtPath: recentOrphanDir.path(percentEncoded: false))
+store.prune(now: graceNow)
+check(names().contains(recentOrphan), "prune keeps a directory without a record within the 30s grace period")
+let oldOrphan = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+let oldOrphanDir = dir.appending(path: oldOrphan)
+try! FileManager.default.createDirectory(at: oldOrphanDir, withIntermediateDirectories: true)
+try! FileManager.default.setAttributes([.modificationDate: graceNow.addingTimeInterval(-(ShareStore.pruneGraceSeconds + 1))], ofItemAtPath: oldOrphanDir.path(percentEncoded: false))
+store.prune(now: graceNow)
+check(!names().contains(oldOrphan), "prune removes a directory without a record older than 30s")
+check(names().contains(recentOrphan), "prune still keeps the recent orphan alongside removing the old one")
+
+// LinkPolicy
+check(links.destination(for: URL(string: "https://useqm.app/recipes")!) == .webView, "link policy: app host -> webView")
+check(links.destination(for: URL(string: "https://example.com/recipe")!) == .safari, "link policy: external https -> safari")
+check(links.destination(for: URL(string: "https://")!) == .ignore, "link policy: hostless https:// -> ignore")
+check(links.destination(for: URL(string: "http:foo")!) == .ignore, "link policy: hostless http:foo -> ignore")
+check(links.destination(for: URL(string: "https:///foo")!) == .ignore, "link policy: hostless https:///foo -> ignore")
+check(links.destination(for: URL(string: "data:text/html,hi")!) == .ignore, "link policy: data: -> ignore")
+check(links.destination(for: URL(string: "about:blank")!) == .webView, "link policy: about:blank -> webView")
+check(links.destination(for: URL(string: "mailto:a@b.com")!) == .system, "link policy: mailto: -> system")
+check(links.isAppOrigin(scheme: "https", host: "useqm.app", port: 0, baseURL: base), "origin: matching https/host/default port 0")
+check(links.isAppOrigin(scheme: "https", host: "USEQM.APP", port: 443, baseURL: base), "origin: matching https/host/443 case-insensitive")
+check(!links.isAppOrigin(scheme: "http", host: "useqm.app", port: 0, baseURL: base), "origin: mismatched scheme rejected")
+check(!links.isAppOrigin(scheme: "https", host: "useqm.app", port: 8443, baseURL: base), "origin: mismatched port rejected")
+check(!links.isAppOrigin(scheme: "https", host: "evil.example", port: 0, baseURL: base), "origin: mismatched host rejected")
+let localBase = URL(string: "http://localhost:3000")!
+let localLinks = LinkPolicy(host: "localhost")
+check(localLinks.isAppOrigin(scheme: "http", host: "localhost", port: 3000, baseURL: localBase), "origin: matching non-default port")
+check(!localLinks.isAppOrigin(scheme: "http", host: "localhost", port: 0, baseURL: localBase), "origin: default port 0 mismatches non-default base port")
+
+// DownloadFilename
+check(DownloadFilename.sanitize("export.json") == "export.json", "download filename: plain name kept")
+check(DownloadFilename.sanitize("../../etc/passwd") == "passwd", "download filename: posix path stripped")
+check(DownloadFilename.sanitize("a\\b\\file.json") == "file.json", "download filename: backslash path stripped")
+check(DownloadFilename.sanitize("") == "Download", "download filename: empty -> Download")
+check(DownloadFilename.sanitize(".") == "Download", "download filename: dot -> Download")
+check(DownloadFilename.sanitize("..") == "Download", "download filename: dotdot -> Download")
+check(DownloadFilename.sanitize("/") == "Download", "download filename: slash -> Download")
+check(DownloadFilename.sanitize("report\u{0000}\r\n.json") == "report.json", "download filename: control chars stripped")
+check(DownloadFilename.sanitize("  ../dir/  ") == "dir", "download filename: trimmed basename")
 
 // IncomingURL
 func dest(_ s: String) -> IncomingURL.Destination? { IncomingURL.destination(for: URL(string: s)!, baseURL: base) }

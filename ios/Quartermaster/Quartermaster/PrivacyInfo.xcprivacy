@@ -113,13 +113,24 @@
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>
-			<!-- ResumeState keeps the last page for the next launch, and Debug
-			     builds read the -QMBaseURL and -QMSessionCookie launch arguments. -->
+			<!-- ResumeState keeps the last page for the next launch,
+			     ShellSafeArea stores QMSafeAreaInsets, and Debug builds read
+			     -QMBaseURL, -QMSessionCookie, and -QMStartPath. -->
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- ShareStore reads file modification dates via
+			     attributesOfItem(atPath:). -->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
 			</array>
 		</dict>
 	</array>

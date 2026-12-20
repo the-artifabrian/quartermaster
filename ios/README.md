@@ -266,7 +266,7 @@ Sharing to Quartermaster is a deliberate act, so a share imports at once. A link
 shows "Importing from …" and opens the Recipe, or shows the error on the URL tab
 with the link filled in. Screenshots show "Reading your screenshots…" and open
 the Recipe, or show the error on the image tab with the screenshots still
-attached, so trying again is one tap on Extract with AI. Screenshots are read by
+attached, so trying again is one tap on Read with AI. Screenshots are read by
 the AI extraction, which is Pro; a free account gets "Screenshot import isn’t
 available on your account" and nothing is sent.
 
@@ -330,11 +330,17 @@ outside the URL:
    outside the shell nothing listens.
 
 There is no Xcode test target. `ios/checks/share/main.swift` checks the pure
-parts (nonces, single use, expiry, pruning, screenshot files, page matching,
-image re-encoding and its limits, which kind a share imports) and evaluates the
-activation rule against sample shares; it compiles with those sources and runs
-on the Mac, with the command at its top. `tests/e2e/share-import.test.ts` runs
-`linkScript` and `imagesScript` as read from `ShareIntent.swift`.
+parts (nonces, single use, expiry, pruning and its 30s grace period, screenshot
+files, page matching, link policy and origin matching, download filename
+sanitizing, image re-encoding and its limits, which kind a share imports) and
+evaluates the activation rule against sample shares. Run it on the Mac with:
+
+```sh
+sh ios/checks/run.sh
+```
+
+`tests/e2e/share-import.test.ts` runs `linkScript` and `imagesScript` as read
+from `ShareIntent.swift`.
 
 Checks by hand, on the Simulator and then a device:
 
@@ -359,8 +365,8 @@ Checks by hand, on the Simulator and then a device:
    still attached; airplane mode before sharing, and again by leaving the app
    mid-import: "Couldn’t reach Quartermaster to confirm the import. Check your
    Recipes before you try again.", the screenshot still attached and the image
-   tab showing, and Extract with AI works once back online. Same for a link,
-   with the link still in the URL field.
+   tab showing, and Read with AI works once back online. Same for a link, with
+   the link still in the URL field.
 8. Each of the above with the app killed first (cold start) and with it already
    open, and once while logged out: after logging in, the import runs.
 9. `xcrun simctl openurl booted 'quartermaster://import?url=https%3A%2F%2Fexample.com%2Frecipe'`
@@ -399,12 +405,12 @@ xcodebuild -exportArchive -archivePath /tmp/Quartermaster.xcarchive \
 
 `ios/ExportOptions.plist` uploads straight to App Store Connect and lets it pick
 the build number (`manageAppVersionAndBuildNumber`), so the project's
-`CURRENT_PROJECT_VERSION` can stay at 1. The App Store Connect app record for
-`app.useqm.ios` exists; the export fails with "App record … not found" if it is
-ever removed. Testers are the team's App Store Connect users (internal testing),
-which needs no Beta App Review. Both Info.plists set
-`ITSAppUsesNonExemptEncryption` to false (HTTPS only), so no export-compliance
-question per build.
+`CURRENT_PROJECT_VERSION` can stay at 2 (App Store Connect manages build numbers
+regardless). The App Store Connect app record for `app.useqm.ios` exists; the
+export fails with "App record … not found" if it is ever removed. Testers are
+the team's App Store Connect users (internal testing), which needs no Beta App
+Review. Both Info.plists set `ITSAppUsesNonExemptEncryption` to false (HTTPS
+only), so no export-compliance question per build.
 
 ## App icon
 

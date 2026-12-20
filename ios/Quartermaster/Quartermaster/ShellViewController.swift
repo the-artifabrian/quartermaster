@@ -56,11 +56,13 @@ final class ShellViewController: UIViewController {
     /// last launch's until the window reports its own.
     private var safeArea = ShellSafeArea.stored()
     /// The launch screen, drawn again over the web view until the page paints.
-    private var launchScreen: UIView?
-    private var launchScreenTimeout: DispatchWorkItem?
-    /// How long the launch screen may cover a page that never reports a
-    /// frame: an older Web build, or a document that is not the app.
-    static let launchScreenLimit: TimeInterval = 4
+    private let launchOverlay = LaunchScreenOverlay()
+    /// Shares waiting for their import page.
+    private let shareDelivery = ShareDeliveryController()
+    /// Handles WKDownload destinations, cleanup, and share sheet presentation.
+    private lazy var downloads = ShellDownloadManager(presenter: self) { [weak self] in
+        self?.canPresent ?? false
+    }
     private var themeObservation: AnyCancellable?
     /// The last main-frame URL the web view tried to load, for Retry.
     private var lastRequestedURL: URL?
@@ -69,18 +71,6 @@ final class ShellViewController: UIViewController {
     private var hasCommittedPage = false
     /// When the web content process last died, to stop a crash-reload loop.
     private var lastProcessTermination: Date?
-    /// Where each running download is being written.
-    private var downloadFiles: [ObjectIdentifier: URL] = [:]
-    /// A share through the app's own Share Extension, until its import page
-    /// has it (`deliverPendingShare`).
-    private var pendingShare: ShareIntent?
-    /// True from opening a share's page until a document commits: before
-    /// that, `webView.url` already names the new page while the old document
-    /// is still the one that would run the script.
-    private var shareAwaitsDocument = false
-    /// Counts incoming pages, so a delivery that answers late cannot bring
-    /// back a share that a newer link replaced.
-    private var incomingGeneration = 0
     /// `webView.url`, which also changes on the page's own client-side
     /// navigations (after a sign-in, say).
     private var urlObservation: NSKeyValueObservation?
@@ -113,7 +103,7 @@ final class ShellViewController: UIViewController {
         let bridge = ShellBridge(
             links: links, theme: theme,
             refreshDone: { [weak self] in self?.refresh.finish() },
-            launchPainted: { [weak self] in self?.removeLaunchScreen(animated: true, reason: "painted") })
+            launchPainted: { [weak self] in self?.launchOverlay.dismiss(animated: true, reason: "painted") })
         bridge.install(in: contentController)
         configuration.userContentController = contentController
 
@@ -167,8 +157,8 @@ final class ShellViewController: UIViewController {
     private func loadFirstPage() {
         let incoming = inbox.attach { [weak self] page, share in self?.openIncoming(page, share: share) }
         let page = incoming?.page ?? resume.page() ?? config.startURL
-        expectShare(incoming?.share)
-        showLaunchScreen()
+        shareDelivery.expect(incoming?.share)
+        launchOverlay.show(in: view)
         // The window usually exists by now; its insets beat the stored ones
         // when the phone is held the other way round from last time.
         updateSafeArea()
@@ -205,7 +195,9 @@ final class ShellViewController: UIViewController {
 
     /// The scene's window, for the first load, when this view is not in it yet.
     private var sceneWindow: UIWindow? {
-        (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow
+        let windowScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return windowScenes.first(where: { $0.activationState == .foregroundActive })?.keyWindow
+            ?? windowScenes.first?.keyWindow
     }
 
     /// The window's insets, which leave out the keyboard. Later documents
@@ -217,7 +209,7 @@ final class ShellViewController: UIViewController {
         guard insets != safeArea else { return }
         safeArea = insets
         ShellSafeArea.store(insets)
-        log.info("Safe area: \(Int(insets.top)) \(Int(insets.bottom))")
+        log.info("Safe area: \(Int(insets.top.rounded())) \(Int(insets.bottom.rounded()))")
         installUserScripts()
         // No document yet, or one still loading: the user script covers it.
         webView.evaluateJavaScript(ShellSafeArea.source(insets)) { _, _ in }
@@ -266,55 +258,17 @@ final class ShellViewController: UIViewController {
         if presentedViewController is SFSafariViewController {
             dismiss(animated: false)
         }
-        expectShare(share)
+        shareDelivery.expect(share)
         load(page)
     }
 
     // MARK: Share import
 
-    /// Every incoming page replaces the pending share: one without a share
-    /// (a universal link, a quick action) clears it, so it never reaches a
-    /// page the user did not share into.
-    private func expectShare(_ share: ShareIntent?) {
-        incomingGeneration += 1
-        pendingShare = share
-        shareAwaitsDocument = share != nil
-    }
-
     /// A document load moves `webView.url` before its document is there; the
     /// page's own navigations move it while nothing is loading.
     private func urlChanged() {
         guard !webView.isLoading else { return }
-        deliverPendingShare()
-    }
-
-    /// Hands the pending share to the page once the page is its import page,
-    /// whether that page loaded as a document or through the page's own
-    /// navigation after a sign-in. At most once: the share is cleared before
-    /// the script runs, and comes back only if the script found the wrong
-    /// page and no newer link replaced it.
-    private func deliverPendingShare() {
-        guard let intent = pendingShare, !shareAwaitsDocument else { return }
-        if intent.isExpired() {
-            pendingShare = nil
-            return
-        }
-        guard let page = webView.url, intent.matches(page, links: links) else { return }
-        pendingShare = nil
-        let generation = incomingGeneration
-        webView.callAsyncJavaScript(
-            intent.script, arguments: intent.arguments(baseURL: config.baseURL),
-            in: nil, in: .page
-        ) { [weak self] result in
-            guard let self else { return }
-            if case .success(let handed) = result, handed as? Bool == true {
-                log.info("Share handed to the import page")
-                return
-            }
-            if generation == self.incomingGeneration, self.pendingShare == nil {
-                self.pendingShare = intent
-            }
-        }
+        shareDelivery.deliver(in: webView, links: links, baseURL: config.baseURL)
     }
 
     /// Remembers the page for the next cold start. With nothing loaded yet,
@@ -322,60 +276,6 @@ final class ShellViewController: UIViewController {
     @objc private func saveResumePage() {
         guard hasCommittedPage, offlineController == nil, let url = webView.url else { return }
         resume.save(url)
-    }
-
-    // MARK: Launch screen
-
-    /// The system launch screen (Info.plist `UILaunchScreen`: the launch
-    /// colour with the logo in the middle), drawn again over the web view.
-    /// iOS takes its own down as soon as the app has a frame, most of a
-    /// second before the page has one; this one stays until the page reports
-    /// a frame, so the launch is one screen that fades into the page.
-    private func showLaunchScreen() {
-        // Constraints, not frames: the view has no size yet when the first
-        // page starts.
-        let screen = UIView()
-        screen.translatesAutoresizingMaskIntoConstraints = false
-        screen.backgroundColor = UIColor(named: "LaunchBackground")
-        // Swallows taps: the page under it is not there yet.
-        screen.isUserInteractionEnabled = true
-        let logo = UIImageView(image: UIImage(named: "LaunchLogo"))
-        logo.translatesAutoresizingMaskIntoConstraints = false
-        logo.isAccessibilityElement = false
-        screen.addSubview(logo)
-        view.addSubview(screen)
-        NSLayoutConstraint.activate([
-            screen.topAnchor.constraint(equalTo: view.topAnchor),
-            screen.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            screen.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            screen.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            // Where the system launch screen puts its image: the middle of
-            // the screen, not of the safe area.
-            logo.centerXAnchor.constraint(equalTo: screen.centerXAnchor),
-            logo.centerYAnchor.constraint(equalTo: screen.centerYAnchor),
-        ])
-        launchScreen = screen
-        let timeout = DispatchWorkItem { [weak self] in self?.removeLaunchScreen(animated: true, reason: "timeout") }
-        launchScreenTimeout = timeout
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.launchScreenLimit, execute: timeout)
-        log.info("Launch screen shown")
-    }
-
-    private func removeLaunchScreen(animated: Bool, reason: StaticString) {
-        guard let screen = launchScreen else { return }
-        launchScreen = nil
-        launchScreenTimeout?.cancel()
-        launchScreenTimeout = nil
-        log.info("Launch screen lifted: \(reason, privacy: .public)")
-        guard animated else {
-            screen.removeFromSuperview()
-            return
-        }
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut]) {
-            screen.alpha = 0
-        } completion: { _ in
-            screen.removeFromSuperview()
-        }
     }
 
     // MARK: Appearance
@@ -521,6 +421,7 @@ extension ShellViewController: WKNavigationDelegate {
         decidePolicyFor response: WKNavigationResponse,
         decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void
     ) {
+        guard response.isForMainFrame else { return decisionHandler(.allow) }
         let disposition = (response.response as? HTTPURLResponse)?
             .value(forHTTPHeaderField: "Content-Disposition")?
             .trimmingCharacters(in: .whitespaces)
@@ -530,28 +431,32 @@ extension ShellViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
-        download.delegate = self
+        download.delegate = downloads
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
-        download.delegate = self
+        download.delegate = downloads
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         hasCommittedPage = true
-        shareAwaitsDocument = false
+        shareDelivery.documentCommitted()
         hideOffline()
+        if let safeArea {
+            webView.evaluateJavaScript(ShellSafeArea.source(safeArea)) { _, _ in }
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         offline.isRetrying = false
         dropLaunchTimingScript()
-        deliverPendingShare()
+        if let safeArea {
+            webView.evaluateJavaScript(ShellSafeArea.source(safeArea)) { _, _ in }
+        }
+        shareDelivery.deliver(in: webView, links: links, baseURL: config.baseURL)
         // A page that does not report its frame (an older Web build) has
         // painted by the time it has loaded.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            self?.removeLaunchScreen(animated: true, reason: "loaded")
-        }
+        launchOverlay.schedulePostLoadDismiss()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -577,7 +482,7 @@ extension ShellViewController: WKNavigationDelegate {
         // A real failure; a cancelled first load (returned above) keeps the
         // launch timing script for the link that replaced it.
         dropLaunchTimingScript()
-        removeLaunchScreen(animated: false, reason: "load failed")
+        launchOverlay.dismiss(animated: false, reason: "load failed")
 
         if let failed = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL, links.isAppPage(failed) {
             lastRequestedURL = failed
@@ -596,65 +501,21 @@ extension ShellViewController: WKNavigationDelegate {
         let now = Date()
         defer { lastProcessTermination = now }
         log.error("Web content process terminated")
-        removeLaunchScreen(animated: false, reason: "process ended")
+        launchOverlay.dismiss(animated: false, reason: "process ended")
 
         // A page that kills its process on load would reload forever.
         if let last = lastProcessTermination, now.timeIntervalSince(last) < 10 {
             showOffline(.failed)
             return
         }
+        // Reset before reloading so a reload that fails offline shows OfflineView
+        // instead of leaving a blank screen.
+        hasCommittedPage = false
         // iOS reclaimed the page's process; without a reload the app is blank.
         if webView.url != nil {
             webView.reload()
         } else {
             load(lastRequestedURL ?? config.startURL)
-        }
-    }
-}
-
-// MARK: - WKDownloadDelegate
-
-extension ShellViewController: WKDownloadDelegate {
-    func download(
-        _ download: WKDownload,
-        decideDestinationUsing response: URLResponse,
-        suggestedFilename: String,
-        completionHandler: @escaping @MainActor (URL?) -> Void
-    ) {
-        // A folder per download, so two files with the same name don't clash.
-        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appending(path: "Downloads/\(UUID().uuidString)", directoryHint: .isDirectory)
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        } catch {
-            log.error("Download folder failed: \((error as NSError).domain, privacy: .public) \((error as NSError).code)")
-            return completionHandler(nil)
-        }
-        let file = folder.appending(path: suggestedFilename.isEmpty ? "Download" : suggestedFilename)
-        downloadFiles[ObjectIdentifier(download)] = file
-        completionHandler(file)
-    }
-
-    func downloadDidFinish(_ download: WKDownload) {
-        guard let file = downloadFiles.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        let folder = file.deletingLastPathComponent()
-        guard canPresent else {
-            log.error("Download finished while another sheet was showing")
-            try? FileManager.default.removeItem(at: folder)
-            return
-        }
-        let share = UIActivityViewController(activityItems: [file], applicationActivities: nil)
-        share.popoverPresentationController?.sourceView = view
-        share.completionWithItemsHandler = { _, _, _, _ in
-            try? FileManager.default.removeItem(at: folder)
-        }
-        present(share, animated: true)
-    }
-
-    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        log.error("Download failed: \((error as NSError).domain, privacy: .public) \((error as NSError).code)")
-        if let file = downloadFiles.removeValue(forKey: ObjectIdentifier(download)) {
-            try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
         }
     }
 }
@@ -694,7 +555,10 @@ extension ShellViewController: WKUIDelegate {
         type: WKMediaCaptureType,
         decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
     ) {
-        decisionHandler(links.isAppHost(origin.host) ? .grant : .prompt)
+        let grant = type == .microphone
+            && frame.isMainFrame
+            && links.isAppOrigin(scheme: origin.protocol, host: origin.host, port: origin.port, baseURL: config.baseURL)
+        decisionHandler(grant ? .grant : .prompt)
     }
 
     // WKWebView drops alert() and answers confirm() with false unless the app

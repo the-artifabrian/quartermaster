@@ -76,22 +76,14 @@ enum IncomingURL {
     static func importPage(for shared: String, baseURL: URL) -> URL? {
         guard
             let sharedURL = URL(string: shared),
-            ["http", "https"].contains(sharedURL.scheme?.lowercased()),
-            sharedURL.host() != nil,
+            ShareStore.isWebLink(sharedURL),
             var page = URLComponents(url: baseURL.appending(path: importPath), resolvingAgainstBaseURL: false)
         else { return nil }
         page.percentEncodedQuery = "url=" + encodeQueryValue(shared)
         return page.url
     }
 
-    /// Characters a query value keeps unencoded. Everything else, including
-    /// `&`, `=`, `?`, `#`, `+` and `/`, is percent-encoded, so the shared URL
-    /// reaches the server whole and `+` is not read as a space. The Share
-    /// Extension encodes with the same set.
-    static let queryValueAllowed = CharacterSet(
-        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-
     static func encodeQueryValue(_ value: String) -> String {
-        value.addingPercentEncoding(withAllowedCharacters: queryValueAllowed) ?? value
+        value.addingPercentEncoding(withAllowedCharacters: ShareStore.queryValueAllowed) ?? value
     }
 }

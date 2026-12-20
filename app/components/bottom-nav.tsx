@@ -108,16 +108,24 @@ function pathIsInTab(path: string | undefined, tabPath: string) {
  * `hidden` on an edit screen: the bar stays mounted without its markup, so
  * the stack each tab restores survives the edit screen.
  */
-export function BottomNav({ hidden = false }: { hidden?: boolean }) {
+export function BottomNav({
+	hidden = false,
+	householdId = null,
+}: {
+	hidden?: boolean
+	householdId?: string | null
+}) {
 	const location = useLocation()
 	const navigation = useNavigation()
 	const navigate = useNavigate()
 	const user = useOptionalUser()
+	const identity = user?.id && householdId ? `${user.id}-${householdId}` : null
 	const isNativeShell = useIsNativeShell()
 	const isProActive = useIsProActive()
-	const showShoppingDot = useShoppingActivityDot(isProActive)
+	const showShoppingDot = useShoppingActivityDot(isProActive, identity)
 	const timing = useBottomNavTiming()
 	const lastPathPerTab = useRef<Record<string, string>>({})
+	const prevIdentityRef = useRef(identity)
 	const inputRef = useRef<{ tabPath: string; startedAt: number } | null>(null)
 	const pendingStartedRef = useRef(false)
 	// The tab a press already switched to, so the click that follows the press
@@ -147,7 +155,15 @@ export function BottomNav({ hidden = false }: { hidden?: boolean }) {
 			enteredFromOutside: false,
 		}),
 	}))
-	if (library.locationKey !== location.key) {
+	if (prevIdentityRef.current !== identity) {
+		prevIdentityRef.current = identity
+		lastPathPerTab.current = {}
+		setLibrary({
+			locationKey: location.key,
+			pathname: location.pathname,
+			root: DEFAULT_RECIPES_LIBRARY_ROOT,
+		})
+	} else if (library.locationKey !== location.key) {
 		// The tab bar restoring the tab's last page, or Back returning to it,
 		// continues the same stack. Only a link from another tab (a planned
 		// Recipe on the Plan) starts a new one.

@@ -474,7 +474,7 @@ generated demand, so adding a whole Meal omits it and the Plan picker offers it
 unticked. Nothing else consults availability. Recipe cards and Recipe detail
 show what a Recipe needs, never what the household has.
 
-The plain-basics heuristic (`isStapleIngredient`: water, salt, pepper, plain
+The plain-basics heuristic (`isPlainBasicIngredient`: water, salt, pepper, plain
 oils) is deliberately separate from saved Staples. It supplies the Plan picker's
 unticked defaults only; it never removes a line on its own.
 
@@ -486,7 +486,7 @@ measure is called for conversion, live in `app/utils/units.ts`, which the
 Shopping quick-add and voice parsers and unit conversion read too.
 `normalizeIngredientName()` removes safe modifiers, normalizes plurals, and
 protects compounds such as “rice vinegar” and protein cuts. It lives in
-`app/utils/recipe-matching.server.ts` with `getCanonicalIngredientName`, the
+`app/utils/ingredient-identity.server.ts` with `getCanonicalIngredientName`, the
 plain-basics heuristic and the check for optional lines
 (`isOptionalIngredient`). Shopping combines demand lines by their canonical name
 (a fixed synonym list maps cilantro and coriander to one key) and unit family,

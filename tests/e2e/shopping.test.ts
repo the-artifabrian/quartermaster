@@ -651,7 +651,7 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 	await addButton.click()
 	await expect(picker).toBeHidden()
 	await expect.poll(saved).toEqual([
-		{ canonicalName: 'chicken', item: { name: 'chicken thighs' } },
+		{ canonicalName: 'chicken thigh', item: { name: 'chicken thighs' } },
 		{ canonicalName: 'lemon', item: { name: 'lemon' } },
 	])
 
@@ -674,7 +674,7 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 	await expect(picker).toBeHidden()
 	await expect.poll(saved).toEqual([
 		{ canonicalName: 'broccoli', item: { name: 'broccoli' } },
-		{ canonicalName: 'chicken', item: { name: 'chicken thighs' } },
+		{ canonicalName: 'chicken thigh', item: { name: 'chicken thighs' } },
 		{ canonicalName: 'lemon', item: { name: 'lemon' } },
 	])
 

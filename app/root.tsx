@@ -538,7 +538,7 @@ function App() {
 						<Outlet />
 					</main>
 				</div>
-				<BottomNav hidden={editScreen} />
+				<BottomNav hidden={editScreen} householdId={data.householdId} />
 				<Toaster
 					closeButton
 					position="top-center"

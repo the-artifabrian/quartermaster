@@ -2,10 +2,18 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { subscribeToHouseholdEvents } from '#app/utils/household-event-source.client.tsx'
 
-export function useShoppingActivityDot(enabled: boolean): boolean {
+export function useShoppingActivityDot(
+	enabled: boolean,
+	identity?: string | null,
+): boolean {
 	const [hasActivity, setHasActivity] = useState(false)
 	const location = useLocation()
 	const isOnShopping = location.pathname.startsWith('/shopping')
+
+	// Clear the dot when switching user or Household
+	useEffect(() => {
+		setHasActivity(false)
+	}, [identity])
 
 	// Clear the dot when navigating to the shopping page
 	useEffect(() => {

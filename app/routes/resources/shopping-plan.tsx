@@ -13,7 +13,7 @@ import {
 	getRequestWeekStart,
 } from '#app/utils/today.server.ts'
 import { loadMealShoppingDemand } from '#app/utils/meal-shopping.server.ts'
-import { isStapleIngredient } from '#app/utils/recipe-matching.server.ts'
+import { isPlainBasicIngredient } from '#app/utils/ingredient-identity.server.ts'
 import { holdsSameAmount } from '#app/utils/shopping-contribution.server.ts'
 import { LATER } from '#app/utils/shopping-horizon.ts'
 import { demandIdentity } from '#app/utils/shopping-demand.server.ts'
@@ -174,7 +174,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 					// stays off it: a household that wrote "olive oil" on a note
 					// card meant to buy some.
 					pantryStaple:
-						!line.fromNote && isStapleIngredient({ name: line.name }),
+						!line.fromNote && isPlainBasicIngredient({ name: line.name }),
 				})
 				return {
 					canonicalName: line.canonicalName,

@@ -4,7 +4,7 @@ import { type Ingredient } from '#app/generated/prisma/client.ts'
  * Pantry basics most kitchens already have. The Plan picker offers a line
  * that matches one unticked.
  */
-const STAPLE_INGREDIENTS = new Set([
+const PLAIN_BASIC_INGREDIENTS = new Set([
 	'water',
 	'ice water',
 	'salt',
@@ -25,136 +25,50 @@ const STAPLE_INGREDIENTS = new Set([
 ])
 
 /**
- * Common ingredient synonyms for better matching
+ * True ingredient synonym equivalence groups, expanded programmatically so
+ * every entry in INGREDIENT_SYNONYMS is strictly symmetric.
  */
-export const INGREDIENT_SYNONYMS: Record<string, string[]> = {
-	cilantro: ['coriander', 'chinese parsley'],
-	coriander: ['cilantro', 'chinese parsley'],
-	'green onion': ['scallion', 'spring onion'],
-	scallion: ['green onion', 'spring onion'],
-	'heavy cream': ['heavy whipping cream', 'whipping cream'],
-	'bell pepper': ['sweet pepper', 'capsicum'],
-	flour: ['all-purpose flour', 'plain flour', 'ap flour'],
-	'all-purpose flour': ['flour', 'plain flour', 'ap flour'],
-	'plain flour': ['flour', 'all-purpose flour', 'ap flour'],
-	water: ['water'],
-	stock: ['broth'],
-	broth: ['stock'],
-	'chicken stock': ['chicken broth'],
-	'chicken broth': ['chicken stock'],
-	'beef stock': ['beef broth'],
-	'beef broth': ['beef stock'],
-	'vegetable stock': ['vegetable broth'],
-	'vegetable broth': ['vegetable stock'],
-	mirin: ['sake', 'white wine', 'rice wine'],
-	sake: ['mirin', 'white wine', 'rice wine'],
-	// Cooking oils - neutral oils are interchangeable
-	oil: [
-		'vegetable oil',
-		'canola oil',
-		'grapeseed oil',
-		'sunflower oil',
-		'peanut oil',
-		'avocado oil',
-		'safflower oil',
-	],
-	'vegetable oil': [
-		'oil',
-		'canola oil',
-		'grapeseed oil',
-		'sunflower oil',
-		'peanut oil',
-		'avocado oil',
-	],
-	'canola oil': [
-		'oil',
-		'vegetable oil',
-		'grapeseed oil',
-		'sunflower oil',
-		'peanut oil',
-		'avocado oil',
-	],
-	'grapeseed oil': [
-		'oil',
-		'vegetable oil',
-		'canola oil',
-		'sunflower oil',
-		'peanut oil',
-		'avocado oil',
-	],
-	'sunflower oil': [
-		'oil',
-		'vegetable oil',
-		'canola oil',
-		'grapeseed oil',
-		'peanut oil',
-		'avocado oil',
-	],
-	'peanut oil': [
-		'oil',
-		'vegetable oil',
-		'canola oil',
-		'grapeseed oil',
-		'sunflower oil',
-		'avocado oil',
-	],
-	'avocado oil': [
-		'oil',
-		'vegetable oil',
-		'canola oil',
-		'grapeseed oil',
-		'sunflower oil',
-		'peanut oil',
-	],
-	// Soy sauces: "dark soy sauce" and "light soy sauce" are protected compounds
-	// (dark/light preserved), so they normalize to themselves, not "soy sauce".
-	// tamari/shoyu are synonyms for generic "soy sauce" only.
-	'soy sauce': ['tamari', 'shoyu'],
-	tamari: ['soy sauce', 'shoyu'],
-	shoyu: ['soy sauce', 'tamari'],
-	// Proteins: bare "chicken" matches common cuts via synonyms.
-	// Specific cuts do NOT match each other (breast ≠ thigh ≠ back).
-	// Core-word matching is blocked for proteins via CUT_SENSITIVE_WORDS.
-	chicken: ['chicken breast', 'chicken thigh'],
-	'chicken breast': ['chicken'],
-	'chicken thigh': ['chicken'],
-	// Hard cheeses
-	parmesan: ['pecorino', 'parmigiano reggiano', 'grana padano'],
-	pecorino: ['parmesan', 'parmigiano reggiano', 'grana padano'],
-	'parmigiano reggiano': ['parmesan', 'pecorino', 'grana padano'],
-	'grana padano': ['parmesan', 'pecorino', 'parmigiano reggiano'],
-	// Yogurt: "greek yogurt" normalizes to "yogurt" via modifier stripping
-	yogurt: ['greek yogurt'],
-	'greek yogurt': ['yogurt'],
-	// Sugars: "powdered sugar" and "confectioners sugar" normalize to "sugar"
-	// via modifier stripping; "icing sugar" stays as "icing sugar"
-	sugar: ['icing sugar'],
-	'icing sugar': ['sugar'],
-	// Leavening
-	'baking soda': ['bicarbonate of soda'],
-	'bicarbonate of soda': ['baking soda'],
-	// Starch
-	cornstarch: ['corn starch'],
-	'corn starch': ['cornstarch'],
-	// Vegetables
-	eggplant: ['aubergine'],
-	aubergine: ['eggplant'],
-	arugula: ['rocket'],
-	rocket: ['arugula'],
-	// "green beans" normalizes to "green bean" (protected compound, plural stripped).
-	// "bean" (from other sources) still matches via multi-word last-word matching.
-	bean: ['string bean', 'french bean'],
-	'string bean': ['bean', 'french bean'],
-	'french bean': ['bean', 'string bean'],
-	// Alliums: "small onion" normalizes to "onion" via modifier stripping
-	shallot: ['onion'],
-	// Don't add onion→shallot since that would make any onion match shallot
-	// Count-unit variants: "garlic cloves" normalizes to "garlic clove"
-	'garlic clove': ['garlic'],
-	garlic: ['garlic clove'],
-	'celery stalk': ['celery'],
-	celery: ['celery stalk'],
+const SYNONYM_GROUPS: readonly (readonly string[])[] = [
+	['cilantro', 'coriander', 'chinese parsley'],
+	['green onion', 'scallion', 'spring onion'],
+	['heavy cream', 'heavy whipping cream', 'whipping cream'],
+	['bell pepper', 'sweet pepper', 'capsicum'],
+	['flour', 'all-purpose flour', 'plain flour', 'ap flour'],
+	['stock', 'broth'],
+	['chicken stock', 'chicken broth'],
+	['beef stock', 'beef broth'],
+	['vegetable stock', 'vegetable broth'],
+	['parmesan', 'parmigiano reggiano'],
+	['baking soda', 'bicarbonate of soda'],
+	['cornstarch', 'corn starch'],
+	['eggplant', 'aubergine'],
+	['arugula', 'rocket'],
+	['green bean', 'string bean', 'french bean'],
+	['garlic clove', 'garlic'],
+	['celery stalk', 'celery'],
+]
+
+function expandSynonymGroups(
+	groups: readonly (readonly string[])[],
+): Record<string, string[]> {
+	const map: Record<string, string[]> = {}
+	for (const group of groups) {
+		for (const term of group) {
+			const existing = new Set(map[term] ?? [])
+			for (const other of group) {
+				if (other !== term) existing.add(other)
+			}
+			map[term] = [...existing]
+		}
+	}
+	return map
 }
+
+/**
+ * Common ingredient synonyms for better matching (strictly symmetric).
+ */
+export const INGREDIENT_SYNONYMS: Record<string, string[]> =
+	expandSynonymGroups(SYNONYM_GROUPS)
 
 /**
  * Compound ingredients where color/type modifiers are part of the identity.
@@ -200,6 +114,12 @@ const PROTECTED_COMPOUNDS = new Set([
 	'hot sauce',
 	'hot pepper',
 	'hot dog',
+	'ground coriander',
+	'coriander seed',
+	'greek yogurt',
+	'powdered sugar',
+	'confectioners sugar',
+	'icing sugar',
 	'cold brew',
 ])
 
@@ -505,18 +425,18 @@ export function getCanonicalIngredientName(name: string): string {
 }
 
 /**
- * Check if an ingredient is a pantry basic (see STAPLE_INGREDIENTS)
+ * Check if an ingredient is a pantry basic (see PLAIN_BASIC_INGREDIENTS)
  */
-export function isStapleIngredient(
+export function isPlainBasicIngredient(
 	ingredient: Pick<Ingredient, 'name'>,
 ): boolean {
 	const normalized = normalizeIngredientName(ingredient.name)
-	if (STAPLE_INGREDIENTS.has(normalized)) return true
+	if (PLAIN_BASIC_INGREDIENTS.has(normalized)) return true
 
 	// Compound splitting: "salt and black pepper" → ["salt", "black pepper"]
 	const parts = normalized.split(/\s+(?:and|&)\s+/)
 	if (parts.length > 1) {
-		return parts.every((part) => STAPLE_INGREDIENTS.has(part.trim()))
+		return parts.every((part) => PLAIN_BASIC_INGREDIENTS.has(part.trim()))
 	}
 
 	return false

@@ -390,16 +390,21 @@ export async function replaceMealShoppingContributionsInTransaction(
 		}
 
 		await promote(row)
-		if (row?.source === 'meal') {
-			await tx.shoppingListItem.update({
-				where: { id: row.id },
-				data: {
-					name: line.name,
-					quantity: line.quantity,
-					unit: line.unit,
-					category: line.category,
-				},
+		if (changed && row?.source === 'meal') {
+			const contributionCount = await tx.mealShoppingContribution.count({
+				where: { itemId: row.id },
 			})
+			if (contributionCount <= 1) {
+				await tx.shoppingListItem.update({
+					where: { id: row.id },
+					data: {
+						name: line.name,
+						quantity: line.quantity,
+						unit: line.unit,
+						category: line.category,
+					},
+				})
+			}
 		}
 	}
 

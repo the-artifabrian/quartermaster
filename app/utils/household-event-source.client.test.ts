@@ -185,3 +185,60 @@ test('a stream reopened after the app was hidden gets a fresh 75 s', async () =>
 	expect(streams()).toHaveLength(2)
 	expect(streams()[1]!.closed).toBe(false)
 })
+
+test('setHouseholdEventIdentity closes old stream, clears dedup/cursor state, and reconnects', async () => {
+	using _network = fakeNetwork()
+	const { subscribeToHouseholdEvents, setHouseholdEventIdentity } =
+		await import('./household-event-source.client.tsx')
+	const received: string[] = []
+	setHouseholdEventIdentity('u1-h1')
+	const unsubscribe = subscribeToHouseholdEvents((event) => {
+		received.push(event.id)
+	})
+
+	expect(streams()).toHaveLength(1)
+	streams()[0]!.emit('open')
+	streams()[0]!.emit(
+		'activity',
+		JSON.stringify({
+			id: 'evt-shared-id',
+			type: 'shopping_list_item_added',
+			createdAt: '2026-12-20T12:00:00.000Z',
+			payload: { name: 'Milk' },
+		}),
+	)
+	expect(received).toEqual(['evt-shared-id'])
+
+	// Same identity is a no-op.
+	setHouseholdEventIdentity('u1-h1')
+	expect(streams()).toHaveLength(1)
+	expect(streams()[0]!.closed).toBe(false)
+
+	// Switching household closes the old stream, clears seenEventIds & cursor, and opens a new stream.
+	setHouseholdEventIdentity('u1-h2')
+	expect(streams()[0]!.closed).toBe(true)
+	expect(streams()).toHaveLength(2)
+	expect(streams()[1]!.closed).toBe(false)
+
+	streams()[1]!.emit('open')
+	// Re-delivering the same event id is accepted because dedup state was cleared.
+	streams()[1]!.emit(
+		'activity',
+		JSON.stringify({
+			id: 'evt-shared-id',
+			type: 'shopping_list_item_added',
+			createdAt: '2026-12-20T12:01:00.000Z',
+			payload: { name: 'Bread' },
+		}),
+	)
+	expect(received).toEqual(['evt-shared-id', 'evt-shared-id'])
+
+	// Setting identity to null closes the stream and refuses to reconnect.
+	setHouseholdEventIdentity(null)
+	expect(streams()[1]!.closed).toBe(true)
+	expect(streams()).toHaveLength(2)
+
+	unsubscribe()
+	subscribeToHouseholdEvents(() => {})
+	expect(streams()).toHaveLength(2)
+})

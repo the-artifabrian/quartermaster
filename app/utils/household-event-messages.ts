@@ -48,32 +48,54 @@ export function formatEventMessage(
 	switch (type) {
 		case 'shopping_list_generated':
 			return {
-				message: `${username} updated Shopping (${payload.count} ${payload.count === 1 ? 'item' : 'items'})`,
+				message:
+					typeof payload.count === 'number'
+						? `${username} updated Shopping (${payload.count} ${payload.count === 1 ? 'item' : 'items'})`
+						: `${username} updated Shopping`,
 				url: '/shopping',
 			}
 		case 'shopping_list_item_added':
 			return {
-				message: `${username} added ${payload.name} to Shopping`,
+				message:
+					typeof payload.name === 'string' && payload.name
+						? `${username} added ${payload.name} to Shopping`
+						: typeof payload.count === 'number'
+							? `${username} added ${payload.count} ${payload.count === 1 ? 'item' : 'items'} to Shopping`
+							: `${username} updated Shopping`,
 				url: '/shopping',
 			}
 		case 'shopping_list_item_toggled':
 			return {
-				message: `${username} ${payload.checked ? 'checked off' : 'unchecked'} ${payload.name} on Shopping`,
+				message:
+					typeof payload.name === 'string' && payload.name
+						? `${username} ${payload.checked ? 'checked off' : 'unchecked'} ${payload.name} on Shopping`
+						: `${username} updated Shopping`,
 				url: '/shopping',
 			}
 		case 'shopping_list_item_edited':
 			return {
-				message: `${username} edited ${payload.name} on Shopping`,
+				message:
+					typeof payload.name === 'string' && payload.name
+						? `${username} edited ${payload.name} on Shopping`
+						: typeof payload.count === 'number'
+							? `${username} moved ${payload.count} ${payload.count === 1 ? 'item' : 'items'} on Shopping`
+							: `${username} updated Shopping`,
 				url: '/shopping',
 			}
 		case 'shopping_list_item_deleted':
 			return {
-				message: `${username} removed ${payload.name} from Shopping`,
+				message:
+					typeof payload.name === 'string' && payload.name
+						? `${username} removed ${payload.name} from Shopping`
+						: `${username} updated Shopping`,
 				url: '/shopping',
 			}
 		case 'shopping_list_restored':
 			return {
-				message: `${username} put ${payload.name} back on Shopping`,
+				message:
+					typeof payload.name === 'string' && payload.name
+						? `${username} put ${payload.name} back on Shopping`
+						: `${username} updated Shopping`,
 				url: '/shopping',
 			}
 		case 'shopping_list_cleared':

@@ -298,6 +298,7 @@ export function ShoppingStaplesPicker({
 				<fetcher.Form method="POST">
 					<HouseholdClientInput />
 					<input type="hidden" name="intent" value="bulk-add" />
+					<input type="hidden" name="source" value="staples" />
 					<input type="hidden" name="horizon" value={NEXT_SHOP} />
 					<input
 						type="hidden"

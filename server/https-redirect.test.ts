@@ -36,8 +36,12 @@ function run({
 	} as unknown as Request
 	let location: string | null = null
 	let status: number | null = null
+	const setCalls: Array<[string, string]> = []
 	const res = {
-		set: () => res,
+		set: (name: string, value: string) => {
+			setCalls.push([name, value])
+			return res
+		},
 		redirect: (first: string | number, second?: string) => {
 			if (typeof first === 'number') {
 				status = first
@@ -50,6 +54,7 @@ function run({
 	} as unknown as Response
 	const next = vi.fn()
 	httpsRedirect()(req, res, next)
+	expect(setCalls).toEqual([])
 	return { location, status, passedThrough: next.mock.calls.length === 1 }
 }
 

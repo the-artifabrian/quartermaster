@@ -27,6 +27,7 @@ export const householdEventBus = remember(
 	'householdEventBus',
 	() => new EventEmitter(),
 )
+householdEventBus.setMaxListeners(50)
 
 export async function emitHouseholdEvent({
 	type,

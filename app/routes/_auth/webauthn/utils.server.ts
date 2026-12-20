@@ -6,13 +6,25 @@ import { createCookie } from 'react-router'
 import { z } from 'zod'
 import { getAppOrigin } from '#app/utils/app-origin.server.ts'
 
+export const authPasskeyWindowMs = 5 * 60 * 1000
+
 export const passkeyCookie = createCookie('webauthn-challenge', {
 	path: '/',
 	sameSite: 'lax',
 	httpOnly: true,
-	maxAge: 60 * 60 * 2,
+	maxAge: authPasskeyWindowMs / 1000,
 	secure: process.env.NODE_ENV === 'production',
-	secrets: [process.env.SESSION_SECRET],
+	secrets: process.env.SESSION_SECRET.split(','),
+})
+
+/**
+ * The challenge cookie while signing in with a passkey. Single-use and
+ * short-lived so a captured challenge/assertion pair cannot be replayed.
+ */
+export const AuthPasskeyChallengeSchema = z.object({
+	purpose: z.literal('auth-passkey'),
+	challenge: z.string(),
+	expiresAt: z.number(),
 })
 
 /**
@@ -106,22 +118,37 @@ export function webauthnUserHandle(userId: string) {
 	return Buffer.from(userId, 'utf8').toString('base64url')
 }
 
-// Add-passkey challenges already spent, with when each would have expired.
-// Kept in memory: production runs one machine. A restart forgets them, so a
-// cookie issued before a restart could be spent once more until it expires,
-// at most five minutes later.
+// Passkey challenges already spent, keyed by purpose prefix (`add:` or `auth:`),
+// with when each would have expired. Kept in memory: production runs one
+// machine. A restart forgets them, so a cookie issued before a restart could be
+// spent once more until it expires, at most five minutes later.
 const spentChallenges = new Map<string, number>()
+
+function spendChallenge(key: string, expiresAt: number) {
+	const now = Date.now()
+	for (const [spent, until] of spentChallenges) {
+		if (until < now) spentChallenges.delete(spent)
+	}
+	if (spentChallenges.has(key)) return false
+	spentChallenges.set(key, expiresAt)
+	return true
+}
 
 /**
  * Marks an add-passkey challenge as spent. True the first time, false for one
  * already spent, so each password check saves at most one passkey.
  */
 export function spendAddPasskeyChallenge(challenge: string, expiresAt: number) {
-	const now = Date.now()
-	for (const [spent, until] of spentChallenges) {
-		if (until < now) spentChallenges.delete(spent)
-	}
-	if (spentChallenges.has(challenge)) return false
-	spentChallenges.set(challenge, expiresAt)
-	return true
+	return spendChallenge(`add:${challenge}`, expiresAt)
+}
+
+/**
+ * Marks an auth-passkey challenge as spent. True the first time, false for one
+ * already spent, so each sign-in challenge is strictly single-use.
+ */
+export function spendAuthPasskeyChallenge(
+	challenge: string,
+	expiresAt: number,
+) {
+	return spendChallenge(`auth:${challenge}`, expiresAt)
 }

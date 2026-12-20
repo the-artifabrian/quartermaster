@@ -31,7 +31,6 @@ export function httpsRedirect(): RequestHandler {
 		if (req.method !== 'GET') return next()
 		if (req.get('X-Forwarded-Proto') === 'http') {
 			const host = new URL(getAppOrigin()).host
-			res.set('X-Forwarded-Proto', 'https')
 			res.redirect(`https://${host}${req.originalUrl}`)
 			return
 		}

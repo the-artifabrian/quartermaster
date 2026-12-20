@@ -66,6 +66,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request }: Route.ActionArgs) {
+	await requireRecentVerification(request)
 	const userId = await requireUserId(request)
 	const formData = await request.formData()
 	const intent = formData.get('intent')
@@ -79,7 +80,7 @@ export async function action({ request }: Route.ActionArgs) {
 			)
 		}
 
-		await prisma.passkey.delete({
+		await prisma.passkey.deleteMany({
 			where: {
 				id: passkeyId,
 				userId, // Ensure the passkey belongs to the user

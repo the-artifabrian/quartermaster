@@ -89,6 +89,84 @@ describe('household-events SSE loader', () => {
 		expect(done).toBe(true)
 	})
 
+	test('opening more than 5 streams for one user evicts the oldest and keeps listener count bounded', async () => {
+		const user = await setupUser()
+		const cookie = await getSessionCookieHeader(user)
+		const streams: Array<{
+			response: Response
+			reader: ReadableStreamDefaultReader<Uint8Array>
+		}> = []
+		for (let i = 0; i < 6; i++) {
+			const response = (await loader({
+				...LOADER_ARGS_BASE,
+				request: new Request(`${BASE_URL}/resources/household-events`, {
+					headers: { cookie },
+				}),
+			})) as Response
+			expect(response.status).toBe(200)
+			const reader = response.body!.getReader()
+			await reader.read() // connected
+			streams.push({ response, reader })
+		}
+
+		expect(busListeners(user.householdId)).toBe(5)
+		expect(await streams[0]!.reader.read()).toEqual({
+			done: true,
+			value: undefined,
+		})
+
+		for (let i = 1; i < streams.length; i++) {
+			await streams[i]!.reader.cancel()
+		}
+		expect(busListeners(user.householdId)).toBe(0)
+	})
+
+	test('rejects a new user with 503 Retry-After once 50 total streams are active', async () => {
+		vi.useFakeTimers()
+		const opened: Array<{
+			householdId: string
+			reader: ReadableStreamDefaultReader<Uint8Array>
+		}> = []
+
+		// 10 distinct users × 5 streams each = 50 active streams.
+		for (let u = 0; u < 10; u++) {
+			const user = await setupUser()
+			const cookie = await getSessionCookieHeader(user)
+			for (let s = 0; s < 5; s++) {
+				const response = (await loader({
+					...LOADER_ARGS_BASE,
+					request: new Request(`${BASE_URL}/resources/household-events`, {
+						headers: { cookie },
+					}),
+				})) as Response
+				expect(response.status).toBe(200)
+				const reader = response.body!.getReader()
+				await reader.read()
+				opened.push({ householdId: user.householdId, reader })
+			}
+		}
+
+		const timersAtCap = vi.getTimerCount()
+		const overflowUser = await setupUser()
+		const overflowCookie = await getSessionCookieHeader(overflowUser)
+		const rejected = (await loader({
+			...LOADER_ARGS_BASE,
+			request: new Request(`${BASE_URL}/resources/household-events`, {
+				headers: { cookie: overflowCookie },
+			}),
+		})) as Response
+
+		expect(rejected.status).toBe(503)
+		expect(rejected.headers.get('Retry-After')).toBe('5')
+		expect(busListeners(overflowUser.householdId)).toBe(0)
+		expect(vi.getTimerCount()).toBe(timersAtCap)
+
+		for (const entry of opened) {
+			await entry.reader.cancel()
+		}
+		expect(vi.getTimerCount()).toBe(0)
+	})
+
 	// The registry intentionally remains closed once shutdown begins, so this
 	// process-terminal behavior belongs last in the file.
 	test('closes the stream when the server begins shutting down', async () => {

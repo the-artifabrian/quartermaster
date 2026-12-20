@@ -50,7 +50,7 @@ enum ShellSafeArea {
     static func source(_ insets: Insets) -> String {
         let top = Int(insets.top.rounded())
         let bottom = Int(insets.bottom.rounded())
-        return "document.documentElement.style.setProperty('--qm-shell-safe-top','\(top)px');"
-            + "document.documentElement.style.setProperty('--qm-shell-safe-bottom','\(bottom)px');"
+        return "document.documentElement?.style?.setProperty('--qm-shell-safe-top','\(top)px');"
+            + "document.documentElement?.style?.setProperty('--qm-shell-safe-bottom','\(bottom)px');"
     }
 }

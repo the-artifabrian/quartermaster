@@ -12,7 +12,16 @@ set -eu
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 TEAM_ID="${TEAM_ID:-$(/usr/libexec/PlistBuddy -c 'Print :teamID' ios/ExportOptions.plist)}"
-OUT="${OUT:-$(mktemp -d)}"
+if [ -z "${OUT:-}" ]; then
+  OUT="$(mktemp -d)"
+  trap 'rm -rf "$OUT"' EXIT
+fi
+
+echo "Running iOS checks"
+sh ios/checks/run.sh
+
+cp ios/ExportOptions.plist "$OUT/ExportOptions.plist"
+/usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$OUT/ExportOptions.plist"
 
 echo "Archiving $(git rev-parse --short HEAD) to $OUT"
 xcodebuild -project ios/Quartermaster/Quartermaster.xcodeproj -scheme Quartermaster \
@@ -22,7 +31,7 @@ xcodebuild -project ios/Quartermaster/Quartermaster.xcodeproj -scheme Quartermas
 
 echo "Uploading"
 xcodebuild -exportArchive -archivePath "$OUT/Quartermaster.xcarchive" \
-  -exportOptionsPlist ios/ExportOptions.plist -exportPath "$OUT/export" \
+  -exportOptionsPlist "$OUT/ExportOptions.plist" -exportPath "$OUT/export" \
   -allowProvisioningUpdates -quiet
 
 echo "Uploaded. It shows up in TestFlight after processing (a few minutes)."

@@ -19,6 +19,7 @@ enum QuickAction: String {
 
     /// Hands the action's page to the shell, which loads it now or, on a cold
     /// start, instead of the start page.
+    @MainActor
     @discardableResult
     static func perform(_ item: UIApplicationShortcutItem) -> Bool {
         guard let page = page(for: item, baseURL: Shell.config.baseURL) else { return false }

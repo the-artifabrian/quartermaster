@@ -23,6 +23,10 @@ struct ShareStore {
     /// A share stamped this far ahead of the clock still counts, for a clock
     /// that moved back between the extension writing and the app reading.
     static let clockSkew: TimeInterval = 5
+    /// Files or folders modified this recently without a fresh record are left
+    /// alone so a concurrent `put(images:)` writing screenshots before its
+    /// `<nonce>.json` is never pruned mid-flight.
+    static let pruneGraceSeconds: TimeInterval = 30
     /// Screenshots in one import, as the import page takes them
     /// (`MAX_IMPORT_IMAGE_COUNT`).
     static let maxImages = 5
@@ -85,10 +89,21 @@ struct ShareStore {
     }
 
     /// An http or https URL with a host.
+    static func isWebLink(_ url: URL) -> Bool {
+        ["http", "https"].contains(url.scheme?.lowercased()) && !(url.host() ?? "").isEmpty
+    }
+
+    /// An http or https URL string with a host.
     static func isWebLink(_ value: String) -> Bool {
         guard let url = URL(string: value) else { return false }
-        return ["http", "https"].contains(url.scheme?.lowercased()) && !(url.host() ?? "").isEmpty
+        return isWebLink(url)
     }
+
+    /// Characters a query value keeps unencoded. Everything else, including
+    /// `&`, `=`, `?`, `#`, `+` and `/`, is percent-encoded, so a shared URL
+    /// reaches the server whole and `+` is not read as a space.
+    static let queryValueAllowed = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
     /// A JPEG within the import's size limit.
     static func isImportableJPEG(_ data: Data) -> Bool {
@@ -231,7 +246,12 @@ struct ShareStore {
         for name in names {
             let nonce = name.hasSuffix(".json") ? String(name.dropLast(5)) : name
             if freshNonces.contains(nonce) { continue }
-            try? fileManager.removeItem(at: directory.appending(path: name))
+            let itemURL = directory.appending(path: name)
+            if let modified = (try? fileManager.attributesOfItem(atPath: itemURL.path(percentEncoded: false)))?[.modificationDate] as? Date {
+                let age = now.timeIntervalSince(modified)
+                if age < Self.pruneGraceSeconds && age >= -Self.clockSkew { continue }
+            }
+            try? fileManager.removeItem(at: itemURL)
         }
     }
 

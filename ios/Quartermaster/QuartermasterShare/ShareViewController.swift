@@ -133,7 +133,7 @@ final class ShareViewController: UIViewController {
             let url = (item as? URL)
                 ?? (item as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
                 ?? (item as? String).flatMap(URL.init(string:))
-            if let url, isWebLink(url) { return url }
+            if let url, ShareStore.isWebLink(url) { return url }
         }
         return nil
     }
@@ -157,20 +157,10 @@ final class ShareViewController: UIViewController {
         return detector.matches(in: text, range: NSRange(text.startIndex..., in: text))
             .lazy
             .compactMap(\.url)
-            .first(where: isWebLink)
-    }
-
-    private static func isWebLink(_ url: URL) -> Bool {
-        ["http", "https"].contains(url.scheme?.lowercased()) && url.host() != nil
+            .first(where: ShareStore.isWebLink)
     }
 
     // MARK: Opening the app
-
-    /// Only unreserved characters stay as they are, so `&`, `?`, `#` and `+`
-    /// in the shared link survive the trip. Same set as the app's
-    /// `IncomingURL.queryValueAllowed`.
-    private static let queryValueAllowed = CharacterSet(
-        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
     /// `quartermaster://import?share=<nonce>`, with the link stored under the
     /// nonce; when the App Group is not there or the write failed,
@@ -240,9 +230,15 @@ final class ShareViewController: UIViewController {
     /// again and restarting an iCloud download.
     private static func jpeg(from provider: NSItemProvider, deadline: Date) async -> Loaded {
         let fromFile: Loaded? = await withDeadline(deadline, timedOut: .timedOut) { finish in
-            let progress = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
+            let progress = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
                 // The file is gone once this returns, so it is read here.
-                finish(url.map { Loaded(SharedImageEncoder.encode(fileAt: $0)) })
+                if let url {
+                    finish(Loaded(SharedImageEncoder.encode(fileAt: url)))
+                } else if error != nil {
+                    finish(.unreadable)
+                } else {
+                    finish(nil)
+                }
             }
             return { progress.cancel() }
         }
@@ -262,7 +258,7 @@ final class ShareViewController: UIViewController {
 
     /// A UIImage the provider already decoded: drawn upright at the target
     /// size, never encoded at full size first.
-    private static func encode(_ image: UIImage) -> SharedImageEncoder.Outcome {
+    private nonisolated static func encode(_ image: UIImage) -> SharedImageEncoder.Outcome {
         let width = Int((image.size.width * image.scale).rounded())
         let height = Int((image.size.height * image.scale).rounded())
         return SharedImageEncoder.encode(width: width, height: height) { targetWidth, targetHeight in
@@ -281,25 +277,30 @@ final class ShareViewController: UIViewController {
     /// Runs `start`, which calls `finish` once with its result (nil for
     /// nothing to give) and returns a way to cancel. At `deadline` the result
     /// is `timedOut` and `start` is cancelled. Whichever comes first wins.
-    private static func withDeadline<T>(
+    private nonisolated static func withDeadline<T: Sendable>(
         _ deadline: Date,
         timedOut: T,
-        _ start: (_ finish: @escaping (T?) -> Void) -> () -> Void
+        _ start: (_ finish: @escaping @Sendable (T?) -> Void) -> @Sendable () -> Void
     ) async -> T? {
         let remaining = deadline.timeIntervalSinceNow
         guard remaining > 0 else { return timedOut }
         return await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
             let once = ResumeOnce(continuation)
-            let cancel = start { once.resume($0) }
-            DispatchQueue.global().asyncAfter(deadline: .now() + remaining) {
-                if once.resume(timedOut) { cancel() }
+            let cancel = start { value in
+                once.resume(value)
+            }
+            let timer = DispatchWorkItem {
+                once.fireTimeout(timedOut)
+            }
+            if once.setTimeout(timer, onTimeout: cancel) {
+                DispatchQueue.global().asyncAfter(deadline: .now() + remaining, execute: timer)
             }
         }
     }
 
     /// The fallback, which the app opens waiting for a tap.
     private static func importURL(for link: URL) -> URL? {
-        guard let value = link.absoluteString.addingPercentEncoding(withAllowedCharacters: queryValueAllowed) else {
+        guard let value = link.absoluteString.addingPercentEncoding(withAllowedCharacters: ShareStore.queryValueAllowed) else {
             return nil
         }
         return URL(string: "quartermaster://import?url=\(value)")
@@ -335,13 +336,31 @@ final class ShareViewController: UIViewController {
     }
 }
 
-/// Resumes a continuation once, from whichever thread gets there first.
+/// Resumes a continuation once, from whichever thread gets there first, and
+/// cancels the deadline timer immediately on completion so captured resources
+/// (like `Progress`) are released right away.
 private final class ResumeOnce<T>: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<T, Never>?
+    private var timeout: DispatchWorkItem?
+    private var onTimeout: (@Sendable () -> Void)?
 
     init(_ continuation: CheckedContinuation<T, Never>) {
         self.continuation = continuation
+    }
+
+    /// Stores the timeout work item and cancellation handler unless already
+    /// resumed. Returns true if the caller should schedule the timer.
+    func setTimeout(_ item: DispatchWorkItem, onTimeout: @escaping @Sendable () -> Void) -> Bool {
+        lock.lock()
+        guard continuation != nil else {
+            lock.unlock()
+            return false
+        }
+        timeout = item
+        self.onTimeout = onTimeout
+        lock.unlock()
+        return true
     }
 
     /// True when this call resumed it.
@@ -350,8 +369,26 @@ private final class ResumeOnce<T>: @unchecked Sendable {
         lock.lock()
         let pending = continuation
         continuation = nil
+        let item = timeout
+        timeout = nil
+        onTimeout = nil
         lock.unlock()
+        item?.cancel()
         pending?.resume(returning: value)
         return pending != nil
+    }
+
+    func fireTimeout(_ value: T) {
+        lock.lock()
+        let pending = continuation
+        continuation = nil
+        timeout = nil
+        let cancel = onTimeout
+        onTimeout = nil
+        lock.unlock()
+        if let pending {
+            pending.resume(returning: value)
+            cancel?()
+        }
     }
 }

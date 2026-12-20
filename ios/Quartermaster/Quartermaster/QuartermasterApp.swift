@@ -46,13 +46,14 @@ struct QuartermasterApp: App {
 /// delegates itself, so they reach these here rather than being handed them.
 enum Shell {
     static let config = ShellConfig.load()
-    static let inbox = PageInbox()
+    @MainActor static let inbox = PageInbox()
 }
 
 /// Passes pages from incoming links and quick actions to the shell. A link
 /// that launched the app can arrive before the shell's view has loaded, so the
 /// inbox holds it until the shell attaches. A page opened for a share through
 /// the app's own Share Extension comes with its `ShareIntent`.
+@MainActor
 final class PageInbox {
     typealias Handler = (URL, ShareIntent?) -> Void
 

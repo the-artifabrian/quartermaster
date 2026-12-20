@@ -162,7 +162,9 @@ self.addEventListener('fetch', (event) => {
 	// A top-level visit to an asset-like URL is still a document navigation, and
 	// must consume its preload instead of starting a duplicate request.
 	if (request.mode === 'navigate') {
-		event.respondWith(networkWithOfflineFallback(request, event.preloadResponse))
+		event.respondWith(
+			networkWithOfflineFallback(request, event.preloadResponse),
+		)
 		return
 	}
 
@@ -659,7 +661,19 @@ async function cachedData(request, cacheName, cacheEpoch) {
  * namespace that was current at dispatch unless it still is.
  */
 async function matchCurrentData(request, cacheName, cacheEpoch) {
-	if (cacheName !== dataCacheName || cacheEpoch !== dataCacheEpoch) {
+	if (
+		!cacheName ||
+		cacheName !== dataCacheName ||
+		cacheEpoch !== dataCacheEpoch
+	) {
+		return null
+	}
+	await dataCacheQueue
+	if (
+		!cacheName ||
+		cacheName !== dataCacheName ||
+		cacheEpoch !== dataCacheEpoch
+	) {
 		return null
 	}
 	try {
@@ -679,13 +693,7 @@ async function matchCurrentData(request, cacheName, cacheEpoch) {
 }
 
 /** Cache data only while the dispatching session/epoch is still current. */
-function putCurrentData(
-	request,
-	response,
-	cacheName,
-	cacheEpoch,
-	maxEntries,
-) {
+function putCurrentData(request, response, cacheName, cacheEpoch, maxEntries) {
 	if (cacheName !== dataCacheName || cacheEpoch !== dataCacheEpoch) {
 		return Promise.resolve()
 	}

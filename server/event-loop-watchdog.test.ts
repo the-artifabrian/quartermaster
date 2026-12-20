@@ -183,4 +183,16 @@ describe('readEventLoopWatchdogConfig', () => {
 			else process.env.EVENT_LOOP_WATCHDOG_CHECK_MS = previous
 		}
 	})
+
+	test('whitespace-only values fall back to the default instead of disabling', () => {
+		const previous = process.env.EVENT_LOOP_WATCHDOG_STALL_MS
+		process.env.EVENT_LOOP_WATCHDOG_STALL_MS = '   '
+		try {
+			expect(readEventLoopWatchdogConfig().stallThresholdMs).toBe(60_000)
+		} finally {
+			if (previous === undefined)
+				delete process.env.EVENT_LOOP_WATCHDOG_STALL_MS
+			else process.env.EVENT_LOOP_WATCHDOG_STALL_MS = previous
+		}
+	})
 })

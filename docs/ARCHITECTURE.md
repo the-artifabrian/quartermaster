@@ -729,9 +729,11 @@ How a change reaches other screens:
   next navigation to any screen reads the server. The action's redirect is never
   answered from memory. A mutation sent with a plain `fetch` instead of a Router
   submission clears nothing unless it does so itself. Most call
-  `invalidateServiceWorkerData()`. The Shopping check
-  (`app/hooks/use-shopping-checks.tsx`) clears only the in-memory cache, since
-  Shopping skips `qm-data-invalidate` (below).
+  `invalidateServiceWorkerData()`. Shopping checks
+  (`app/hooks/use-shopping-checks.tsx`) and Shopping undo/take-back
+  (`app/components/undo-delete.tsx`, `app/components/shopping-add-bar.tsx`)
+  clear only the in-memory cache, since Shopping skips `qm-data-invalidate`
+  (below).
 - **A change by another household member.** [Live updates](#live-updates) covers
   the outline. The event types are in `app/utils/household-events.server.ts`,
   and the client's stream is `app/utils/household-event-source.client.tsx`. It
@@ -751,9 +753,9 @@ How a change reaches other screens:
   shows pre-mutation data; a failed network still falls back. Document
   navigations are network-only and show the offline notice page when offline
   (cold launches offline show the offline notice; cached `.data` serves
-  navigations inside an already-open session). Nothing cached outlives a
-  deploy: the cache names carry the build's version and old generations are
-  reaped on activate.
+  navigations inside an already-open session). Nothing cached outlives a deploy:
+  the cache names carry the build's version and old generations are reaped on
+  activate.
 
 Why the rules are shaped this way:
 

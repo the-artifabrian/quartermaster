@@ -446,7 +446,7 @@ function MealCards({
 				entering={entering.has(meal.id)}
 				data-slot="meal-group"
 				// Flat Meal rows with a hairline between the ones showing; on a
-				// phone's day each Meal sits under one (DESIGN_SYSTEM, Plan).
+				// phone's day each Meal sits under one.
 				className={cn(
 					layout === 'day'
 						? 'border-border border-t'

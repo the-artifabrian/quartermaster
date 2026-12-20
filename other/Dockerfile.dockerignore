@@ -15,6 +15,9 @@
 /.git
 /.playwright-mcp
 /.react-router
+/.claude
+/.agents
+/skills-lock.json
 /coverage
 /docs
 /playwright-report
@@ -29,3 +32,5 @@
 # local dev sqlite (prod db lives in LiteFS at /litefs/data)
 /prisma/data.db
 /prisma/data.db-journal
+/prisma/data.db-wal
+/prisma/data.db-shm

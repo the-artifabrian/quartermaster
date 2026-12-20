@@ -7,7 +7,6 @@ import {
 import { parseAmount } from './fractions.ts'
 import { selectNextShopDemandTargets } from './shopping-horizon.server.ts'
 import { LATER, NEXT_SHOP } from './shopping-horizon.ts'
-import { guessCategory } from './shopping-list-validation.ts'
 import { keepsOwnAmount } from './shopping-row-source.ts'
 import { writeTransaction } from './write-transaction.server.ts'
 
@@ -211,7 +210,6 @@ async function createMealRow(
 			name: line.name,
 			quantity: line.quantity,
 			unit: line.unit,
-			category: line.category,
 			checked: false,
 			source: 'meal',
 			horizon: NEXT_SHOP,
@@ -390,16 +388,20 @@ export async function replaceMealShoppingContributionsInTransaction(
 		}
 
 		await promote(row)
-		if (row?.source === 'meal') {
-			await tx.shoppingListItem.update({
-				where: { id: row.id },
-				data: {
-					name: line.name,
-					quantity: line.quantity,
-					unit: line.unit,
-					category: line.category,
-				},
+		if (changed && row?.source === 'meal') {
+			const contributionCount = await tx.mealShoppingContribution.count({
+				where: { itemId: row.id },
 			})
+			if (contributionCount <= 1) {
+				await tx.shoppingListItem.update({
+					where: { id: row.id },
+					data: {
+						name: line.name,
+						quantity: line.quantity,
+						unit: line.unit,
+					},
+				})
+			}
 		}
 	}
 
@@ -558,7 +560,6 @@ export function editShoppingDisplayGroup(
 						name: first.name,
 						quantity: first.quantity,
 						unit: first.unit,
-						category: guessCategory(first.name),
 						checked: false,
 						source: 'meal',
 						horizon: item.horizon,

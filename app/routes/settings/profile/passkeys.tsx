@@ -1,6 +1,4 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { startRegistration } from '@simplewebauthn/browser'
-import { formatDistanceToNow } from 'date-fns'
 import { useEffect, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import {
@@ -30,12 +28,12 @@ import {
 	passkeyErrorName,
 	signalAcceptedPasskeys,
 } from '#app/utils/passkeys.ts'
+import { formatRelativeTime } from '#app/utils/relative-time.ts'
 import { type Route } from './+types/passkeys.ts'
 import { type SettingsPageHandle } from './_layout.tsx'
 
-export const handle: SettingsPageHandle & SEOHandle = {
+export const handle: SettingsPageHandle = {
 	pageTitle: 'Passkeys',
-	getSitemapEntries: () => null,
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -66,6 +64,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request }: Route.ActionArgs) {
+	await requireRecentVerification(request)
 	const userId = await requireUserId(request)
 	const formData = await request.formData()
 	const intent = formData.get('intent')
@@ -79,7 +78,7 @@ export async function action({ request }: Route.ActionArgs) {
 			)
 		}
 
-		await prisma.passkey.delete({
+		await prisma.passkey.deleteMany({
 			where: {
 				id: passkeyId,
 				userId, // Ensure the passkey belongs to the user
@@ -368,9 +367,11 @@ export default function Passkeys({ loaderData }: Route.ComponentProps) {
 											: 'Security key'}
 									</span>
 								</div>
-								<div className="text-muted-foreground text-label">
-									Registered {formatDistanceToNow(new Date(passkey.createdAt))}{' '}
-									ago
+								<div
+									className="text-muted-foreground text-label"
+									suppressHydrationWarning
+								>
+									Registered {formatRelativeTime(new Date(passkey.createdAt))}
 								</div>
 							</div>
 							<DeletePasskeyForm passkeyId={passkey.id} />

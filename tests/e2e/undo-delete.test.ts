@@ -652,7 +652,6 @@ test('Delete · remove generated amount takes its Shopping amounts; Undo brings 
 	login,
 }) => {
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	const recipe = await seedRecipe(user, 'Dal')
 	const weekStart = getWeekStart(browserToday())
 	await prisma.meal.create({

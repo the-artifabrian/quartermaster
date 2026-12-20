@@ -28,7 +28,6 @@ function line(name: string, quantity: string | null, unit: string | null) {
 		canonicalName: demandIdentity(name),
 		quantity,
 		unit,
-		category: 'produce',
 	}
 }
 
@@ -1033,4 +1032,54 @@ describe('Undo of a Meal deleted with its Shopping amounts', () => {
 			),
 		).toMatchObject({ checked: false, display: { quantity: '5' } })
 	})
+})
+
+test('no-op Update Shopping on a multi-meal row does not bump checkVersion or overwrite row.quantity', async () => {
+	const { list, meal } = await seedHousehold(prisma)
+	const mealA = await meal(0)
+	const mealB = await meal(1)
+	await replaceMealShoppingContributions(prisma, {
+		mealId: mealA.id,
+		listId: list.id,
+		lines: [line('onions', '1', null)],
+	})
+	await replaceMealShoppingContributions(prisma, {
+		mealId: mealB.id,
+		listId: list.id,
+		lines: [line('onions', '2', null)],
+	})
+	const rowBefore = await prisma.shoppingListItem.findFirstOrThrow({
+		where: { listId: list.id },
+	})
+	// Reconcile mealA with the exact same demand (no-op).
+	const result = await replaceMealShoppingContributions(prisma, {
+		mealId: mealA.id,
+		listId: list.id,
+		lines: [line('onions', '1', null)],
+	})
+	expect(result.updatedContributionCount).toBe(0)
+	const rowAfter = await prisma.shoppingListItem.findUniqueOrThrow({
+		where: { id: rowBefore.id },
+	})
+	expect(rowAfter.checkVersion).toBe(rowBefore.checkVersion)
+	expect(rowAfter.quantity).toBe(rowBefore.quantity)
+
+	// Updating mealA's share on a multi-meal row must not overwrite row.quantity
+	// with mealA's single share; combineRowDisplay keeps the combined total.
+	await replaceMealShoppingContributions(prisma, {
+		mealId: mealA.id,
+		listId: list.id,
+		lines: [line('onions', '3', null)],
+	})
+	const rowUpdated = await prisma.shoppingListItem.findUniqueOrThrow({
+		where: { id: rowBefore.id },
+		include: { mealContributions: { select: { quantity: true, unit: true } } },
+	})
+	expect(rowUpdated.quantity).toBe(rowBefore.quantity)
+	expect(
+		combineRowDisplay({
+			...rowUpdated,
+			contributions: rowUpdated.mealContributions,
+		}),
+	).toMatchObject({ quantity: '5', unit: null })
 })

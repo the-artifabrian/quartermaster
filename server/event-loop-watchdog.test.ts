@@ -144,6 +144,17 @@ describe('startEventLoopWatchdog', () => {
 		).toBeNull()
 		expect(messages.join()).toContain('disabled')
 	})
+
+	test('a stall threshold of 0 disables it instead of clamping to 2 checks', () => {
+		const messages: string[] = []
+		expect(
+			startEventLoopWatchdog({
+				config: { ...config, stallThresholdMs: 0 },
+				log: (m) => messages.push(m),
+			}),
+		).toBeNull()
+		expect(messages.join()).toContain('disabled')
+	})
 })
 
 describe('readEventLoopWatchdogConfig', () => {
@@ -170,6 +181,18 @@ describe('readEventLoopWatchdogConfig', () => {
 			if (previous === undefined)
 				delete process.env.EVENT_LOOP_WATCHDOG_CHECK_MS
 			else process.env.EVENT_LOOP_WATCHDOG_CHECK_MS = previous
+		}
+	})
+
+	test('whitespace-only values fall back to the default instead of disabling', () => {
+		const previous = process.env.EVENT_LOOP_WATCHDOG_STALL_MS
+		process.env.EVENT_LOOP_WATCHDOG_STALL_MS = '   '
+		try {
+			expect(readEventLoopWatchdogConfig().stallThresholdMs).toBe(60_000)
+		} finally {
+			if (previous === undefined)
+				delete process.env.EVENT_LOOP_WATCHDOG_STALL_MS
+			else process.env.EVENT_LOOP_WATCHDOG_STALL_MS = previous
 		}
 	})
 })

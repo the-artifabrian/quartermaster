@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { data, Link, redirect, useLoaderData } from 'react-router'
 import { TryDemoButton } from '#app/components/demo.tsx'
 import {
@@ -15,14 +14,9 @@ import { loadedToday } from '#app/utils/date.ts'
 import { pipeHeaders } from '#app/utils/headers.server.ts'
 import { baseMetaTags } from '#app/utils/meta.ts'
 import { cn } from '#app/utils/misc.tsx'
-import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { SITE_DESCRIPTION } from '#app/utils/site-description.ts'
 import { getRequestToday } from '#app/utils/today.server.ts'
 import { type Route } from './+types/index.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => [{ route: '', priority: 1.0 }],
-}
 
 export const meta: Route.MetaFunction = ({ matches }) => [
 	{ title: 'Quartermaster' },
@@ -77,8 +71,6 @@ export default function Index() {
 }
 
 function Hero({ today }: { today: string }) {
-	// The iOS app shows no copy about Pro or its trial (ADR 0001).
-	const isNativeShell = useIsNativeShell()
 	return (
 		<section className="border-border border-b">
 			{/* The rule runs the page's width; the pair is cut on it. */}
@@ -100,11 +92,6 @@ function Hero({ today }: { today: string }) {
 							className="h-12 px-6 text-base font-semibold"
 						/>
 					</div>
-					{isNativeShell ? null : (
-						<p className="text-muted-foreground mt-5 text-[15px]">
-							Free to use. New accounts get 14 days of Pro.
-						</p>
-					)}
 				</div>
 
 				<PlanThenShop today={today} />
@@ -220,18 +207,11 @@ function PrimaryCta() {
 
 // The only centered block on the page.
 function ClosingCta() {
-	// The iOS app shows no copy about Pro or its trial (ADR 0001).
-	const isNativeShell = useIsNativeShell()
 	return (
 		<section className="px-4 py-20 text-center sm:py-24 lg:py-28">
 			<h2 className="mx-auto max-w-[22ch] font-serif text-[2.25rem] leading-[1.1] tracking-[-0.015em] text-balance sm:text-[3rem]">
 				Decide dinner once, for the whole week.
 			</h2>
-			{isNativeShell ? null : (
-				<p className="text-muted-foreground mx-auto mt-5 max-w-[28rem] text-lg leading-[1.55]">
-					It&apos;s free, and the first 14 days include Pro.
-				</p>
-			)}
 			<div className="mt-9 flex justify-center">
 				<PrimaryCta />
 			</div>

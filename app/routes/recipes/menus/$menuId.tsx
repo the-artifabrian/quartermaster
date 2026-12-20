@@ -1,6 +1,5 @@
 import { parseWithZod } from '@conform-to/zod/v4'
 import { invariantResponse } from '@epic-web/invariant'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useIsDemo } from '#app/components/demo.tsx'
 import { goneItemMiddleware } from '#app/components/gone-item.tsx'
 import {
@@ -24,10 +23,10 @@ import {
 } from 'react-router'
 import { toast } from 'sonner'
 import { MenuContents } from '#app/components/menu-contents.tsx'
-import { BottomSheet, opensAsSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
+import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
 import {
 	Tooltip,
 	TooltipContent,
@@ -57,8 +56,7 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
 	goneItemMiddleware('/recipes/menus'),
 ]
 
-export const handle: SEOHandle & NavBarHandle = {
-	getSitemapEntries: () => null,
+export const handle: NavBarHandle = {
 	nav: menuDetailNav,
 	navColumn: 'form',
 	navActions: MenuBarActions,
@@ -439,8 +437,6 @@ export default function MenuDetail({
 	const today = loadedToday(loaderData.today)
 	const [planning, setPlanning] = useState(false)
 	const [planFormDismissed, setPlanFormDismissed] = useState(false)
-	// On a phone the form is a bottom sheet; wider, it opens in place.
-	const [planInSheet, setPlanInSheet] = useState(false)
 	const planResult =
 		actionData != null && 'result' in actionData ? actionData.result : undefined
 	// A failed full-page POST re-renders with actionData. Keep the panel open
@@ -489,27 +485,19 @@ export default function MenuDetail({
 			    it, the same shape as the Recipe action bar. While the form is
 			    open in place the button is gone, so on a phone the row, which
 			    would be empty, goes too. */}
-			<div
-				className={cn(
-					'phone:mt-5 mt-4 flex items-center gap-1',
-					showPlanPanel && !planInSheet && 'phone:hidden',
-				)}
-			>
-				{(!showPlanPanel || planInSheet) && (
-					<Button
-						// From 640px the button keeps its own width, except on a
-						// phone's screen, where it fills the row.
-						className="phone:h-12 not-phone:sm:flex-none flex-1 font-semibold"
-						onClick={() => {
-							setPlanInSheet(opensAsSheet())
-							setPlanning(true)
-							setPlanFormDismissed(false)
-						}}
-					>
-						<Icon name="calendar" size="sm" className="phone:size-5" />
-						Add to Plan
-					</Button>
-				)}
+			<div className="group/menu-plan phone:mt-5 has-[+[data-inline-overlay]]:phone:hidden mt-4 flex items-center gap-1">
+				<Button
+					// From 640px the button keeps its own width, except on a
+					// phone's screen, where it fills the row.
+					className="phone:h-12 not-phone:sm:flex-none flex-1 font-semibold group-has-[+[data-inline-overlay]]/menu-plan:hidden"
+					onClick={() => {
+						setPlanning(true)
+						setPlanFormDismissed(false)
+					}}
+				>
+					<Icon name="calendar" size="sm" className="phone:size-5" />
+					Add to Plan
+				</Button>
 				{/* Edit before Share, in a Recipe's order. */}
 				<Tooltip>
 					<TooltipTrigger asChild>
@@ -543,31 +531,26 @@ export default function MenuDetail({
 				</Tooltip>
 			</div>
 
-			{showPlanPanel && !planInSheet && (
-				<AddToPlanPanel
-					defaultDate={today}
-					defaultGuestCount={menu.defaultGuestCount}
-					errors={planErrors}
-					onCancel={closePlanForm}
-				/>
-			)}
-			{planInSheet && (
-				<BottomSheet
-					open={showPlanPanel}
-					onClose={closePlanForm}
-					labelledBy="menu-plan-sheet-title"
-					title="Add to Plan"
-					description={menu.title}
-				>
+			<ResponsiveOverlay
+				open={showPlanPanel}
+				onOpenChange={(nextOpen) => {
+					if (!nextOpen) closePlanForm()
+				}}
+				widePresentation="inline"
+				labelledBy="menu-plan-sheet-title"
+				title="Add to Plan"
+				description={menu.title}
+			>
+				{({ inSheet }) => (
 					<AddToPlanPanel
 						defaultDate={today}
 						defaultGuestCount={menu.defaultGuestCount}
 						errors={planErrors}
 						onCancel={closePlanForm}
-						inSheet
+						inSheet={inSheet}
 					/>
-				</BottomSheet>
-			)}
+				)}
+			</ResponsiveOverlay>
 
 			<MenuContents menu={menu} />
 		</div>

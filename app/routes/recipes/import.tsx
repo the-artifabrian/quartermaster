@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { type NavBarHandle } from '#app/components/nav-bar.tsx'
 import { recipeImportNav } from '#app/utils/nav-back.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -28,13 +27,12 @@ import {
 	SHARE_IMPORT_EVENT,
 	takeShareImport,
 } from '#app/utils/shell-bridge.ts'
-import { requireUserWithTier } from '#app/utils/subscription.server.ts'
+import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { type Route } from './+types/import.ts'
 import { importAction } from './import-action.server.ts'
 import { PushLink } from '#app/components/push-link.tsx'
 
-export const handle: SEOHandle & NavBarHandle = {
-	getSitemapEntries: () => null,
+export const handle: NavBarHandle = {
 	nav: recipeImportNav,
 	navColumn: 'form',
 }
@@ -46,10 +44,9 @@ export const meta: Route.MetaFunction = () => {
 type ImportTab = 'url' | 'text' | 'image'
 
 export async function loader({ request }: Route.LoaderArgs) {
-	const { isProActive, householdId } = await requireUserWithTier(request)
+	const { householdId } = await requireUserWithHousehold(request)
 	const sharedUrl = importUrlFromSearch(new URL(request.url).search)
 	return {
-		isProActive,
 		sharedUrl,
 		// A shared link the household already has says so straight away. Only
 		// a read, so it is safe on load, unlike the import itself.
@@ -198,11 +195,9 @@ const actionClass = 'phone:h-12'
 const primaryActionClass = `${actionClass} font-semibold`
 const errorClass =
 	'border-destructive bg-destructive/5 text-foreground-destructive rounded-lg border p-4 text-label'
-const proBadgeClass =
-	'bg-primary-foreground text-primary-fill ml-2 rounded px-1.5 py-0.5 text-label font-medium'
 
 export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
-	const { isProActive, sharedUrl, sharedExisting } = loaderData
+	const { sharedUrl, sharedExisting } = loaderData
 	const actionData = useActionData<typeof action>()
 	const navigation = useNavigation()
 
@@ -241,12 +236,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 	const { preparing: preparingImages, fit: fitImages } = useFitFileInput(
 		MAX_IMPORT_IMAGE_SIZE,
 	)
-	// The iOS app may not point at buying Pro (ADR 0001), so a free user there
-	// gets the free URL and text imports without the AI extraction that leads
-	// to Pro.
 	const isNativeShell = useIsNativeShell()
-	const hideAi = isNativeShell && !isProActive
-	const visibleTab = hideAi && activeTab === 'image' ? 'url' : activeTab
 
 	// A shared link goes through the offer's own form, and shared screenshots
 	// through the image form, each submitted as a tap would.
@@ -254,25 +244,14 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 	const imageForm = useRef<HTMLFormElement>(null)
 	const imageInput = useRef<HTMLInputElement>(null)
 	const [sharedImages, setSharedImages] = useState<File[] | null>(null)
-	const [sharedImagesRefused, setSharedImagesRefused] = useState(false)
 	const importSharedLink = useCallback(
 		() => offerForm.current?.requestSubmit(),
 		[],
 	)
-	const importSharedImages = useCallback(
-		(files: File[]) => {
-			// Screenshots are read by the AI extraction, which is Pro; the server
-			// refuses it too.
-			if (!isProActive) {
-				setSharedImagesRefused(true)
-				return
-			}
-			setSharedImagesRefused(false)
-			setActiveTab('image')
-			setSharedImages(files)
-		},
-		[isProActive],
-	)
+	const importSharedImages = useCallback((files: File[]) => {
+		setActiveTab('image')
+		setSharedImages(files)
+	}, [])
 	useShareImport({
 		enabled: isNativeShell,
 		sharedUrl,
@@ -286,13 +265,13 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 	useEffect(() => {
 		const form = imageForm.current
 		const input = imageInput.current
-		if (!sharedImages || visibleTab !== 'image' || !form || !input) return
+		if (!sharedImages || activeTab !== 'image' || !form || !input) return
 		const transfer = new DataTransfer()
 		for (const file of sharedImages) transfer.items.add(file)
 		input.files = transfer.files
 		setSharedImages(null)
 		form.requestSubmit()
-	}, [sharedImages, visibleTab])
+	}, [sharedImages, activeTab])
 
 	return (
 		<div className="container-form py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
@@ -354,17 +333,6 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 				</div>
 			) : null}
 
-			{sharedImagesRefused && !progress ? (
-				<div role="status" className="bg-muted/40 mb-6 rounded-lg p-4">
-					<p className="font-medium">
-						Screenshot import isn’t available on your account
-					</p>
-					<p className="text-muted-foreground text-label mt-1">
-						Paste the Recipe’s link or text instead.
-					</p>
-				</div>
-			) : null}
-
 			{existing && !progress ? (
 				<div role="status" className="bg-muted/40 mb-6 rounded-lg p-4">
 					<p className="font-medium">Already in your Recipes</p>
@@ -387,19 +355,17 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 					role="tablist"
 					idPrefix="import"
 					aria-label="Import from"
-					value={visibleTab}
+					value={activeTab}
 					onValueChange={setActiveTab}
 					options={[
 						{ value: 'url', label: 'From link' },
 						{ value: 'text', label: 'From text' },
-						...(hideAi
-							? []
-							: [{ value: 'image' as const, label: 'From image' }]),
+						{ value: 'image', label: 'From image' },
 					]}
 					className="mb-6 w-full"
 				/>
 
-				{visibleTab === 'url' && (
+				{activeTab === 'url' && (
 					// The bare path, so a shared ?url= never outlives a submit.
 					<Form
 						{...tabPanelProps('import', 'url')}
@@ -429,7 +395,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 					</Form>
 				)}
 
-				{visibleTab === 'text' && (
+				{activeTab === 'text' && (
 					<Form
 						{...tabPanelProps('import', 'text')}
 						method="POST"
@@ -455,28 +421,19 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 							>
 								Read as written
 							</Button>
-							{isProActive ? (
-								<Button
-									type="submit"
-									name="intent"
-									value="extract-text"
-									className={primaryActionClass}
-								>
-									Read with AI
-								</Button>
-							) : hideAi ? null : (
-								<Button asChild className={primaryActionClass}>
-									<PushLink to="/upgrade">
-										Read with AI
-										<span className={proBadgeClass}>Pro</span>
-									</PushLink>
-								</Button>
-							)}
+							<Button
+								type="submit"
+								name="intent"
+								value="extract-text"
+								className={primaryActionClass}
+							>
+								Read with AI
+							</Button>
 						</div>
 					</Form>
 				)}
 
-				{visibleTab === 'image' && (
+				{activeTab === 'image' && (
 					<Form
 						ref={imageForm}
 						{...tabPanelProps('import', 'image')}
@@ -505,22 +462,13 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						</div>
 						{imageError && <div className={errorClass}>{imageError}</div>}
 						<div className={actionsClass}>
-							{isProActive ? (
-								<Button
-									type="submit"
-									disabled={preparingImages}
-									className={primaryActionClass}
-								>
-									Read with AI
-								</Button>
-							) : (
-								<Button asChild className={primaryActionClass}>
-									<PushLink to="/upgrade">
-										Read with AI
-										<span className={proBadgeClass}>Pro</span>
-									</PushLink>
-								</Button>
-							)}
+							<Button
+								type="submit"
+								disabled={preparingImages}
+								className={primaryActionClass}
+							>
+								Read with AI
+							</Button>
 						</div>
 					</Form>
 				)}

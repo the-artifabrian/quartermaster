@@ -1,6 +1,6 @@
 import { reactRouter } from '@react-router/dev/vite'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import { envOnlyMacros } from 'vite-env-only'
 import { iconsSpritesheet } from 'vite-plugin-icons-spritesheet'
 
@@ -73,8 +73,8 @@ export default defineConfig((config) => {
 			globalSetup: ['./tests/setup/global-setup.ts'],
 			restoreMocks: true,
 			coverage: {
-				include: ['app/**/*.{ts,tsx}'],
-				all: true,
+				include: ['app/**/*.{ts,tsx}', 'server/**/*.ts'],
+				exclude: ['app/generated/**', '**/*.test.{ts,tsx}'],
 			},
 		},
 	}

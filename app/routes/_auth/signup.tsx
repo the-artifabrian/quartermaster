@@ -1,6 +1,5 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import * as E from '@react-email/components'
 import { data, redirect, Form, Link, useSearchParams } from 'react-router'
 import { z } from 'zod'
@@ -11,7 +10,6 @@ import { requireAnonymous } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { sendEmail } from '#app/utils/email.server.ts'
 import { cn, useIsPending } from '#app/utils/misc.tsx'
-import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { redirectWithToast } from '#app/utils/toast.server.ts'
 import { EmailSchema } from '#app/utils/user-validation.ts'
 import { type Route } from './+types/signup.ts'
@@ -23,14 +21,9 @@ import {
 	signedOutLinkClass,
 	signedOutMainActionClass,
 	signedOutPageClass,
-	signedOutSmallClass,
 	SignedOutTitle,
 } from './+signed-out.tsx'
 import { NO_NEW_EMAIL_TOAST, prepareVerification } from './verify.server.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 const SignupSchema = z.object({
 	redirectTo: z.string().optional(),
@@ -135,7 +128,6 @@ export default function SignupRoute({ actionData }: Route.ComponentProps) {
 	const isPending = useIsPending()
 	const [searchParams] = useSearchParams()
 	const redirectTo = searchParams.get('redirectTo')
-	const isNativeShell = useIsNativeShell()
 	const [form, fields] = useForm({
 		id: 'signup-form',
 		defaultValue: { redirectTo },
@@ -167,17 +159,6 @@ export default function SignupRoute({ actionData }: Route.ComponentProps) {
 				>
 					We&apos;ll email you a code to confirm your address.
 				</p>
-				{/* The iOS app shows no copy about Pro or its trial (ADR 0001). */}
-				{isNativeShell ? null : (
-					<p
-						className={cn(
-							'text-muted-foreground mt-1 text-sm',
-							signedOutSmallClass,
-						)}
-					>
-						Free to use. New accounts get 14 days of Pro.
-					</p>
-				)}
 			</div>
 			<div
 				className={cn(

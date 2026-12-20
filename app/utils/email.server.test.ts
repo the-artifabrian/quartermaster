@@ -14,10 +14,11 @@ const message = {
 	text: 'otp',
 }
 
-// Production boot also requires APP_ORIGIN; set it so these tests are only
-// about the email settings.
+// Production boot also requires APP_ORIGIN and a non-placeholder
+// SESSION_SECRET; set both so these tests are only about the email settings.
 beforeEach(() => {
 	vi.stubEnv('APP_ORIGIN', 'https://app.example')
+	vi.stubEnv('SESSION_SECRET', 'test-production-session-secret-value')
 })
 
 afterEach(() => {

@@ -19,6 +19,24 @@ const SEEN_IDS_MAX = 500
 // Cursor for polling, updated on every event received from either source
 let lastSeenTimestamp: string | null = null
 
+// Undefined until initialized so isolated unit tests that subscribe directly
+// keep working; null means signed out / no active Household.
+let currentIdentity: string | null | undefined = undefined
+// Bumped whenever identity changes so an in-flight poll() cannot broadcast
+// events from the previous Household after teardown/reset.
+let identityGeneration = 0
+
+export function setHouseholdEventIdentity(token: string | null) {
+	if (token === currentIdentity) return
+	currentIdentity = token
+	identityGeneration += 1
+	teardownConnection()
+	resetState()
+	if (token !== null && listeners.size > 0) {
+		connect()
+	}
+}
+
 function addSeenId(id: string) {
 	seenEventIds.add(id)
 	if (seenEventIds.size > SEEN_IDS_MAX) {
@@ -44,12 +62,14 @@ function broadcast(event: HouseholdEventData) {
 
 async function poll() {
 	if (!lastSeenTimestamp) return
+	const gen = identityGeneration
 	try {
 		const res = await fetch(
 			`/resources/household-events-poll?since=${encodeURIComponent(lastSeenTimestamp)}`,
 		)
-		if (!res.ok) return
+		if (gen !== identityGeneration || !res.ok) return
 		const json = (await res.json()) as { events: HouseholdEventData[] }
+		if (gen !== identityGeneration) return
 		for (const event of json.events) {
 			broadcast(event)
 		}
@@ -76,7 +96,7 @@ function resetState() {
 }
 
 function connect() {
-	if (eventSource) return
+	if (eventSource || currentIdentity === null) return
 
 	// Don't open a stream while the tab/PWA is backgrounded. iOS suspends it
 	// anyway, so reopening on resume avoids churn. visibilitychange handles resume.

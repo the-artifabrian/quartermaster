@@ -13,10 +13,25 @@ export type HouseholdEventType =
 	| 'household_member_joined'
 	| 'household_member_left'
 
+export type HouseholdEventPayloadMap = {
+	shopping_list_generated: { count: number }
+	shopping_list_item_added:
+		| { name: string; source?: 'recipe' }
+		| { count: number; source?: 'voice' | 'staples' }
+	shopping_list_item_toggled: { name: string; checked: boolean }
+	shopping_list_item_edited:
+		{ name: string; horizon?: string } | { count: number; horizon?: string }
+	shopping_list_item_deleted: { name: string }
+	shopping_list_cleared: { count?: number }
+	shopping_list_restored: { name: string }
+	household_member_joined: Record<string, never>
+	household_member_left: Record<string, never>
+}
+
 export interface HouseholdEventData {
 	id: string
 	type: HouseholdEventType
-	payload: Record<string, unknown>
+	payload: Record<string, unknown> & { originClientId?: string }
 	userId: string
 	username: string
 	householdId: string
@@ -27,24 +42,26 @@ export const householdEventBus = remember(
 	'householdEventBus',
 	() => new EventEmitter(),
 )
+householdEventBus.setMaxListeners(50)
 
-export async function emitHouseholdEvent({
+export async function emitHouseholdEvent<T extends HouseholdEventType>({
 	type,
 	payload,
 	userId,
 	householdId,
 	originClientId,
 }: {
-	type: HouseholdEventType
-	payload: Record<string, unknown>
+	type: T
+	payload: HouseholdEventPayloadMap[T]
 	userId: string
 	householdId: string
 	originClientId?: unknown
 }) {
 	try {
-		if (typeof originClientId === 'string' && originClientId.length <= 100) {
-			payload = { ...payload, originClientId }
-		}
+		const storedPayload: Record<string, unknown> =
+			typeof originClientId === 'string' && originClientId.length <= 100
+				? { ...payload, originClientId }
+				: { ...payload }
 		const user = await prisma.user.findUnique({
 			where: { id: userId },
 			select: { name: true, username: true },
@@ -54,7 +71,7 @@ export async function emitHouseholdEvent({
 		const event = await prisma.householdEvent.create({
 			data: {
 				type,
-				payload: JSON.stringify(payload),
+				payload: JSON.stringify(storedPayload),
 				householdId,
 				userId,
 			},
@@ -64,7 +81,7 @@ export async function emitHouseholdEvent({
 		const eventData: HouseholdEventData = {
 			id: event.id,
 			type,
-			payload,
+			payload: storedPayload,
 			userId,
 			username,
 			householdId,

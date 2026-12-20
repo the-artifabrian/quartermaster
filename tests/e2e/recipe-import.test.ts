@@ -301,7 +301,6 @@ test('a Pro user out of AI imports for the day is told so and nothing is saved',
 	login,
 }) => {
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	await prisma.usageEvent.createMany({
 		data: Array.from({ length: 10 }, () => ({
 			type: 'recipe_extract_llm_call',

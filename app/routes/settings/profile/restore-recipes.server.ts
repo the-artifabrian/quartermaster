@@ -37,10 +37,25 @@ export async function importRecipes(
 		ref: string
 	}> = []
 
+	const existingCopied = await prisma.recipe.findMany({
+		where: { householdId, copiedFromRecipeId: { not: null } },
+		select: { id: true, copiedFromRecipeId: true },
+	})
+	const copiedFromToIdMap = new Map(
+		existingCopied.flatMap((recipe) =>
+			recipe.copiedFromRecipeId
+				? [[recipe.copiedFromRecipeId, recipe.id] as const]
+				: [],
+		),
+	)
+
 	try {
 		for (const [index, recipe] of recipes.entries()) {
 			const lowerTitle = recipe.title.toLowerCase()
-			const existingId = titleToIdMap.get(lowerTitle)
+			const existingId =
+				(recipe.copiedFromRecipeId
+					? copiedFromToIdMap.get(recipe.copiedFromRecipeId)
+					: undefined) ?? titleToIdMap.get(lowerTitle)
 			if (existingId != null) {
 				// A skipped duplicate still resolves its reference key, so Menus that
 				// point at it reconnect to the existing household Recipe.
@@ -86,6 +101,7 @@ export async function importRecipes(
 							sourceUrl: recipe.sourceUrl || null,
 							rawText: recipe.rawText ?? null,
 							notes: recipe.notes || null,
+							copiedFromRecipeId: recipe.copiedFromRecipeId ?? null,
 							userId,
 							householdId,
 							metadataAssignments: {
@@ -109,6 +125,9 @@ export async function importRecipes(
 				})
 				titleToIdMap.set(lowerTitle, created.id)
 				titleById.set(created.id, recipe.title)
+				if (recipe.copiedFromRecipeId) {
+					copiedFromToIdMap.set(recipe.copiedFromRecipeId, created.id)
+				}
 				if (recipe.ref) refToIdMap.set(recipe.ref, created.id)
 				// The editor never links a heading, so a file cannot either.
 				recipe.ingredients.forEach((ing, order) => {

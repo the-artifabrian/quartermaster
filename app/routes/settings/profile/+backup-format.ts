@@ -119,6 +119,7 @@ const ImportRecipeSchema = z
 	.object({
 		// Export-local reference key: how Menus reconnect to their Recipes.
 		ref: z.string().max(50).optional(),
+		copiedFromRecipeId: z.string().min(1).max(100).nullable().optional(),
 		title: z.string().min(1).max(100),
 		description: z.string().max(500).nullable().optional(),
 		servings: z.number().int().positive().nullable().optional(),
@@ -282,7 +283,7 @@ export const ImportMealPlanSchema = z.object({
 
 const ImportShoppingListItemSchema = z.object({
 	name: z.string().min(1).max(200),
-	quantity: z.string().max(50).nullable().optional(),
+	quantity: z.string().max(200).nullable().optional(),
 	unit: z.string().max(50).nullable().optional(),
 	category: z.string().max(50).nullable().optional(),
 	checked: z.boolean().optional(),
@@ -297,7 +298,7 @@ const ImportShoppingListItemSchema = z.object({
 			fingerprint: z.object({
 				canonicalName: z.string().min(1).max(200),
 				name: z.string().min(1).max(200),
-				quantity: z.string().max(50).nullable(),
+				quantity: z.string().max(200).nullable(),
 				unit: z.string().max(50).nullable(),
 			}),
 		}),

@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react'
 import { createRoutesStub } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { IngredientList } from './recipe-ingredient-list.tsx'
+import { TooltipProvider } from './ui/tooltip.tsx'
 
 const ingredients = [
 	{
@@ -41,7 +42,11 @@ function renderList(props: { canAddToShopping?: boolean } = {}) {
 			),
 		},
 	])
-	render(<Stub />)
+	render(
+		<TooltipProvider>
+			<Stub />
+		</TooltipProvider>,
+	)
 }
 
 test('every unchecked ingredient offers Shopping, and nothing claims availability', () => {
@@ -101,7 +106,11 @@ test('each row reads as one run of text, with the ingredient as its spoken name'
 			),
 		},
 	])
-	render(<Stub />)
+	render(
+		<TooltipProvider>
+			<Stub />
+		</TooltipProvider>,
+	)
 
 	const rows = screen.getAllByRole('checkbox')
 	// What a print or a text selection reads: one run of text.

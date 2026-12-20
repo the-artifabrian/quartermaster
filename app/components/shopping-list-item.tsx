@@ -14,6 +14,7 @@ import {
 } from '#app/components/ui/dropdown-menu.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
+import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { type ShoppingListItem } from '#app/generated/prisma/client.ts'
 import { parseAmount } from '#app/utils/fractions.ts'
 import { cn } from '#app/utils/misc.tsx'
@@ -297,9 +298,14 @@ export function ShoppingListItemCard({
 				</p>
 				{editInSheet ? (
 					// A sheet closes by its own Close; Save is full width.
-					<Button type="submit" className="mt-1 w-full">
+					<StatusButton
+						type="submit"
+						className="mt-1 w-full"
+						status={editFetcher.state !== 'idle' ? 'pending' : 'idle'}
+						disabled={editFetcher.state !== 'idle'}
+					>
 						Save
-					</Button>
+					</StatusButton>
 				) : (
 					<div className="flex justify-end gap-2">
 						<Button
@@ -310,9 +316,14 @@ export function ShoppingListItemCard({
 						>
 							Cancel
 						</Button>
-						<Button type="submit" size="sm">
+						<StatusButton
+							type="submit"
+							size="sm"
+							status={editFetcher.state !== 'idle' ? 'pending' : 'idle'}
+							disabled={editFetcher.state !== 'idle'}
+						>
 							Save
-						</Button>
+						</StatusButton>
 					</div>
 				)}
 			</div>
@@ -412,10 +423,10 @@ export function ShoppingListItemCard({
 
 						{/* The amount follows the name on its line when it fits; on a
 						    wide printed page it is the line under it. */}
-						<div className="wide:flex flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 md:block">
+						<div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 print:md:block">
 							<span
 								className={cn(
-									'text-item-name wide:inline font-medium break-words md:block',
+									'text-item-name inline font-medium break-words print:md:block',
 									optimisticChecked
 										? 'text-faint decoration-faint line-through decoration-2'
 										: isVoiceAdded && 'text-primary',
@@ -432,7 +443,7 @@ export function ShoppingListItemCard({
 							{(display.quantity || display.unit) && (
 								<span
 									className={cn(
-										'wide:inline text-sm md:block',
+										'inline text-sm print:md:block',
 										optimisticChecked ? 'text-faint' : 'text-muted-foreground',
 									)}
 								>

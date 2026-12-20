@@ -15,9 +15,6 @@ const ACTIVE_STATIC_CACHE_KEY = '/__qm-active-static-cache__'
 // warmCurrentAssets), so a tab whose route module was never loaded still opens
 // offline. Assets a page requests first are cached on demand as before.
 const CURRENT_ASSET_PATHS = new Set(['__QM_CLIENT_ASSET_PATHS__'])
-// Keep the offline root bridge coupled to the PWA manifest instead of copying
-// its start_url by hand. The build replaces this sentinel too.
-const START_URL = '__QM_START_URL__'
 
 const MAX_IMAGES = 100
 const MAX_DATA = 64
@@ -45,6 +42,14 @@ const DATA_CACHE_ROOT = 'qm-data-'
 const DATA_CACHE_PREFIX = `${DATA_CACHE_ROOT}${CACHE_VERSION}-`
 let dataCacheName = null
 let dataCacheEpoch = 0
+// Serialize all `.data` cache writes, invalidations, and reaps so an older
+// epoch's delayed write can never overwrite or delete a newer epoch's cache.
+let dataCacheQueue = Promise.resolve()
+function enqueueDataCacheOp(op) {
+	const run = dataCacheQueue.then(op, op)
+	dataCacheQueue = run.catch(() => {})
+	return run
+}
 // False until a page has told this worker its session (or that it has none).
 // Only a worker that has never heard from a page asks one: after a logout, a
 // stale tab must not hand back the token that was just purged.
@@ -58,6 +63,38 @@ let sessionStateKnown = false
 // makes the cache trusted again.
 let writeSeq = 0
 let trustedSeq = 0
+
+// ── Install ─────────────────────────────────────────────────────────
+// Bypass the service worker fetch handler for the household live-sync SSE
+// stream and its catch-up poll via the Static Routing API when supported.
+// Neither is ever cached, and in Chromium dispatching an EventSource through
+// the outgoing worker's fetch handler right as a waiting update calls
+// skipWaiting() holds the new worker stuck in `waiting`.
+self.addEventListener('install', (event) => {
+	if (typeof event.addRoutes !== 'function') return
+	event.waitUntil(
+		Promise.resolve(
+			event.addRoutes([
+				{
+					condition: {
+						urlPattern: { pathname: '/resources/household-events' },
+					},
+					source: 'network',
+				},
+				{
+					condition: {
+						urlPattern: { pathname: '/resources/household-events-poll' },
+					},
+					source: 'network',
+				},
+			]),
+		).catch(() => {
+			// Optional optimization: never block worker installation if a
+			// browser rejects a route shape; the fetch handler already passes
+			// both paths through to the network.
+		}),
+	)
+})
 
 // ── Activate ────────────────────────────────────────────────────────
 self.addEventListener('activate', (event) => {
@@ -130,11 +167,12 @@ self.addEventListener('message', (event) => {
 		sessionStateKnown = true
 		dataCacheName = null
 		nextDataEpoch()
-		event.waitUntil(reapDataCaches(null))
+		event.waitUntil(enqueueDataCacheOp(() => reapDataCaches(null)))
 	} else if (msg.type === 'qm-data-invalidate') {
 		if (dataCacheName) {
+			const targetCache = dataCacheName
 			nextDataEpoch()
-			event.waitUntil(caches.delete(dataCacheName))
+			event.waitUntil(enqueueDataCacheOp(() => caches.delete(targetCache)))
 		}
 	}
 })
@@ -157,9 +195,7 @@ self.addEventListener('fetch', (event) => {
 	// must consume its preload instead of starting a duplicate request.
 	if (request.mode === 'navigate') {
 		event.respondWith(
-			url.pathname === '/'
-				? rootNavigation(request, event.preloadResponse)
-				: networkWithOfflineFallback(request, event.preloadResponse),
+			networkWithOfflineFallback(request, event.preloadResponse),
 		)
 		return
 	}
@@ -257,18 +293,6 @@ async function preloadOrFetch(request, preloadResponse) {
 		// A failed preload is optional optimization failure, not an offline signal.
 	}
 	return fetch(request)
-}
-
-/** Root "/" navigation: try network, else redirect locally to the start URL. */
-async function rootNavigation(request, preloadResponse) {
-	try {
-		return await preloadOrFetch(request, preloadResponse)
-	} catch {
-		// Returning the cached start-url HTML directly leaves window.location at
-		// "/", so the client router hydrates the wrong route. A synthetic redirect
-		// updates the URL; the follow-up navigation receives offlineFallback.
-		return Response.redirect(new URL(START_URL, self.location.origin), 302)
-	}
 }
 
 /** Network-only navigation with the app's HTML fallback when offline. */
@@ -537,7 +561,7 @@ function adoptDataSession(token) {
 	if (next === dataCacheName) return null
 	dataCacheName = next
 	nextDataEpoch()
-	return reapDataCaches(next)
+	return enqueueDataCacheOp(() => reapDataCaches(next))
 }
 
 /**
@@ -669,7 +693,19 @@ async function cachedData(request, cacheName, cacheEpoch) {
  * namespace that was current at dispatch unless it still is.
  */
 async function matchCurrentData(request, cacheName, cacheEpoch) {
-	if (cacheName !== dataCacheName || cacheEpoch !== dataCacheEpoch) {
+	if (
+		!cacheName ||
+		cacheName !== dataCacheName ||
+		cacheEpoch !== dataCacheEpoch
+	) {
+		return null
+	}
+	await dataCacheQueue
+	if (
+		!cacheName ||
+		cacheName !== dataCacheName ||
+		cacheEpoch !== dataCacheEpoch
+	) {
 		return null
 	}
 	try {
@@ -689,27 +725,19 @@ async function matchCurrentData(request, cacheName, cacheEpoch) {
 }
 
 /** Cache data only while the dispatching session/epoch is still current. */
-async function putCurrentData(
-	request,
-	response,
-	cacheName,
-	cacheEpoch,
-	maxEntries,
-) {
-	if (cacheName !== dataCacheName || cacheEpoch !== dataCacheEpoch) return
-	try {
-		const cache = await caches.open(cacheName)
-		if (cacheName !== dataCacheName || cacheEpoch !== dataCacheEpoch) {
-			await caches.delete(cacheName)
-			return
-		}
-		await putAndTrim(cache, request, response, cacheName, maxEntries)
-		if (cacheName !== dataCacheName || cacheEpoch !== dataCacheEpoch) {
-			await caches.delete(cacheName)
-		}
-	} catch {
-		// Cache Storage failure must not affect the response already returned.
+function putCurrentData(request, response, cacheName, cacheEpoch, maxEntries) {
+	if (cacheName !== dataCacheName || cacheEpoch !== dataCacheEpoch) {
+		return Promise.resolve()
 	}
+	return enqueueDataCacheOp(async () => {
+		if (cacheName !== dataCacheName || cacheEpoch !== dataCacheEpoch) return
+		try {
+			const cache = await caches.open(cacheName)
+			await putAndTrim(cache, request, response, cacheName, maxEntries)
+		} catch {
+			// Cache Storage failure must not affect the response already returned.
+		}
+	})
 }
 
 /** Minimal offline fallback page. */

@@ -1,20 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useFetcher, useRevalidator } from 'react-router'
-import { toast } from 'sonner'
+import { useRevalidator } from 'react-router'
 import { WarningBanner } from '#app/components/shopping-warning-banner.tsx'
 import { BottomSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
-import { invalidateServiceWorkerData } from '#app/components/service-worker-data-sync.tsx'
-import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
-import {
-	useSpeechToText,
-	type TranscribedItem,
-} from '#app/hooks/use-speech-to-text.ts'
+import { useShoppingQuickAdd } from '#app/hooks/use-shopping-quick-add.ts'
 import {
 	getHouseholdClientId,
 	HouseholdClientInput,
 } from '#app/utils/household-client.tsx'
+import { loaderCache } from '#app/utils/loader-cache.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
 
@@ -87,23 +82,54 @@ async function takeBack(row: AddedRow) {
 export function ShoppingAddBar({
 	open,
 	onOpenChange,
-	isProActive,
 	onVoiceItemsAdded,
 }: {
 	open: boolean
 	onOpenChange: (open: boolean) => void
-	isProActive: boolean
 	onVoiceItemsAdded?: (names: string[]) => void
 }) {
-	const fetcher = useFetcher<Record<string, unknown>>()
-	const [name, setName] = useState('')
-	const [quantity, setQuantity] = useState('')
-	const [unit, setUnit] = useState('')
 	const [showQty, setShowQty] = useState(false)
-	const [warningDismissed, setWarningDismissed] = useState(false)
 	const [added, setAdded] = useState<AddedLine[]>([])
-	const inputRef = useRef<HTMLInputElement>(null)
 	const qtyInputRef = useRef<HTMLInputElement>(null)
+	const revalidator = useRevalidator()
+
+	const handleItemAdded = useCallback((data: Record<string, unknown>) => {
+		const row = addedRow(data)
+		if (row)
+			setAdded((lines) => [
+				{ ...row, undo: 'ready' },
+				...lines.filter((other) => other.id !== row.id),
+			])
+	}, [])
+	const handleShowQuantity = useCallback(() => setShowQty(true), [])
+	const handleVoiceItemsAdded = useCallback(
+		(names: string[]) => {
+			onVoiceItemsAdded?.(names)
+			onOpenChange(false)
+		},
+		[onVoiceItemsAdded, onOpenChange],
+	)
+	const {
+		addFetcher: fetcher,
+		name,
+		setName,
+		quantity,
+		setQuantity,
+		unit,
+		setUnit,
+		warningDismissed,
+		setWarningDismissed,
+		inputRef,
+		resetForm,
+		isRecording,
+		isTranscribing,
+		startRecording,
+		stopRecording,
+	} = useShoppingQuickAdd({
+		onItemAdded: handleItemAdded,
+		onShowQuantity: handleShowQuantity,
+		onVoiceItemsAdded: handleVoiceItemsAdded,
+	})
 
 	// What was typed clears when the sheet opens again, and so do the last
 	// add's warning and the list of what it added. Not on close: the sheet
@@ -113,12 +139,9 @@ export function ShoppingAddBar({
 	if (open !== wasOpen) {
 		setWasOpen(open)
 		if (open) {
-			setName('')
-			setQuantity('')
-			setUnit('')
+			resetForm()
 			setAdded([])
 			setDataBeforeOpen(fetcher.data)
-			setWarningDismissed(false)
 		}
 	}
 
@@ -137,22 +160,6 @@ export function ShoppingAddBar({
 			qtyInputRef.current?.focus()
 		}
 	}, [showQty])
-
-	useFetcherSettled(fetcher, (data) => {
-		if (data?.status === 'success') {
-			setName('')
-			setQuantity('')
-			setUnit('')
-			setWarningDismissed(false)
-			const row = addedRow(data)
-			if (row)
-				setAdded((lines) => [
-					{ ...row, undo: 'ready' },
-					...lines.filter((other) => other.id !== row.id),
-				])
-			inputRef.current?.focus()
-		}
-	})
 
 	const setUndo = (id: string, undo: AddedLine['undo']) =>
 		setAdded((lines) =>
@@ -178,91 +185,12 @@ export function ShoppingAddBar({
 			setUndo(line.id, 'changed')
 			return
 		}
-		// A write outside the Router: drop the caches and reload the list.
-		invalidateServiceWorkerData()
+		// A Shopping-only write outside the Router: clear memory and reload the
+		// list without evicting unrelated offline `.data` fallbacks.
+		loaderCache.clear()
 		void revalidator.revalidate()
 		setAdded((lines) => lines.filter((other) => other.id !== line.id))
 	}
-
-	const bulkAddFetcher = useFetcher()
-	const moveItemsFetcher = useFetcher()
-	const revalidator = useRevalidator()
-
-	useFetcherSettled(bulkAddFetcher, (answer) => {
-		void revalidator.revalidate()
-		const result = answer as
-			| {
-					addedCount?: number
-					moveItemIds?: string[]
-					message?: string
-			  }
-			| undefined
-		if (result?.message) toast.error(result.message)
-		const moveItemIds = result?.moveItemIds ?? []
-		if (typeof result?.addedCount === 'number' && result.addedCount > 0) {
-			toast.success(
-				`Added ${result.addedCount} item${result.addedCount === 1 ? '' : 's'}`,
-			)
-		}
-		if (moveItemIds.length > 0) {
-			toast.info(
-				`${moveItemIds.length} item${moveItemIds.length === 1 ? ' is' : 's are'} already in Later`,
-				{
-					action: {
-						label: 'Move to Next shop',
-						onClick: () => {
-							const data = new FormData()
-							data.set('originClientId', getHouseholdClientId())
-							data.set('intent', 'move-items')
-							data.set('itemIds', JSON.stringify(moveItemIds))
-							data.set('horizon', NEXT_SHOP)
-							void moveItemsFetcher.submit(data, { method: 'POST' })
-						},
-					},
-				},
-			)
-		}
-	})
-
-	const handleSpeechResult = useCallback(
-		(items: TranscribedItem[], transcription: string | null) => {
-			if (items.length === 1) {
-				const item = items[0]!
-				setName(item.name)
-				if (item.quantity || item.unit) {
-					setQuantity(item.quantity)
-					setUnit(item.unit)
-					setShowQty(true)
-				}
-				if (transcription) {
-					toast.info(`Heard: "${transcription}"`)
-				}
-				inputRef.current?.focus()
-			} else {
-				const fd = new FormData()
-				fd.set('originClientId', getHouseholdClientId())
-				fd.set('intent', 'bulk-add')
-				fd.set('items', JSON.stringify(items))
-				fd.set('horizon', NEXT_SHOP)
-				void bulkAddFetcher.submit(fd, { method: 'POST' })
-				onVoiceItemsAdded?.(items.map((i) => i.name))
-				const heard =
-					transcription &&
-					(transcription.length > 60
-						? transcription.slice(0, 60) + '…'
-						: transcription)
-				if (heard) toast.info(`Heard: "${heard}"`)
-				onOpenChange(false)
-			}
-		},
-		[bulkAddFetcher, onOpenChange, onVoiceItemsAdded],
-	)
-	const handleSpeechError = useCallback((msg: string) => toast.error(msg), [])
-	const { isRecording, isTranscribing, startRecording, stopRecording } =
-		useSpeechToText({
-			onResult: handleSpeechResult,
-			onError: handleSpeechError,
-		})
 	const warningData =
 		fetcher.data &&
 		fetcher.data !== dataBeforeOpen &&
@@ -332,32 +260,30 @@ export function ShoppingAddBar({
 							// 16px, so iOS doesn't zoom the page into the field.
 							className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 focus:ring-primary/20 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-3 text-base outline-none focus:ring-1"
 						/>
-						{isProActive && (
-							<button
-								type="button"
-								onClick={isRecording ? stopRecording : startRecording}
-								disabled={isTranscribing}
-								className={cn(
-									'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
-									isRecording
-										? 'bg-destructive text-destructive-foreground animate-pulse'
-										: 'bg-muted text-muted-foreground',
-								)}
-								aria-label={
-									isRecording
-										? 'Stop recording'
-										: isTranscribing
-											? 'Transcribing…'
-											: 'Voice input'
-								}
-							>
-								{isTranscribing ? (
-									<Icon name="update" className="size-4 animate-spin" />
-								) : (
-									<Icon name="microphone" className="size-5" />
-								)}
-							</button>
-						)}
+						<button
+							type="button"
+							onClick={isRecording ? stopRecording : startRecording}
+							disabled={isTranscribing}
+							className={cn(
+								'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
+								isRecording
+									? 'bg-destructive text-destructive-foreground animate-pulse'
+									: 'bg-muted text-muted-foreground',
+							)}
+							aria-label={
+								isRecording
+									? 'Stop recording'
+									: isTranscribing
+										? 'Transcribing…'
+										: 'Voice input'
+							}
+						>
+							{isTranscribing ? (
+								<Icon name="update" className="size-4 animate-spin" />
+							) : (
+								<Icon name="microphone" className="size-5" />
+							)}
+						</button>
 						<button
 							type="submit"
 							disabled={!name.trim() || fetcher.state !== 'idle'}

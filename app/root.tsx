@@ -31,13 +31,13 @@ import {
 import { NativeShellBridge } from './components/native-shell-bridge.tsx'
 import { NavTiming } from './components/nav-timing.tsx'
 import { OfflineIndicator } from './components/offline-indicator.tsx'
-import { ProExpiryNudge } from './components/pro-expiry-nudge.tsx'
 import { ServiceWorkerDataSync } from './components/service-worker-data-sync.tsx'
 import { ServiceWorkerUpdate } from './components/service-worker-update.tsx'
 import { useToast } from './components/toaster.tsx'
 import { UndoToaster } from './components/undo-delete.tsx'
 import { Button } from './components/ui/button.tsx'
 import { Toaster } from './components/ui/sonner.tsx'
+import { TooltipProvider } from './components/ui/tooltip.tsx'
 import { UserDropdown } from './components/user-dropdown.tsx'
 import { useOptionalTheme, useTheme } from './routes/resources/theme-switch.tsx'
 import tailwindStyleSheetUrl from './styles/tailwind.css?url'
@@ -67,7 +67,6 @@ import {
 } from './utils/posthog-provider.tsx'
 import { iosStartupImages, launchThemes } from './utils/pwa-launch.ts'
 import { SITE_DESCRIPTION } from './utils/site-description.ts'
-import { getUserTier, type TierInfo } from './utils/subscription.server.ts'
 import { type Theme, getTheme } from './utils/theme.server.ts'
 import { makeTimings, time } from './utils/timing.server.ts'
 import { isTabRetry } from './utils/tab-retry.ts'
@@ -108,18 +107,6 @@ export const meta: Route.MetaFunction = ({ loaderData, matches }) => [
 	...baseMetaTags(matches),
 ]
 
-const DEFAULT_TIER_INFO: TierInfo = {
-	tier: 'free',
-	isProActive: false,
-	isTrialing: false,
-	trialEndsAt: null,
-	subscriptionExpiresAt: null,
-	hasStripeSubscription: false,
-	proExpiresAt: null,
-	daysUntilExpiry: null,
-	wasProPreviously: false,
-}
-
 export async function loader({ request }: Route.LoaderArgs) {
 	const timings = makeTimings('root loader')
 	const userId = await time(() => getUserId(request), {
@@ -132,35 +119,33 @@ export async function loader({ request }: Route.LoaderArgs) {
 	// This loader runs on every forced revalidation, so its latency is
 	// navigation latency. getUserId has already logged out an expired session,
 	// so the refresh only ever extends a live one.
-	const [user, tierInfo, member, toastResult, sessionCookie] =
-		await Promise.all([
-			userId
-				? time(
-						() =>
-							prisma.user.findUnique({
-								select: {
-									id: true,
-									name: true,
-									username: true,
-									demoExpiresAt: true,
-								},
-								where: { id: userId },
-							}),
-						{ timings, type: 'find user', desc: 'find user in root' },
-					)
-				: null,
-			userId ? getUserTier(userId) : DEFAULT_TIER_INFO,
-			userId
-				? prisma.householdMember.findFirst({
-						where: { userId },
-						select: {
-							household: { select: { id: true, name: true } },
-						},
-					})
-				: null,
-			getToast(request),
-			userId ? refreshSessionIfNeeded(request) : null,
-		])
+	const [user, member, toastResult, sessionCookie] = await Promise.all([
+		userId
+			? time(
+					() =>
+						prisma.user.findUnique({
+							select: {
+								id: true,
+								name: true,
+								username: true,
+								demoExpiresAt: true,
+							},
+							where: { id: userId },
+						}),
+					{ timings, type: 'find user', desc: 'find user in root' },
+				)
+			: null,
+		userId
+			? prisma.householdMember.findFirst({
+					where: { userId },
+					select: {
+						household: { select: { id: true, name: true } },
+					},
+				})
+			: null,
+		getToast(request),
+		userId ? refreshSessionIfNeeded(request) : null,
+	])
 	if (userId && !user) {
 		// A session whose user is gone (the account was deleted): log it out.
 		await logout({ request, redirectTo: '/' })
@@ -179,7 +164,6 @@ export async function loader({ request }: Route.LoaderArgs) {
 			demoMsLeft: demoExpiresAt
 				? Math.max(0, demoExpiresAt.getTime() - Date.now())
 				: null,
-			tierInfo,
 			householdId,
 			householdName,
 			requestInfo: {
@@ -218,9 +202,8 @@ export async function loader({ request }: Route.LoaderArgs) {
  * Revalidate when:
  * - A flash toast is pending (the `en_toast_pending` marker cookie set by
  *   `createToastHeaders`): the next root-loader run renders and clears it.
- *   The cookie covers a `redirectWithToast` that only changes the search
- *   (/upgrade?session_id=… to /upgrade), which the search rule below would
- *   otherwise skip.
+ *   The cookie covers a `redirectWithToast` that only changes the search,
+ *   which the search rule below would otherwise skip.
  * - The router says so (`defaultShouldRevalidate`): page-to-page and back or
  *   forward navigations (see above), same-URL revalidation, forced
  *   revalidation (Set-Cookie redirects replayed as X-Remix-Revalidate,
@@ -417,7 +400,6 @@ function App() {
 	const data = useLoaderData<typeof loader>()
 	const user = useOptionalUser()
 	const theme = useTheme()
-	const isPro = data.tierInfo.isProActive
 	const { pathname } = useLocation()
 	const isNativeShell = data.requestInfo.isNativeShell
 	useToast(data.toast)
@@ -459,102 +441,105 @@ function App() {
 			/>
 			<ServiceWorkerUpdate />
 			{isNativeShell ? <NativeShellBridge theme={theme} /> : null}
-			<OpenImgContextProvider
-				optimizerEndpoint="/resources/images"
-				breakpoints={[...IMAGE_BREAKPOINTS]}
-				getSrc={getImgSrc}
-			>
-				<div className="flex min-h-screen flex-col justify-between">
-					{isNativeShell ? (
-						// Content scrolls under the status bar behind an opaque strip
-						// the color of what sits under it: the header or nav bar, or
-						// on a phone's tab page, the page itself.
-						<div
-							aria-hidden="true"
-							data-status-bar-backdrop=""
+			<TooltipProvider>
+				<OpenImgContextProvider
+					optimizerEndpoint="/resources/images"
+					breakpoints={[...IMAGE_BREAKPOINTS]}
+					getSrc={getImgSrc}
+				>
+					<div className="flex min-h-screen flex-col justify-between">
+						{isNativeShell ? (
+							// Content scrolls under the status bar behind an opaque strip
+							// the color of what sits under it: the header or nav bar, or
+							// on a phone's tab page, the page itself.
+							<div
+								aria-hidden="true"
+								data-status-bar-backdrop=""
+								className={cn(
+									'bg-card pointer-events-none fixed inset-x-0 top-0 z-50 h-(--safe-top) print:hidden',
+									tabRoot && 'max-md:bg-background',
+								)}
+							/>
+						) : null}
+						<header
+							data-site-header=""
+							data-pushed={navBar ? '' : undefined}
+							data-edit-screen={editScreen ? '' : undefined}
+							// A pushed page's bar stays pinned on phones too, opaque, so its
+							// title has somewhere to show once the page's own scrolls away.
 							className={cn(
-								'bg-card pointer-events-none fixed inset-x-0 top-0 z-50 h-(--safe-top) print:hidden',
-								tabRoot && 'max-md:bg-background',
-							)}
-						/>
-					) : null}
-					<header
-						data-site-header=""
-						data-pushed={navBar ? '' : undefined}
-						data-edit-screen={editScreen ? '' : undefined}
-						// A pushed page's bar stays pinned on phones too, opaque, so its
-						// title has somewhere to show once the page's own scrolls away.
-						className={cn(
-							'border-border/50 z-40 border-b',
-							navBar ? 'bg-card sticky top-0' : 'bg-card md:sticky md:top-0',
-							// Only the demo banner (and the status bar inset in the iOS
-							// app) is left of it there.
-							tabRoot && 'max-md:border-b-0 max-md:bg-transparent',
-						)}
-					>
-						<DemoBanner />
-						<nav
-							aria-label="Main"
-							// Signed in, the iOS app's row is as tall as a native nav bar
-							// (44pt), as is the Settings link in it.
-							className={cn(
-								'container flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap md:gap-8',
-								isNativeShell && user ? 'min-h-11 py-0' : 'py-3',
-								// Phones have the tab bar; the desktop header keeps its links.
-								(navBar || tabRoot) && 'max-md:hidden',
+								'border-border/50 z-40 border-b',
+								navBar ? 'bg-card sticky top-0' : 'bg-card md:sticky md:top-0',
+								// Only the demo banner (and the status bar inset in the iOS
+								// app) is left of it there.
+								tabRoot && 'max-md:border-b-0 max-md:bg-transparent',
 							)}
 						>
-							<Logo />
-							<div className="ml-auto flex items-center gap-4 md:gap-10">
-								{user ? (
-									<>
-										<div className="hidden items-center gap-2 md:flex">
-											{navItems
-												// Settings is the avatar beside them.
-												.filter((item) => !('initial' in item))
-												.map((item) => (
-													<NavLink
-														key={item.to}
-														to={item.to}
-														prefetch="intent"
-														className={headerNavLinkClass}
-													>
-														{item.label}
-													</NavLink>
-												))}
-										</div>
-										{/* On a phone Settings is a tab. */}
-										<UserDropdown className="max-md:hidden" />
-									</>
-								) : (
-									<HeaderAuthButton />
+							<DemoBanner />
+							<nav
+								aria-label="Main"
+								// Signed in, the iOS app's row is as tall as a native nav bar
+								// (44pt), as is the Settings link in it.
+								className={cn(
+									'container flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap md:gap-8',
+									isNativeShell && user ? 'min-h-11 py-0' : 'py-3',
+									// Phones have the tab bar; the desktop header keeps its links.
+									(navBar || tabRoot) && 'max-md:hidden',
 								)}
-							</div>
-						</nav>
-						{navBar ? <NavBar {...navBar} /> : null}
-					</header>
+							>
+								<Logo />
+								<div className="ml-auto flex items-center gap-4 md:gap-10">
+									{user ? (
+										<>
+											<div className="hidden items-center gap-2 md:flex">
+												{navItems
+													// Settings is the avatar beside them.
+													.filter((item) => !('initial' in item))
+													.map((item) => (
+														<NavLink
+															key={item.to}
+															to={item.to}
+															prefetch="intent"
+															className={headerNavLinkClass}
+														>
+															{item.label}
+														</NavLink>
+													))}
+											</div>
+											{/* On a phone Settings is a tab. */}
+											<UserDropdown className="max-md:hidden" />
+										</>
+									) : (
+										<HeaderAuthButton />
+									)}
+								</div>
+							</nav>
+							{navBar ? <NavBar {...navBar} /> : null}
+						</header>
 
-					<main id="main-content" className="flex flex-1 flex-col">
-						<Outlet />
-					</main>
-				</div>
-				<BottomNav hidden={editScreen} />
-				<Toaster
-					closeButton
-					position="top-center"
-					theme={theme}
-					// Sonner's default offsets, pushed below the status bar in the iOS
-					// app (the inset is 0 everywhere else), and below a pushed page's
-					// pinned header (its nav bar on phones and on desktop edit screens)
-					// or the rows a phone's Plan and Recipes pin (tailwind.css).
-					offset={{ top: `calc(24px + ${toastTop})` }}
-					mobileOffset={{ top: `calc(16px + ${toastTop})` }}
-				/>
-				<UndoToaster theme={theme} />
-				<OfflineIndicator />
-				{user && isPro ? <HouseholdActivityNotifier /> : null}
-				{user ? <ProExpiryNudge /> : null}
-			</OpenImgContextProvider>
+						<main id="main-content" className="flex flex-1 flex-col">
+							<Outlet />
+						</main>
+					</div>
+					<BottomNav hidden={editScreen} householdId={data.householdId} />
+					<Toaster
+						closeButton
+						position="top-center"
+						theme={theme}
+						// Sonner's default offsets, pushed below the status bar in the iOS
+						// app (the inset is 0 everywhere else), and below a pushed page's
+						// pinned header (its nav bar on phones and on desktop edit screens)
+						// or the rows a phone's Plan and Recipes pin (tailwind.css).
+						offset={{ top: `calc(24px + ${toastTop})` }}
+						mobileOffset={{ top: `calc(16px + ${toastTop})` }}
+					/>
+					<UndoToaster theme={theme} />
+					<OfflineIndicator />
+					{user && data.demoExpiresAt == null ? (
+						<HouseholdActivityNotifier />
+					) : null}
+				</OpenImgContextProvider>
+			</TooltipProvider>
 		</NavTiming>
 	)
 }

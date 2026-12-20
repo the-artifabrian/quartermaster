@@ -44,8 +44,8 @@ const ARGS_BASE = {
 }
 const IMPORT_URL = `${BASE_URL}/settings/profile/import`
 
-async function setupUser({ tier = 'pro' as string | null } = {}) {
-	return createSignedInHousehold({ name: 'Restore Household', tier })
+async function setupUser() {
+	return createSignedInHousehold({ name: 'Restore Household' })
 }
 
 type Session = Awaited<ReturnType<typeof setupUser>>
@@ -101,7 +101,7 @@ function countMeals(session: Session) {
 
 describe('Plan and Shopping restore on every tier', () => {
 	test('a Free user restores Meals and Shopping items from a full export', async () => {
-		const session = await setupUser({ tier: null })
+		const session = await setupUser()
 		const { body } = await restore(
 			session,
 			fullExport({

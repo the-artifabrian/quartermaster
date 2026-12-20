@@ -31,7 +31,6 @@ import {
 	type SampleHouseholdContent,
 } from './sample-household-data.ts'
 import { checkRecipePhoto } from './recipe-photo.server.ts'
-import { getUserTier } from './subscription.server.ts'
 import { UsernameSchema } from './user-validation.ts'
 import { writeTinyDemoPhotos, writeTinyPhoto } from '#tests/demo-photos.ts'
 import { createUser } from '#tests/db-utils.ts'
@@ -654,9 +653,6 @@ test('the demo user is a Pro guest who owns their own Household and expires in t
 			demoExpiresAt: true,
 			password: true,
 			roles: { select: { name: true } },
-			subscription: {
-				select: { stripeCustomerId: true, stripeSubscriptionId: true },
-			},
 			householdMembers: { select: { householdId: true, role: true } },
 		},
 	})
@@ -664,11 +660,6 @@ test('the demo user is a Pro guest who owns their own Household and expires in t
 	expect(user.demoExpiresAt).toEqual(new Date(NOW.getTime() + DEMO_LIFETIME_MS))
 	expect(user.password).toBeNull()
 	expect(user.roles).toEqual([{ name: 'user' }])
-	expect(user.subscription).toEqual({
-		stripeCustomerId: null,
-		stripeSubscriptionId: null,
-	})
-	expect((await getUserTier(copy.userId)).isProActive).toBe(true)
 	expect(user.householdMembers).toEqual([
 		{ householdId: copy.householdId, role: 'owner' },
 	])

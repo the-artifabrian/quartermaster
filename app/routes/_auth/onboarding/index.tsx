@@ -13,10 +13,7 @@ import {
 } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { cn, useIsPending } from '#app/utils/misc.tsx'
-import {
-	isNativeShell,
-	shouldRememberSession,
-} from '#app/utils/native-shell.server.ts'
+import { shouldRememberSession } from '#app/utils/native-shell.server.ts'
 import { USER_SIGNED_UP } from '#app/utils/posthog-events.ts'
 import { captureServerEvent } from '#app/utils/posthog.server.ts'
 import { useIsNativeShell } from '#app/utils/request-info.ts'
@@ -106,7 +103,11 @@ export async function action({ request }: Route.ActionArgs) {
 
 	if (submission.status !== 'success' || !submission.value.session) {
 		return data(
-			{ result: submission.reply() },
+			{
+				result: submission.reply({
+					hideFields: ['password', 'confirmPassword'],
+				}),
+			},
 			{ status: submission.status === 'error' ? 400 : 200 },
 		)
 	}
@@ -115,9 +116,7 @@ export async function action({ request }: Route.ActionArgs) {
 
 	captureServerEvent(session.userId, USER_SIGNED_UP, { method: 'email' })
 
-	const authSession = await authSessionStorage.getSession(
-		request.headers.get('cookie'),
-	)
+	const authSession = await authSessionStorage.getSession()
 	authSession.set(sessionKey, session.id)
 	const verifySession = await verifySessionStorage.getSession()
 	const headers = new Headers()
@@ -137,10 +136,7 @@ export async function action({ request }: Route.ActionArgs) {
 	return redirectWithToast(
 		safeRedirect(redirectTo, '/recipes'),
 		{
-			// The iOS app shows no copy about Pro (ADR 0001).
-			description: isNativeShell(request)
-				? 'Your account is ready.'
-				: 'Your account is ready. You have 14 days of Pro.',
+			description: 'Your account is ready.',
 		},
 		{ headers },
 	)

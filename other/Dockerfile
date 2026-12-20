@@ -12,7 +12,7 @@ FROM base AS deps
 
 WORKDIR /myapp
 
-ADD package.json bun.lock bunfig.toml ./
+ADD package.json bun.lock ./
 ADD patches ./patches
 # NODE_ENV=development override: base sets NODE_ENV=production, which would
 # make bun install skip devDependencies needed by the build stage.
@@ -23,7 +23,7 @@ FROM base AS production-deps
 
 WORKDIR /myapp
 
-ADD package.json bun.lock bunfig.toml ./
+ADD package.json bun.lock ./
 ADD patches ./patches
 RUN bun install --frozen-lockfile --production
 

@@ -13,7 +13,6 @@ import {
 	resolveAfterSave,
 	resolveBack,
 	settingsPageNav,
-	upgradeNav,
 } from './nav-back.ts'
 
 /** A path as the tab bar opened it (restoring the tab's page). */
@@ -301,30 +300,6 @@ test('Cancel on the new-Menu form returns to Menus', () => {
 		type: 'pop',
 		delta: 1,
 		label: 'Menus',
-	})
-})
-
-test('Upgrade does not go back to sign-in', () => {
-	expect(back(['/login', '/upgrade'], upgradeNav)).toEqual({
-		type: 'replace',
-		to: '/settings/profile',
-		label: 'Settings',
-	})
-})
-
-test('Upgrade goes back to the page whose Pro notice opened it', () => {
-	expect(back(['/plan', '/upgrade'], upgradeNav)).toEqual({
-		type: 'pop',
-		delta: 1,
-		label: 'Plan',
-	})
-	expect(back(['/settings/profile/household', '/upgrade'], upgradeNav)).toEqual(
-		{ type: 'pop', delta: 1, label: 'Settings' },
-	)
-	expect(back(['/upgrade'], upgradeNav)).toEqual({
-		type: 'replace',
-		to: '/settings/profile',
-		label: 'Settings',
 	})
 })
 

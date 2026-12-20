@@ -19,7 +19,6 @@ describe('annotateShoppingDemand', () => {
 			canonicalName: demandIdentity(name),
 			quantity: '1',
 			unit: 'cup',
-			category: 'other',
 		}
 	}
 

@@ -1,5 +1,5 @@
 // What a demo visitor sees: the "Try the demo" buttons, the banner on every
-// app page, and the Settings and Upgrade pages without what the demo can't do.
+// app page, and the Settings page without what the demo can't do.
 import { type Page, type Request } from '@playwright/test'
 import { deleteAccount } from '#app/utils/account-deletion.server.ts'
 import { serializeDate } from '#app/utils/date.ts'
@@ -261,10 +261,6 @@ test('a demo past its time still reads as a demo, with Sign up', async ({
 			'Account, Household and backup restore are off in the demo.',
 		),
 	).toBeVisible()
-	await page.goto('/upgrade')
-	await expect(
-		page.getByText(/reference implementation, with Stripe/),
-	).toBeVisible()
 })
 
 test('Sign up in the banner ends the demo on its way to signup', async ({
@@ -327,7 +323,6 @@ test('Settings leaves out what the demo blocks and keeps export and theme', asyn
 	).toBeVisible()
 	await expect(main.getByRole('link', { name: 'Export Recipes' })).toBeVisible()
 	await expect(main.getByText('Theme')).toBeVisible()
-	await expect(main.getByRole('link', { name: /^Subscription/ })).toBeVisible()
 	await expect(main.getByRole('button', { name: 'Log out' })).toBeVisible()
 })
 
@@ -358,32 +353,6 @@ test('on a phone the banner keeps its own row above a tab’s title, and Setting
 	).toHaveAttribute('aria-current', 'page')
 })
 
-test('Upgrade explains to a demo user why there is no checkout', async ({
-	page,
-	signInDemoUser,
-}) => {
-	await signInDemoUser()
-	await page.goto('/upgrade')
-	const main = page.getByRole('main')
-	await expect(
-		main.getByText(
-			"The demo runs as Pro, so there's no checkout. Pro isn't on sale. It's a reference implementation, with Stripe Checkout and its webhooks built and tested.",
-		),
-	).toBeVisible()
-	await expect(main.getByText("You're on Pro")).toHaveCount(0)
-	await expect(
-		main.getByRole('button', { name: 'Current', exact: true }),
-	).toHaveCount(1)
-	const signUp = main.locator('form', {
-		has: page.getByRole('button', { name: 'Sign up' }),
-	})
-	await expect(signUp).toHaveAttribute('action', '/demo')
-	await expect(signUp.locator('input[name="intent"]')).toHaveValue('end')
-	await expect(signUp.locator('input[name="redirectTo"]')).toHaveValue(
-		'/signup',
-	)
-})
-
 test('a real user sees no banner and no demo notes', async ({
 	page,
 	login,
@@ -398,10 +367,6 @@ test('a real user sees no banner and no demo notes', async ({
 	).toBeVisible()
 	await expect(page.getByText(/off in the demo/)).toHaveCount(0)
 	await expect(banner(page)).toHaveCount(0)
-	await page.goto('/upgrade')
-	await expect(
-		page.getByText(/reference implementation, with Stripe/),
-	).toHaveCount(0)
 })
 
 // The demo's session ends at `demoExpiresAt` (app/routes/demo.tsx).

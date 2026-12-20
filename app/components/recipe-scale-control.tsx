@@ -1,13 +1,8 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
-import { BottomSheet, opensAsSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from '#app/components/ui/popover.tsx'
+import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
 import {
 	formatScaleMultiplier,
 	ScaleMultiplierSchema,
@@ -206,15 +201,13 @@ export function RecipeIngredientsControls({
 }: RecipeIngredientsControlsProps) {
 	const targetYield = scaledYield(scaleMultiplier, { yieldAmount, yieldLabel })
 	const displayedMultiplier = formatScaleMultiplier(scaleMultiplier)
-	// A popover on wider screens, a bottom sheet on a phone (set on open).
 	const [open, setOpen] = useState(false)
-	const [inSheet, setInSheet] = useState(false)
 	// The multiplier field saves on blur or Enter. On iOS a tap on a button
 	// does not blur it, nor does closing the sheet, so closing saves it.
 	const commitRef = useRef<(() => void) | null>(null)
-	function closeSheet() {
-		commitRef.current?.()
-		setOpen(false)
+	function handleOpenChange(nextOpen: boolean) {
+		if (!nextOpen) commitRef.current?.()
+		setOpen(nextOpen)
 	}
 
 	const scaleEditor = (
@@ -271,20 +264,13 @@ export function RecipeIngredientsControls({
 
 				{/* On its own line, Scale's word starts on the content edge. */}
 				<div className="wide:basis-full wide:-ml-2 wide:gap-2 ml-auto flex shrink-0 items-center gap-1">
-					<Popover
-						open={open && !inSheet}
-						onOpenChange={(nextOpen) => {
-							if (nextOpen) setInSheet(opensAsSheet())
-							setOpen(nextOpen)
-						}}
-					>
-						<PopoverTrigger asChild>
+					<ResponsiveOverlay
+						open={open}
+						onOpenChange={handleOpenChange}
+						trigger={
 							<button
 								type="button"
 								aria-label={`Scale ${displayedMultiplier}×`}
-								// Radix reports its own state, which is closed while the
-								// sheet stands in for the popover.
-								aria-expanded={open}
 								className="text-muted-foreground hover:text-foreground focus-visible:ring-ring text-label wide:ml-0 ml-auto flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 transition-colors focus-visible:ring-2 focus-visible:outline-hidden print:hidden"
 							>
 								<span>Scale</span>
@@ -293,29 +279,26 @@ export function RecipeIngredientsControls({
 								</span>
 								<Icon name="chevron-down" size="xs" aria-hidden="true" />
 							</button>
-						</PopoverTrigger>
-						<PopoverContent align="end" className="w-64 p-3">
-							<p className="mb-2 text-sm font-medium">Scale this Recipe</p>
-							{scaleEditor}
-						</PopoverContent>
-					</Popover>
-					{inSheet && (
-						<BottomSheet
-							open={open}
-							onClose={closeSheet}
-							labelledBy="recipe-scale-sheet-title"
-							title="Scale this Recipe"
-						>
-							{scaleEditor}
-							<Button
-								type="button"
-								className="mt-4 w-full"
-								onClick={closeSheet}
-							>
-								Done
-							</Button>
-						</BottomSheet>
-					)}
+						}
+						labelledBy="recipe-scale-sheet-title"
+						title="Scale this Recipe"
+						align="end"
+						popoverClassName="w-64 p-3"
+					>
+						{({ inSheet, close }) => (
+							<>
+								{!inSheet ? (
+									<p className="mb-2 text-sm font-medium">Scale this Recipe</p>
+								) : null}
+								{scaleEditor}
+								{inSheet ? (
+									<Button type="button" className="mt-4 w-full" onClick={close}>
+										Done
+									</Button>
+								) : null}
+							</>
+						)}
+					</ResponsiveOverlay>
 
 					{onToggleMetric ? (
 						<Chip

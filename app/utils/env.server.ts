@@ -15,12 +15,19 @@ function isBareOrigin(value: string) {
 	)
 }
 
+const nonEmptyString = z
+	.string()
+	.refine((value) => value.trim().length > 0, 'must not be empty')
+
 const schema = z.object({
 	NODE_ENV: z.enum(['production', 'development', 'test'] as const),
-	DATABASE_PATH: z.string(),
-	DATABASE_URL: z.string(),
+	DATABASE_PATH: nonEmptyString,
+	DATABASE_URL: nonEmptyString,
 	DATA_VOLUME_PATH: z.string().optional(),
-	SESSION_SECRET: z.string(),
+	SESSION_SECRET: nonEmptyString.refine(
+		(value) => value.split(',').every((segment) => segment.trim().length > 0),
+		'every secret segment must be non-empty',
+	),
 	// The origin for every absolute URL the app hands out. What uses it is
 	// listed in docs/ARCHITECTURE.md under "Deployment and recovery". Required
 	// in production (the refinement below); elsewhere it defaults to
@@ -76,17 +83,12 @@ const schema = z.object({
 	// Groq API (optional, for Whisper speech-to-text)
 	GROQ_API_KEY: z.string().optional(),
 
-	// Stripe (all optional; subscription features only run when configured)
-	STRIPE_SECRET_KEY: z.string().optional(),
-	STRIPE_WEBHOOK_SECRET: z.string().optional(),
-	STRIPE_PRO_YEARLY_PRICE_ID: z.string().optional(),
-
 	// Tigris Object Storage Configuration
-	AWS_ACCESS_KEY_ID: z.string(),
-	AWS_SECRET_ACCESS_KEY: z.string(),
-	AWS_REGION: z.string(),
+	AWS_ACCESS_KEY_ID: nonEmptyString,
+	AWS_SECRET_ACCESS_KEY: nonEmptyString,
+	AWS_REGION: nonEmptyString,
 	AWS_ENDPOINT_URL_S3: z.url(),
-	BUCKET_NAME: z.string(),
+	BUCKET_NAME: nonEmptyString,
 })
 
 // Outside production a missing RESEND_API_KEY only makes sendEmail log the
@@ -118,6 +120,20 @@ const validatedSchema = schema.superRefine((env, ctx) => {
 			path: ['APP_ORIGIN'],
 			message:
 				'required in production. Set it to the site origin, such as https://useqm.app',
+		})
+	}
+	if (
+		env.NODE_ENV === 'production' &&
+		env.MOCKS !== 'true' &&
+		env.SESSION_SECRET.split(',').some(
+			(segment) => segment.trim() === 'local-development-only',
+		)
+	) {
+		ctx.addIssue({
+			code: 'custom',
+			path: ['SESSION_SECRET'],
+			message:
+				'must not use the local-development-only placeholder in production',
 		})
 	}
 })

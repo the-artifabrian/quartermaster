@@ -9,7 +9,6 @@ async function setup({
 	id: string
 	householdId: string
 }) {
-	await prisma.subscription.create({ data: { userId, tier: 'pro' } })
 	const list = await prisma.shoppingList.create({
 		data: {
 			userId,
@@ -527,7 +526,7 @@ test.describe('the check square on a phone', () => {
 		page
 			.getByRole('group', { name: `${name} shopping item` })
 			.getByRole('button', { name: /^(Check off|Uncheck) / })
-			.locator('> div')
+			.locator('> span')
 			.first()
 	const scale = (page: Page, name: string) =>
 		square(page, name).evaluate((element) => {

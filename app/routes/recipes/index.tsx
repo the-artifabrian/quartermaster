@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { LibrarySwitch, LibraryTitle } from '#app/components/library-switch.tsx'
@@ -20,6 +19,7 @@ import {
 	TitleAddButton,
 	TitleRow,
 } from '#app/components/ui/title-add-button.tsx'
+import { usePinnedHeaderOffset } from '#app/hooks/use-pinned-header-offset.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { formatDuration } from '#app/utils/format-duration.ts'
 import { requireUserWithHousehold } from '#app/utils/household.server.ts'
@@ -33,13 +33,9 @@ import {
 import { recipeMetadataFilterWhere } from '#app/utils/recipe-search.server.ts'
 import { rankRecipeSearchMatches } from '#app/utils/recipe-search.ts'
 import { staleWhileRevalidate } from '#app/utils/loader-cache.ts'
-import { useStaleRevalidate } from '#app/utils/use-stale-revalidate.ts'
+import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from './+types/index.ts'
 import { PushLink } from '#app/components/push-link.tsx'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 export const meta: Route.MetaFunction = () => {
 	return [{ title: 'Recipes | Quartermaster' }]
@@ -252,29 +248,9 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	const navigationType = useNavigationType()
 	const intendedParams = useRef(searchParams)
 
-	// Save/restore scroll position for tab-style navigation
-	useEffect(() => {
-		const SCROLL_KEY = 'scroll:/recipes'
-		const saved = sessionStorage.getItem(SCROLL_KEY)
-		if (saved) {
-			requestAnimationFrame(() => window.scrollTo(0, parseInt(saved, 10)))
-		}
-
-		let ticking = false
-		const onScroll = () => {
-			if (!ticking) {
-				requestAnimationFrame(() => {
-					sessionStorage.setItem(SCROLL_KEY, String(window.scrollY))
-					ticking = false
-				})
-				ticking = true
-			}
-		}
-		window.addEventListener('scroll', onScroll, { passive: true })
-		return () => window.removeEventListener('scroll', onScroll)
-	}, [])
-
 	const [filtersOpen, setFiltersOpen] = useState(false)
+	const toolsRef = useRef<HTMLDivElement>(null)
+	usePinnedHeaderOffset(toolsRef)
 	const searchRef = useRef<HTMLInputElement>(null)
 	// Controlled so "Clear search" in the no-results state empties the box too
 	const [searchInput, setSearchInput] = useState(search)
@@ -475,6 +451,8 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 					{/* On a phone the search row, and the chips while open, stay
 					    pinned under the status bar, opaque, edge to edge. */}
 					<div
+						ref={toolsRef}
+						data-pinned-header=""
 						data-recipes-tools=""
 						data-filters-open={filtersOpen ? '' : undefined}
 						className="max-md:bg-background max-md:border-border max-md:sticky max-md:top-(--safe-top) max-md:z-30 max-md:-mx-4 max-md:border-b max-md:px-4 max-md:py-3.5 sm:max-md:-mx-8 sm:max-md:px-8 md:space-y-1.5"

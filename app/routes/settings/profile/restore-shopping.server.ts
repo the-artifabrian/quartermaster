@@ -14,7 +14,6 @@ type ShoppingListItemImport = {
 	name: string
 	quantity: string | null
 	unit: string | null
-	category: string | null
 	checked: boolean
 	source: string
 	horizon: string
@@ -25,7 +24,6 @@ function getShoppingListItemImportKey(item: ShoppingListItemImport) {
 		item.name.trim().toLocaleLowerCase(),
 		item.quantity?.trim() || null,
 		item.unit?.trim().toLocaleLowerCase() || null,
-		item.category?.trim().toLocaleLowerCase() || null,
 		item.checked,
 		item.source.trim().toLocaleLowerCase(),
 		item.horizon,
@@ -60,7 +58,6 @@ export async function importShopping(
 			name: true,
 			quantity: true,
 			unit: true,
-			category: true,
 			checked: true,
 			source: true,
 			horizon: true,
@@ -84,7 +81,6 @@ export async function importShopping(
 				name: item.name,
 				quantity: item.quantity || null,
 				unit: item.unit || null,
-				category: item.category || null,
 				checked: item.checked ?? false,
 				source: item.source || 'manual',
 				horizon: item.horizon,

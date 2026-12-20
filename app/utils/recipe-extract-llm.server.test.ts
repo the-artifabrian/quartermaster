@@ -53,7 +53,7 @@ import {
 	MAX_RECIPE_TITLE_LENGTH,
 } from './recipe-validation.ts'
 import { isRangeAmount, parseAmount } from './fractions.ts'
-import { isOptionalIngredient } from './recipe-matching.server.ts'
+import { isOptionalIngredient } from './ingredient-identity.server.ts'
 import { detectTemperatures } from './temperature-detection.ts'
 import { detectTimes } from './time-detection.ts'
 import { CANONICAL_UNITS } from './unit-conversion.ts'

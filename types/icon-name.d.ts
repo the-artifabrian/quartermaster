@@ -1,3 +1,3 @@
-// This file is a fallback until you run npm run build:icons
+// This file is a fallback until you run bun run build
 
 export type IconName = string

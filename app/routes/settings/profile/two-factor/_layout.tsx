@@ -1,11 +1,9 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { Outlet } from 'react-router'
 import { type VerificationTypes } from '#app/routes/_auth/verify.tsx'
 import { type SettingsPageHandle } from '../../profile/_layout.tsx'
 
-export const handle: SettingsPageHandle & SEOHandle = {
+export const handle: SettingsPageHandle = {
 	pageTitle: 'Two-factor auth',
-	getSitemapEntries: () => null,
 }
 
 export const twoFAVerificationType = '2fa' satisfies VerificationTypes

@@ -7,6 +7,32 @@ and how production runs. The sections after them hold the detail. Product terms
 live in [GLOSSARY.md](../GLOSSARY.md), and the guessing bounds and rate limits
 in [SECURITY.md](./SECURITY.md).
 
+## Contents
+
+- [System](#system)
+- [Main decisions](#main-decisions)
+- [Data model](#data-model)
+- [Plan and Shopping](#plan-and-shopping)
+- [Live updates](#live-updates)
+- [Running in production](#running-in-production)
+- [Route files](#route-files)
+- [iOS shell](#ios-shell)
+- [Households and accounts](#households-and-accounts)
+- [Saving edits](#saving-edits)
+- [Demo](#demo)
+- [Planning](#planning)
+- [Shopping](#shopping)
+- [Staples](#staples)
+- [Ingredient parsing and identity](#ingredient-parsing-and-identity)
+- [Auth](#auth)
+- [Logs and analytics](#logs-and-analytics)
+- [Keeping loader data fresh](#keeping-loader-data-fresh)
+- [AI](#ai)
+- [Recipe photos](#recipe-photos)
+- [Data export and restore](#data-export-and-restore)
+- [Deployment and recovery](#deployment-and-recovery)
+- [Testing](#testing)
+
 ## System
 
 ```text
@@ -21,8 +47,7 @@ Express → React Router loaders and actions
     ├── object storage for Recipe images
     ├── Anthropic for optional Recipe extraction and enhancement
     ├── Groq Whisper for optional speech input
-    ├── Stripe for subscriptions
-    └── SSE for household refresh events (Pro)
+    └── SSE for household refresh events
 ```
 
 The app runs on Bun on a single Fly Machine. A request comes through Cloudflare
@@ -32,7 +57,7 @@ redirects to HTTPS and the canonical host, applies the per-address rate limits
 everything else to React Router, which runs two root middlewares before any
 loader or action: the form-body guard (Logs and analytics) and the demo guard
 (Demo). Loaders and actions then check the user and their Household themselves
-(Auth and subscriptions) and read and write SQLite through Prisma.
+(Auth) and read and write SQLite through Prisma.
 
 The iOS app is a small Swift shell whose web view loads the same deployed Web
 app. Nothing is bundled, so a deploy reaches the app at once (iOS shell).
@@ -54,8 +79,7 @@ app. Nothing is bundled, so a deploy reaches the app at once (iOS shell).
   source gives, enhancement waits for a tap, and every manual path works without
   an API key.
 - **A thin iOS shell.** The app loads the Web app instead of carrying its own UI
-  ([ADR 0002](adr/0002-small-native-shell.md)), and Pro stays on the web
-  ([ADR 0001](adr/0001-keep-pro-out-of-the-ios-app.md)).
+  ([ADR 0002](adr/0002-small-native-shell.md)).
 - **The demo is a real account.** A visitor gets a user of their own with a copy
   of a sample Household. It runs the same code as any account, with a guard in
   front of the actions a demo can't use.
@@ -77,7 +101,7 @@ Most user data belongs to a Household, not an individual User.
 ```text
 User
 ├── auth: Password, Session, Passkey, Verification, EmailCode
-├── access: Role, Subscription
+├── access: Role
 └── HouseholdMember → Household
     ├── Recipe → Ingredient, Instruction, RecipeImage
     ├── RecipeMetadataValue (Cuisine, Season, Course)
@@ -315,7 +339,7 @@ loaded (`app/utils/loaded-rows.ts`), and the Save runs in one write transaction:
   row; the new row gets a fresh id.
 
 Cooking checks live in the browser's `localStorage` for seven days, keyed by
-account, Household and Recipe (`app/utils/use-cooking-progress.ts`). A row whose
+account, Household and Recipe (`app/hooks/use-cooking-progress.ts`). A row whose
 text, order or heading changed loses its check.
 
 libSQL runs each interactive transaction on a native connection of its own and
@@ -355,21 +379,19 @@ A root middleware in `app/utils/demo-guard.server.ts` refuses a demo user's POST
 (or any method but GET and HEAD) to a route on its blocked list, keyed on the
 route pattern, before the action runs: email, username and name, password,
 passkeys, two-factor, every Household action and joining by invite, restoring a
-JSON backup, Stripe checkout and the billing portal, and admin. A form goes back
-to its page with a toast that says it's turned off in the demo; a JSON caller
-gets a 403 with the same message. Every other route with an action is on an
-allowed list with its reason, and a test fails on a route that is on neither.
-Inside allowed routes, a demo user's Recipe photo is dropped without being
-checked or stored, with a toast; a Recipe they save from a share page points at
-the source's photo instead of storing a copy, reading its key again in the
-transaction that writes the copy; Recipes and Menus in a Household with a demo
-user or the template's owner are not found on the public share pages; an invite
-into a demo Household reads as invalid; and no email goes to an `.invalid`
-address. The Upgrade page's return from checkout leaves a demo user's
-subscription alone. `aiUsageLimitsFor` gives the three AI call sites their caps:
-a demo user gets three uses of each feature, and each use also takes one of the
-60 uses all demo users share in a day, counted in `DemoAiUsage` in the same
-write transaction.
+JSON backup, and admin. A form goes back to its page with a toast that says it's
+turned off in the demo; a JSON caller gets a 403 with the same message. Every
+other route with an action is on an allowed list with its reason, and a test
+fails on a route that is on neither. Inside allowed routes, a demo user's Recipe
+photo is dropped without being checked or stored, with a toast; a Recipe they
+save from a share page points at the source's photo instead of storing a copy,
+reading its key again in the transaction that writes the copy; Recipes and Menus
+in a Household with a demo user or the template's owner are not found on the
+public share pages; an invite into a demo Household reads as invalid; and no
+email goes to an `.invalid` address. `aiUsageLimitsFor` gives the three AI call
+sites their caps: a demo user gets three uses of each feature, and each use also
+takes one of the 60 uses all demo users share in a day, counted in `DemoAiUsage`
+in the same write transaction.
 
 A POST to `/demo` starts a demo for a signed-out browser and signs it in. Each
 client gets five starts an hour, counted in memory under the client key
@@ -385,8 +407,7 @@ fails is logged and reported, and the next run tries again. The admin user lists
 leave out demo users and template owners.
 
 A demo user gets a banner in the site header that counts down from the time left
-the root loader sends by the server's clock, and an Upgrade page that explains
-Pro in place of checkout.
+the root loader sends by the server's clock.
 
 ## Planning
 
@@ -474,7 +495,7 @@ generated demand, so adding a whole Meal omits it and the Plan picker offers it
 unticked. Nothing else consults availability. Recipe cards and Recipe detail
 show what a Recipe needs, never what the household has.
 
-The plain-basics heuristic (`isStapleIngredient`: water, salt, pepper, plain
+The plain-basics heuristic (`isPlainBasicIngredient`: water, salt, pepper, plain
 oils) is deliberately separate from saved Staples. It supplies the Plan picker's
 unticked defaults only; it never removes a line on its own.
 
@@ -486,7 +507,7 @@ measure is called for conversion, live in `app/utils/units.ts`, which the
 Shopping quick-add and voice parsers and unit conversion read too.
 `normalizeIngredientName()` removes safe modifiers, normalizes plurals, and
 protects compounds such as “rice vinegar” and protein cuts. It lives in
-`app/utils/recipe-matching.server.ts` with `getCanonicalIngredientName`, the
+`app/utils/ingredient-identity.server.ts` with `getCanonicalIngredientName`, the
 plain-basics heuristic and the check for optional lines
 (`isOptionalIngredient`). Shopping combines demand lines by their canonical name
 (a fixed synonym list maps cilantro and coriander to one key) and unit family,
@@ -528,18 +549,15 @@ it skips the parts of the paren patterns that only ever see text already matched
 up to the end of the line. The browser reads and sends only the first 2,000
 characters of an error message when it redacts the URLs in it.
 
-## Auth and subscriptions
+## Auth
 
 ```text
 requireUserId(request)
     → requireUserWithHousehold(request)
-    → optional requireUserWithTier(request)
-      or requireProTierOrNativeShellNull(request)
 ```
 
-Authorization happens in loaders and actions, not only in the UI. Pro limits are
-feature-specific, and losing Pro never makes household data unreadable. The
-guessing bounds for passwords and codes, and the rate limits behind them, are in
+Authorization happens in loaders and actions, not only in the UI. The guessing
+bounds for passwords and codes, and the rate limits behind them, are in
 [SECURITY.md](./SECURITY.md).
 
 **Sessions.** `app/utils/session.server.ts` is the cookie storage.
@@ -651,32 +669,6 @@ it sets. The verify cookie keeps the addresses this device asked for, and the
 code's address must be one of them. GET `/verify` only fills in the form; mail
 scanners fetch links, so nothing is used until the form is posted.
 
-**Pro.** `app/utils/subscription.server.ts` is the source of truth.
-`getUserTier` reads the Stripe-backed `Subscription` row, and
-`requireUserWithTier` returns the tier with the user and Household. The two
-Pro-only resource routes, `resources/enhance-recipe` and `resources/transcribe`,
-guard with `requireProTierOrNativeShellNull`. Without Pro it redirects to
-`/upgrade`, or in the iOS shell returns null so the route answers with an error
-its caller shows in place (ADR 0001). Every other Pro check reads `isProActive`.
-AI import refuses with a 403 and applying an enhancement answers `requiresPro`.
-Pages show or hide Pro features with it, and live updates are gated there alone,
-since the household-events routes ask only for a Household member. The client
-reads the tier through the hooks in `app/utils/subscription.ts`. To find every
-place a user sees Pro, search rather than trust a list:
-
-```sh
-grep -rlw Pro app --include='*.tsx'
-```
-
-Checkout takes its price from `STRIPE_PRO_YEARLY_PRICE_ID`. The upgrade form
-names a plan (`yearly` is the only one), never a price, and an unknown plan or a
-missing price is refused before Stripe is asked. Deleting an account cancels its
-Stripe subscription once the deletion has committed, so a deletion that fails
-never leaves an account whose Pro was cancelled under it. The delete reads the
-subscription id before the row goes. If Stripe then fails, the account stays
-deleted and the failure is logged and captured as `stripe_cancel_failed` with
-the subscription id, to cancel by hand.
-
 ## Logs and analytics
 
 `redactUrl` in `app/utils/redact-url.ts` replaces the values of `code`, `token`,
@@ -718,7 +710,7 @@ Each has one owner and one invalidation trigger.
 | Route loader skipped         | A route's own `shouldRevalidate`, such as Plan's day picker             | The route's current data when only view-only search params changed                                                      | Everything else: the route runs its loader                                                                                                            |
 
 The stale-while-revalidate routes show the cached entry at once, then
-`useStaleRevalidate` (`app/utils/use-stale-revalidate.ts`) revalidates once
+`useStaleRevalidate` (`app/hooks/use-stale-revalidate.ts`) revalidates once
 behind it. A load of the URL the page is already on, whoever started it, always
 goes to the server, so a revalidation never reads its own cache.
 
@@ -729,9 +721,11 @@ How a change reaches other screens:
   next navigation to any screen reads the server. The action's redirect is never
   answered from memory. A mutation sent with a plain `fetch` instead of a Router
   submission clears nothing unless it does so itself. Most call
-  `invalidateServiceWorkerData()`. The Shopping check
-  (`app/hooks/use-shopping-checks.tsx`) clears only the in-memory cache, since
-  Shopping skips `qm-data-invalidate` (below).
+  `invalidateServiceWorkerData()`. Shopping checks
+  (`app/hooks/use-shopping-checks.tsx`) and Shopping undo/take-back
+  (`app/components/undo-delete.tsx`, `app/components/shopping-add-bar.tsx`)
+  clear only the in-memory cache, since Shopping skips `qm-data-invalidate`
+  (below).
 - **A change by another household member.** [Live updates](#live-updates) covers
   the outline. The event types are in `app/utils/household-events.server.ts`,
   and the client's stream is `app/utils/household-event-source.client.tsx`. It
@@ -748,10 +742,12 @@ How a change reaches other screens:
   cache only if the network fails or has not answered in 4 seconds (the late
   response still refreshes the cache). After any mutation the 4 second fallback
   pauses until fresh `.data` arrives, so the revalidation behind an action never
-  shows pre-mutation data; a failed network still falls back. And a document
-  navigation gets the cached app shell only offline. Nothing cached outlives a
-  deploy: the cache names carry the build's version and old generations are
-  reaped on activate.
+  shows pre-mutation data; a failed network still falls back. Document
+  navigations are network-only and show the offline notice page when offline
+  (cold launches offline show the offline notice; cached `.data` serves
+  navigations inside an already-open session). Nothing cached outlives a deploy:
+  the cache names carry the build's version and old generations are reaped on
+  activate.
 
 Why the rules are shaped this way:
 
@@ -796,14 +792,16 @@ user may apply. Voice input sends audio to Groq Whisper, then the transcript to
 the fast model to split into items, falling back to the rule-based parser.
 
 Each paid feature has a daily limit per user: 10 AI imports, 10 enhancements and
-30 voice inputs, counted from the server's local midnight. `claimAiUsage` in
-`app/utils/ai-rate-limit.server.ts` counts today's `UsageEvent` rows and writes
-a new one in one write transaction, so parallel requests queue rather than all
-passing; a claim it can't record is refused. A voice row covers the Whisper call
-and the parse that follows it. A call that fails in a way the user can't cause
-(no key, a dropped connection, a provider 429 or 5xx, a bad key) gives its row
-back. A timeout, other 4xx and anything after a 200 stay spent, so slow or bad
-input can't buy unlimited calls. Hourly maintenance in
+30 voice inputs, counted from the server's local midnight. Non-admin real users
+also share a global daily cap of 100 AI uses across all features; admins skip
+the global cap, and neither admin nor demo rows count toward it. `claimAiUsage`
+in `app/utils/ai-rate-limit.server.ts` counts today's `UsageEvent` rows and
+writes a new one in one write transaction, so parallel requests queue rather
+than all passing; a claim it can't record is refused. A voice row covers the
+Whisper call and the parse that follows it. A call that fails in a way the user
+can't cause (no key, a dropped connection, a provider 429 or 5xx, a bad key)
+gives its row back. A timeout, other 4xx and anything after a 200 stay spent, so
+slow or bad input can't buy unlimited calls. Hourly maintenance in
 `server/scheduled-maintenance.ts` deletes rows from earlier days.
 
 An image sent to the import gets the photo upload's checks: its first bytes,
@@ -920,8 +918,7 @@ stays in storage, so it and its resizes keep serving to anyone who has the key.
 ## Data export and restore
 
 Settings exports the Household as JSON, or only its Recipes. The file links to
-photos rather than holding them. `/resources/download-user-data` returns the
-signed-in user's own account record as JSON, and no page links to it.
+photos rather than holding them.
 
 Full JSON import accepts older exports and restores durable household data on
 every tier, one restore at a time per process. It takes files up to 10 MB, sent
@@ -962,7 +959,6 @@ and `X-Forwarded-*` headers the client controls. It is used for:
 - the Household invite link;
 - the TOTP issuer shown in authenticator apps;
 - the passkey relying party ID and origin;
-- Stripe checkout and portal return URLs;
 - the HTTP→HTTPS redirect, and the 301 from `www.` plus its host to it
   (`server/https-redirect.ts`). The 301 is for GET and HEAD on the www host
   alone, so fly.dev and Fly's healthcheck are never redirected.

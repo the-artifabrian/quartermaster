@@ -5,12 +5,6 @@ import { describe, expect, test, vi } from 'vitest'
 import { PLAN_VIEW_ONLY_PARAMS } from './plan-day-param.ts'
 
 const ORIGIN = 'https://quartermaster.test'
-const webmanifestPath = fileURLToPath(
-	new URL('../../public/site.webmanifest', import.meta.url),
-)
-const WEBMANIFEST_START_URL = (
-	JSON.parse(readFileSync(webmanifestPath, 'utf8')) as { start_url: string }
-).start_url
 
 type RequestLike = string | Request | { url: string }
 
@@ -32,6 +26,9 @@ class MemoryCache {
 	}
 
 	async put(request: RequestLike, response: Response) {
+		if (this.storage.onPut) {
+			await this.storage.onPut(this.name, requestUrl(request))
+		}
 		if (this.storage.rejectWrites) throw new Error('Quota exceeded')
 		const url = requestUrl(request)
 		this.entries.set(url, response.clone())
@@ -52,7 +49,10 @@ class MemoryCacheStorage {
 	readonly puts: Array<{ cacheName: string; url: string }> = []
 	rejectOpen = false
 	rejectWrites = false
+	onOpen?: (name: string) => void | Promise<void>
+	onPut?: (name: string, url: string) => void | Promise<void>
 	async open(name: string) {
+		if (this.onOpen) await this.onOpen(name)
 		if (this.rejectOpen) throw new Error('Cache Storage unavailable')
 		let cache = this.caches.get(name)
 		if (!cache) {
@@ -125,7 +125,6 @@ function loadServiceWorker({
 				.map((assetPath) => JSON.stringify(assetPath))
 				.join(', '),
 		)
-		.replace("'__QM_START_URL__'", JSON.stringify(WEBMANIFEST_START_URL))
 		.replace("'__QM_CACHE_VERSION__'", JSON.stringify(cacheVersion))
 
 	const listeners: Record<string, (event: any) => void> = {}
@@ -279,12 +278,18 @@ function loadServiceWorker({
 		await Promise.all(lifetimes)
 	}
 
-	async function dispatchInstall() {
+	async function dispatchInstall({
+		addRoutes,
+	}: {
+		addRoutes?: (rules: unknown) => Promise<void> | void
+	} = {}) {
 		const lifetimes: Promise<unknown>[] = []
 		listeners.install?.({
+			...(addRoutes ? { addRoutes } : {}),
 			waitUntil: (promise: Promise<unknown>) => lifetimes.push(promise),
 		})
 		await Promise.all(lifetimes)
+		return { waitUntilCalls: lifetimes.length }
 	}
 
 	async function dispatchActivate() {
@@ -894,18 +899,18 @@ describe('document navigation policy', () => {
 		},
 	)
 
-	test('offline root launch redirects to the manifest start URL', async () => {
+	test('offline root launch gets the non-personalized offline HTML response', async () => {
 		const worker = loadServiceWorker()
 		worker.setFetch(async () => {
 			throw new TypeError('Failed to fetch')
 		})
 
 		const response = await worker.dispatchFetch('/', { mode: 'navigate' })
+		const body = await response?.text()
 
-		expect(response?.status).toBe(302)
-		expect(response?.headers.get('location')).toBe(
-			`${ORIGIN}${WEBMANIFEST_START_URL}`,
-		)
+		expect(response?.status).toBe(503)
+		expect(response?.headers.get('Content-Type')).toContain('text/html')
+		expect(body).toContain("You're offline")
 	})
 })
 
@@ -1170,6 +1175,94 @@ describe('session-scoped Route data', () => {
 		expect(await worker.storage.keys()).not.toContain(
 			'qm-data-test-build-session',
 		)
+	})
+
+	test('a delayed epoch-1 cache write after invalidation neither overwrites nor deletes epoch-2 data', async () => {
+		const storage = new MemoryCacheStorage()
+		const cacheName = 'qm-data-test-build-session'
+		const worker = loadServiceWorker({ storage })
+		await worker.dispatchMessage({ type: 'qm-data-session', token: 'session' })
+
+		let resolveOpen!: () => void
+		let openStarted!: () => void
+		const openGate = new Promise<void>((resolve) => {
+			resolveOpen = resolve
+		})
+		const openEntered = new Promise<void>((resolve) => {
+			openStarted = resolve
+		})
+		let gated = false
+		storage.onOpen = async (name) => {
+			if (name === cacheName && !gated) {
+				gated = true
+				openStarted()
+				await openGate
+			}
+		}
+
+		// Epoch 1 resolves and pauses inside caches.open before finishing its write.
+		worker.setFetch(async () => routeDataResponse('STALE EPOCH 1'))
+		const epoch1 = worker.startFetch('/plan.data')
+		expect(await (await epoch1.response).text()).toBe('STALE EPOCH 1')
+		await openEntered
+
+		// Invalidation bumps to epoch 2 and queues deletion of the shared cache name.
+		const invalidation = worker.dispatchMessage({ type: 'qm-data-invalidate' })
+
+		// Epoch 2 resolves with fresh data and queues its write after invalidation.
+		worker.setFetch(async () => routeDataResponse('FRESH EPOCH 2'))
+		const epoch2 = worker.startFetch('/plan.data')
+		expect(await (await epoch2.response).text()).toBe('FRESH EPOCH 2')
+
+		// Unblock epoch 1's paused write and let everything settle.
+		resolveOpen()
+		await Promise.all([epoch1.settled(), invalidation, epoch2.settled()])
+
+		const cache = await storage.open(cacheName)
+		const cached = await cache.match('/plan.data')
+		expect(await cached?.text()).toBe('FRESH EPOCH 2')
+	})
+
+	test('a delayed epoch-1 cache put after invalidation cannot overwrite epoch-2 data', async () => {
+		const storage = new MemoryCacheStorage()
+		const cacheName = 'qm-data-test-build-session'
+		const worker = loadServiceWorker({ storage })
+		await worker.dispatchMessage({ type: 'qm-data-session', token: 'session' })
+
+		let resolvePut!: () => void
+		let putStarted!: () => void
+		const putGate = new Promise<void>((resolve) => {
+			resolvePut = resolve
+		})
+		const putEntered = new Promise<void>((resolve) => {
+			putStarted = resolve
+		})
+		let gated = false
+		storage.onPut = async (name) => {
+			if (name === cacheName && !gated) {
+				gated = true
+				putStarted()
+				await putGate
+			}
+		}
+
+		worker.setFetch(async () => routeDataResponse('STALE EPOCH 1'))
+		const epoch1 = worker.startFetch('/plan.data')
+		expect(await (await epoch1.response).text()).toBe('STALE EPOCH 1')
+		await putEntered
+
+		const invalidation = worker.dispatchMessage({ type: 'qm-data-invalidate' })
+
+		worker.setFetch(async () => routeDataResponse('FRESH EPOCH 2'))
+		const epoch2 = worker.startFetch('/plan.data')
+		expect(await (await epoch2.response).text()).toBe('FRESH EPOCH 2')
+
+		resolvePut()
+		await Promise.all([epoch1.settled(), invalidation, epoch2.settled()])
+
+		const cache = await storage.open(cacheName)
+		const cached = await cache.match('/plan.data')
+		expect(await cached?.text()).toBe('FRESH EPOCH 2')
 	})
 
 	test('an in-flight failure cannot fall back across a session switch', async () => {
@@ -1749,5 +1842,50 @@ describe('a stalled Route data request', () => {
 		} finally {
 			vi.useRealTimers()
 		}
+	})
+})
+
+describe('install static routes', () => {
+	test('registers network-only static routes for household-events SSE and poll when supported', async () => {
+		const worker = loadServiceWorker()
+		const addRoutes = vi.fn(async () => {})
+
+		const result = await worker.dispatchInstall({ addRoutes })
+
+		expect(addRoutes).toHaveBeenCalledOnce()
+		expect(addRoutes).toHaveBeenCalledWith([
+			{
+				condition: {
+					urlPattern: { pathname: '/resources/household-events' },
+				},
+				source: 'network',
+			},
+			{
+				condition: {
+					urlPattern: { pathname: '/resources/household-events-poll' },
+				},
+				source: 'network',
+			},
+		])
+		expect(result.waitUntilCalls).toBe(1)
+	})
+
+	test('returns cleanly without calling waitUntil when addRoutes is absent', async () => {
+		const worker = loadServiceWorker()
+
+		const result = await worker.dispatchInstall()
+
+		expect(result.waitUntilCalls).toBe(0)
+	})
+
+	test('does not fail install when addRoutes rejects', async () => {
+		const worker = loadServiceWorker()
+		const addRoutes = vi.fn(async () => {
+			throw new TypeError('Unsupported route condition')
+		})
+
+		await expect(worker.dispatchInstall({ addRoutes })).resolves.toEqual({
+			waitUntilCalls: 1,
+		})
 	})
 })

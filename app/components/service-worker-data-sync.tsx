@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useFetchers, useLocation, useNavigation } from 'react-router'
+import { setHouseholdEventIdentity } from '#app/utils/household-event-source.client.tsx'
 import { loaderCache } from '#app/utils/loader-cache.ts'
 
 function postToServiceWorker(message: Record<string, unknown>) {
@@ -107,6 +108,7 @@ export function ServiceWorkerDataSync({
 	const { pathname, search } = useLocation()
 	useLayoutEffect(() => {
 		loaderCache.setIdentity(token)
+		setHouseholdEventIdentity(token)
 		loaderCache.setLocation(pathname + search)
 	}, [token, pathname, search])
 

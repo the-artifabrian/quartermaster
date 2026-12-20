@@ -23,7 +23,6 @@ import {
 	BulkAddItemsSchema,
 	EditShoppingItemSchema,
 	ShoppingListItemSchema,
-	guessCategory,
 } from '#app/utils/shopping-list-validation.ts'
 import { keepsOwnAmount } from '#app/utils/shopping-row-source.ts'
 
@@ -143,46 +142,49 @@ export const shoppingActions = {
 		const existingItems = await prisma.shoppingListItem.findMany({
 			where: { listId: shoppingList.id, checked: false },
 			orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+			include: { mealContributions: true },
 		})
 		const duplicate = existingItems.find(
 			(item) => demandIdentity(item.name) === canonicalName,
 		)
-		if (duplicate && duplicate.horizon !== horizon) {
-			return {
-				status: 'warning' as const,
-				warningType: 'move_to_section' as const,
-				existingName: duplicate.name,
-				existingQuantity: duplicate.quantity,
-				existingUnit: duplicate.unit,
-				existingHorizon: duplicate.horizon,
-				targetHorizon: horizon,
-				itemId: duplicate.id,
+		if (duplicate) {
+			const display = combineRowDisplay({
+				...duplicate,
+				contributions: duplicate.mealContributions,
+			})
+			if (duplicate.horizon !== horizon) {
+				return {
+					status: 'warning' as const,
+					warningType: 'move_to_section' as const,
+					existingName: duplicate.name,
+					existingQuantity: display.quantity,
+					existingUnit: display.unit,
+					existingHorizon: duplicate.horizon,
+					targetHorizon: horizon,
+					itemId: duplicate.id,
+				}
+			}
+
+			if (!force) {
+				return {
+					status: 'warning' as const,
+					warningType: 'already_on_list' as const,
+					existingName: duplicate.name,
+					existingQuantity: display.quantity,
+					existingUnit: display.unit,
+					submittedName: name,
+					submittedQuantity: quantity,
+					submittedUnit: unit,
+					targetHorizon: horizon,
+				}
 			}
 		}
-
-		if (!force && duplicate) {
-			return {
-				status: 'warning' as const,
-				warningType: 'already_on_list' as const,
-				existingName: duplicate.name,
-				existingQuantity: duplicate.quantity,
-				existingUnit: duplicate.unit,
-				submittedName: name,
-				submittedQuantity: quantity,
-				submittedUnit: unit,
-				targetHorizon: horizon,
-			}
-		}
-
-		// Auto-categorize if no category provided
-		const category = submission.value.category || guessCategory(name)
 
 		const created = await prisma.shoppingListItem.create({
 			data: {
 				name,
 				quantity,
 				unit,
-				category,
 				listId: shoppingList.id,
 				source: 'manual',
 				horizon,
@@ -420,10 +422,11 @@ export const shoppingActions = {
 				})),
 			})
 
+			const source = formData.get('source') === 'staples' ? 'staples' : 'voice'
 			void emitHouseholdEvent({
 				originClientId: formData.get('originClientId'),
 				type: 'shopping_list_item_added',
-				payload: { count: newItems.length, source: 'voice' },
+				payload: { count: newItems.length, source },
 				userId,
 				householdId,
 			})

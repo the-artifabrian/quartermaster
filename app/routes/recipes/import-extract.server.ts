@@ -9,7 +9,6 @@ import {
 	saveImportedRecipe,
 } from '#app/utils/import-recipe-save.server.ts'
 import { type ExtractedRecipe } from '#app/utils/import-recipe-types.ts'
-import { isNativeShell } from '#app/utils/native-shell.server.ts'
 import { AI_FEATURE_USED } from '#app/utils/posthog-events.ts'
 import { captureServerEvent } from '#app/utils/posthog.server.ts'
 import {
@@ -94,8 +93,8 @@ async function isTooBigToRead(buffer: ArrayBuffer) {
 }
 
 /**
- * The `extract-text` and `extract-image` intents: a Pro user's text or
- * screenshots, read by the AI extraction and saved.
+ * The `extract-text` and `extract-image` intents: text or screenshots read by
+ * the AI extraction and saved.
  */
 export async function importWithAi(
 	formData: FormData,
@@ -103,28 +102,13 @@ export async function importWithAi(
 	{
 		userId,
 		householdId,
-		isProActive,
-		request,
 		imageFiles,
 	}: {
 		userId: string
 		householdId: string
-		isProActive: boolean
-		request: Request
 		imageFiles: FileUpload[]
 	},
 ) {
-	if (!isProActive) {
-		return importFailure(
-			intentKey,
-			// The iOS app shows no copy about Pro (ADR 0001).
-			isNativeShell(request)
-				? 'AI import isn’t available on your account. Paste the Recipe’s link or text instead.'
-				: 'AI import needs Pro. Paste the Recipe’s link or text instead.',
-			403,
-		)
-	}
-
 	const rawText = (formData.get('rawText') as string) || ''
 
 	if (intentKey === 'extract-text' && !rawText.trim()) {

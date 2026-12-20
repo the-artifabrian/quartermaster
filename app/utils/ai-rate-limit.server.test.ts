@@ -16,6 +16,7 @@ import {
 	aiUsageLimitsFor,
 	aiUsageRefusal,
 	claimAiUsage,
+	GLOBAL_NON_ADMIN_AI_USES_PER_DAY,
 	startOfUsageDay,
 } from './ai-rate-limit.server.ts'
 import { DEMO_AI_USES_PER_DAY, DEMO_AI_USES_PER_FEATURE } from './demo.ts'
@@ -227,12 +228,15 @@ describe('demo caps', () => {
 		})
 		expect(await aiUsageLimitsFor(real, 'recipe_extract_llm_call')).toEqual({
 			perUser: 10,
+			globalPerDay: GLOBAL_NON_ADMIN_AI_USES_PER_DAY,
 		})
 		expect(await aiUsageLimitsFor(real, 'recipe_enhance_llm_call')).toEqual({
 			perUser: 10,
+			globalPerDay: GLOBAL_NON_ADMIN_AI_USES_PER_DAY,
 		})
 		expect(await aiUsageLimitsFor(real, 'voice_transcribe_call')).toEqual({
 			perUser: 30,
+			globalPerDay: GLOBAL_NON_ADMIN_AI_USES_PER_DAY,
 		})
 	})
 
@@ -386,5 +390,205 @@ describe('demo caps', () => {
 			error: "You've used today's 10 AI imports. Try again tomorrow.",
 			status: 429,
 		})
+	})
+})
+
+async function newAdminUser(db: PrismaClient = prisma) {
+	await db.role.upsert({
+		where: { name: 'admin' },
+		create: { name: 'admin' },
+		update: {},
+	})
+	const user = await db.user.create({
+		data: { ...createUser(), roles: { connect: { name: 'admin' } } },
+	})
+	return user.id
+}
+
+async function spendUserUses(
+	userId: string,
+	count: number,
+	{
+		type = 'recipe_extract_llm_call',
+		createdAt,
+		db = prisma,
+	}: { type?: string; createdAt?: Date; db?: PrismaClient } = {},
+) {
+	await db.usageEvent.createMany({
+		data: Array.from({ length: count }, () => ({
+			type,
+			userId,
+			...(createdAt ? { createdAt } : {}),
+		})),
+	})
+}
+
+describe('global daily non-admin cap', () => {
+	test('GLOBAL_NON_ADMIN_AI_USES_PER_DAY is 100 and applies only to non-admin real users', async () => {
+		expect(GLOBAL_NON_ADMIN_AI_USES_PER_DAY).toBe(100)
+		const real = await newUser()
+		const admin = await newAdminUser()
+		const demo = await newDemoUser()
+
+		expect(await aiUsageLimitsFor(real, 'recipe_extract_llm_call')).toEqual({
+			perUser: 10,
+			globalPerDay: 100,
+		})
+		expect(await aiUsageLimitsFor(admin, 'recipe_extract_llm_call')).toEqual({
+			perUser: 10,
+		})
+		expect(await aiUsageLimitsFor(demo, 'recipe_extract_llm_call')).toEqual({
+			perUser: DEMO_AI_USES_PER_FEATURE,
+			demoPerDay: DEMO_AI_USES_PER_DAY,
+		})
+	})
+
+	test('the 100th non-admin use across users and features succeeds; the 101st is refused and records nothing', async () => {
+		const spenderA = await newUser()
+		const spenderB = await newUser()
+		const caller = await newUser()
+		await spendUserUses(spenderA, 50, { type: 'recipe_enhance_llm_call' })
+		await spendUserUses(spenderB, 49, { type: 'voice_transcribe_call' })
+		const limits = await aiUsageLimitsFor(caller, 'recipe_extract_llm_call')
+
+		const hundredth = await claimAiUsage(
+			caller,
+			'recipe_extract_llm_call',
+			limits,
+		)
+		expect(hundredth.allowed).toBe(true)
+
+		const over = await claimAiUsage(caller, 'recipe_extract_llm_call', limits)
+		expect(over).toEqual({ allowed: false, reason: 'global-day' })
+		expect(await prisma.usageEvent.count({ where: { userId: caller } })).toBe(1)
+	})
+
+	test('a user at their own cap gets per-user even when the global cap is also full', async () => {
+		const spender = await newUser()
+		const caller = await newUser()
+		await spendUserUses(spender, 90, { type: 'voice_transcribe_call' })
+		await spendUserUses(caller, 10, { type: 'recipe_extract_llm_call' })
+		const limits = await aiUsageLimitsFor(caller, 'recipe_extract_llm_call')
+
+		expect(
+			await claimAiUsage(caller, 'recipe_extract_llm_call', limits),
+		).toEqual({ allowed: false, reason: 'per-user' })
+	})
+
+	test('an admin skips the global cap even when 100 non-admin uses exist today', async () => {
+		const spender = await newUser()
+		const admin = await newAdminUser()
+		await spendUserUses(spender, GLOBAL_NON_ADMIN_AI_USES_PER_DAY)
+		const limits = await aiUsageLimitsFor(admin, 'recipe_extract_llm_call')
+
+		const claim = await claimAiUsage(admin, 'recipe_extract_llm_call', limits)
+		expect(claim.allowed).toBe(true)
+	})
+
+	test('admin usage rows do not count toward the global cap', async () => {
+		const admin = await newAdminUser()
+		const real = await newUser()
+		await spendUserUses(admin, GLOBAL_NON_ADMIN_AI_USES_PER_DAY)
+		const limits = await aiUsageLimitsFor(real, 'recipe_extract_llm_call')
+
+		const claim = await claimAiUsage(real, 'recipe_extract_llm_call', limits)
+		expect(claim.allowed).toBe(true)
+	})
+
+	test('demo usage rows do not count toward the global cap', async () => {
+		const demo = await newDemoUser()
+		const real = await newUser()
+		await spendUserUses(demo, GLOBAL_NON_ADMIN_AI_USES_PER_DAY)
+		await spendDemoUses(DEMO_AI_USES_PER_DAY)
+		const limits = await aiUsageLimitsFor(real, 'recipe_extract_llm_call')
+
+		const claim = await claimAiUsage(real, 'recipe_extract_llm_call', limits)
+		expect(claim.allowed).toBe(true)
+	})
+
+	test('demo users stay capped at 3/60 independently when non-admin global cap is full', async () => {
+		const spender = await newUser()
+		const demo = await newDemoUser()
+		await spendUserUses(spender, GLOBAL_NON_ADMIN_AI_USES_PER_DAY)
+		const limits = await aiUsageLimitsFor(demo, 'recipe_extract_llm_call')
+
+		const claim = await claimAiUsage(demo, 'recipe_extract_llm_call', limits)
+		expect(claim.allowed).toBe(true)
+
+		await spendDemoUses(DEMO_AI_USES_PER_DAY)
+		expect(await claimAiUsage(demo, 'recipe_extract_llm_call', limits)).toEqual(
+			{ allowed: false, reason: 'demo-day' },
+		)
+	})
+
+	test("yesterday's non-admin uses do not count toward today's global cap", async () => {
+		const spender = await newUser()
+		const caller = await newUser()
+		const yesterday = new Date(startOfUsageDay().getTime() - 60 * 60 * 1000)
+		await spendUserUses(spender, GLOBAL_NON_ADMIN_AI_USES_PER_DAY, {
+			createdAt: yesterday,
+		})
+		const limits = await aiUsageLimitsFor(caller, 'recipe_extract_llm_call')
+
+		const claim = await claimAiUsage(caller, 'recipe_extract_llm_call', limits)
+		expect(claim.allowed).toBe(true)
+	})
+
+	test('parallel non-admin claims from many users let exactly globalPerDay through', async () => {
+		await using database = await createWalDatabase()
+		const { db } = database
+		const users = await Promise.all(
+			Array.from({ length: 12 }, () => newUser(db)),
+		)
+
+		const claims = await Promise.all(
+			users.flatMap((userId) =>
+				[0, 1].map(() =>
+					claimAiUsage(
+						userId,
+						'recipe_extract_llm_call',
+						{ perUser: 10, globalPerDay: 7 },
+						db,
+					),
+				),
+			),
+		)
+
+		expect(allowedCount(claims)).toBe(7)
+		expect(
+			claims.filter((claim) => !claim.allowed && claim.reason === 'global-day'),
+		).toHaveLength(17)
+		expect(await db.usageEvent.count()).toBe(7)
+	})
+
+	test('refunding a non-admin claim frees the global slot', async () => {
+		const first = await newUser()
+		const second = await newUser()
+		const limits = { perUser: 10, globalPerDay: 1 }
+
+		const claimed = await claimAiUsage(first, 'recipe_extract_llm_call', limits)
+		expect(claimed.allowed).toBe(true)
+		if (!claimed.allowed) return
+		expect(
+			await claimAiUsage(second, 'recipe_extract_llm_call', limits),
+		).toEqual({ allowed: false, reason: 'global-day' })
+
+		await claimed.refund()
+		expect(
+			(await claimAiUsage(second, 'recipe_extract_llm_call', limits)).allowed,
+		).toBe(true)
+	})
+
+	test('global-day refusal answers 429 with a clear message', () => {
+		const refusal = aiUsageRefusal('global-day', {
+			limits: { perUser: 10, globalPerDay: GLOBAL_NON_ADMIN_AI_USES_PER_DAY },
+			uses: 'AI imports',
+			keepGoing: 'keep importing',
+			unavailable: "Couldn't start the import just now.",
+		})
+		expect(refusal.status).toBe(429)
+		expect(refusal.error).toBe(
+			"Today's AI limit has been reached across the app. Try again tomorrow.",
+		)
 	})
 })

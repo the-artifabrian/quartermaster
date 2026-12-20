@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFetcher } from 'react-router'
 import { toast } from 'sonner'
-import { BottomSheet, opensAsSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
-import { PendingButton } from '#app/components/ui/pending-button.tsx'
+import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
+import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from '#app/components/ui/popover.tsx'
 import { isPast, loadedToday, parseDate } from '#app/utils/date.ts'
 import { HouseholdClientInput } from '#app/utils/household-client.tsx'
 import { addedToExistingMessage } from '#app/utils/meal-shopping-messages.ts'
@@ -62,7 +57,6 @@ type Picks = Map<string, Set<string>>
  * the server never has to guess the viewport.
  */
 const PICKER_TITLE = 'Add from the Plan'
-type Presentation = 'popover' | 'sheet'
 
 function isWeekChoices(value: unknown): value is WeekChoices {
 	if (!value || typeof value !== 'object') return false
@@ -122,7 +116,6 @@ export function ShoppingPlanPicker({
 	const fetcher = useFetcher<AddFromPlanResponse>()
 	const choiceRequest = useRef<AbortController>(null)
 	const [open, setOpen] = useState(false)
-	const [presentation, setPresentation] = useState<Presentation>('popover')
 	const [weekIndex, setWeekIndex] = useState(() => {
 		const current = weeks.findIndex((week) => week.isCurrent)
 		return current === -1 ? 0 : current
@@ -284,7 +277,6 @@ export function ShoppingPlanPicker({
 
 	const openPicker = useCallback(() => {
 		if (!week) return
-		setPresentation(opensAsSheet() ? 'sheet' : 'popover')
 		setOpen(true)
 		// Every open refetches: "On Shopping" and the default ticks
 		// describe the list as it is now, and the previous open may have
@@ -296,10 +288,9 @@ export function ShoppingPlanPicker({
 
 	if (!week) return null
 
-	const isSheet = presentation === 'sheet'
 	const pickedMealCount = pickedMeals.length
 
-	const panel = (
+	const renderPanel = (isSheet: boolean) => (
 		<div className={cn('flex min-h-0 flex-col', isSheet && 'flex-1')}>
 			{/* The sheet brings its own header. */}
 			{!isSheet && (
@@ -573,8 +564,7 @@ export function ShoppingPlanPicker({
 				</div>
 			)}
 			{choiceState.status === 'success' && days.length > 0 && (
-				// A grid, so the button's wrapper and the button span the width.
-				<fetcher.Form method="POST" className="mt-4 grid">
+				<fetcher.Form method="POST" className="mt-4">
 					<HouseholdClientInput />
 					<input type="hidden" name="intent" value="add-from-plan" />
 					<input
@@ -582,68 +572,54 @@ export function ShoppingPlanPicker({
 						name="picks"
 						value={JSON.stringify(pickedMeals)}
 					/>
-					<PendingButton
+					<StatusButton
 						type="submit"
 						className="w-full"
-						pending={fetcher.state !== 'idle'}
+						status={fetcher.state !== 'idle' ? 'pending' : 'idle'}
 						pendingLabel="Adding picked Meals to Shopping"
 						disabled={pickedLineCount === 0}
 					>
 						{pickedLineCount > 0
 							? `Add ${pickedLineCount} from ${pickedMealCount} Meal${pickedMealCount === 1 ? '' : 's'}`
 							: 'Add to Next shop'}
-					</PendingButton>
+					</StatusButton>
 				</fetcher.Form>
 			)}
 		</div>
 	)
 
 	return (
-		<>
-			<Popover
-				open={open && !isSheet}
-				onOpenChange={(nextOpen) => {
-					if (nextOpen) openPicker()
-					else closePicker()
-				}}
-			>
-				<PopoverTrigger asChild>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						className={triggerClassName}
-						aria-label="From Plan, pick Meals to add to Shopping"
-						// Radix reports its own state, which is closed while the
-						// sheet stands in for the popover.
-						aria-expanded={open}
-					>
-						<Icon name="calendar" size="sm" />
-						From Plan
-					</Button>
-				</PopoverTrigger>
-				<PopoverContent
-					align="end"
-					aria-labelledby="plan-picker-title"
-					className="w-[calc(100vw-2rem)] sm:w-[28rem]"
+		<ResponsiveOverlay
+			open={open}
+			onOpenChange={(nextOpen) => {
+				if (nextOpen) openPicker()
+				else closePicker()
+			}}
+			trigger={
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className={triggerClassName}
+					aria-label="From Plan, pick Meals to add to Shopping"
 				>
-					{panel}
-				</PopoverContent>
-			</Popover>
-			{/* Phone presentation: full width, from just under the status bar
-			    to the bottom edge, so the week gets the screen rather than a
-			    peephole. */}
-			<BottomSheet
-				open={open && isSheet}
-				onClose={closePicker}
-				labelledBy="plan-picker-title"
-				title={PICKER_TITLE}
-				className="h-[calc(100dvh-var(--safe-top)-2.5rem)]"
-				bodyClassName="flex flex-col"
-			>
-				{panel}
-			</BottomSheet>
-		</>
+					<Icon name="calendar" size="sm" />
+					From Plan
+				</Button>
+			}
+			labelledBy="plan-picker-title"
+			title={PICKER_TITLE}
+			align="end"
+			popoverAriaLabelledBy="plan-picker-title"
+			popoverClassName="w-[calc(100vw-2rem)] sm:w-[28rem]"
+			/* Phone presentation: full width, from just under the status bar
+			   to the bottom edge, so the week gets the screen rather than a
+			   peephole. */
+			sheetClassName="h-[calc(100dvh-var(--safe-top)-2.5rem)]"
+			bodyClassName="flex flex-col"
+		>
+			{({ inSheet }) => renderPanel(inSheet)}
+		</ResponsiveOverlay>
 	)
 }
 

@@ -185,3 +185,115 @@ test('a stream reopened after the app was hidden gets a fresh 75 s', async () =>
 	expect(streams()).toHaveLength(2)
 	expect(streams()[1]!.closed).toBe(false)
 })
+
+test('setHouseholdEventIdentity closes old stream, clears dedup/cursor state, and reconnects', async () => {
+	using _network = fakeNetwork()
+	const { subscribeToHouseholdEvents, setHouseholdEventIdentity } =
+		await import('./household-event-source.client.tsx')
+	const received: string[] = []
+	setHouseholdEventIdentity('u1-h1')
+	const unsubscribe = subscribeToHouseholdEvents((event) => {
+		received.push(event.id)
+	})
+
+	expect(streams()).toHaveLength(1)
+	streams()[0]!.emit('open')
+	streams()[0]!.emit(
+		'activity',
+		JSON.stringify({
+			id: 'evt-shared-id',
+			type: 'shopping_list_item_added',
+			createdAt: '2026-12-20T12:00:00.000Z',
+			payload: { name: 'Milk' },
+		}),
+	)
+	expect(received).toEqual(['evt-shared-id'])
+
+	// Same identity is a no-op.
+	setHouseholdEventIdentity('u1-h1')
+	expect(streams()).toHaveLength(1)
+	expect(streams()[0]!.closed).toBe(false)
+
+	// Switching household closes the old stream, clears seenEventIds & cursor, and opens a new stream.
+	setHouseholdEventIdentity('u1-h2')
+	expect(streams()[0]!.closed).toBe(true)
+	expect(streams()).toHaveLength(2)
+	expect(streams()[1]!.closed).toBe(false)
+
+	streams()[1]!.emit('open')
+	// Re-delivering the same event id is accepted because dedup state was cleared.
+	streams()[1]!.emit(
+		'activity',
+		JSON.stringify({
+			id: 'evt-shared-id',
+			type: 'shopping_list_item_added',
+			createdAt: '2026-12-20T12:01:00.000Z',
+			payload: { name: 'Bread' },
+		}),
+	)
+	expect(received).toEqual(['evt-shared-id', 'evt-shared-id'])
+
+	// Setting identity to null closes the stream and refuses to reconnect.
+	setHouseholdEventIdentity(null)
+	expect(streams()[1]!.closed).toBe(true)
+	expect(streams()).toHaveLength(2)
+
+	unsubscribe()
+	subscribeToHouseholdEvents(() => {})
+	expect(streams()).toHaveLength(2)
+})
+
+test('an in-flight poll that resolves after an identity switch is dropped', async () => {
+	using _network = fakeNetwork()
+	let resolvePoll!: (res: Response) => void
+	const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+		() =>
+			new Promise<Response>((resolve) => {
+				resolvePoll = resolve
+			}),
+	)
+
+	const { subscribeToHouseholdEvents, setHouseholdEventIdentity } =
+		await import('./household-event-source.client.tsx')
+	const received: string[] = []
+	setHouseholdEventIdentity('u1-h1')
+	const unsubscribe = subscribeToHouseholdEvents((event) => {
+		received.push(event.id)
+	})
+
+	streams()[0]!.emit(
+		'activity',
+		JSON.stringify({
+			id: 'evt-1',
+			type: 'shopping_list_item_added',
+			createdAt: '2026-12-20T12:00:00.000Z',
+			payload: { name: 'Milk' },
+		}),
+	)
+	expect(received).toEqual(['evt-1'])
+
+	// Trigger the watchdog (starts polling), then advance one 30s poll interval.
+	await vi.advanceTimersByTimeAsync(SILENCE_LIMIT_MS + 30_000)
+	expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+	// Switch household before the poll resolves.
+	setHouseholdEventIdentity('u1-h2')
+	resolvePoll(
+		Response.json({
+			events: [
+				{
+					id: 'evt-stale-from-h1',
+					type: 'shopping_list_item_added',
+					createdAt: '2026-12-20T12:00:05.000Z',
+					payload: { name: 'Old item' },
+				},
+			],
+		}),
+	)
+	await Promise.resolve()
+	await Promise.resolve()
+	await Promise.resolve()
+
+	expect(received).toEqual(['evt-1'])
+	unsubscribe()
+})

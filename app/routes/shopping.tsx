@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { data } from 'react-router'
 import { OfflineErrorBoundary } from '#app/components/offline-error-boundary.tsx'
 import { ShoppingListRoute } from '#app/components/shopping-screen.tsx'
@@ -15,24 +14,19 @@ import {
 	combineRowDisplay,
 	demandIdentity,
 } from '#app/utils/shopping-demand.server.ts'
+import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
-import { requireUserWithTier } from '#app/utils/subscription.server.ts'
 import { getRequestToday } from '#app/utils/today.server.ts'
 import { staleWhileRevalidate } from '#app/utils/loader-cache.ts'
 import { type Route } from './+types/shopping.ts'
 import { shoppingActions } from './shopping-action.server.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 export const meta: Route.MetaFunction = () => {
 	return [{ title: 'Shopping | Quartermaster' }]
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-	const { userId, householdId, isProActive } =
-		await requireUserWithTier(request)
+	const { userId, householdId } = await requireUserWithHousehold(request)
 
 	const ensuredShoppingList = await ensureShoppingList(prisma, {
 		userId,
@@ -121,13 +115,12 @@ export async function loader({ request }: Route.LoaderArgs) {
 		shoppingList,
 		hasMealPlan,
 		weeksWithPlans,
-		isProActive,
 		shoppingIdentities,
 	}
 }
 
 export async function action({ request }: Route.ActionArgs) {
-	const { userId, householdId } = await requireUserWithTier(request)
+	const { userId, householdId } = await requireUserWithHousehold(request)
 	const formData = await request.formData()
 	const intent = formData.get('intent')
 

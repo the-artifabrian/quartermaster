@@ -47,7 +47,6 @@ test('Recipe ingredient addition creates an outstanding purchase beside checked 
 	login,
 }) => {
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	const recipe = await prisma.recipe.create({
 		data: {
 			title: 'Rice supper',
@@ -104,11 +103,6 @@ test('Recipe ingredient addition creates an outstanding purchase beside checked 
 	await expect(
 		outstanding.getByRole('button', { name: /^Check off / }),
 	).toBeVisible()
-	await page.screenshot({
-		path: test.info().outputPath('separate-purchases.png'),
-		fullPage: true,
-		animations: 'disabled',
-	})
 
 	// Either portion can be checked and cleared without affecting the other.
 	await previous.getByRole('button', { name: /^Uncheck / }).click()
@@ -143,7 +137,6 @@ test('a Meal joining a row added from Recipe detail shows the summed amount', as
 	login,
 }) => {
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	const recipe = await prisma.recipe.create({
 		data: {
 			title: 'Leek soup',
@@ -218,7 +211,6 @@ test('a range amount added from a Recipe keeps both ends on Shopping', async ({
 	login,
 }) => {
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	const recipe = await prisma.recipe.create({
 		data: {
 			title: 'Garlic toast',
@@ -283,7 +275,6 @@ test('"1-1/2 cups" reads as one and a half on the Recipe, scales, and converts t
 	login,
 }) => {
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	const recipe = await prisma.recipe.create({
 		data: {
 			title: 'Drop scones',
@@ -357,13 +348,6 @@ test('Shopping list flow: pick from Plan → verify items → add manual → che
 	const user = await login()
 
 	// Pro access (shopping requires Pro)
-	await prisma.subscription.create({
-		data: {
-			userId: user.id,
-			tier: 'pro',
-			trialEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-		},
-	})
 
 	// Set up recipe + meal plan via DB
 	const recipe = await prisma.recipe.create({
@@ -589,7 +573,6 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 	// The done Meal box keeps keyboard focus when a toggle makes the Meal done,
 	// and the words saying so belong to something a keyboard can reach.
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	const recipe = await prisma.recipe.create({
 		data: {
 			title: 'Chicken traybake',
@@ -651,7 +634,7 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 	await addButton.click()
 	await expect(picker).toBeHidden()
 	await expect.poll(saved).toEqual([
-		{ canonicalName: 'chicken', item: { name: 'chicken thighs' } },
+		{ canonicalName: 'chicken thigh', item: { name: 'chicken thighs' } },
 		{ canonicalName: 'lemon', item: { name: 'lemon' } },
 	])
 
@@ -674,7 +657,7 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 	await expect(picker).toBeHidden()
 	await expect.poll(saved).toEqual([
 		{ canonicalName: 'broccoli', item: { name: 'broccoli' } },
-		{ canonicalName: 'chicken', item: { name: 'chicken thighs' } },
+		{ canonicalName: 'chicken thigh', item: { name: 'chicken thighs' } },
 		{ canonicalName: 'lemon', item: { name: 'lemon' } },
 	])
 
@@ -788,13 +771,6 @@ test('household Staples can be added together from the quiet Shopping picker', a
 				isStaple: true,
 			},
 		],
-	})
-	await prisma.subscription.create({
-		data: {
-			userId: user.id,
-			tier: 'pro',
-			trialEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-		},
 	})
 	await prisma.shoppingList.create({
 		data: {
@@ -928,13 +904,6 @@ test('Next shop and Later stay usable and search-revealable on phone and desktop
 }) => {
 	test.setTimeout(30_000)
 	const user = await login()
-	await prisma.subscription.create({
-		data: {
-			userId: user.id,
-			tier: 'pro',
-			trialEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-		},
-	})
 	await prisma.shoppingList.create({
 		data: {
 			userId: user.id,
@@ -1039,7 +1008,6 @@ test('a comma decimal reads as one number on the Recipe, when scaled, and in the
 	login,
 }) => {
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	await page.setViewportSize({ width: 1280, height: 800 })
 
 	// Written the way a Romanian cook writes it.
@@ -1770,7 +1738,7 @@ test.describe('controls on a phone', () => {
 		const checkbox = await box(
 			milk
 				.getByRole('button', { name: 'Check off Milk' })
-				.locator('div')
+				.locator('span')
 				.first(),
 		)
 		expectNear(checkbox.left, heading.left)

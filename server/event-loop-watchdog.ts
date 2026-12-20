@@ -49,8 +49,9 @@ export type EventLoopWatchdogConfig = {
 
 function readEnvMs(name: string, fallback: number): number {
 	const raw = process.env[name]
-	if (!raw) return fallback
-	const value = Number(raw)
+	const trimmed = raw?.trim()
+	if (!trimmed) return fallback
+	const value = Number(trimmed)
 	// Mirrors the BUN_GC_INTERVAL_MS / MEMORY_WATCHDOG_INTERVAL_MS contract: 0
 	// disables, and any other unusable value falls back to the default rather
 	// than silently disabling the mitigation. Never reaches setInterval, which
@@ -160,8 +161,12 @@ export function startEventLoopWatchdog({
 		log('💓 event-loop-watchdog disabled (EVENT_LOOP_WATCHDOG_ENABLED=false)')
 		return null
 	}
-	if (config.checkIntervalMs === 0 || config.heartbeatIntervalMs === 0) {
-		log('💓 event-loop-watchdog disabled (interval 0)')
+	if (
+		config.checkIntervalMs === 0 ||
+		config.heartbeatIntervalMs === 0 ||
+		config.stallThresholdMs === 0
+	) {
+		log('💓 event-loop-watchdog disabled (interval or threshold 0)')
 		return null
 	}
 

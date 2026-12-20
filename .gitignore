@@ -1,5 +1,5 @@
 node_modules
-.DS_store
+.DS_Store
 
 /build
 .env
@@ -7,6 +7,8 @@ node_modules
 
 /prisma/data.db
 /prisma/data.db-journal
+/prisma/data.db-wal
+/prisma/data.db-shm
 /prisma/e2e-locks/
 /tests/prisma
 

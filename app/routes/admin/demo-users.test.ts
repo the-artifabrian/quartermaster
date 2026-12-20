@@ -13,7 +13,6 @@ import {
 } from '#app/utils/demo.server.ts'
 import { createUser } from '#tests/db-utils.ts'
 import { BASE_URL, getSessionCookieHeader } from '#tests/utils.ts'
-import { loader as subscriptionsLoader } from './subscriptions.tsx'
 import { loader as usersLoader } from './users.tsx'
 import '#tests/setup/db-setup.ts'
 
@@ -43,7 +42,6 @@ async function setUp() {
 			username: 'demo-visitor',
 			email: `visitor@${DEMO_EMAIL_DOMAIN}`,
 			demoExpiresAt: new Date(Date.now() + DEMO_LIFETIME_MS),
-			subscription: { create: { tier: 'pro' } },
 		},
 	})
 	// One template owner the pointer names and one it doesn't.
@@ -72,14 +70,6 @@ test('the users page lists real accounts only', async () => {
 	const { args, expected } = await setUp()
 
 	const { users } = await usersLoader(args)
-
-	expect(users.map((u) => u.username).sort()).toEqual(expected)
-})
-
-test('the subscriptions page lists real accounts only', async () => {
-	const { args, expected } = await setUp()
-
-	const { users } = await subscriptionsLoader(args)
 
 	expect(users.map((u) => u.username).sort()).toEqual(expected)
 })

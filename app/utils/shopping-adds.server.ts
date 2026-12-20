@@ -11,7 +11,6 @@ import {
 	annotateShoppingDemand,
 	loadShoppingAvailability,
 } from './shopping-list.server.ts'
-import { guessCategory } from './shopping-list-validation.ts'
 import { writeTransaction } from './write-transaction.server.ts'
 
 /**
@@ -156,7 +155,6 @@ export function addRecipeLineToShopping(
 					name: item.name,
 					quantity: item.quantity,
 					unit: item.unit,
-					category: guessCategory(item.name),
 					source: 'recipe',
 					horizon: NEXT_SHOP,
 					listId,

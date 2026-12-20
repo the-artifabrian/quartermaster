@@ -274,6 +274,7 @@ html {
 }
 
 @utility container-narrow {
+	width: 100%;
 	max-width: 480px;
 	margin-inline: auto;
 	padding-inline: 1rem;
@@ -305,6 +306,7 @@ html {
 }
 
 @utility container-content {
+	width: 100%;
 	max-width: 880px;
 	margin-inline: auto;
 	padding-inline: 1rem;
@@ -317,6 +319,7 @@ html {
 }
 
 @utility container-grid {
+	width: 100%;
 	max-width: 1080px;
 	margin-inline: auto;
 	padding-inline: 1rem;
@@ -329,6 +332,7 @@ html {
 }
 
 @utility container-landing {
+	width: 100%;
 	max-width: 960px;
 	margin-inline: auto;
 	padding-inline: 1rem;
@@ -456,60 +460,17 @@ html {
    control, a Meal a link opens or a row scrolled to lands below the pinned
    block. A margin on what can take focus, rather than padding on the page,
    so focusing the block's own controls scrolls nothing.
-   --pinned-header-bottom is the lowest the block's bottom edge sits: where it
-   rests at the top of the page, under the demo banner when there is one.
-   Recipes' and Staples' rows rest under the title and pin higher up; Staples'
-   is read with the line under its title on two lines, as it is on a phone.
-   Top toasts open below it (root.tsx), so they clear the block at rest and
-   scrolled. It is set on the toaster alone, so opening the filters restyles
-   only that. */
+   usePinnedHeaderOffset measures the pinned block and sets
+   --pinned-header-height and --pinned-header-bottom on :root. Top toasts open
+   below --pinned-header-bottom (root.tsx). */
 @media (width < 48rem) {
-	:root:has([data-plan-header])
+	:root:has([data-pinned-header])
 		#main-content
 		:is(a[href], button, input, select, textarea, [tabindex]):not(
-			[data-plan-header] *
+			[data-pinned-header] *
 		) {
-		scroll-margin-top: calc(var(--safe-top) + 10.5rem);
-	}
-	:root:has([data-recipes-tools])
-		#main-content
-		:is(a[href], button, input, select, textarea, [tabindex]):not(
-			[data-recipes-tools] *
-		) {
-		scroll-margin-top: calc(var(--safe-top) + 5.25rem);
-	}
-	:root:has([data-recipes-tools][data-filters-open])
-		#main-content
-		:is(a[href], button, input, select, textarea, [tabindex]):not(
-			[data-recipes-tools] *
-		) {
-		scroll-margin-top: calc(var(--safe-top) + 8.5rem);
-	}
-	:root:has([data-staples-tools])
-		#main-content
-		:is(a[href], button, input, select, textarea, [tabindex]):not(
-			[data-staples-tools] *
-		) {
-		scroll-margin-top: calc(var(--safe-top) + 5.25rem);
-	}
-	:root:has([data-plan-header]) [data-sonner-toaster] {
-		--pinned-header-bottom: calc(
-			var(--safe-top) + var(--demo-banner-h, 0px) + 9.875rem
-		);
-	}
-	:root:has([data-recipes-tools]) [data-sonner-toaster] {
-		--pinned-header-bottom: calc(
-			var(--safe-top) + var(--demo-banner-h, 0px) + 8.0625rem
-		);
-	}
-	:root:has([data-recipes-tools][data-filters-open]) [data-sonner-toaster] {
-		--pinned-header-bottom: calc(
-			var(--safe-top) + var(--demo-banner-h, 0px) + 11.1875rem
-		);
-	}
-	:root:has([data-staples-tools]) [data-sonner-toaster] {
-		--pinned-header-bottom: calc(
-			var(--safe-top) + var(--demo-banner-h, 0px) + 12.375rem
+		scroll-margin-top: calc(
+			var(--safe-top) + var(--pinned-header-height, 0px) + 0.75rem
 		);
 	}
 }

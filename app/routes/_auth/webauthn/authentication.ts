@@ -2,39 +2,55 @@ import {
 	generateAuthenticationOptions,
 	verifyAuthenticationResponse,
 } from '@simplewebauthn/server'
-import { getSessionExpirationDate } from '#app/utils/auth.server.ts'
+import { getSessionExpirationDate, sessionKey } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { unknownPasskeyError } from '#app/utils/passkeys.ts'
+import { authSessionStorage } from '#app/utils/session.server.ts'
 import { handleNewSession } from '../login.server.ts'
 import { type Route } from './+types/authentication.ts'
 import {
+	AuthPasskeyChallengeSchema,
 	PasskeyLoginBodySchema,
+	authPasskeyWindowMs,
 	getWebAuthnConfig,
 	passkeyCookie,
+	spendAuthPasskeyChallenge,
 } from './utils.server.ts'
 
 export async function loader() {
 	const config = getWebAuthnConfig()
 	const options = await generateAuthenticationOptions({
 		rpID: config.rpID,
-		userVerification: 'preferred',
+		userVerification: 'required',
 	})
 
-	const cookieHeader = await passkeyCookie.serialize({
-		challenge: options.challenge,
-	})
+	const cookieHeader = await passkeyCookie.serialize(
+		AuthPasskeyChallengeSchema.parse({
+			purpose: 'auth-passkey',
+			challenge: options.challenge,
+			expiresAt: Date.now() + authPasskeyWindowMs,
+		}),
+		{ maxAge: authPasskeyWindowMs / 1000 },
+	)
 
 	return Response.json({ options }, { headers: { 'Set-Cookie': cookieHeader } })
 }
 
 export async function action({ request }: Route.ActionArgs) {
 	const cookieHeader = request.headers.get('Cookie')
-	const cookie = await passkeyCookie.parse(cookieHeader)
+	const cookie = AuthPasskeyChallengeSchema.safeParse(
+		await passkeyCookie.parse(cookieHeader),
+	)
 	const deletePasskeyCookie = await passkeyCookie.serialize('', { maxAge: 0 })
 	try {
-		if (!cookie?.challenge) {
+		if (
+			!cookie.success ||
+			cookie.data.expiresAt < Date.now() ||
+			!spendAuthPasskeyChallenge(cookie.data.challenge, cookie.data.expiresAt)
+		) {
 			throw new Error('Authentication challenge not found')
 		}
+		const { challenge } = cookie.data
 
 		const body = await request.json()
 		const result = PasskeyLoginBodySchema.safeParse(body)
@@ -59,9 +75,10 @@ export async function action({ request }: Route.ActionArgs) {
 
 		const verification = await verifyAuthenticationResponse({
 			response: authResponse,
-			expectedChallenge: cookie.challenge,
+			expectedChallenge: challenge,
 			expectedOrigin: config.origin,
 			expectedRPID: config.rpID,
+			requireUserVerification: true,
 			credential: {
 				id: authResponse.id,
 				publicKey: passkey.publicKey,
@@ -79,12 +96,21 @@ export async function action({ request }: Route.ActionArgs) {
 			data: { counter: BigInt(verification.authenticationInfo.newCounter) },
 		})
 
-		const session = await prisma.session.create({
-			select: { id: true, expirationDate: true, userId: true },
-			data: {
-				expirationDate: getSessionExpirationDate(),
-				userId: passkey.userId,
-			},
+		const oldSessionId = (
+			await authSessionStorage.getSession(request.headers.get('cookie'))
+		).get(sessionKey)
+
+		const session = await prisma.$transaction(async (tx) => {
+			if (typeof oldSessionId === 'string' && oldSessionId) {
+				await tx.session.deleteMany({ where: { id: oldSessionId } })
+			}
+			return tx.session.create({
+				select: { id: true, expirationDate: true, userId: true },
+				data: {
+					expirationDate: getSessionExpirationDate(),
+					userId: passkey.userId,
+				},
+			})
 		})
 
 		const response = await handleNewSession(

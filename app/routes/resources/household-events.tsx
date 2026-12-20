@@ -1,4 +1,8 @@
-import { registerEventStream } from '#app/utils/event-streams.server.ts'
+import {
+	canAcceptEventStream,
+	getRequestDisconnectSignal,
+	registerEventStream,
+} from '#app/utils/event-streams.server.ts'
 import {
 	householdEventBus,
 	type HouseholdEventData,
@@ -10,7 +14,17 @@ const KEEPALIVE_INTERVAL_MS = 30_000
 const MAX_LIFETIME_MS = 5 * 60 * 1000
 
 export async function loader({ request }: Route.LoaderArgs) {
-	const { householdId } = await requireUserWithHousehold(request)
+	const { userId, householdId } = await requireUserWithHousehold(request)
+	const disconnectSignal = getRequestDisconnectSignal()
+	if (request.signal.aborted || disconnectSignal?.aborted) {
+		return new Response(null, { status: 204 })
+	}
+	if (!canAcceptEventStream({ userId, householdId })) {
+		return new Response('Too many active connections', {
+			status: 503,
+			headers: { 'Retry-After': '5' },
+		})
+	}
 
 	let cleanup = () => {}
 	let unregisterShutdown = () => false
@@ -32,6 +46,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 				// request long after we're done, and this listener would keep the
 				// whole closure graph reachable through it.
 				request.signal.removeEventListener('abort', cleanup)
+				disconnectSignal?.removeEventListener('abort', cleanup)
 				try {
 					controller.close()
 				} catch {
@@ -49,15 +64,13 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 			send('event: connected\ndata: {}\n\n')
 
-			// The keepalive doubles as a liveness probe: neither request.signal
-			// 'abort' nor stream cancel() fires on client disconnect under the
-			// express adapter (verified on react-router 7.14.2 and 8.2.0), so
-			// without this check every PWA reconnect left this closure (interval,
-			// bus listener, controller queue) rooted forever and leaked ~10-20KB
-			// per cycle. A gone consumer is detected by its queue no longer
-			// draining (desiredSize stays negative); the lifetime cap bounds
-			// anything the probe can't see. EventSource reconnects transparently
-			// after either close.
+			// server/app.ts bridges client disconnects into disconnectSignal on
+			// both Bun and Node so closed streams tear down immediately. The
+			// keepalive doubles as a backstop liveness probe in case a proxy or
+			// runtime swallows a disconnect: a gone consumer stops draining
+			// (desiredSize stays negative), and the lifetime cap bounds anything
+			// the probe can't see. EventSource reconnects transparently after
+			// either close.
 			keepalive = setInterval(() => {
 				const stale = (controller.desiredSize ?? 0) < 0
 				const expired = Date.now() - startedAt > MAX_LIFETIME_MS
@@ -75,10 +88,15 @@ export async function loader({ request }: Route.LoaderArgs) {
 			householdEventBus.on(`household:${householdId}`, onEvent)
 
 			request.signal.addEventListener('abort', cleanup)
+			disconnectSignal?.addEventListener('abort', cleanup, { once: true })
+			if (request.signal.aborted || disconnectSignal?.aborted) {
+				cleanup()
+				return
+			}
 
 			// Register last: shutdown may already be in progress, in which case the
 			// registry invokes cleanup immediately. All resources must exist first.
-			unregisterShutdown = registerEventStream(cleanup)
+			unregisterShutdown = registerEventStream(cleanup, { userId, householdId })
 		},
 		cancel() {
 			cleanup()

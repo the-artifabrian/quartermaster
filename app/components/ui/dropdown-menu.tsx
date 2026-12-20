@@ -72,7 +72,7 @@ const DropdownMenuCheckboxItem = ({
 	<DropdownMenuPrimitive.CheckboxItem
 		data-slot="dropdown-menu-checkbox-item"
 		className={cn(
-			'focus:bg-muted focus:text-foreground relative flex items-center rounded-lg py-2.5 pr-2 pl-8 text-sm outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50',
+			'focus:bg-muted focus:text-foreground relative flex items-center rounded-lg py-2.5 pr-2 pl-8 text-sm outline-hidden transition-colors select-none data-disabled:pointer-events-none data-disabled:opacity-50 pointer-coarse:min-h-11',
 			className,
 		)}
 		checked={checked}

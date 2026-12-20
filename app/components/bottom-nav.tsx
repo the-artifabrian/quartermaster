@@ -4,13 +4,19 @@ import {
 	useRef,
 	useState,
 } from 'react'
-import { NavLink, useLocation, useNavigate, useNavigation } from 'react-router'
+import {
+	NavLink,
+	useLocation,
+	useNavigate,
+	useNavigation,
+	useRouteLoaderData,
+} from 'react-router'
+import { type loader as rootLoader } from '#app/root.tsx'
 import { cn } from '#app/utils/misc.tsx'
 import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { VIA_TAB_BAR } from '#app/utils/nav-direction.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
-import { useIsProActive } from '#app/utils/subscription.ts'
-import { useShoppingActivityDot } from '#app/utils/use-shopping-activity-dot.ts'
+import { useShoppingActivityDot } from '#app/hooks/use-shopping-activity-dot.ts'
 import { useOptionalUser } from '#app/utils/user.ts'
 import { type BottomNavDestination, useBottomNavTiming } from './nav-timing.tsx'
 import {
@@ -108,14 +114,24 @@ function pathIsInTab(path: string | undefined, tabPath: string) {
  * `hidden` on an edit screen: the bar stays mounted without its markup, so
  * the stack each tab restores survives the edit screen.
  */
-export function BottomNav({ hidden = false }: { hidden?: boolean }) {
+export function BottomNav({
+	hidden = false,
+	householdId = null,
+}: {
+	hidden?: boolean
+	householdId?: string | null
+}) {
 	const location = useLocation()
 	const navigation = useNavigation()
 	const navigate = useNavigate()
 	const user = useOptionalUser()
+	const rootData = useRouteLoaderData<typeof rootLoader>('root')
+	const identity = user?.id && householdId ? `${user.id}-${householdId}` : null
 	const isNativeShell = useIsNativeShell()
-	const isProActive = useIsProActive()
-	const showShoppingDot = useShoppingActivityDot(isProActive)
+	const showShoppingDot = useShoppingActivityDot(
+		Boolean(user) && rootData?.demoExpiresAt == null,
+		identity,
+	)
 	const timing = useBottomNavTiming()
 	const lastPathPerTab = useRef<Record<string, string>>({})
 	const inputRef = useRef<{ tabPath: string; startedAt: number } | null>(null)
@@ -136,10 +152,12 @@ export function BottomNav({ hidden = false }: { hidden?: boolean }) {
 	// and nothing re-renders the bar between a list link's navigation and the
 	// tap that follows it.
 	const [library, setLibrary] = useState<{
+		identity: string | null
 		locationKey: string
 		pathname: string
 		root: RecipesLibraryRoot
 	}>(() => ({
+		identity,
 		locationKey: location.key,
 		pathname: location.pathname,
 		root: recipesLibraryRootAfter(DEFAULT_RECIPES_LIBRARY_ROOT, {
@@ -147,13 +165,24 @@ export function BottomNav({ hidden = false }: { hidden?: boolean }) {
 			enteredFromOutside: false,
 		}),
 	}))
-	if (library.locationKey !== location.key) {
+	useEffect(() => {
+		lastPathPerTab.current = {}
+	}, [identity])
+	if (library.identity !== identity) {
+		setLibrary({
+			identity,
+			locationKey: location.key,
+			pathname: location.pathname,
+			root: DEFAULT_RECIPES_LIBRARY_ROOT,
+		})
+	} else if (library.locationKey !== location.key) {
 		// The tab bar restoring the tab's last page, or Back returning to it,
 		// continues the same stack. Only a link from another tab (a planned
 		// Recipe on the Plan) starts a new one.
 		const restored =
 			lastPathPerTab.current['/recipes'] === location.pathname + location.search
 		setLibrary({
+			identity,
 			locationKey: location.key,
 			pathname: location.pathname,
 			root: recipesLibraryRootAfter(library.root, {

@@ -33,7 +33,7 @@ const SHOPPING_ARGS = {
 }
 
 async function setupUser() {
-	const user = await createSignedInHousehold({ tier: 'pro' })
+	const user = await createSignedInHousehold()
 	// The availability seam knows only what the household saved, so the
 	// fixture's salt is a Staple.
 	await prisma.householdIngredient.create({
@@ -810,7 +810,6 @@ describe('addMealToShopping: one-Meal demand and provenance', () => {
 				row.name,
 				row.quantity,
 				row.unit,
-				row.category,
 				row.checked,
 			]),
 			contributions: (await getContributions(session.householdId)).map((c) => [

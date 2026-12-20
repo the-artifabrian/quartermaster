@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import { prisma } from '#app/utils/db.server.ts'
-import { emitHouseholdEvent } from '#app/utils/household-events.server.ts'
+import {
+	emitHouseholdEvent,
+	type HouseholdEventPayloadMap,
+	type HouseholdEventType,
+} from '#app/utils/household-events.server.ts'
 import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import {
 	deleteMeal,
@@ -96,9 +100,9 @@ export async function action({ request }: Route.ActionArgs) {
 	}
 	const { userId, householdId } = identity
 	const scope = { householdId }
-	const emit = (
-		type: Parameters<typeof emitHouseholdEvent>[0]['type'],
-		payload: Record<string, unknown>,
+	const emit = <T extends HouseholdEventType>(
+		type: T,
+		payload: HouseholdEventPayloadMap[T],
 	) =>
 		void emitHouseholdEvent({
 			type,
@@ -147,7 +151,7 @@ export async function action({ request }: Route.ActionArgs) {
 				// What came back, not what was asked for.
 				const { names, amounts } = result
 				const name =
-					names.length === 1
+					names.length === 1 && names[0]
 						? names[0]
 						: names.length > 1
 							? snapshot.rows.every((row) => row.checked)

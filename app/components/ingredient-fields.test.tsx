@@ -10,6 +10,7 @@ import {
 	IngredientFields,
 	type IngredientFieldValue,
 } from './ingredient-fields.tsx'
+import { TooltipProvider } from './ui/tooltip.tsx'
 
 function Harness({ initial }: { initial: IngredientFieldValue[] }) {
 	const [ingredients, setIngredients] = useState(initial)
@@ -29,7 +30,11 @@ function renderFields(initial: IngredientFieldValue[]) {
 	const Stub = createRoutesStub([
 		{ path: '/', Component: () => <Harness initial={initial} /> },
 	])
-	render(<Stub initialEntries={['/']} />)
+	render(
+		<TooltipProvider>
+			<Stub initialEntries={['/']} />
+		</TooltipProvider>,
+	)
 }
 
 function getState(): IngredientFieldValue[] {

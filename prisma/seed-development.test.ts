@@ -11,7 +11,6 @@ import { verifyUserPassword } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { DEMO_TEMPLATE_EMAIL_DOMAIN } from '#app/utils/demo.server.ts'
 import { SAMPLE_HOUSEHOLD } from '#app/utils/sample-household-data.ts'
-import { getUserTier } from '#app/utils/subscription.server.ts'
 import { seedInfrastructure } from './seed-infrastructure.ts'
 import {
 	SAMPLE_PASSWORD,
@@ -87,10 +86,6 @@ test('the README’s logins work, and the owner is an admin on Pro', async () =>
 
 	const owner = await membership(SAMPLE_OWNER.username)
 	expect(owner.roles.map((role) => role.name)).toEqual(['admin', 'user'])
-	const ownerRow = await prisma.user.findUniqueOrThrow({
-		where: { username: SAMPLE_OWNER.username },
-	})
-	expect((await getUserTier(ownerRow.id)).tier).toBe('pro')
 	expect(owner.householdMembers).toHaveLength(1)
 	expect(owner.householdMembers[0]!.role).toBe('owner')
 	expect(owner.householdMembers[0]!.household._count.recipes).toBe(
@@ -128,7 +123,6 @@ test('seeding twice keeps one of each user, Household and Recipe, and one demo t
 	expect(await prisma.user.count()).toBe(3)
 	expect(await prisma.household.count()).toBe(3)
 	expect(await prisma.householdMember.count()).toBe(3)
-	expect(await prisma.subscription.count()).toBe(2)
 	const samples = SAMPLE_HOUSEHOLD.recipes.length
 	expect(await prisma.recipe.count()).toBe(samples * 2)
 	expect(

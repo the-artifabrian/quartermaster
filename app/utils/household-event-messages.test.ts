@@ -35,6 +35,35 @@ describe('formatEventMessage', () => {
 		expect(result.url).toBe('/shopping')
 	})
 
+	test('shopping_list_item_added bulk voice', () => {
+		const result = formatEventMessage(
+			'shopping_list_item_added',
+			{ count: 3, source: 'voice' },
+			'Alex',
+		)
+		expect(result.message).toBe('Alex added 3 items to Shopping')
+		expect(result.message).not.toContain('undefined')
+		expect(result.url).toBe('/shopping')
+	})
+
+	test('shopping_list_item_added bulk staples singular', () => {
+		const result = formatEventMessage(
+			'shopping_list_item_added',
+			{ count: 1, source: 'staples' },
+			'Alex',
+		)
+		expect(result.message).toBe('Alex added 1 item to Shopping')
+		expect(result.message).not.toContain('undefined')
+		expect(result.url).toBe('/shopping')
+	})
+
+	test('shopping_list_item_added missing fields never emits undefined', () => {
+		const result = formatEventMessage('shopping_list_item_added', {}, 'Alex')
+		expect(result.message).toBe('Alex updated Shopping')
+		expect(result.message).not.toContain('undefined')
+		expect(result.url).toBe('/shopping')
+	})
+
 	test('shopping_list_item_toggled - checked', () => {
 		const result = formatEventMessage(
 			'shopping_list_item_toggled',
@@ -62,6 +91,47 @@ describe('formatEventMessage', () => {
 		)
 		expect(result.message).toBe('Alex edited Whole Milk on Shopping')
 		expect(result.url).toBe('/shopping')
+	})
+
+	test('shopping_list_item_edited bulk move', () => {
+		const result = formatEventMessage(
+			'shopping_list_item_edited',
+			{ count: 2, horizon: 'next' },
+			'Alex',
+		)
+		expect(result.message).toBe('Alex moved 2 items on Shopping')
+		expect(result.message).not.toContain('undefined')
+		expect(result.url).toBe('/shopping')
+	})
+
+	test('shopping_list_item_edited bulk move singular', () => {
+		const result = formatEventMessage(
+			'shopping_list_item_edited',
+			{ count: 1, horizon: 'later' },
+			'Alex',
+		)
+		expect(result.message).toBe('Alex moved 1 item on Shopping')
+		expect(result.message).not.toContain('undefined')
+	})
+
+	test('shopping_list_item_edited missing fields never emits undefined', () => {
+		const result = formatEventMessage('shopping_list_item_edited', {}, 'Alex')
+		expect(result.message).toBe('Alex updated Shopping')
+		expect(result.message).not.toContain('undefined')
+		expect(result.url).toBe('/shopping')
+	})
+
+	test('missing fields on other shopping events never emit undefined', () => {
+		for (const type of [
+			'shopping_list_generated',
+			'shopping_list_item_toggled',
+			'shopping_list_item_deleted',
+			'shopping_list_restored',
+		]) {
+			const result = formatEventMessage(type, {}, 'Alex')
+			expect(result.message).not.toContain('undefined')
+			expect(result.url).toBe('/shopping')
+		}
 	})
 
 	test('shopping_list_item_deleted', () => {

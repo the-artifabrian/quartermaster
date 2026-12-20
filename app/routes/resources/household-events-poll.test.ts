@@ -18,7 +18,7 @@ const LOADER_ARGS_BASE = {
 	url: new URL(`${BASE_URL}/resources/household-events-poll`),
 }
 
-const setupUser = () => createSignedInHousehold({ tier: 'pro' })
+const setupUser = () => createSignedInHousehold()
 
 async function setupOtherUser(householdId: string) {
 	const session = await prisma.session.create({
@@ -30,9 +30,6 @@ async function setupOtherUser(householdId: string) {
 	})
 	await prisma.householdMember.create({
 		data: { householdId, userId: session.userId, role: 'member' },
-	})
-	await prisma.subscription.create({
-		data: { userId: session.userId, tier: 'pro' },
 	})
 	return session
 }

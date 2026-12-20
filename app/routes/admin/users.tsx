@@ -1,15 +1,9 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { requireAdmin } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { REAL_USER_WHERE } from '#app/utils/demo.server.ts'
 import { getRelativeTime } from '#app/utils/relative-time.ts'
 import { type Route } from './+types/users.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 type UserRow = {
 	id: string
@@ -17,8 +11,6 @@ type UserRow = {
 	name: string | null
 	email: string
 	householdName: string | null
-	tier: string
-	source: string
 	joined: string
 	lastActive: string | null
 	recipeCount: number
@@ -37,14 +29,6 @@ export async function loader({ request }: Route.LoaderArgs) {
 			name: true,
 			email: true,
 			createdAt: true,
-			subscription: {
-				select: {
-					tier: true,
-					trialEndsAt: true,
-					subscriptionExpiresAt: true,
-					stripeCustomerId: true,
-				},
-			},
 			householdMembers: {
 				select: {
 					household: { select: { name: true } },
@@ -62,50 +46,18 @@ export async function loader({ request }: Route.LoaderArgs) {
 		orderBy: { createdAt: 'asc' },
 	})
 
-	const rows: UserRow[] = users.map((user) => {
-		const sub = user.subscription
-		const tier = sub?.tier ?? 'free'
-
-		let source = '—'
-		if (sub?.stripeCustomerId) {
-			source = 'stripe'
-		} else if (sub?.trialEndsAt) {
-			source = 'invite'
-		} else if (tier !== 'free') {
-			source = 'admin'
-		}
-
-		return {
-			id: user.id,
-			username: user.username,
-			name: user.name,
-			email: user.email,
-			householdName: user.householdMembers[0]?.household.name ?? null,
-			tier,
-			source,
-			joined: user.createdAt.toISOString(),
-			lastActive: user.sessions[0]?.updatedAt.toISOString() ?? null,
-			recipeCount: user._count.recipes,
-		}
-	})
+	const rows: UserRow[] = users.map((user) => ({
+		id: user.id,
+		username: user.username,
+		name: user.name,
+		email: user.email,
+		householdName: user.householdMembers[0]?.household.name ?? null,
+		joined: user.createdAt.toISOString(),
+		lastActive: user.sessions[0]?.updatedAt.toISOString() ?? null,
+		recipeCount: user._count.recipes,
+	}))
 
 	return { users: rows }
-}
-
-const tierStyles: Record<string, string> = {
-	pro: 'border-primary/30 bg-primary-tint text-primary',
-	household: 'border-border bg-muted text-foreground',
-	free: 'border-muted-foreground/30 bg-muted text-muted-foreground',
-}
-
-function TierBadge({ tier }: { tier: string }) {
-	return (
-		<span
-			className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${tierStyles[tier] ?? tierStyles.free}`}
-		>
-			{tier}
-		</span>
-	)
 }
 
 type SortKey = keyof UserRow
@@ -113,8 +65,6 @@ type SortDir = 'asc' | 'desc'
 
 const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
 	{ key: 'username', label: 'Username' },
-	{ key: 'tier', label: 'Tier' },
-	{ key: 'source', label: 'Source' },
 	{ key: 'householdName', label: 'Household' },
 	{ key: 'joined', label: 'Joined' },
 	{ key: 'lastActive', label: 'Last Active' },
@@ -172,16 +122,7 @@ export default function UsersAdminRoute({ loaderData }: Route.ComponentProps) {
 
 	return (
 		<div className="container p-4">
-			<div className="text-muted-foreground flex gap-3 text-sm">
-				<span className="text-foreground font-medium">Users</span>
-				<Link
-					to="/admin/subscriptions"
-					className="underline-offset-4 hover:underline"
-				>
-					Subscriptions
-				</Link>
-			</div>
-			<h1 className="mt-2 text-xl font-semibold">User Analytics</h1>
+			<h1 className="text-xl font-semibold">User Analytics</h1>
 			<p className="text-muted-foreground mt-1 text-sm">
 				{loaderData.users.length} user
 				{loaderData.users.length === 1 ? '' : 's'}
@@ -219,12 +160,6 @@ export default function UsersAdminRoute({ loaderData }: Route.ComponentProps) {
 										{user.email}
 										{user.name ? ` · ${user.name}` : null}
 									</div>
-								</td>
-								<td className="px-3 py-2">
-									<TierBadge tier={user.tier} />
-								</td>
-								<td className="text-muted-foreground px-3 py-2">
-									{user.source}
 								</td>
 								<td className="px-3 py-2">
 									{user.householdName ?? (

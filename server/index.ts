@@ -24,6 +24,7 @@ import { startEventLoopWatchdog } from './event-loop-watchdog.ts'
 import { startMemoryWatchdog } from './memory-watchdog.ts'
 import { startScheduledMaintenance } from './scheduled-maintenance.ts'
 import { registerGracefulShutdown } from './shutdown.ts'
+import { trailingSlashRedirect } from './trailing-slash.ts'
 
 const MODE = process.env.NODE_ENV ?? 'development'
 const IS_PROD = MODE === 'production'
@@ -78,26 +79,15 @@ if (IS_PROD) {
 	startEventLoopWatchdog()
 }
 
-// no ending slashes for SEO reasons
-// https://github.com/epicweb-dev/epic-stack/discussions/108
-app.get(/.*/, (req, res, next) => {
-	if (req.path.endsWith('/') && req.path.length > 1) {
-		const query = req.url.slice(req.path.length)
-		const safepath = req.path.slice(0, -1).replace(/\/+/g, '/')
-		res.redirect(302, safepath + query)
-	} else {
-		next()
-	}
-})
-
 app.use(compressionMiddleware())
 
 // http://expressjs.com/en/advanced/best-practice-security.html#at-a-minimum-disable-x-powered-by-header
 app.disable('x-powered-by')
 
 app.use((_, res, next) => {
-	// The referrerPolicy breaks our redirectTo logic
-	helmet(res, { general: { referrerPolicy: false } })
+	helmet(res, {
+		general: { referrerPolicy: ['strict-origin-when-cross-origin'] },
+	})
 	next()
 })
 
@@ -166,6 +156,8 @@ app.use((req, res, next) => {
 	if (tier === 'none') return next()
 	return rateLimits[tier](req, res, next)
 })
+
+app.use(trailingSlashRedirect())
 
 if (!ALLOW_INDEXING) {
 	app.use((_, res, next) => {

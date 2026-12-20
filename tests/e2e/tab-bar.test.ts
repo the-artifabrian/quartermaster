@@ -254,9 +254,6 @@ test('all five bottom tabs acknowledge touch and make one fresh data request', a
 			householdId: user.householdId,
 		},
 	})
-	await prisma.subscription.create({
-		data: { userId: user.id, tier: 'pro' },
-	})
 	await prisma.shoppingList.create({
 		data: {
 			userId: user.id,
@@ -311,7 +308,7 @@ test('all five bottom tabs acknowledge touch and make one fresh data request', a
 	})
 
 	// A page that is no tab's own, so every tab is a switch.
-	await page.goto('/upgrade')
+	await page.goto('/about')
 	const nav = bottomNav(page)
 	await expect(nav).toBeVisible()
 	await expect(nav.getByTestId('shopping-activity-dot')).toBeVisible()

@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFetcher } from 'react-router'
 import { toast } from 'sonner'
-import { BottomSheet, opensAsSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
+import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from '#app/components/ui/popover.tsx'
 import { cn } from '#app/utils/misc.tsx'
 import {
 	getHouseholdClientId,
@@ -76,8 +71,6 @@ export function ShoppingStaplesPicker({
 		status: 'idle',
 	})
 	const [open, setOpen] = useState(false)
-	// A popover on wider screens, a bottom sheet on a phone (set on open).
-	const [inSheet, setInSheet] = useState(false)
 	const [selected, setSelected] = useState<Set<string>>(() => new Set())
 	const [search, setSearch] = useState('')
 	const clearPicksOnOpen = useRef(false)
@@ -186,7 +179,6 @@ export function ShoppingStaplesPicker({
 			if (clearPicksOnOpen.current) setSelected(new Set())
 			clearPicksOnOpen.current = false
 			setSearch('')
-			setInSheet(opensAsSheet())
 			if (choiceState.status === 'idle') void loadStaples()
 		}
 		setOpen(nextOpen)
@@ -194,8 +186,13 @@ export function ShoppingStaplesPicker({
 
 	// In the sheet the header's own padding is the gap above the first row,
 	// as in every sheet; the popover's bare title needs one.
-	const panel = (
+	const renderPanel = (inSheet: boolean) => (
 		<>
+			{!inSheet && (
+				<h2 id="staples-picker-title" className="font-serif text-lg">
+					{STAPLES_TITLE}
+				</h2>
+			)}
 			{choiceState.status === 'loading' && (
 				<p
 					role="status"
@@ -298,6 +295,7 @@ export function ShoppingStaplesPicker({
 				<fetcher.Form method="POST">
 					<HouseholdClientInput />
 					<input type="hidden" name="intent" value="bulk-add" />
+					<input type="hidden" name="source" value="staples" />
 					<input type="hidden" name="horizon" value={NEXT_SHOP} />
 					<input
 						type="hidden"
@@ -325,43 +323,27 @@ export function ShoppingStaplesPicker({
 	)
 
 	return (
-		<>
-			<Popover open={open && !inSheet} onOpenChange={setPickerOpen}>
-				<PopoverTrigger asChild>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						className={triggerClassName}
-						// Radix reports its own state, which is closed while the
-						// sheet stands in for the popover.
-						aria-expanded={open}
-					>
-						<Icon name="file-text" size="sm" />
-						From Staples
-					</Button>
-				</PopoverTrigger>
-				<PopoverContent
-					align="end"
-					aria-labelledby="staples-picker-title"
-					className="w-[calc(100vw-2rem)] sm:w-[28rem]"
+		<ResponsiveOverlay
+			open={open}
+			onOpenChange={setPickerOpen}
+			trigger={
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className={triggerClassName}
 				>
-					<h2 id="staples-picker-title" className="font-serif text-lg">
-						{STAPLES_TITLE}
-					</h2>
-					{panel}
-				</PopoverContent>
-			</Popover>
-			{inSheet && (
-				<BottomSheet
-					open={open}
-					onClose={() => setPickerOpen(false)}
-					labelledBy="staples-sheet-title"
-					title={STAPLES_TITLE}
-				>
-					{panel}
-				</BottomSheet>
-			)}
-		</>
+					<Icon name="file-text" size="sm" />
+					From Staples
+				</Button>
+			}
+			labelledBy="staples-sheet-title"
+			title={STAPLES_TITLE}
+			align="end"
+			popoverAriaLabelledBy="staples-picker-title"
+			popoverClassName="w-[calc(100vw-2rem)] sm:w-[28rem]"
+		>
+			{({ inSheet }) => renderPanel(inSheet)}
+		</ResponsiveOverlay>
 	)
 }

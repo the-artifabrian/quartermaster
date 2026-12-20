@@ -37,16 +37,14 @@ import { isNormalLinkActivation } from './bottom-nav.tsx'
 import { Icon } from './ui/icon.tsx'
 
 /**
- * The page's column from 768px (`container-form`, `container-content`, or
- * Upgrade's own), so the bar's two ends sit on the page's edges there.
+ * The page's column from 768px (`container-form` or `container-content`), so
+ * the bar's two ends sit on the page's edges there.
  */
-export type NavColumn = 'form' | 'reading' | 'upgrade'
+export type NavColumn = 'form' | 'reading'
 
 const navColumnClass: Record<NavColumn, string> = {
 	form: 'wide:max-w-[42rem]',
 	reading: 'wide:max-w-[55rem]',
-	// Upgrade's column keeps 16px of padding a side.
-	upgrade: 'wide:max-w-3xl wide:px-4',
 }
 
 /**

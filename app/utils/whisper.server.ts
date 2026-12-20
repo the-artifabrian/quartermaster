@@ -8,17 +8,11 @@ const TIMEOUT_MS = 15_000
 
 /**
  * Whisper hallucinates these phrases when given silence, noise, or very short
- * audio. They are never valid grocery items.
- */
-/**
- * Whisper hallucinates these phrases when given silence, noise, or very short
  * audio. Checked as exact matches only to avoid false positives.
  */
 const WHISPER_HALLUCINATION_EXACT = new Set([
 	'thank you',
-	'thank you.',
 	'thanks',
-	'thanks.',
 	'thanks for watching',
 	'subscribe',
 	'like and subscribe',
@@ -47,8 +41,7 @@ function isWhisperHallucination(text: string): boolean {
 
 	// Mostly non-letter characters (noise artifacts)
 	const letterRatio =
-		(normalized.match(/[a-zA-Z\u00C0-\u024F]/g)?.length ?? 0) /
-		normalized.length
+		(normalized.match(/\p{L}/gu)?.length ?? 0) / normalized.length
 	if (letterRatio < 0.5) return true
 
 	// Known hallucination phrases (exact match only)
@@ -116,7 +109,12 @@ export async function transcribeAudio(
 		})
 	} catch (error) {
 		console.error('Whisper transcription error:', error)
-		if (error instanceof DOMException && error.name === 'TimeoutError') {
+		if (
+			typeof error === 'object' &&
+			error !== null &&
+			'name' in error &&
+			error.name === 'TimeoutError'
+		) {
 			return {
 				error: 'That took too long to turn into text. Try again.',
 				refundable: false,

@@ -10,7 +10,7 @@ import { fillSampleHousehold } from '#app/utils/sample-household.server.ts'
  */
 export const SAMPLE_PASSWORD = 'local-only'
 
-/** Owns the sample Household. An admin, on Pro. */
+/** Owns the sample Household. An admin. */
 export const SAMPLE_OWNER = {
 	username: 'sam',
 	name: 'Sam',
@@ -39,12 +39,12 @@ export function assertLocalDatabase() {
 }
 
 /**
- * Creates both users, each with their own Household and Pro, and fills the
- * owner's Household with sample data for the week of `today`. Then builds the
- * demo template from the photos in `demoPhotoDir`, as the server does at
- * startup. Safe to run again: users are found by username,
- * fillSampleHousehold adds only what is missing, and the template is rebuilt
- * only when the content or a photo changed.
+ * Creates both users, each with their own Household, and fills the owner's
+ * Household with sample data for the week of `today`. Then builds the demo
+ * template from the photos in `demoPhotoDir`, as the server does at startup.
+ * Safe to run again: users are found by username, fillSampleHousehold adds
+ * only what is missing, and the template is rebuilt only when the content or
+ * a photo changed.
  */
 export async function seedDevelopment(
 	db: PrismaClient,
@@ -53,17 +53,6 @@ export async function seedDevelopment(
 	assertLocalDatabase()
 	const owner = await ensureUser(db, SAMPLE_OWNER)
 	const second = await ensureUser(db, SECOND_USER)
-	for (const user of [owner, second]) {
-		await db.subscription.upsert({
-			where: { userId: user.id },
-			update: { tier: 'pro', subscriptionExpiresAt: new Date('2099-12-31') },
-			create: {
-				userId: user.id,
-				tier: 'pro',
-				subscriptionExpiresAt: new Date('2099-12-31'),
-			},
-		})
-	}
 	await fillSampleHousehold(db, {
 		userId: owner.id,
 		householdId: owner.householdId,

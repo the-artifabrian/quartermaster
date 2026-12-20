@@ -493,9 +493,6 @@ function startDemoUser(
 							create: { name: 'user' },
 						},
 					},
-					// Pro with no end date and no Stripe ids: the demo ends when
-					// expiry deletes the user, and no Pro expiry notice shows meanwhile.
-					subscription: { create: { tier: 'pro' } },
 				},
 				select: { id: true, name: true, username: true },
 			})

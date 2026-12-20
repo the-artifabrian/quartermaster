@@ -1,6 +1,5 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useEffect, useRef, useState } from 'react'
 import { data, useFetcher } from 'react-router'
 import { z } from 'zod'
@@ -29,9 +28,8 @@ import {
 import { type Route } from './+types/household.ts'
 import { type SettingsPageHandle } from './_layout.tsx'
 
-export const handle: SettingsPageHandle & SEOHandle = {
+export const handle: SettingsPageHandle = {
 	pageTitle: 'Household',
-	getSitemapEntries: () => null,
 }
 
 const RenameSchema = z.object({

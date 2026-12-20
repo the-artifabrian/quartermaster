@@ -15,10 +15,7 @@ test('the Staples screen loads its Staples and nothing else', async () => {
 		data: {
 			expirationDate: getSessionExpirationDate(),
 			user: {
-				create: {
-					...createUser(),
-					subscription: { create: { tier: 'pro' } },
-				},
+				create: createUser(),
 			},
 		},
 		select: { id: true, userId: true },

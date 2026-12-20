@@ -1,7 +1,6 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
 import { invariantResponse } from '@epic-web/invariant'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { data, Form } from 'react-router'
 import { z } from 'zod'
 import { ErrorList, Field } from '#app/components/forms.tsx'
@@ -22,9 +21,8 @@ import { PasswordSchema } from '#app/utils/user-validation.ts'
 import { type Route } from './+types/password.ts'
 import { type SettingsPageHandle } from './_layout.tsx'
 
-export const handle: SettingsPageHandle & SEOHandle = {
+export const handle: SettingsPageHandle = {
 	pageTitle: 'Password',
-	getSitemapEntries: () => null,
 }
 
 const ChangePasswordForm = z

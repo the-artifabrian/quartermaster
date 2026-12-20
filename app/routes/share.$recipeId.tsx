@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { createId } from '@paralleldrive/cuid2'
 import { redirect } from 'react-router'
 import { SharedRecipeView } from '#app/components/shared-recipe.tsx'
@@ -16,10 +15,6 @@ import {
 	deleteRecipeImage,
 } from '#app/utils/storage.server.ts'
 import { type Route } from './+types/share.$recipeId.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 /**
  * The Household's own copy of a shared Recipe: the Recipe itself when it is

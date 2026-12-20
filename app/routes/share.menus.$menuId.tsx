@@ -1,5 +1,4 @@
 import { invariantResponse } from '@epic-web/invariant'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { data, Link, redirect, useFetcher } from 'react-router'
 import { MenuContents } from '#app/components/menu-contents.tsx'
 import { Button } from '#app/components/ui/button.tsx'
@@ -12,7 +11,6 @@ import { findSavedMenu, saveSharedMenu } from '#app/utils/share-menu.server.ts'
 import { type Route } from './+types/share.menus.$menuId.ts'
 import { PushLink } from '#app/components/push-link.tsx'
 
-export const handle: SEOHandle = { getSitemapEntries: () => null }
 export const meta: Route.MetaFunction = ({ loaderData }) => [
 	{ title: `${loaderData?.menu.title ?? 'Menu'} | Quartermaster` },
 	{

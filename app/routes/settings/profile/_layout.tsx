@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { Outlet, useMatches } from 'react-router'
 import { type NavBarHandle } from '#app/components/nav-bar.tsx'
 import { OfflineErrorBoundary } from '#app/components/offline-error-boundary.tsx'
@@ -12,8 +11,7 @@ export type SettingsPageHandle = { pageTitle: string }
 
 // Every page under Settings goes back to Settings; Settings itself (the
 // index route) is a tab root and declares none.
-export const handle: SEOHandle & NavBarHandle = {
-	getSitemapEntries: () => null,
+export const handle: NavBarHandle = {
 	nav: settingsPageNav,
 	navColumn: 'form',
 }

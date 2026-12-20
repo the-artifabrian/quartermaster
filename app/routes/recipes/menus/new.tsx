@@ -1,5 +1,4 @@
 import { parseWithZod } from '@conform-to/zod/v4'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { isOfflineReply, saveUnlessOffline } from '#app/utils/offline-save.ts'
 import { type NavBarHandle } from '#app/components/nav-bar.tsx'
 import { menuNewNav } from '#app/utils/nav-back.ts'
@@ -20,8 +19,7 @@ import {
 } from '#app/utils/menu-validation.ts'
 import { type Route } from './+types/new.ts'
 
-export const handle: SEOHandle & NavBarHandle = {
-	getSitemapEntries: () => null,
+export const handle: NavBarHandle = {
 	nav: menuNewNav,
 	navColumn: 'form',
 	navForm: MENU_FORM_ID,

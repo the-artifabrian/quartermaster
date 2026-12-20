@@ -146,12 +146,14 @@ bunx prisma migrate reset --force
 bunx prisma db seed
 ```
 
-The development environment mocks storage, email and AI. See
+The development environment mocks storage, email, and recipe link pages.
+Anthropic passes through when configured, and Groq isn't mocked. See
 [`.env.example`](.env.example) for optional service configuration.
 
 ## Docs
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Security](docs/SECURITY.md)
 - [How I work](docs/HOW_I_WORK.md)
 - [Product terms](GLOSSARY.md)
 - [Design system](docs/DESIGN_SYSTEM.md)

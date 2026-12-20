@@ -1,6 +1,6 @@
 /**
  * Editing a Recipe keeps the ids of the ingredient and step rows it keeps.
- * Cooking checks (use-cooking-progress.ts) and the one-ingredient Add to
+ * Cooking checks (app/hooks/use-cooking-progress.ts) and the one-ingredient Add to
  * Shopping are keyed on those ids.
  */
 import { createId } from '@paralleldrive/cuid2'

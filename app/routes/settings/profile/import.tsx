@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useEffect, useRef, useState } from 'react'
 import { data, Link, useFetcher } from 'react-router'
 import { toast } from 'sonner'
@@ -18,9 +17,8 @@ import { jsonShapeError, readRestoreFile } from './restore-file.server.ts'
 import { type ImportResults } from './restore-results.server.ts'
 import { restore } from './restore.server.ts'
 
-export const handle: SettingsPageHandle & SEOHandle = {
+export const handle: SettingsPageHandle = {
 	pageTitle: 'Import data',
-	getSitemapEntries: () => null,
 }
 
 export const meta: Route.MetaFunction = () => {

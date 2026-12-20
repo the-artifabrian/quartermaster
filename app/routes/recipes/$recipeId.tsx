@@ -1,5 +1,4 @@
 import { invariantResponse } from '@epic-web/invariant'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { goneItemMiddleware } from '#app/components/gone-item.tsx'
 import {
 	NotInHouseholdBoundary,
@@ -90,10 +89,10 @@ import { haptic } from '#app/utils/shell-bridge.ts'
 import { addRecipeLineToShopping } from '#app/utils/shopping-adds.server.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
-import { useCookingProgress } from '#app/utils/use-cooking-progress.ts'
+import { useCookingProgress } from '#app/hooks/use-cooking-progress.ts'
 import { getKeepAwakePreference, useWakeLock } from '#app/utils/wake-lock.ts'
 import { staleWhileRevalidate } from '#app/utils/loader-cache.ts'
-import { useStaleRevalidate } from '#app/utils/use-stale-revalidate.ts'
+import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from './+types/$recipeId.ts'
 
 // Going back to this page once its item is gone opens /recipes instead.
@@ -101,8 +100,7 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
 	goneItemMiddleware('/recipes'),
 ]
 
-export const handle: SEOHandle & NavBarHandle = {
-	getSitemapEntries: () => null,
+export const handle: NavBarHandle = {
 	nav: recipeDetailNav,
 	navColumn: 'reading',
 	navActions: RecipeBarActions,

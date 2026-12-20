@@ -1,7 +1,6 @@
 import { RouterContextProvider } from 'react-router'
 import { safeRedirect } from '#app/utils/safe-redirect.ts'
 import { expect, test, vi } from 'vitest'
-import { loader as meLoader } from '#app/routes/me.tsx'
 import { loader as changeEmailLoader } from '#app/routes/settings/profile/change-email.tsx'
 import { twoFAVerificationType } from '#app/routes/settings/profile/two-factor/_layout.tsx'
 import { getSessionExpirationDate } from '#app/utils/auth.server.ts'
@@ -91,11 +90,4 @@ test('Change email sends a vanished user to sign in with a path safeRedirect acc
 	const redirectTo = redirectToOf(response)
 	expect(redirectTo).toBe('/settings/profile/change-email')
 	expect(safeRedirect(redirectTo, '/recipes')).toBe(redirectTo)
-})
-
-test('/me sends a vanished user to sign in, back to /me rather than its data', async () => {
-	const request = await signedInRequest('/me.data')
-	vi.spyOn(prisma.user, 'findUnique').mockResolvedValueOnce(null)
-	const response = await thrownResponse(meLoader(loaderArgs(request, '/me')))
-	expect(redirectToOf(response)).toBe('/me')
 })

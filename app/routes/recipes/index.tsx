@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { LibrarySwitch, LibraryTitle } from '#app/components/library-switch.tsx'
@@ -33,13 +32,9 @@ import {
 import { recipeMetadataFilterWhere } from '#app/utils/recipe-search.server.ts'
 import { rankRecipeSearchMatches } from '#app/utils/recipe-search.ts'
 import { staleWhileRevalidate } from '#app/utils/loader-cache.ts'
-import { useStaleRevalidate } from '#app/utils/use-stale-revalidate.ts'
+import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from './+types/index.ts'
 import { PushLink } from '#app/components/push-link.tsx'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 export const meta: Route.MetaFunction = () => {
 	return [{ title: 'Recipes | Quartermaster' }]

@@ -4,7 +4,6 @@ import {
 	parseFormData,
 	type FileUpload,
 } from '@mjackson/form-data-parser'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useEffect, useState } from 'react'
 import {
 	data,
@@ -83,8 +82,7 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
 	goneItemMiddleware('/recipes'),
 ]
 
-export const handle: SEOHandle & NavBarHandle = {
-	getSitemapEntries: () => null,
+export const handle: NavBarHandle = {
 	nav: ({ params }) => recipeEditNav(params.recipeId!),
 	navColumn: 'form',
 	navForm: RECIPE_FORM_ID,

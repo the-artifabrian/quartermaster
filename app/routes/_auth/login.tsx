@@ -1,6 +1,5 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import {
 	WebAuthnAbortService,
 	startAuthentication,
@@ -35,10 +34,6 @@ import {
 	SignedOutTitle,
 } from './+signed-out.tsx'
 import { handleNewSession } from './login.server.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 const LoginFormSchema = z.object({
 	username: UsernameSchema,

@@ -13,7 +13,7 @@ import {
 	useRevalidator,
 } from 'react-router'
 import { expect, test } from 'vitest'
-import { loaderCache } from './loader-cache.ts'
+import { loaderCache } from '#app/utils/loader-cache.ts'
 import { useStaleRevalidate } from './use-stale-revalidate.ts'
 
 // The same object every time: a revalidation that "brings nothing new" looks

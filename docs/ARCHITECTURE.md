@@ -7,6 +7,32 @@ and how production runs. The sections after them hold the detail. Product terms
 live in [GLOSSARY.md](../GLOSSARY.md), and the guessing bounds and rate limits
 in [SECURITY.md](./SECURITY.md).
 
+## Contents
+
+- [System](#system)
+- [Main decisions](#main-decisions)
+- [Data model](#data-model)
+- [Plan and Shopping](#plan-and-shopping)
+- [Live updates](#live-updates)
+- [Running in production](#running-in-production)
+- [Route files](#route-files)
+- [iOS shell](#ios-shell)
+- [Households and accounts](#households-and-accounts)
+- [Saving edits](#saving-edits)
+- [Demo](#demo)
+- [Planning](#planning)
+- [Shopping](#shopping)
+- [Staples](#staples)
+- [Ingredient parsing and identity](#ingredient-parsing-and-identity)
+- [Auth and subscriptions](#auth-and-subscriptions)
+- [Logs and analytics](#logs-and-analytics)
+- [Keeping loader data fresh](#keeping-loader-data-fresh)
+- [AI](#ai)
+- [Recipe photos](#recipe-photos)
+- [Data export and restore](#data-export-and-restore)
+- [Deployment and recovery](#deployment-and-recovery)
+- [Testing](#testing)
+
 ## System
 
 ```text
@@ -313,7 +339,7 @@ loaded (`app/utils/loaded-rows.ts`), and the Save runs in one write transaction:
   row; the new row gets a fresh id.
 
 Cooking checks live in the browser's `localStorage` for seven days, keyed by
-account, Household and Recipe (`app/utils/use-cooking-progress.ts`). A row whose
+account, Household and Recipe (`app/hooks/use-cooking-progress.ts`). A row whose
 text, order or heading changed loses its check.
 
 libSQL runs each interactive transaction on a native connection of its own and
@@ -684,7 +710,7 @@ Each has one owner and one invalidation trigger.
 | Route loader skipped         | A route's own `shouldRevalidate`, such as Plan's day picker             | The route's current data when only view-only search params changed                                                      | Everything else: the route runs its loader                                                                                                            |
 
 The stale-while-revalidate routes show the cached entry at once, then
-`useStaleRevalidate` (`app/utils/use-stale-revalidate.ts`) revalidates once
+`useStaleRevalidate` (`app/hooks/use-stale-revalidate.ts`) revalidates once
 behind it. A load of the URL the page is already on, whoever started it, always
 goes to the server, so a revalidation never reads its own cache.
 
@@ -892,8 +918,7 @@ stays in storage, so it and its resizes keep serving to anyone who has the key.
 ## Data export and restore
 
 Settings exports the Household as JSON, or only its Recipes. The file links to
-photos rather than holding them. `/resources/download-user-data` returns the
-signed-in user's own account record as JSON, and no page links to it.
+photos rather than holding them.
 
 Full JSON import accepts older exports and restores durable household data on
 every tier, one restore at a time per process. It takes files up to 10 MB, sent

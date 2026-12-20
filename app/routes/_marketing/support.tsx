@@ -1,14 +1,9 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { data, Link } from 'react-router'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { pipeHeaders } from '#app/utils/headers.server.ts'
 import { baseMetaTags } from '#app/utils/meta.ts'
 import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { type Route } from './+types/support.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => [{ route: 'support', priority: 0.3 }],
-}
 
 const pageDescription =
 	'Answers to common questions about Quartermaster, from importing Recipes to exporting your data.'

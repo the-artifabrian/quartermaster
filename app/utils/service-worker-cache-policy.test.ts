@@ -278,12 +278,18 @@ function loadServiceWorker({
 		await Promise.all(lifetimes)
 	}
 
-	async function dispatchInstall() {
+	async function dispatchInstall({
+		addRoutes,
+	}: {
+		addRoutes?: (rules: unknown) => Promise<void> | void
+	} = {}) {
 		const lifetimes: Promise<unknown>[] = []
 		listeners.install?.({
+			...(addRoutes ? { addRoutes } : {}),
 			waitUntil: (promise: Promise<unknown>) => lifetimes.push(promise),
 		})
 		await Promise.all(lifetimes)
+		return { waitUntilCalls: lifetimes.length }
 	}
 
 	async function dispatchActivate() {
@@ -1836,5 +1842,50 @@ describe('a stalled Route data request', () => {
 		} finally {
 			vi.useRealTimers()
 		}
+	})
+})
+
+describe('install static routes', () => {
+	test('registers network-only static routes for household-events SSE and poll when supported', async () => {
+		const worker = loadServiceWorker()
+		const addRoutes = vi.fn(async () => {})
+
+		const result = await worker.dispatchInstall({ addRoutes })
+
+		expect(addRoutes).toHaveBeenCalledOnce()
+		expect(addRoutes).toHaveBeenCalledWith([
+			{
+				condition: {
+					urlPattern: { pathname: '/resources/household-events' },
+				},
+				source: 'network',
+			},
+			{
+				condition: {
+					urlPattern: { pathname: '/resources/household-events-poll' },
+				},
+				source: 'network',
+			},
+		])
+		expect(result.waitUntilCalls).toBe(1)
+	})
+
+	test('returns cleanly without calling waitUntil when addRoutes is absent', async () => {
+		const worker = loadServiceWorker()
+
+		const result = await worker.dispatchInstall()
+
+		expect(result.waitUntilCalls).toBe(0)
+	})
+
+	test('does not fail install when addRoutes rejects', async () => {
+		const worker = loadServiceWorker()
+		const addRoutes = vi.fn(async () => {
+			throw new TypeError('Unsupported route condition')
+		})
+
+		await expect(worker.dispatchInstall({ addRoutes })).resolves.toEqual({
+			waitUntilCalls: 1,
+		})
 	})
 })

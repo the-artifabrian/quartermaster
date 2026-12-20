@@ -14,6 +14,7 @@ import {
 	deleteAccount,
 	getAccountDeletionOutcome,
 } from '#app/utils/account-deletion.server.ts'
+import { requireRecentVerification } from '#app/routes/_auth/verify.server.ts'
 import {
 	endSessionCookies,
 	requireUserId,
@@ -448,6 +449,7 @@ function SignOutOfSessions({
 }
 
 async function deleteDataAction({ request, userId }: ProfileActionArgs) {
+	await requireRecentVerification(request)
 	await deleteAccount(userId)
 	return redirectWithToast(
 		'/',

@@ -27,11 +27,19 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export async function action({ request }: Route.ActionArgs) {
 	const userId = await requireUserId(request)
+	const existing = await prisma.verification.findUnique({
+		where: { target_type: { type: twoFAVerificationType, target: userId } },
+		select: { id: true },
+	})
+	if (existing) {
+		return redirect('/settings/profile/two-factor')
+	}
 	const { otp: _otp, ...config } = await generateTOTP()
 	const verificationData = {
 		...config,
 		type: twoFAVerifyVerificationType,
 		target: userId,
+		expiresAt: new Date(Date.now() + 30 * 60 * 1000),
 	}
 	await prisma.verification.upsert({
 		where: {

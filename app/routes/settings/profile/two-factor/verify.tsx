@@ -6,11 +6,13 @@ import { data, redirect, Form, useNavigation } from 'react-router'
 import { z } from 'zod'
 import { ErrorList, OTPField } from '#app/components/forms.tsx'
 import { StatusButton } from '#app/components/ui/status-button.tsx'
+import { verifiedTimeKey } from '#app/routes/_auth/login.server.ts'
 import { isCodeValid } from '#app/routes/_auth/verify.server.ts'
 import { requireUserId } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { getAppOrigin } from '#app/utils/app-origin.server.ts'
 import { useIsPending } from '#app/utils/misc.tsx'
+import { authSessionStorage } from '#app/utils/session.server.ts'
 import { redirectWithToast } from '#app/utils/toast.server.ts'
 import { getTOTPAuthUri } from '#app/utils/totp.server.ts'
 import { type SettingsPageHandle } from '../../profile/_layout.tsx'
@@ -47,9 +49,13 @@ export async function loader({ request }: Route.LoaderArgs) {
 			secret: true,
 			period: true,
 			digits: true,
+			expiresAt: true,
 		},
 	})
-	if (!verification) {
+	if (
+		!verification ||
+		(verification.expiresAt && verification.expiresAt < new Date())
+	) {
 		return redirect('/settings/profile/two-factor')
 	}
 	const user = await prisma.user.findUniqueOrThrow({
@@ -106,16 +112,48 @@ export async function action({ request }: Route.ActionArgs) {
 			return redirect('/settings/profile/two-factor')
 		}
 		case 'verify': {
-			await prisma.verification.update({
-				where: {
-					target_type: { type: twoFAVerifyVerificationType, target: userId },
+			const promoted = await prisma.$transaction(async (tx) => {
+				const existing2FA = await tx.verification.findUnique({
+					where: {
+						target_type: { type: twoFAVerificationType, target: userId },
+					},
+					select: { id: true },
+				})
+				if (existing2FA) {
+					await tx.verification.deleteMany({
+						where: { type: twoFAVerifyVerificationType, target: userId },
+					})
+					return false
+				}
+				const { count } = await tx.verification.updateMany({
+					where: {
+						type: twoFAVerifyVerificationType,
+						target: userId,
+						OR: [{ expiresAt: { gt: new Date() } }, { expiresAt: null }],
+					},
+					data: { type: twoFAVerificationType, expiresAt: null },
+				})
+				return count === 1
+			})
+			if (!promoted) {
+				return redirect('/settings/profile/two-factor')
+			}
+			const authSession = await authSessionStorage.getSession(
+				request.headers.get('cookie'),
+			)
+			authSession.set(verifiedTimeKey, Date.now())
+			return redirectWithToast(
+				'/settings/profile/two-factor',
+				{
+					type: 'success',
+					description: 'Two-factor authentication is on.',
 				},
-				data: { type: twoFAVerificationType },
-			})
-			return redirectWithToast('/settings/profile/two-factor', {
-				type: 'success',
-				description: 'Two-factor authentication is on.',
-			})
+				{
+					headers: {
+						'set-cookie': await authSessionStorage.commitSession(authSession),
+					},
+				},
+			)
 		}
 	}
 }

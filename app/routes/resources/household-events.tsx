@@ -1,4 +1,7 @@
-import { registerEventStream } from '#app/utils/event-streams.server.ts'
+import {
+	canAcceptEventStream,
+	registerEventStream,
+} from '#app/utils/event-streams.server.ts'
 import {
 	householdEventBus,
 	type HouseholdEventData,
@@ -10,7 +13,13 @@ const KEEPALIVE_INTERVAL_MS = 30_000
 const MAX_LIFETIME_MS = 5 * 60 * 1000
 
 export async function loader({ request }: Route.LoaderArgs) {
-	const { householdId } = await requireUserWithHousehold(request)
+	const { userId, householdId } = await requireUserWithHousehold(request)
+	if (!canAcceptEventStream({ userId, householdId })) {
+		return new Response('Too many active connections', {
+			status: 503,
+			headers: { 'Retry-After': '5' },
+		})
+	}
 
 	let cleanup = () => {}
 	let unregisterShutdown = () => false
@@ -78,7 +87,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 			// Register last: shutdown may already be in progress, in which case the
 			// registry invokes cleanup immediately. All resources must exist first.
-			unregisterShutdown = registerEventStream(cleanup)
+			unregisterShutdown = registerEventStream(cleanup, { userId, householdId })
 		},
 		cancel() {
 			cleanup()

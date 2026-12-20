@@ -12,7 +12,7 @@ import { redirectWithToast } from '#app/utils/toast.server.ts'
 import { verifySessionStorage } from '#app/utils/verification.server.ts'
 import { getRedirectToUrl, type VerifyFunctionArgs } from './verify.server.ts'
 
-const verifiedTimeKey = 'verified-time'
+export const verifiedTimeKey = 'verified-time'
 const unverifiedSessionIdKey = 'unverified-session-id'
 const rememberKey = 'remember'
 
@@ -131,7 +131,7 @@ export async function handleNewSession(
 		)
 	} else {
 		const cookie = request.headers.get('cookie')
-		const authSession = await authSessionStorage.getSession(cookie)
+		const authSession = await authSessionStorage.getSession()
 		authSession.set(sessionKey, session.id)
 		const headers = new Headers()
 		headers.append(
@@ -165,9 +165,6 @@ export async function handleVerification({
 	invariant(
 		submission.status === 'success',
 		'Submission should be successful by now',
-	)
-	const authSession = await authSessionStorage.getSession(
-		request.headers.get('cookie'),
 	)
 	const verifySession = await verifySessionStorage.getSession(
 		request.headers.get('cookie'),
@@ -211,6 +208,7 @@ export async function handleVerification({
 			})
 		})
 		if (!signedIn) throw await noSessionToVerify()
+		const authSession = await authSessionStorage.getSession()
 		authSession.set(verifiedTimeKey, Date.now())
 		authSession.set(sessionKey, signedIn.id)
 
@@ -235,6 +233,9 @@ export async function handleVerification({
 			throw await noSessionToVerify()
 		}
 		if (userId !== target) return invalidCode()
+		const authSession = await authSessionStorage.getSession(
+			request.headers.get('cookie'),
+		)
 		authSession.set(verifiedTimeKey, Date.now())
 		// The verify cookie stays: a reverify can interrupt another
 		// verification, such as a change of email, that still needs it.

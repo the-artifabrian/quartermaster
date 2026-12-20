@@ -60,7 +60,11 @@ export async function action({ request }: Route.ActionArgs) {
 	})
 	if (submission.status !== 'success') {
 		return data(
-			{ result: submission.reply() },
+			{
+				result: submission.reply({
+					hideFields: ['password', 'confirmPassword'],
+				}),
+			},
 			{ status: submission.status === 'error' ? 400 : 200 },
 		)
 	}

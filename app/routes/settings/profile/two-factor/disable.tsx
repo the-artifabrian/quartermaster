@@ -24,8 +24,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
 	await requireRecentVerification(request)
 	const userId = await requireUserId(request)
-	await prisma.verification.delete({
-		where: { target_type: { target: userId, type: twoFAVerificationType } },
+	await prisma.verification.deleteMany({
+		where: { target: userId, type: twoFAVerificationType },
 	})
 	return redirectWithToast('/settings/profile/two-factor', {
 		description: 'Two-factor authentication is off.',

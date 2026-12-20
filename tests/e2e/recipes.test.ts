@@ -263,11 +263,7 @@ test('a Pro user can extract with AI from text and from an image', async ({
 	page,
 	login,
 }) => {
-	const user = await login()
-	await prisma.subscription.create({
-		data: { userId: user.id, tier: 'pro' },
-	})
-
+	await login()
 	await page.goto('/recipes/import')
 	await page.getByRole('tab', { name: 'From text' }).click()
 	await expect(page.getByLabel('Recipe text')).toBeVisible()

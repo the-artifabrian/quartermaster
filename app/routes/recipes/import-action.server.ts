@@ -4,8 +4,8 @@ import {
 	type FileUpload,
 } from '@mjackson/form-data-parser'
 import { rethrowUnreadableUpload } from '#app/utils/form-body.server.ts'
+import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { importFailure } from '#app/utils/import-recipe-save.server.ts'
-import { requireUserWithTier } from '#app/utils/subscription.server.ts'
 import {
 	ACCEPTED_IMAGE_TYPES,
 	importWithAi,
@@ -20,8 +20,7 @@ import { importFromText } from './import-parse-text.server.ts'
  * Every intent saves what it read and opens the new Recipe.
  */
 export async function importAction(request: Request) {
-	const { userId, householdId, isProActive } =
-		await requireUserWithTier(request)
+	const { userId, householdId } = await requireUserWithHousehold(request)
 
 	const imageFiles: FileUpload[] = []
 	let formData: FormData
@@ -70,8 +69,6 @@ export async function importAction(request: Request) {
 		return importWithAi(formData, intent, {
 			userId,
 			householdId,
-			isProActive,
-			request,
 			imageFiles,
 		})
 	}

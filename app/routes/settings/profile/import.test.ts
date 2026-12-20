@@ -27,8 +27,8 @@ function formWith(fields: Record<string, string>) {
 	return form
 }
 
-async function setupUser({ tier = 'pro' as string | null } = {}) {
-	const user = await createSignedInHousehold({ name: 'Import Household', tier })
+async function setupUser() {
+	const user = await createSignedInHousehold({ name: 'Import Household' })
 	await prisma.shoppingList.create({
 		data: {
 			userId: user.userId,
@@ -37,7 +37,6 @@ async function setupUser({ tier = 'pro' as string | null } = {}) {
 				create: {
 					name: 'Apples',
 					quantity: '2',
-					category: 'produce',
 					source: 'manual',
 				},
 			},
@@ -1038,7 +1037,7 @@ describe('household Staples recovery', () => {
 	})
 
 	test('Staples are household-owned, so a free household restores them too', async () => {
-		const target = await setupUser({ tier: null })
+		const target = await setupUser()
 		const result = (await importPayload(target, {
 			format: 'quartermaster-full-export-v1',
 			recipes: [],
@@ -1443,7 +1442,7 @@ describe('menu import', () => {
 	})
 
 	test('menus, Meals and Shopping all import for free users', async () => {
-		const session = await setupUser({ tier: null })
+		const session = await setupUser()
 		const result = (await importPayload(session, {
 			format: 'quartermaster-full-export-v1',
 			recipes: [],
@@ -2278,7 +2277,6 @@ describe('Shopping contribution recovery', () => {
 				quantity: '2',
 				checked: true,
 				source: 'manual',
-				category: 'produce',
 				horizon: 'later',
 			},
 		})
@@ -2290,7 +2288,6 @@ describe('Shopping contribution recovery', () => {
 				unit: 'box',
 				checked: false,
 				source: 'meal',
-				category: 'other',
 			},
 		})
 		await prisma.mealShoppingContribution.createMany({

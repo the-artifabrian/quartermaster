@@ -21,7 +21,7 @@ function makeActionArgs(recipeId: string) {
 	}
 }
 
-const setupUser = () => createSignedInHousehold({ tier: 'pro' })
+const setupUser = () => createSignedInHousehold()
 
 async function setupRecipe(
 	userId: string,

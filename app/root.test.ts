@@ -60,11 +60,11 @@ afterEach(() => {
 	document.cookie = `${TOAST_PENDING_COOKIE}=; path=/; max-age=0`
 })
 
-test('a lapsed-Pro redirect to /upgrade revalidates so the toast arrives with the user', () => {
+test('a redirect with a pending toast revalidates so the toast arrives with the user', () => {
 	setPendingToastMarker()
 	expect(
 		shouldRevalidate(
-			navigation({ from: '/recipes', to: '/upgrade', forced: true }),
+			navigation({ from: '/recipes', to: '/settings/profile', forced: true }),
 		),
 	).toBe(true)
 })
@@ -75,7 +75,7 @@ test('a redirect away from a filtered list still carries its toast', () => {
 		shouldRevalidate(
 			navigation({
 				from: '/recipes?cuisine=thai',
-				to: '/upgrade',
+				to: '/settings/profile',
 				forced: true,
 			}),
 		),
@@ -96,14 +96,14 @@ test('a redirect landing back on the page it started from revalidates', () => {
 
 test('a same-pathname redirect that only strips search params still delivers its toast', () => {
 	// The shape the URL heuristic alone cannot distinguish from a filter
-	// change: /upgrade?session_id=… whose loader redirects with a toast to
-	// bare /upgrade. Only the marker cookie saves this one.
+	// change: a loader on /recipes?cuisine=thai redirecting with a toast to
+	// bare /recipes. Only the marker cookie saves this one.
 	setPendingToastMarker()
 	expect(
 		shouldRevalidate(
 			navigation({
-				from: '/upgrade?session_id=cs_test_123',
-				to: '/upgrade',
+				from: '/recipes?cuisine=thai',
+				to: '/recipes',
 				forced: true,
 			}),
 		),
@@ -146,8 +146,8 @@ test('without a pending toast, a same-pathname search-only change skips even whe
 	expect(
 		shouldRevalidate(
 			navigation({
-				from: '/upgrade?session_id=cs_test_123',
-				to: '/upgrade',
+				from: '/recipes?cuisine=thai',
+				to: '/recipes',
 				forced: true,
 			}),
 		),
@@ -232,7 +232,7 @@ test('offline, a pending toast waits for the network instead of failing root', (
 	setPendingToastMarker()
 	expect(
 		shouldRevalidate(
-			navigation({ from: '/recipes', to: '/upgrade', forced: true }),
+			navigation({ from: '/recipes', to: '/settings/profile', forced: true }),
 		),
 	).toBe(false)
 })

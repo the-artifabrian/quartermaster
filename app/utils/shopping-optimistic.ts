@@ -1,6 +1,5 @@
 import { type ShoppingListItem } from '#app/generated/prisma/client.ts'
 import { NEXT_SHOP, type ShoppingHorizon } from '#app/utils/shopping-horizon.ts'
-import { guessCategory } from '#app/utils/shopping-list-validation.ts'
 
 const normalizeName = (name: string) => name.toLowerCase().trim()
 
@@ -48,7 +47,6 @@ export function makeOptimisticShoppingItem({
 		name,
 		quantity: trimmedQuantity,
 		unit: trimmedUnit,
-		category: guessCategory(name),
 		checked: false,
 		checkVersion: 0,
 		lastCheckMutationId: null,

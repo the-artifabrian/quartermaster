@@ -5,7 +5,6 @@ import { type Prisma, type PrismaClient } from '#app/generated/prisma/client.ts'
 import { demandIdentity } from './shopping-demand.server.ts'
 import { selectNextShopDemandTargets } from './shopping-horizon.server.ts'
 import { LATER, NEXT_SHOP } from './shopping-horizon.ts'
-import { guessCategory } from './shopping-list-validation.ts'
 import { writeTransaction } from './write-transaction.server.ts'
 
 /**
@@ -38,7 +37,7 @@ export const MAX_UNDO_ROWS = 500
 export const MAX_UNDO_AMOUNTS = MAX_UNDO_ROWS * 2
 
 /** The longest Shopping text anything writes (ingredient and line names). */
-const LIMIT = { name: 300, quantity: 100, unit: 60, category: 60, word: 20 }
+const LIMIT = { name: 300, quantity: 100, unit: 60, word: 20 }
 const name = z.string().max(LIMIT.name)
 const quantity = z.string().max(LIMIT.quantity).nullable()
 const unit = z.string().max(LIMIT.unit).nullable()
@@ -59,7 +58,6 @@ const ShoppingRowSnapshot = z.object({
 	name,
 	quantity,
 	unit,
-	category: z.string().max(LIMIT.category).nullable(),
 	checked: z.boolean(),
 	checkVersion: z.number().int(),
 	source: z.string().max(LIMIT.word),
@@ -89,7 +87,6 @@ const ROW_CHARS =
 	LIMIT.name +
 	LIMIT.quantity +
 	LIMIT.unit +
-	LIMIT.category +
 	2 * LIMIT.word +
 	60
 const AMOUNT_CHARS =
@@ -307,7 +304,6 @@ const shoppingRowSelect = {
 	name: true,
 	quantity: true,
 	unit: true,
-	category: true,
 	checked: true,
 	checkVersion: true,
 	source: true,
@@ -513,7 +509,6 @@ async function putBackShoppingRows(
 					name: row.name,
 					quantity: row.quantity,
 					unit: row.unit,
-					category: row.category,
 					checked: row.checked,
 					checkVersion: row.checkVersion,
 					source: row.source,
@@ -838,7 +833,6 @@ export function restoreMeal(
 								name: contribution.name,
 								quantity: contribution.quantity,
 								unit: contribution.unit,
-								category: guessCategory(contribution.name),
 								source: 'meal',
 								horizon: NEXT_SHOP,
 							},

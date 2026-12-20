@@ -15,10 +15,7 @@ test('ordinary Shopping loading leaves Staple choices on demand', async () => {
 		data: {
 			expirationDate: getSessionExpirationDate(),
 			user: {
-				create: {
-					...createUser(),
-					subscription: { create: { tier: 'pro' } },
-				},
+				create: createUser(),
 			},
 		},
 		select: { id: true, userId: true },

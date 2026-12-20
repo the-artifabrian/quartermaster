@@ -10,7 +10,6 @@ import {
 	getCanonicalIngredientName,
 	isOptionalIngredient,
 } from './ingredient-identity.server.ts'
-import { guessCategory } from './shopping-list-validation.ts'
 import { keepsOwnAmount } from './shopping-row-source.ts'
 import { getUnitFamily, convertAndSum, isCountUnit } from './unit-conversion.ts'
 import { normalizeUnit } from './units.ts'
@@ -56,7 +55,6 @@ export type ShoppingDemandLine = {
 	canonicalName: string
 	quantity: string | null
 	unit: string | null
-	category: string
 	/**
 	 * True when any part of this line came from an ordinary note Shopping
 	 * line. The Staples check ignores it: a saved household Staple drops a
@@ -124,7 +122,6 @@ export function buildShoppingDemand({
 		{
 			name: string
 			quantities: Array<{ amount?: string | null; unit?: string | null }>
-			category: string
 			fromNote: boolean
 		}
 	>()
@@ -177,7 +174,6 @@ export function buildShoppingDemand({
 				ingredientMap.set(normalizedName, {
 					name: effectiveName,
 					quantities: [{ amount: scaledAmount, unit: effectiveUnit }],
-					category: guessCategory(effectiveName),
 					fromNote: false,
 				})
 			}
@@ -204,7 +200,6 @@ export function buildShoppingDemand({
 			ingredientMap.set(identity, {
 				name,
 				quantities: [quantity],
-				category: guessCategory(name),
 				fromNote: true,
 			})
 		}
@@ -220,12 +215,11 @@ export function buildShoppingDemand({
 			canonicalName,
 			quantity: consolidated.quantity,
 			unit: consolidated.unit,
-			category: data.category,
 			...(data.fromNote ? { fromNote: true } : {}),
 		})
 	}
 
-	lines.sort((a, b) => a.category.localeCompare(b.category))
+	lines.sort((a, b) => a.name.localeCompare(b.name))
 
 	return lines
 }

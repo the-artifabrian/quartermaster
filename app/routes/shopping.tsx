@@ -15,8 +15,8 @@ import {
 	combineRowDisplay,
 	demandIdentity,
 } from '#app/utils/shopping-demand.server.ts'
+import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
-import { requireUserWithTier } from '#app/utils/subscription.server.ts'
 import { getRequestToday } from '#app/utils/today.server.ts'
 import { staleWhileRevalidate } from '#app/utils/loader-cache.ts'
 import { type Route } from './+types/shopping.ts'
@@ -31,8 +31,7 @@ export const meta: Route.MetaFunction = () => {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-	const { userId, householdId, isProActive } =
-		await requireUserWithTier(request)
+	const { userId, householdId } = await requireUserWithHousehold(request)
 
 	const ensuredShoppingList = await ensureShoppingList(prisma, {
 		userId,
@@ -121,13 +120,12 @@ export async function loader({ request }: Route.LoaderArgs) {
 		shoppingList,
 		hasMealPlan,
 		weeksWithPlans,
-		isProActive,
 		shoppingIdentities,
 	}
 }
 
 export async function action({ request }: Route.ActionArgs) {
-	const { userId, householdId } = await requireUserWithTier(request)
+	const { userId, householdId } = await requireUserWithHousehold(request)
 	const formData = await request.formData()
 	const intent = formData.get('intent')
 

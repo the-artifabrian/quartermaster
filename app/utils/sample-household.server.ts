@@ -20,7 +20,6 @@ import {
 import { addMealToShopping } from './shopping-adds.server.ts'
 import { demandIdentity } from './shopping-demand.server.ts'
 import { ensureShoppingList } from './shopping-list-persistence.server.ts'
-import { guessCategory } from './shopping-list-validation.ts'
 import { writeTransaction } from './write-transaction.server.ts'
 
 /**
@@ -319,7 +318,6 @@ export async function planSampleWeek(
 				name: row.name,
 				quantity: row.quantity ?? null,
 				unit: row.unit ?? null,
-				category: guessCategory(row.name),
 				listId: list.id,
 				source: 'manual',
 				horizon: row.horizon,

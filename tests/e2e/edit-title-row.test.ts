@@ -448,7 +448,6 @@ test.describe('the nav bar at a 1024px layout with touch', () => {
 			['Menu edit', `/recipes/menus/${menu.id}/edit`, 'Cancel', 672],
 			['New Menu', '/recipes/menus/new', 'Cancel', 672],
 			['Household', '/settings/profile/household', 'chevron', 672],
-			['Upgrade', '/upgrade', 'chevron', 768],
 		] as const
 		const measured: Record<string, unknown> = {}
 		const expected: Record<string, unknown> = {}

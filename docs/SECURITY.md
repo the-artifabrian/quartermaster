@@ -10,7 +10,7 @@ not in a public issue.
 The rest of this file describes the app's limits on guessing and abuse. It
 covers the rate limits, passwords, two-factor codes and emailed codes, and which
 addresses a Recipe link import may fetch. How sign-in, sessions and emailed
-codes work is in [ARCHITECTURE.md](./ARCHITECTURE.md#auth-and-subscriptions).
+codes work is in [ARCHITECTURE.md](./ARCHITECTURE.md#auth).
 
 ## Rate limits
 

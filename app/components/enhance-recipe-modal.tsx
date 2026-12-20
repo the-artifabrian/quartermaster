@@ -4,7 +4,6 @@ import { toast } from 'sonner'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { formatDuration } from '#app/utils/format-duration.ts'
 import { type EnhanceableFields } from '#app/utils/recipe-enhance-llm.server.ts'
-import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { BottomSheet } from './ui/bottom-sheet.tsx'
 import { Button } from './ui/button.tsx'
 import { Icon } from './ui/icon.tsx'
@@ -63,7 +62,6 @@ function EnhanceSuggestions({
 	// otherwise turn into "looks complete" on its way out.
 	const [recipe] = useState(currentRecipe)
 	const fetcher = useFetcher({ key: 'apply-enhancement' })
-	const isNativeShell = useIsNativeShell()
 
 	// Determine which fields have actual changes
 	const hasDescriptionChange =
@@ -91,20 +89,12 @@ function EnhanceSuggestions({
 			const result = data as {
 				success?: boolean
 				error?: string
-				requiresPro?: boolean
 			}
 			if (result.success) {
 				toast.success('Suggestions applied')
 				onClose()
 			} else if (result.error) {
 				toast.error(result.error)
-			} else if (result.requiresPro) {
-				// The iOS app shows no copy about Pro (ADR 0001).
-				toast.error(
-					isNativeShell
-						? 'Suggestions aren’t available on your account. Edit the Recipe to add these yourself.'
-						: 'Suggest description & times needs Pro.',
-				)
 			}
 		}
 	})

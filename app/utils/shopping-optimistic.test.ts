@@ -11,7 +11,6 @@ function realItem(name: string, checked = false): ShoppingListItem {
 		name,
 		quantity: null,
 		unit: null,
-		category: 'other',
 		checked,
 		checkVersion: 0,
 		lastCheckMutationId: null,
@@ -37,7 +36,6 @@ describe('makeOptimisticShoppingItem', () => {
 		expect(item.checked).toBe(false)
 		expect(item.source).toBe('manual')
 		expect(item.listId).toBe('list1')
-		expect(typeof item.category).toBe('string')
 	})
 })
 

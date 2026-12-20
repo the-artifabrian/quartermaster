@@ -42,20 +42,3 @@ export function captureServerEvent(
 		properties,
 	})
 }
-
-const FLAG_TIMEOUT_MS = 1500
-
-export async function getFeatureFlag(
-	userId: string,
-	flagKey: string,
-): Promise<string | boolean | undefined> {
-	const client = getPostHogClient()
-	if (!client) return undefined
-
-	return Promise.race([
-		client.getFeatureFlag(flagKey, userId),
-		new Promise<undefined>((resolve) =>
-			setTimeout(() => resolve(undefined), FLAG_TIMEOUT_MS),
-		),
-	])
-}

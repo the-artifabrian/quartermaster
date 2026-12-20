@@ -37,7 +37,6 @@ type TestSession = {
 async function setupHousehold(stapleNames: string[]): Promise<TestSession> {
 	const user = await createSignedInHousehold({
 		name: 'Staples test household',
-		tier: 'pro',
 	})
 	await prisma.householdIngredient.createMany({
 		data: stapleNames.map((displayName) => ({

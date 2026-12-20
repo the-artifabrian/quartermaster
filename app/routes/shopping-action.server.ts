@@ -23,7 +23,6 @@ import {
 	BulkAddItemsSchema,
 	EditShoppingItemSchema,
 	ShoppingListItemSchema,
-	guessCategory,
 } from '#app/utils/shopping-list-validation.ts'
 import { keepsOwnAmount } from '#app/utils/shopping-row-source.ts'
 
@@ -181,15 +180,11 @@ export const shoppingActions = {
 			}
 		}
 
-		// Auto-categorize if no category provided
-		const category = submission.value.category || guessCategory(name)
-
 		const created = await prisma.shoppingListItem.create({
 			data: {
 				name,
 				quantity,
 				unit,
-				category,
 				listId: shoppingList.id,
 				source: 'manual',
 				horizon,

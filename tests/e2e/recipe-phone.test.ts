@@ -183,7 +183,7 @@ test('Share in the bar copies the public link', async ({ page, login }) => {
 	)
 })
 
-test('More actions holds Edit, Copy Recipe and Print, and Reset cooking checks once a row is checked', async ({
+test('More actions holds Edit, Copy Recipe, Print and Suggest description & times, and Reset cooking checks once a row is checked', async ({
 	page,
 	login,
 }) => {
@@ -198,6 +198,7 @@ test('More actions holds Edit, Copy Recipe and Print, and Reset cooking checks o
 		'Edit',
 		'Copy Recipe',
 		'Print',
+		'Suggest description & times',
 	])
 	await page.getByRole('menuitem', { name: 'Copy Recipe' }).tap()
 	await expect
@@ -213,6 +214,7 @@ test('More actions holds Edit, Copy Recipe and Print, and Reset cooking checks o
 		'Reset cooking checks',
 		'Copy Recipe',
 		'Print',
+		'Suggest description & times',
 	])
 	await page.getByRole('menuitem', { name: 'Reset cooking checks' }).tap()
 	await expect(oil).not.toBeChecked()
@@ -246,36 +248,6 @@ test('Edit Recipe in More actions opens the edit screen, from a tap and from the
 	).toBeFocused()
 	await page.keyboard.press('Enter')
 	await expect(page).toHaveURL(`/recipes/${recipe.id}/edit`)
-})
-
-test.describe('in the iOS app', () => {
-	// A lapsed Pro answers in place there; a browser opens Upgrade instead.
-	test.use({ userAgent: SHELL_UA })
-
-	test('Suggest description & times in the bar’s menu answers on the page', async ({
-		page,
-		login,
-	}) => {
-		const user = await login()
-		await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
-		const recipe = await createSoup(user)
-		await page.goto(`/recipes/${recipe.id}`)
-		const more = bar(page).getByRole('button', { name: 'More actions' })
-		await hydrated(more)
-		await more.tap()
-		const suggest = page.getByRole('menuitem', {
-			name: 'Suggest description & times',
-		})
-		await expect(suggest).toBeVisible()
-		// Pro lapses with the menu open: the page, not the bar, reads the answer.
-		await prisma.subscription.delete({ where: { userId: user.id } })
-		await suggest.tap()
-		await expect(
-			page.getByText(
-				'Suggestions aren’t available on your account. Edit the Recipe to add these yourself.',
-			),
-		).toBeVisible()
-	})
 })
 
 test('a pushed page with no buttons of its own, and a Recipe that is not found, leave the bar’s right side empty', async ({

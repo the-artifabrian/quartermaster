@@ -48,22 +48,18 @@ export async function ensureUserRole() {
 
 /**
  * A signed-in user who owns a Household, the way a route sees one: the
- * session's `id`, its `userId`, and the `householdId`. `tier` gives the user
- * a subscription; `name` names the Household.
+ * session's `id`, its `userId`, and the `householdId`. `name` names the
+ * Household.
  */
 export async function createSignedInHousehold({
 	name = 'Test Household',
-	tier = null,
-}: { name?: string; tier?: string | null } = {}) {
+}: { name?: string } = {}) {
 	return prisma.$transaction(async (tx) => {
 		const session = await tx.session.create({
 			data: {
 				expirationDate: getSessionExpirationDate(),
 				user: {
-					create: {
-						...createUser(),
-						...(tier ? { subscription: { create: { tier } } } : {}),
-					},
+					create: createUser(),
 				},
 			},
 			select: { id: true, userId: true },

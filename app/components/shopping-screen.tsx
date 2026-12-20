@@ -41,13 +41,8 @@ import { type Route } from '../routes/+types/shopping.ts'
 
 export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData)
-	const {
-		shoppingList,
-		hasMealPlan,
-		weeksWithPlans,
-		isProActive,
-		shoppingIdentities,
-	} = loaderData
+	const { shoppingList, hasMealPlan, weeksWithPlans, shoppingIdentities } =
+		loaderData
 	const checks = useShoppingChecks(shoppingList.items, shoppingList.id)
 	// Quick-add uses fetcher so form state survives SSE-triggered revalidations
 	const quickAddFetcher = useFetcher<Record<string, unknown>>()
@@ -307,7 +302,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 		// 12px under it reach 60px above the tab bar, and 20px more spare the
 		// last row's dots and Later's heading.
 		<div className="pb-[calc(var(--bottom-nav-h)+var(--bottom-nav-inset)+5rem)] md:pb-6">
-			{isProActive && <ShoppingListLiveRefresh />}
+			<ShoppingListLiveRefresh />
 			{checks.notices.length > 0 && (
 				<div
 					role="alert"
@@ -441,32 +436,30 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									+ Qty
 								</button>
 							)}
-							{isProActive && (
-								<button
-									type="button"
-									onClick={isRecording ? stopRecording : startRecording}
-									disabled={isTranscribing}
-									className={cn(
-										'wide:pointer-coarse:size-11 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
-										isRecording
-											? 'bg-destructive text-destructive-foreground animate-pulse'
-											: 'text-muted-foreground hover:bg-muted hover:text-foreground',
-									)}
-									aria-label={
-										isRecording
-											? 'Stop recording'
-											: isTranscribing
-												? 'Transcribing…'
-												: 'Voice input'
-									}
-								>
-									{isTranscribing ? (
-										<Icon name="update" className="size-4 animate-spin" />
-									) : (
+							<button
+								type="button"
+								onClick={isRecording ? stopRecording : startRecording}
+								disabled={isTranscribing}
+								className={cn(
+									'wide:pointer-coarse:size-11 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
+									isRecording
+										? 'bg-destructive text-destructive-foreground animate-pulse'
+										: 'text-muted-foreground hover:bg-muted hover:text-foreground',
+								)}
+								aria-label={
+									isRecording
+										? 'Stop recording'
+										: isTranscribing
+											? 'Transcribing…'
+											: 'Voice input'
+								}
+							>
+								{isTranscribing ? (
+									<Icon name="update" className="size-4 animate-spin" />
+								) : (
 										<Icon name="microphone" className="size-4" />
-									)}
-								</button>
-							)}
+								)}
+							</button>
 							<button
 								type="submit"
 								disabled={!qaName.trim() || quickAddFetcher.state !== 'idle'}
@@ -723,7 +716,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			<ShoppingAddBar
 				open={addSheetOpen}
 				onOpenChange={setAddSheetOpen}
-				isProActive={isProActive}
 				onVoiceItemsAdded={handleMobileVoiceItems}
 			/>
 		</div>

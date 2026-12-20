@@ -10,8 +10,8 @@ import {
 	claimAiUsage,
 } from '#app/utils/ai-rate-limit.server.ts'
 import { rethrowUnreadableUpload } from '#app/utils/form-body.server.ts'
+import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { type ParsedItem } from '#app/utils/parse-speech-item.ts'
-import { requireProTierOrNativeShellNull } from '#app/utils/subscription.server.ts'
 import { transcribeAudio } from '#app/utils/whisper.server.ts'
 import { type Route } from './+types/transcribe.ts'
 
@@ -25,17 +25,7 @@ const ACCEPTED_AUDIO_TYPES = [
 ]
 
 export async function action({ request }: Route.ActionArgs) {
-	const proTier = await requireProTierOrNativeShellNull(request)
-	if (!proTier) {
-		return data(
-			{
-				error: 'Voice input is not available.',
-				items: [] as ParsedItem[],
-				transcription: null as string | null,
-			},
-			{ status: 403 },
-		)
-	}
+	const { userId } = await requireUserWithHousehold(request)
 
 	let audioFile: FileUpload | null = null
 
@@ -85,12 +75,8 @@ export async function action({ request }: Route.ActionArgs) {
 		)
 	}
 
-	const limits = await aiUsageLimitsFor(proTier.userId, 'voice_transcribe_call')
-	const usage = await claimAiUsage(
-		proTier.userId,
-		'voice_transcribe_call',
-		limits,
-	)
+	const limits = await aiUsageLimitsFor(userId, 'voice_transcribe_call')
+	const usage = await claimAiUsage(userId, 'voice_transcribe_call', limits)
 	if (!usage.allowed) {
 		const refusal = aiUsageRefusal(usage.reason, {
 			limits,

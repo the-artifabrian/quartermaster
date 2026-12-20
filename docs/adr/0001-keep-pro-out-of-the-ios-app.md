@@ -1,7 +1,10 @@
 ---
-status: accepted
+status: superseded
 date: 2026-10-04
 ---
+
+> Superseded: Pro and Stripe were retired, so every account has full access on
+> both web and iOS.
 
 # Keep Pro out of the iOS app
 

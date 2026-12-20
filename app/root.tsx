@@ -31,7 +31,6 @@ import {
 import { NativeShellBridge } from './components/native-shell-bridge.tsx'
 import { NavTiming } from './components/nav-timing.tsx'
 import { OfflineIndicator } from './components/offline-indicator.tsx'
-import { ProExpiryNudge } from './components/pro-expiry-nudge.tsx'
 import { ServiceWorkerDataSync } from './components/service-worker-data-sync.tsx'
 import { ServiceWorkerUpdate } from './components/service-worker-update.tsx'
 import { useToast } from './components/toaster.tsx'
@@ -67,7 +66,6 @@ import {
 } from './utils/posthog-provider.tsx'
 import { iosStartupImages, launchThemes } from './utils/pwa-launch.ts'
 import { SITE_DESCRIPTION } from './utils/site-description.ts'
-import { getUserTier, type TierInfo } from './utils/subscription.server.ts'
 import { type Theme, getTheme } from './utils/theme.server.ts'
 import { makeTimings, time } from './utils/timing.server.ts'
 import { isTabRetry } from './utils/tab-retry.ts'
@@ -108,18 +106,6 @@ export const meta: Route.MetaFunction = ({ loaderData, matches }) => [
 	...baseMetaTags(matches),
 ]
 
-const DEFAULT_TIER_INFO: TierInfo = {
-	tier: 'free',
-	isProActive: false,
-	isTrialing: false,
-	trialEndsAt: null,
-	subscriptionExpiresAt: null,
-	hasStripeSubscription: false,
-	proExpiresAt: null,
-	daysUntilExpiry: null,
-	wasProPreviously: false,
-}
-
 export async function loader({ request }: Route.LoaderArgs) {
 	const timings = makeTimings('root loader')
 	const userId = await time(() => getUserId(request), {
@@ -132,35 +118,33 @@ export async function loader({ request }: Route.LoaderArgs) {
 	// This loader runs on every forced revalidation, so its latency is
 	// navigation latency. getUserId has already logged out an expired session,
 	// so the refresh only ever extends a live one.
-	const [user, tierInfo, member, toastResult, sessionCookie] =
-		await Promise.all([
-			userId
-				? time(
-						() =>
-							prisma.user.findUnique({
-								select: {
-									id: true,
-									name: true,
-									username: true,
-									demoExpiresAt: true,
-								},
-								where: { id: userId },
-							}),
-						{ timings, type: 'find user', desc: 'find user in root' },
-					)
-				: null,
-			userId ? getUserTier(userId) : DEFAULT_TIER_INFO,
-			userId
-				? prisma.householdMember.findFirst({
-						where: { userId },
-						select: {
-							household: { select: { id: true, name: true } },
-						},
-					})
-				: null,
-			getToast(request),
-			userId ? refreshSessionIfNeeded(request) : null,
-		])
+	const [user, member, toastResult, sessionCookie] = await Promise.all([
+		userId
+			? time(
+					() =>
+						prisma.user.findUnique({
+							select: {
+								id: true,
+								name: true,
+								username: true,
+								demoExpiresAt: true,
+							},
+							where: { id: userId },
+						}),
+					{ timings, type: 'find user', desc: 'find user in root' },
+				)
+			: null,
+		userId
+			? prisma.householdMember.findFirst({
+					where: { userId },
+					select: {
+						household: { select: { id: true, name: true } },
+					},
+				})
+			: null,
+		getToast(request),
+		userId ? refreshSessionIfNeeded(request) : null,
+	])
 	if (userId && !user) {
 		// A session whose user is gone (the account was deleted): log it out.
 		await logout({ request, redirectTo: '/' })
@@ -179,7 +163,6 @@ export async function loader({ request }: Route.LoaderArgs) {
 			demoMsLeft: demoExpiresAt
 				? Math.max(0, demoExpiresAt.getTime() - Date.now())
 				: null,
-			tierInfo,
 			householdId,
 			householdName,
 			requestInfo: {
@@ -218,9 +201,8 @@ export async function loader({ request }: Route.LoaderArgs) {
  * Revalidate when:
  * - A flash toast is pending (the `en_toast_pending` marker cookie set by
  *   `createToastHeaders`): the next root-loader run renders and clears it.
- *   The cookie covers a `redirectWithToast` that only changes the search
- *   (/upgrade?session_id=… to /upgrade), which the search rule below would
- *   otherwise skip.
+ *   The cookie covers a `redirectWithToast` that only changes the search,
+ *   which the search rule below would otherwise skip.
  * - The router says so (`defaultShouldRevalidate`): page-to-page and back or
  *   forward navigations (see above), same-URL revalidation, forced
  *   revalidation (Set-Cookie redirects replayed as X-Remix-Revalidate,
@@ -417,7 +399,6 @@ function App() {
 	const data = useLoaderData<typeof loader>()
 	const user = useOptionalUser()
 	const theme = useTheme()
-	const isPro = data.tierInfo.isProActive
 	const { pathname } = useLocation()
 	const isNativeShell = data.requestInfo.isNativeShell
 	useToast(data.toast)
@@ -552,8 +533,9 @@ function App() {
 				/>
 				<UndoToaster theme={theme} />
 				<OfflineIndicator />
-				{user && isPro ? <HouseholdActivityNotifier /> : null}
-				{user ? <ProExpiryNudge /> : null}
+				{user && data.demoExpiresAt == null ? (
+					<HouseholdActivityNotifier />
+				) : null}
 			</OpenImgContextProvider>
 		</NavTiming>
 	)

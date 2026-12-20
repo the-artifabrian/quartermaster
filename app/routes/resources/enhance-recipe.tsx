@@ -6,13 +6,13 @@ import {
 	claimAiUsage,
 } from '#app/utils/ai-rate-limit.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
+import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { AI_FEATURE_USED } from '#app/utils/posthog-events.ts'
 import { captureServerEvent } from '#app/utils/posthog.server.ts'
 import {
 	type EnhanceableFields,
 	enhanceRecipeMetadata,
 } from '#app/utils/recipe-enhance-llm.server.ts'
-import { requireProTierOrNativeShellNull } from '#app/utils/subscription.server.ts'
 import { type Route } from './+types/enhance-recipe.ts'
 
 const EnhanceRequestSchema = z.object({
@@ -20,18 +20,7 @@ const EnhanceRequestSchema = z.object({
 })
 
 export async function action({ request }: Route.ActionArgs) {
-	const proTier = await requireProTierOrNativeShellNull(request)
-	if (!proTier) {
-		return data(
-			{
-				error:
-					'Suggestions aren’t available on your account. Edit the Recipe to add these yourself.',
-				suggestions: null as EnhanceableFields | null,
-			},
-			{ status: 403 },
-		)
-	}
-	const { userId, householdId } = proTier
+	const { userId, householdId } = await requireUserWithHousehold(request)
 
 	const formData = await request.formData()
 	const parsed = EnhanceRequestSchema.safeParse({

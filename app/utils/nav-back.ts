@@ -300,13 +300,6 @@ export const settingsPageNav: NavRule = {
 	stepsOver: isSettingsSubpage,
 }
 
-/** Upgrade opens from Settings, Import, or the Pro expiry notice on any page
- * of a tab. */
-export const upgradeNav: NavRule = {
-	parent: '/settings/profile',
-	returnsTo: (p) => isTabPage(p) || isSettingsSubpage(p),
-}
-
 // The log of entries this document has shown. It lives in memory only:
 // React Router numbers a new document's entries from 0 again, so a log kept
 // across documents (a reload, a full page load) would describe the wrong

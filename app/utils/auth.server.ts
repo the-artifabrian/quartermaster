@@ -15,8 +15,6 @@ import { DEFAULT_RECIPE_METADATA_VALUE_CREATE } from './recipe-metadata.ts'
 import { authSessionStorage } from './session.server.ts'
 import { verifySessionStorage } from './verification.server.ts'
 
-export const AUTO_TRIAL_DAYS = 14
-
 export const SESSION_EXPIRATION_TIME = 1000 * 60 * 60 * 24 * 30
 export const getSessionExpirationDate = () =>
 	new Date(Date.now() + SESSION_EXPIRATION_TIME)
@@ -279,17 +277,6 @@ export async function signup({
 		})
 
 		await createOwnHousehold(tx, { id: newSession.userId, name, username })
-
-		// Create a free subscription with auto-trial
-		await tx.subscription.create({
-			data: {
-				userId: newSession.userId,
-				tier: 'free',
-				trialEndsAt: new Date(
-					Date.now() + AUTO_TRIAL_DAYS * 24 * 60 * 60 * 1000,
-				),
-			},
-		})
 
 		return newSession
 	})

@@ -9,7 +9,6 @@ async function setup({
 	id: string
 	householdId: string
 }) {
-	await prisma.subscription.create({ data: { userId, tier: 'pro' } })
 	const list = await prisma.shoppingList.create({
 		data: {
 			userId,

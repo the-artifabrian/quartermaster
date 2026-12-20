@@ -96,11 +96,7 @@ export async function resolveNextShopDemandTargets(
  */
 export async function resolveNextShopRestockTarget(
 	db: ShoppingHorizonDatabase,
-	{
-		listId,
-		name,
-		category,
-	}: { listId: string; name: string; category: string },
+	{ listId, name }: { listId: string; name: string },
 ): Promise<NextShopRestockEffect> {
 	const canonicalName = demandIdentity(name)
 	const items = await db.shoppingListItem.findMany({
@@ -121,7 +117,6 @@ export async function resolveNextShopRestockTarget(
 		await db.shoppingListItem.create({
 			data: {
 				name,
-				category,
 				source: 'manual',
 				horizon: NEXT_SHOP,
 				listId,

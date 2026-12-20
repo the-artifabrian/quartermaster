@@ -1,17 +1,13 @@
 /**
  * The demo guard, the root middleware that keeps a demo user out of account,
- * Household, backup, billing and admin changes.
+ * Household, backup and admin changes.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { RouterContextProvider } from 'react-router'
-import type Stripe from 'stripe'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { action as stripePortalAction } from '#app/routes/resources/stripe-portal.tsx'
-import { action as upgradeAction } from '#app/routes/upgrade.tsx'
+import { describe, expect, test, vi } from 'vitest'
 import { getSessionExpirationDate } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
-import { getStripeClient } from '#app/utils/stripe.server.ts'
 import { createUser } from '#tests/db-utils.ts'
 import { BASE_URL, getSessionCookieHeader } from '#tests/utils.ts'
 import {
@@ -33,7 +29,6 @@ async function signedIn(demoExpiresAt: Date | null) {
 				create: {
 					...createUser(),
 					demoExpiresAt,
-					subscription: { create: { tier: 'pro' } },
 				},
 			},
 		},
@@ -141,15 +136,15 @@ describe('demoGuardMiddleware', () => {
 
 	test('the way back never leaves the site', async () => {
 		const session = await demoUser()
-		const elsewhere = await guard('upgrade', {
+		const elsewhere = await guard('settings/profile/household', {
 			session,
-			referer: 'https://example.com/upgrade',
+			referer: 'https://example.com/settings/profile/household',
 		})
-		const slashes = await guard('upgrade', {
+		const slashes = await guard('settings/profile/household', {
 			session,
-			referer: `${BASE_URL}//example.com/upgrade`,
+			referer: `${BASE_URL}//example.com/settings/profile/household`,
 		})
-		const none = await guard('upgrade', { session })
+		const none = await guard('settings/profile/household', { session })
 
 		expect(elsewhere.response.headers.get('location')).toBe('/')
 		expect(slashes.response.headers.get('location')).toBe('/')
@@ -276,7 +271,7 @@ describe('demoGuardMiddleware', () => {
 		// An allowed route with a param whose URL spells a blocked route.
 		const allowed = await guard('share/:recipeId', {
 			session,
-			path: '/share/upgrade',
+			path: '/share/household',
 		})
 		// A blocked route reached by a URL that spells an allowed one.
 		const blocked = await guard('settings/profile/household', {
@@ -290,142 +285,27 @@ describe('demoGuardMiddleware', () => {
 
 	test('a pattern with a leading slash still matches', async () => {
 		const session = await demoUser()
-		const { ran } = await guard('/upgrade', { session, path: '/upgrade' })
+		const { ran } = await guard('/settings/profile/household', {
+			session,
+			path: '/settings/profile/household',
+		})
 
 		expect(ran).toBe(false)
 	})
 
 	test('a demo user whose time is up is still refused', async () => {
 		const session = await signedIn(new Date(Date.now() - 60 * 1000))
-		const { ran } = await guard('upgrade', { session })
+		const { ran } = await guard('settings/profile/household', { session })
 
 		expect(ran).toBe(false)
 	})
 
 	test('a cookie whose session is gone passes to the route', async () => {
-		const { ran } = await guard('upgrade', {
+		const { ran } = await guard('settings/profile/household', {
 			session: { id: 'no-such-session' },
 		})
 
 		expect(ran).toBe(true)
-	})
-})
-
-// The `/upgrade` action doesn't refuse a user who is already Pro, and the
-// portal opens for any user with a Stripe customer.
-describe('checkout and the billing portal', () => {
-	let stripeCalls: string[]
-
-	beforeEach(() => {
-		vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_demo_guard')
-		vi.stubEnv('STRIPE_PRO_YEARLY_PRICE_ID', 'price_demo_guard_yearly')
-		stripeCalls = []
-		const stripe = getStripeClient()!
-		vi.spyOn(stripe.checkout.sessions, 'create').mockImplementation((async (
-			_params: Stripe.Checkout.SessionCreateParams,
-		) => {
-			stripeCalls.push('checkout')
-			return { url: 'https://checkout.stripe.com/demo-guard-test' }
-		}) as never)
-		vi.spyOn(stripe.billingPortal.sessions, 'create').mockImplementation(
-			(async () => {
-				stripeCalls.push('portal')
-				return { url: 'https://billing.stripe.com/demo-guard-test' }
-			}) as never,
-		)
-	})
-
-	afterEach(() => {
-		vi.unstubAllEnvs()
-		vi.restoreAllMocks()
-	})
-
-	/** The guard with the real route action behind it. */
-	async function post(
-		pattern: string,
-		action: typeof upgradeAction | typeof stripePortalAction,
-		session: { id: string },
-		fields: Record<string, string>,
-	) {
-		const headers = new Headers({
-			cookie: await getSessionCookieHeader(session),
-			referer: `${BASE_URL}/upgrade`,
-		})
-		const req = new Request(`${BASE_URL}/${pattern}`, {
-			method: 'POST',
-			headers,
-			body: new URLSearchParams(fields),
-		})
-		const args = {
-			request: req,
-			pattern,
-			params: {},
-			url: new URL(req.url),
-			context: new RouterContextProvider(),
-		}
-		return (await demoGuardMiddleware(args, async () => {
-			const result: unknown = await action(args as never)
-			return result as Response
-		})) as Response
-	}
-
-	async function withStripeCustomer(session: { userId: string }) {
-		await prisma.subscription.update({
-			where: { userId: session.userId },
-			data: { stripeCustomerId: `cus_${session.userId}` },
-		})
-	}
-
-	test("a demo user's checkout never reaches Stripe", async () => {
-		const session = await demoUser()
-
-		const response = await post('upgrade', upgradeAction, session, {
-			intent: 'checkout',
-			plan: 'yearly',
-		})
-
-		expect(stripeCalls).toEqual([])
-		expect(response.headers.get('location')).toBe('/upgrade')
-		expect(await toastIn(response)).toMatchObject({
-			description: DEMO_BLOCKED_MESSAGE,
-		})
-	})
-
-	test("a demo user's billing portal never reaches Stripe", async () => {
-		const session = await demoUser()
-		await withStripeCustomer(session)
-
-		const response = await post(
-			'resources/stripe-portal',
-			stripePortalAction,
-			session,
-			{},
-		)
-
-		expect(stripeCalls).toEqual([])
-		expect(await toastIn(response)).toMatchObject({
-			description: DEMO_BLOCKED_MESSAGE,
-		})
-	})
-
-	test("a real user's checkout and portal still reach Stripe", async () => {
-		const session = await realUser()
-		await withStripeCustomer(session)
-
-		const checkout = await post('upgrade', upgradeAction, session, {
-			intent: 'checkout',
-			plan: 'yearly',
-		})
-		const portal = await post(
-			'resources/stripe-portal',
-			stripePortalAction,
-			session,
-			{},
-		)
-
-		expect(stripeCalls).toEqual(['checkout', 'portal'])
-		expect(checkout.headers.get('location')).toContain('checkout.stripe.com')
-		expect(portal.headers.get('location')).toContain('billing.stripe.com')
 	})
 })
 

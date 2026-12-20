@@ -27,13 +27,6 @@ test('tapping a Staple adds it to Next shop from a phone', async ({
 			isStaple: true,
 		},
 	})
-	await prisma.subscription.create({
-		data: {
-			userId: user.id,
-			tier: 'pro',
-			trialEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-		},
-	})
 
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto('/staples')

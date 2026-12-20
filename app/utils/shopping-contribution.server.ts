@@ -7,7 +7,6 @@ import {
 import { parseAmount } from './fractions.ts'
 import { selectNextShopDemandTargets } from './shopping-horizon.server.ts'
 import { LATER, NEXT_SHOP } from './shopping-horizon.ts'
-import { guessCategory } from './shopping-list-validation.ts'
 import { keepsOwnAmount } from './shopping-row-source.ts'
 import { writeTransaction } from './write-transaction.server.ts'
 
@@ -211,7 +210,6 @@ async function createMealRow(
 			name: line.name,
 			quantity: line.quantity,
 			unit: line.unit,
-			category: line.category,
 			checked: false,
 			source: 'meal',
 			horizon: NEXT_SHOP,
@@ -401,7 +399,6 @@ export async function replaceMealShoppingContributionsInTransaction(
 						name: line.name,
 						quantity: line.quantity,
 						unit: line.unit,
-						category: line.category,
 					},
 				})
 			}
@@ -563,7 +560,6 @@ export function editShoppingDisplayGroup(
 						name: first.name,
 						quantity: first.quantity,
 						unit: first.unit,
-						category: guessCategory(first.name),
 						checked: false,
 						source: 'meal',
 						horizon: item.horizon,

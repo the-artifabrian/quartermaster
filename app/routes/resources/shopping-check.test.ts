@@ -12,7 +12,7 @@ import { getSessionCookieHeader, BASE_URL } from '#tests/utils.ts'
 import { action } from './shopping-check.tsx'
 import '#tests/setup/db-setup.ts'
 
-const setupUser = () => createSignedInHousehold({ tier: 'pro' })
+const setupUser = () => createSignedInHousehold()
 
 async function setupRice(amount: { quantity?: string; unit?: string } = {}) {
 	const session = await setupUser()

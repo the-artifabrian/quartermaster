@@ -240,7 +240,6 @@ test('a Shopping notice sits in the same column as the list', async ({
 	login,
 }) => {
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	const list = await prisma.shoppingList.create({
 		data: {
 			userId: user.id,

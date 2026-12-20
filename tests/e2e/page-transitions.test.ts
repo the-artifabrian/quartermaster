@@ -1259,7 +1259,7 @@ test.describe('Back in the iOS app', () => {
 		await page.goto('/recipes')
 		await expect(page.getByRole('link', { name: /Miso Soup/ })).toBeVisible()
 		// Hydrated: the card's tap is the router's, with its slide.
-		await page.waitForLoadState('networkidle')
+		await hydrated(page.getByRole('link', { name: /Miso Soup/ }).first())
 
 		await page
 			.getByRole('link', { name: /Miso Soup/ })

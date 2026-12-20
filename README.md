@@ -79,17 +79,17 @@ The details, from the data model to how loader data stays fresh, are in
 
 ## Stack
 
-| Layer   | Tech                                                     |
-| ------- | -------------------------------------------------------- |
-| Runtime | Bun, Express 5                                           |
-| App     | React Router 8, React 19, TypeScript                     |
-| Data    | Prisma 7, SQLite, LiteFS                                 |
-| UI      | Tailwind CSS 4, Radix UI                                 |
-| Auth    | Passwords, passkeys, emailed codes, TOTP                 |
+| Layer   | Tech                                                  |
+| ------- | ----------------------------------------------------- |
+| Runtime | Bun, Express 5                                        |
+| App     | React Router 8, React 19, TypeScript                  |
+| Data    | Prisma 7, SQLite, LiteFS                              |
+| UI      | Tailwind CSS 4, Radix UI                              |
+| Auth    | Passwords, passkeys, emailed codes, TOTP              |
 | AI      | Claude Haiku (text) and Sonnet (photos), Groq Whisper |
 | iOS     | Swift shell, TestFlight only                          |
-| Hosting | Fly.io, Cloudflare, Tigris                               |
-| Tests   | Vitest, Playwright, oxlint                               |
+| Hosting | Fly.io, Cloudflare, Tigris                            |
+| Tests   | Vitest, Playwright, oxlint                            |
 
 ## Tests and CI
 

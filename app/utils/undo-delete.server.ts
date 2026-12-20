@@ -82,13 +82,7 @@ const shoppingRows = z
  * and up to three bytes for each character of non-ASCII text), then base64.
  */
 const ROW_CHARS =
-	220 +
-	64 +
-	LIMIT.name +
-	LIMIT.quantity +
-	LIMIT.unit +
-	2 * LIMIT.word +
-	60
+	220 + 64 + LIMIT.name + LIMIT.quantity + LIMIT.unit + 2 * LIMIT.word + 60
 const AMOUNT_CHARS =
 	160 + 3 * 64 + 2 * LIMIT.name + LIMIT.quantity + LIMIT.unit + 30
 export const MAX_UNDO_TOKEN =

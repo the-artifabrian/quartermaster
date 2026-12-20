@@ -674,7 +674,7 @@ test.describe('shared screenshots', () => {
 		login,
 	}) => {
 		const user = await login()
-			const count = countImports(page)
+		const count = countImports(page)
 		await importReady(page)
 
 		expect(await deliverScreenshots(page, await screenshots(1))).toBe(true)
@@ -697,7 +697,7 @@ test.describe('shared screenshots', () => {
 
 	test('three screenshots import as one Recipe', async ({ page, login }) => {
 		const user = await login()
-			const count = countImports(page)
+		const count = countImports(page)
 		await importReady(page)
 
 		expect(await deliverScreenshots(page, await screenshots(3))).toBe(true)
@@ -722,7 +722,7 @@ test.describe('shared screenshots', () => {
 		login,
 	}) => {
 		const user = await login()
-			const count = countImports(page)
+		const count = countImports(page)
 		await page.goto(importPage(sharedUrl))
 		await offerReady(page)
 		const images = await screenshots(1)
@@ -754,7 +754,7 @@ test.describe('shared screenshots', () => {
 		login,
 	}) => {
 		const user = await login()
-			// The canned extraction finds nothing while the Household has this name.
+		// The canned extraction finds nothing while the Household has this name.
 		const marker = await prisma.recipeMetadataValue.create({
 			data: {
 				householdId: user.householdId,
@@ -811,7 +811,7 @@ test.describe('shared screenshots', () => {
 		login,
 	}) => {
 		const user = await login()
-			const count = countImports(page)
+		const count = countImports(page)
 		await importReady(page)
 		await page.context().setOffline(true)
 

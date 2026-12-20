@@ -516,9 +516,9 @@ describe('global daily non-admin cap', () => {
 		expect(claim.allowed).toBe(true)
 
 		await spendDemoUses(DEMO_AI_USES_PER_DAY)
-		expect(
-			await claimAiUsage(demo, 'recipe_extract_llm_call', limits),
-		).toEqual({ allowed: false, reason: 'demo-day' })
+		expect(await claimAiUsage(demo, 'recipe_extract_llm_call', limits)).toEqual(
+			{ allowed: false, reason: 'demo-day' },
+		)
 	})
 
 	test("yesterday's non-admin uses do not count toward today's global cap", async () => {

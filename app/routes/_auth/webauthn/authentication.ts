@@ -21,7 +21,7 @@ export async function loader() {
 	const config = getWebAuthnConfig()
 	const options = await generateAuthenticationOptions({
 		rpID: config.rpID,
-		userVerification: 'preferred',
+		userVerification: 'required',
 	})
 
 	const cookieHeader = await passkeyCookie.serialize(

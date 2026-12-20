@@ -31,16 +31,15 @@ function stubGroq(fetchImpl: typeof fetch) {
 }
 
 describe('transcribeAudio hallucination filtering', () => {
-	test.each([
-		'молоко и яйца',
-		'γάλα και ψωμί',
-		'牛乳と卵',
-	])('does not reject non-Latin transcript %s as a hallucination', async (text) => {
-		using _groq = stubGroq(async () => Response.json({ text }))
+	test.each(['молоко и яйца', 'γάλα και ψωμί', '牛乳と卵'])(
+		'does not reject non-Latin transcript %s as a hallucination',
+		async (text) => {
+			using _groq = stubGroq(async () => Response.json({ text }))
 
-		const result = await transcribeAudio(fakeAudio())
-		expect(result).toMatchObject({ transcription: text })
-	})
+			const result = await transcribeAudio(fakeAudio())
+			expect(result).toMatchObject({ transcription: text })
+		},
+	)
 
 	test.each(['123!!!', 'thank you.', 'Thanks for watching'])(
 		'rejects noise and stock hallucination %s',

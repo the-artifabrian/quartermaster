@@ -6,9 +6,7 @@ const clientBuildDirectory = path.resolve('build/client')
 const serverBuildDirectory = path.resolve('build/server')
 const assetsDirectory = path.join(clientBuildDirectory, 'assets')
 const serviceWorkerPath = path.join(clientBuildDirectory, 'sw.js')
-const webmanifestPath = path.join(clientBuildDirectory, 'site.webmanifest')
 const assetPathsToken = "'__QM_CLIENT_ASSET_PATHS__'"
-const startUrlToken = "'__QM_START_URL__'"
 const cacheVersionToken = "'__QM_CACHE_VERSION__'"
 
 async function listFiles(directory) {
@@ -82,26 +80,11 @@ for (const file of serverFiles) {
 	cacheVersionHash.update(new Uint8Array(await Bun.file(file).arrayBuffer()))
 }
 const cacheVersion = cacheVersionHash.digest('hex').slice(0, 12)
-const webmanifest = JSON.parse(await Bun.file(webmanifestPath).text())
-const startUrl = webmanifest.start_url
-
-if (
-	typeof startUrl !== 'string' ||
-	!startUrl.startsWith('/') ||
-	startUrl.startsWith('//')
-) {
-	throw new Error('site.webmanifest start_url must be a root-relative string')
-}
 
 serviceWorker = replaceExactlyOnce(
 	serviceWorker,
 	assetPathsToken,
 	assetPaths.map((assetPath) => JSON.stringify(assetPath)).join(',\n\t'),
-)
-serviceWorker = replaceExactlyOnce(
-	serviceWorker,
-	startUrlToken,
-	JSON.stringify(startUrl),
 )
 serviceWorker = replaceExactlyOnce(
 	serviceWorker,
@@ -112,5 +95,5 @@ serviceWorker = replaceExactlyOnce(
 await Bun.write(serviceWorkerPath, serviceWorker)
 
 console.log(
-	`Embedded ${assetPaths.length} client assets, cache generation ${cacheVersion}, and start URL ${startUrl} in the service worker`,
+	`Embedded ${assetPaths.length} client assets and cache generation ${cacheVersion} in the service worker`,
 )

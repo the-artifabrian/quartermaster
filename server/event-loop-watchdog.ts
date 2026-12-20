@@ -160,8 +160,12 @@ export function startEventLoopWatchdog({
 		log('💓 event-loop-watchdog disabled (EVENT_LOOP_WATCHDOG_ENABLED=false)')
 		return null
 	}
-	if (config.checkIntervalMs === 0 || config.heartbeatIntervalMs === 0) {
-		log('💓 event-loop-watchdog disabled (interval 0)')
+	if (
+		config.checkIntervalMs === 0 ||
+		config.heartbeatIntervalMs === 0 ||
+		config.stallThresholdMs === 0
+	) {
+		log('💓 event-loop-watchdog disabled (interval or threshold 0)')
 		return null
 	}
 

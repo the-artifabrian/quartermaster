@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 import {
 	backupBeforeMigrations,
 	listBackups,
+	parseBackupNumberEnv,
 	runBackup,
 } from '../server/backup.ts'
 
@@ -29,8 +30,7 @@ function option(name: string, fallback: string) {
 }
 
 function numberFromEnv(name: string, fallback: number) {
-	const value = Number(process.env[name])
-	return Number.isFinite(value) && value >= 0 ? value : fallback
+	return parseBackupNumberEnv(process.env[name], fallback)
 }
 
 const label = option('label', 'daily')

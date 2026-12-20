@@ -1,18 +1,44 @@
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import type * as zlib from 'node:zlib'
 import express from 'express'
-import { afterEach, beforeAll, expect, test } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import { type S3Credentials } from '#app/utils/s3-request.server.ts'
+
+let failNextGzipWith: Error | null = null
+vi.mock('node:zlib', async (importOriginal) => {
+	const actual = await importOriginal<typeof zlib>()
+	const { Transform } = await import('node:stream')
+	return {
+		...actual,
+		createGzip: (...args: Parameters<typeof actual.createGzip>) => {
+			if (failNextGzipWith) {
+				const error = failNextGzipWith
+				failNextGzipWith = null
+				return new Transform({
+					transform(chunk, _encoding, callback) {
+						// Emit partial bytes before failing so the partial .db.gz exists.
+						this.push(chunk.subarray(0, 16))
+						callback(error)
+					},
+				})
+			}
+			return actual.createGzip(...args)
+		},
+	}
+})
+
 import {
 	backupBeforeMigrations,
 	buildBackupKey,
 	downloadBackup,
 	gunzipFile,
 	listBackups,
+	parseBackupNumberEnv,
 	parseListObjectsXml,
 	pruneLocalBackups,
 	runBackup,
@@ -641,4 +667,146 @@ test('the boot script finds the real migrations folder from any working director
 
 	expect(stdout).toMatch(/no pending migrations/)
 	expect(await readdir(path.join(dir, 'backups')).catch(() => [])).toEqual([])
+})
+
+describe('parseBackupNumberEnv', () => {
+	test.each([
+		{ raw: undefined, fallback: 30, expected: 30 },
+		{ raw: '', fallback: 30, expected: 30 },
+		{ raw: '   ', fallback: 7, expected: 7 },
+		{ raw: '0', fallback: 30, expected: 0 },
+		{ raw: '14', fallback: 30, expected: 14 },
+		{ raw: ' 7 ', fallback: 30, expected: 7 },
+		{ raw: '-1', fallback: 30, expected: 30 },
+		{ raw: 'not-a-number', fallback: 7, expected: 7 },
+		{ raw: 'Infinity', fallback: 3, expected: 3 },
+	])(
+		'returns $expected for raw=$raw with fallback=$fallback',
+		({ raw, fallback, expected }) => {
+			expect(parseBackupNumberEnv(raw, fallback)).toBe(expected)
+		},
+	)
+})
+
+test('runBackup removes the uncompressed snapshot when snapshotDatabase fails', async () => {
+	expect(hasSqlite3).toBe(true)
+	const dir = await makeTempDir()
+	const sourcePath = path.join(dir, 'corrupt.db')
+	await writeFile(
+		sourcePath,
+		Buffer.concat([
+			Buffer.from('SQLite format 3\0', 'binary'),
+			Buffer.alloc(4096, 0xff),
+		]),
+	)
+	const localDir = path.join(dir, 'backups')
+
+	await expect(
+		runBackup({
+			sourcePath,
+			localDir,
+			label: 'daily',
+			remotePrefix: 'backups/test-app',
+			upload: false,
+			keepLocal: 3,
+			retentionDays: 30,
+			keepRemoteMinimum: 7,
+		}),
+	).rejects.toThrow()
+
+	const entries = await readdir(path.join(localDir, 'daily')).catch(() => [])
+	expect(entries).toEqual([])
+})
+
+test('runBackup removes both the snapshot and any partial archive when gzipFile fails', async () => {
+	expect(hasSqlite3).toBe(true)
+	const dir = await makeTempDir()
+	const sourcePath = await makeDatabase(path.join(dir, 'sqlite.db'))
+	const localDir = path.join(dir, 'backups')
+	failNextGzipWith = new Error('disk full during gzip')
+
+	await expect(
+		runBackup({
+			sourcePath,
+			localDir,
+			label: 'daily',
+			remotePrefix: 'backups/test-app',
+			upload: false,
+			keepLocal: 3,
+			retentionDays: 30,
+			keepRemoteMinimum: 7,
+		}),
+	).rejects.toThrow(/disk full during gzip/)
+
+	const entries = await readdir(path.join(localDir, 'daily'))
+	expect(entries).toEqual([])
+})
+
+test('downloadBackup streams a ReadableStream body to disk and passes an AbortSignal to fetch', async () => {
+	const dir = await makeTempDir()
+	const destPath = path.join(dir, 'streamed.db.gz')
+	const chunks = [Buffer.from('chunk-one-'), Buffer.from('chunk-two')]
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			for (const chunk of chunks) controller.enqueue(chunk)
+			controller.close()
+		},
+	})
+	const response = new Response(body, { status: 200 })
+	const arrayBufferSpy = vi.spyOn(response, 'arrayBuffer')
+	let capturedSignal: AbortSignal | null | undefined
+	const fetchSpy = vi
+		.spyOn(globalThis, 'fetch')
+		.mockImplementationOnce(async (_input, init) => {
+			capturedSignal = init?.signal
+			return response
+		})
+	const credentials: S3Credentials = {
+		endpoint: 'http://127.0.0.1:9999',
+		bucket: 'test-bucket',
+		accessKeyId: 'test-key',
+		secretAccessKey: 'test-secret',
+		region: 'auto',
+	}
+
+	try {
+		await downloadBackup({ key: 'backups/a.db.gz', destPath, credentials })
+		expect(capturedSignal).toBeInstanceOf(AbortSignal)
+		expect(arrayBufferSpy).not.toHaveBeenCalled()
+		expect(await readFile(destPath, 'utf8')).toBe('chunk-one-chunk-two')
+	} finally {
+		fetchSpy.mockRestore()
+	}
+})
+
+test('downloadBackup deletes the partial destination file when the stream errors', async () => {
+	const dir = await makeTempDir()
+	const destPath = path.join(dir, 'partial.db.gz')
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			controller.enqueue(Buffer.from('partial-bytes'))
+		},
+		pull(controller) {
+			controller.error(new Error('stream dropped'))
+		},
+	})
+	const fetchSpy = vi
+		.spyOn(globalThis, 'fetch')
+		.mockResolvedValueOnce(new Response(body, { status: 200 }))
+	const credentials: S3Credentials = {
+		endpoint: 'http://127.0.0.1:9999',
+		bucket: 'test-bucket',
+		accessKeyId: 'test-key',
+		secretAccessKey: 'test-secret',
+		region: 'auto',
+	}
+
+	try {
+		await expect(
+			downloadBackup({ key: 'backups/broken.db.gz', destPath, credentials }),
+		).rejects.toThrow(/stream dropped/)
+		expect(await readdir(dir)).toEqual([])
+	} finally {
+		fetchSpy.mockRestore()
+	}
 })

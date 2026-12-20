@@ -748,8 +748,10 @@ How a change reaches other screens:
   cache only if the network fails or has not answered in 4 seconds (the late
   response still refreshes the cache). After any mutation the 4 second fallback
   pauses until fresh `.data` arrives, so the revalidation behind an action never
-  shows pre-mutation data; a failed network still falls back. And a document
-  navigation gets the cached app shell only offline. Nothing cached outlives a
+  shows pre-mutation data; a failed network still falls back. Document
+  navigations are network-only and show the offline notice page when offline
+  (cold launches offline show the offline notice; cached `.data` serves
+  navigations inside an already-open session). Nothing cached outlives a
   deploy: the cache names carry the build's version and old generations are
   reaped on activate.
 

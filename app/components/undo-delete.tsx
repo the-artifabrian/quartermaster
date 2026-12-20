@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { invalidateServiceWorkerData } from '#app/components/service-worker-data-sync.tsx'
 import { Toaster } from '#app/components/ui/sonner.tsx'
 import { getHouseholdClientId } from '#app/utils/household-client.tsx'
+import { loaderCache } from '#app/utils/loader-cache.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
 import {
 	createUndoStore,
@@ -33,10 +34,12 @@ let revalidate: (() => Promise<void>) | null = null
 
 /**
  * The page's data after a write outside the router: the caches drop and the
- * page refreshes, without waiting for it.
+ * page refreshes, without waiting for it. Shopping-only writes clear only the
+ * in-memory cache so unrelated offline `.data` fallbacks stay put.
  */
-function refresh() {
-	invalidateServiceWorkerData()
+function refresh(shoppingOnly: boolean) {
+	if (shoppingOnly) loaderCache.clear()
+	else invalidateServiceWorkerData()
 	void revalidate?.()
 }
 
@@ -123,13 +126,14 @@ function deleteWithUndo({
 	}
 	const toastId = `undo:${++toastCount}`
 	current = { key, toastId }
+	const shoppingOnly = request.intent === 'delete-shopping'
 	store.start({
 		key,
 		hides,
 		style,
 		del: async (): Promise<DeleteAnswer> => {
 			const answer = await post(request)
-			refresh()
+			refresh(shoppingOnly)
 			if (answer.status === 'deleted' && answer.token) {
 				return { status: 'deleted', snapshot: answer.token }
 			}
@@ -138,7 +142,7 @@ function deleteWithUndo({
 		},
 		restore: async (token) => {
 			const answer = await post({ intent: 'restore', token })
-			refresh()
+			refresh(shoppingOnly)
 			if (answer.status === 'restored') return 'restored'
 			if (answer.status === 'gone') return 'gone'
 			throw new Error(`Unexpected answer: ${answer.status}`)

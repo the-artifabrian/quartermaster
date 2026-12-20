@@ -265,7 +265,9 @@ describe('settings security hardening', () => {
 				'/settings/profile/two-factor',
 			),
 		)
-		expect(response.headers.get('location')).toBe('/settings/profile/two-factor')
+		expect(response.headers.get('location')).toBe(
+			'/settings/profile/two-factor',
+		)
 		expect(
 			await prisma.verification.findUnique({
 				where: {

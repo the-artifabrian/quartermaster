@@ -66,7 +66,9 @@ async function insertUserWith2FA() {
 		data: {
 			...userData,
 			roles: { connect: { name: 'user' } },
-			password: { create: { hash: await getPasswordHash('correct horse battery staple') } },
+			password: {
+				create: { hash: await getPasswordHash('correct horse battery staple') },
+			},
 		},
 	})
 	const { otp: _otp, ...config } = await generateTOTP()
@@ -120,7 +122,11 @@ test('unremembered login over an older remembered cookie has no Expires and no c
 test('completing a 2FA sign-in with remember: false over an older remembered cookie issues a fresh browser-session cookie', async () => {
 	const user = await insertUserWith2FA()
 	const oldVerifiedTime = Date.now() - 60_000
-	const old = await makeRememberedSessionCookie('old-session-id', getSessionExpirationDate(), oldVerifiedTime)
+	const old = await makeRememberedSessionCookie(
+		'old-session-id',
+		getSessionExpirationDate(),
+		oldVerifiedTime,
+	)
 
 	const pending = await prisma.session.create({
 		data: { userId: user.id, expirationDate: getSessionExpirationDate() },

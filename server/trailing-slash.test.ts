@@ -44,7 +44,11 @@ test.each([
 })
 
 test('root path and paths without trailing slash pass through', () => {
-	expect(run('/')).toEqual({ status: null, location: null, passedThrough: true })
+	expect(run('/')).toEqual({
+		status: null,
+		location: null,
+		passedThrough: true,
+	})
 	expect(run('/recipes')).toEqual({
 		status: null,
 		location: null,

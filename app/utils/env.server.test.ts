@@ -96,7 +96,7 @@ test('production boots without CF_EDGE_SECRET, unset or emptied', () => {
 	expect(parsed.success && parsed.data.CF_EDGE_SECRET).toBeUndefined()
 })
 
-test.each(['', '   ', ',foo', ' ,foo'])(
+test.each(['', '   ', ',foo', ' ,foo', 'real,', 'real, ', 'real,,old'])(
 	'SESSION_SECRET %j fails validation',
 	(value) => {
 		expect(
@@ -111,16 +111,13 @@ test.each([
 	'local-development-only',
 	'foo,local-development-only',
 	'foo, local-development-only ',
-])(
-	'production rejects SESSION_SECRET %j without MOCKS=true',
-	(value) => {
-		expect(
-			Object.keys(
-				appOriginErrors({ ...productionEnv, SESSION_SECRET: value }) ?? {},
-			),
-		).toEqual(['SESSION_SECRET'])
-	},
-)
+])('production rejects SESSION_SECRET %j without MOCKS=true', (value) => {
+	expect(
+		Object.keys(
+			appOriginErrors({ ...productionEnv, SESSION_SECRET: value }) ?? {},
+		),
+	).toEqual(['SESSION_SECRET'])
+})
 
 test('production with MOCKS=true allows local-development-only SESSION_SECRET', () => {
 	expect(
@@ -139,11 +136,14 @@ test.each([
 	'AWS_SECRET_ACCESS_KEY',
 	'AWS_REGION',
 	'BUCKET_NAME',
-] as const)('required var %s rejects empty and whitespace-only values', (key) => {
-	expect(
-		Object.keys(appOriginErrors({ ...productionEnv, [key]: '' }) ?? {}),
-	).toContain(key)
-	expect(
-		Object.keys(appOriginErrors({ ...productionEnv, [key]: '   ' }) ?? {}),
-	).toContain(key)
-})
+] as const)(
+	'required var %s rejects empty and whitespace-only values',
+	(key) => {
+		expect(
+			Object.keys(appOriginErrors({ ...productionEnv, [key]: '' }) ?? {}),
+		).toContain(key)
+		expect(
+			Object.keys(appOriginErrors({ ...productionEnv, [key]: '   ' }) ?? {}),
+		).toContain(key)
+	},
+)

@@ -25,8 +25,8 @@ const schema = z.object({
 	DATABASE_URL: nonEmptyString,
 	DATA_VOLUME_PATH: z.string().optional(),
 	SESSION_SECRET: nonEmptyString.refine(
-		(value) => (value.split(',')[0]?.trim().length ?? 0) > 0,
-		'first secret segment must not be empty',
+		(value) => value.split(',').every((segment) => segment.trim().length > 0),
+		'every secret segment must be non-empty',
 	),
 	// The origin for every absolute URL the app hands out. What uses it is
 	// listed in docs/ARCHITECTURE.md under "Deployment and recovery". Required

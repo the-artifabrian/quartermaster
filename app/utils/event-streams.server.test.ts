@@ -1,5 +1,9 @@
 import { describe, expect, test, vi } from 'vitest'
-import { createEventStreamRegistry } from './event-streams.server.ts'
+import {
+	createEventStreamRegistry,
+	getRequestDisconnectSignal,
+	runWithDisconnectSignal,
+} from './event-streams.server.ts'
 
 describe('event stream registry', () => {
 	test('closes registered streams once and allows early unregister', () => {
@@ -132,5 +136,33 @@ describe('event stream registry', () => {
 
 		registry.closeAll()
 		expect(second).toHaveBeenCalledOnce()
+	})
+})
+
+describe('request disconnect signal storage', () => {
+	test('returns undefined outside runWithDisconnectSignal', () => {
+		expect(getRequestDisconnectSignal()).toBeUndefined()
+	})
+
+	test('exposes the signal synchronously and across awaits, isolated per async context', async () => {
+		const controllerA = new AbortController()
+		const controllerB = new AbortController()
+
+		const [seenA, seenB] = await Promise.all([
+			runWithDisconnectSignal(controllerA.signal, async () => {
+				expect(getRequestDisconnectSignal()).toBe(controllerA.signal)
+				await Promise.resolve()
+				return getRequestDisconnectSignal()
+			}),
+			runWithDisconnectSignal(controllerB.signal, async () => {
+				expect(getRequestDisconnectSignal()).toBe(controllerB.signal)
+				await new Promise((resolve) => setTimeout(resolve, 10))
+				return getRequestDisconnectSignal()
+			}),
+		])
+
+		expect(seenA).toBe(controllerA.signal)
+		expect(seenB).toBe(controllerB.signal)
+		expect(getRequestDisconnectSignal()).toBeUndefined()
 	})
 })

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useRouteLoaderData } from 'react-router'
 import { toast } from 'sonner'
+import { type loader as rootLoader } from '#app/root.tsx'
 import {
 	formatEventBatch,
 	type FormattedEvent,
@@ -16,6 +17,8 @@ const BATCH_WINDOW_MS = 300
 export function HouseholdActivityNotifier() {
 	const navigate = useNavigate()
 	const userId = useOptionalUser()?.id
+	const householdId =
+		useRouteLoaderData<typeof rootLoader>('root')?.householdId ?? null
 
 	useEffect(() => {
 		let pending: Array<FormattedEvent> = []
@@ -52,7 +55,7 @@ export function HouseholdActivityNotifier() {
 			unsubscribe()
 			if (flushTimer) clearTimeout(flushTimer)
 		}
-	}, [navigate, userId])
+	}, [navigate, userId, householdId])
 
 	return null
 }

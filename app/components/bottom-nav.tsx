@@ -125,7 +125,6 @@ export function BottomNav({
 	const showShoppingDot = useShoppingActivityDot(isProActive, identity)
 	const timing = useBottomNavTiming()
 	const lastPathPerTab = useRef<Record<string, string>>({})
-	const prevIdentityRef = useRef(identity)
 	const inputRef = useRef<{ tabPath: string; startedAt: number } | null>(null)
 	const pendingStartedRef = useRef(false)
 	// The tab a press already switched to, so the click that follows the press
@@ -144,10 +143,12 @@ export function BottomNav({
 	// and nothing re-renders the bar between a list link's navigation and the
 	// tap that follows it.
 	const [library, setLibrary] = useState<{
+		identity: string | null
 		locationKey: string
 		pathname: string
 		root: RecipesLibraryRoot
 	}>(() => ({
+		identity,
 		locationKey: location.key,
 		pathname: location.pathname,
 		root: recipesLibraryRootAfter(DEFAULT_RECIPES_LIBRARY_ROOT, {
@@ -155,10 +156,12 @@ export function BottomNav({
 			enteredFromOutside: false,
 		}),
 	}))
-	if (prevIdentityRef.current !== identity) {
-		prevIdentityRef.current = identity
+	useEffect(() => {
 		lastPathPerTab.current = {}
+	}, [identity])
+	if (library.identity !== identity) {
 		setLibrary({
+			identity,
 			locationKey: location.key,
 			pathname: location.pathname,
 			root: DEFAULT_RECIPES_LIBRARY_ROOT,
@@ -170,6 +173,7 @@ export function BottomNav({
 		const restored =
 			lastPathPerTab.current['/recipes'] === location.pathname + location.search
 		setLibrary({
+			identity,
 			locationKey: location.key,
 			pathname: location.pathname,
 			root: recipesLibraryRootAfter(library.root, {

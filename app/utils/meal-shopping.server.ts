@@ -100,7 +100,8 @@ export async function loadMealShoppingDemand(
 			.filter((item) => item.mealId === mealId)
 			.sort(
 				(a, b) =>
-					(a.section?.order ?? -1) - (b.section?.order ?? -1) ||
+					(a.section?.order ?? Number.POSITIVE_INFINITY) -
+						(b.section?.order ?? Number.POSITIVE_INFINITY) ||
 					a.order - b.order ||
 					a.id.localeCompare(b.id),
 			)

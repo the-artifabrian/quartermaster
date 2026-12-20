@@ -14,7 +14,6 @@ export async function seed(
 	user: { id: string; householdId: string },
 	items: Seed[],
 ) {
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	await prisma.shoppingList.create({
 		data: {
 			userId: user.id,

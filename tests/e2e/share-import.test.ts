@@ -343,7 +343,6 @@ test('the shell’s scripts refuse another origin and another page, so nothing i
 	login,
 }) => {
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	const count = countImports(page)
 	const images = await screenshots(1)
 	const elsewhere = 'https://elsewhere.example'
@@ -470,7 +469,6 @@ test('screenshots handed over while the page is being left import nothing, then 
 	login,
 }) => {
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
 	const count = countImports(page)
 	await page.goto('/recipes/import')
 	await hydrated(importButton(page))
@@ -676,8 +674,7 @@ test.describe('shared screenshots', () => {
 		login,
 	}) => {
 		const user = await login()
-		await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
-		const count = countImports(page)
+			const count = countImports(page)
 		await importReady(page)
 
 		expect(await deliverScreenshots(page, await screenshots(1))).toBe(true)
@@ -700,8 +697,7 @@ test.describe('shared screenshots', () => {
 
 	test('three screenshots import as one Recipe', async ({ page, login }) => {
 		const user = await login()
-		await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
-		const count = countImports(page)
+			const count = countImports(page)
 		await importReady(page)
 
 		expect(await deliverScreenshots(page, await screenshots(3))).toBe(true)
@@ -721,37 +717,12 @@ test.describe('shared screenshots', () => {
 		])
 	})
 
-	test('a free account is told screenshot import is not available, and nothing is sent or saved', async ({
-		page,
-		login,
-	}) => {
-		const user = await login()
-		const count = countImports(page)
-		await importReady(page)
-
-		expect(await deliverScreenshots(page, await screenshots(1))).toBe(true)
-
-		await expect(
-			page.getByText('Screenshot import isn’t available on your account'),
-		).toBeVisible()
-		await expect(
-			page.getByText('Paste the Recipe’s link or text instead.'),
-		).toBeVisible()
-		await settle(page)
-		expect(count.images).toBe(0)
-		expect(await recipesIn(user.householdId)).toHaveLength(0)
-		// The iOS app never points at Pro (ADR 0001).
-		await expect(page.getByText(/\bPro\b|upgrade/i)).toHaveCount(0)
-		await expect(page.getByRole('link', { name: /upgrade/i })).toHaveCount(0)
-	})
-
 	test('screenshots handed to a page offering a link import nothing', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
-		await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
-		const count = countImports(page)
+			const count = countImports(page)
 		await page.goto(importPage(sharedUrl))
 		await offerReady(page)
 		const images = await screenshots(1)
@@ -783,8 +754,7 @@ test.describe('shared screenshots', () => {
 		login,
 	}) => {
 		const user = await login()
-		await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
-		// The canned extraction finds nothing while the Household has this name.
+			// The canned extraction finds nothing while the Household has this name.
 		const marker = await prisma.recipeMetadataValue.create({
 			data: {
 				householdId: user.householdId,
@@ -841,8 +811,7 @@ test.describe('shared screenshots', () => {
 		login,
 	}) => {
 		const user = await login()
-		await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
-		const count = countImports(page)
+			const count = countImports(page)
 		await importReady(page)
 		await page.context().setOffline(true)
 

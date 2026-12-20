@@ -4,7 +4,6 @@ import {
 	findHeir,
 	removeMembership,
 } from './household-membership.server.ts'
-import { cancelSubscriptionOfDeletedAccount } from './stripe.server.ts'
 import { writeTransaction } from './write-transaction.server.ts'
 
 export type AccountDeletionOutcome =
@@ -40,21 +39,12 @@ export async function getAccountDeletionOutcome(
  * takes the Household and everything in it with them (see
  * `removeMembership`).
  *
- * Row changes happen in one transaction. A Pro subscription is cancelled
- * with Stripe only after it commits, by the id the transaction read before
- * the Subscription row went with the user. A deletion that fails then leaves
- * Pro running, never cancelled under an account that still exists. If Stripe
- * fails, the account stays deleted and the failure is logged and captured.
- * Stored photos are removed last, and only when no remaining Recipe shows
- * them; a failed storage delete is logged and does not undo the account
- * deletion.
+ * Row changes happen in one transaction. Stored photos are removed last, and
+ * only when no remaining Recipe shows them; a failed storage delete is logged
+ * and does not undo the account deletion.
  */
 export async function deleteAccount(userId: string) {
 	const deleted = await writeTransaction(prisma, async (tx) => {
-		const subscription = await tx.subscription.findUnique({
-			where: { userId },
-			select: { stripeSubscriptionId: true },
-		})
 		// Every Household the user still has rows in: their own, plus any they
 		// left, where leaveHousehold kept the original Recipes under their id.
 		const [recipeHouseholds, listHouseholds, inviteHouseholds, membership] =
@@ -120,13 +110,8 @@ export async function deleteAccount(userId: string) {
 				...(left?.objectKeys ?? []),
 				...leftover.map((image) => image.objectKey),
 			],
-			stripeSubscriptionId: subscription?.stripeSubscriptionId ?? null,
 		}
 	})
-
-	if (deleted.stripeSubscriptionId) {
-		await cancelSubscriptionOfDeletedAccount(deleted.stripeSubscriptionId)
-	}
 
 	await deleteDissolvedPhotos(deleted.objectKeys)
 }

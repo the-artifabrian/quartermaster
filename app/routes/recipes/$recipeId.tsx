@@ -89,7 +89,6 @@ import { MAX_RECIPE_DESCRIPTION_LENGTH } from '#app/utils/recipe-validation.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
 import { addRecipeLineToShopping } from '#app/utils/shopping-adds.server.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
-import { getUserTier } from '#app/utils/subscription.server.ts'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { useCookingProgress } from '#app/utils/use-cooking-progress.ts'
 import { getKeepAwakePreference, useWakeLock } from '#app/utils/wake-lock.ts'
@@ -113,8 +112,8 @@ export const handle: SEOHandle & NavBarHandle = {
 function RecipeBarActions({ data }: { data: unknown }) {
 	// The bar draws these only with the loader's data; nothing without it.
 	if (!data) return null
-	const { recipe, isProActive } = data as Route.ComponentProps['loaderData']
-	return <RecipeNavActions recipe={recipe} isProActive={isProActive} />
+	const { recipe } = data as Route.ComponentProps['loaderData']
+	return <RecipeNavActions recipe={recipe} />
 }
 
 export const meta: Route.MetaFunction = ({ loaderData, matches, error }) => {
@@ -213,8 +212,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 		status: 403,
 	})
 
-	const tierInfo = await getUserTier(userId)
-
 	// A just-imported Recipe's notice points at an older one with its title.
 	const sameTitle = new URL(request.url).searchParams.has('imported')
 		? await prisma.recipe.findFirst({
@@ -228,7 +225,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 		recipe,
 		userId,
 		householdId,
-		isProActive: tierInfo.isProActive,
 		sameTitle,
 		// Add to Plan's Today chip, the browser's day (see getRequestToday).
 		today: getRequestToday(request),
@@ -269,8 +265,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 		status: 403,
 	})
 
-	const { isProActive } = await getUserTier(userId)
-
 	const formData = await request.formData()
 	const intent = formData.get('intent')
 
@@ -294,8 +288,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 	}
 
 	if (intent === 'applyEnhancement') {
-		if (!isProActive) return { success: false, requiresPro: true }
-
 		const updateData: {
 			description?: string
 			activeTime?: number
@@ -442,7 +434,7 @@ clientLoader.hydrate = false as const
 
 export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData)
-	const { recipe, isProActive } = loaderData
+	const { recipe } = loaderData
 	// The image moves from its Recipes card while the page slides in or out.
 	const imageTransitionsFromList = useViewTransitionState('/recipes')
 	const rootData = useRouteLoaderData('root') as
@@ -887,7 +879,6 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 							</div>
 							<RecipeActionBar
 								recipe={recipe}
-								isProActive={isProActive}
 								onAddToPlan={openPlanPicker}
 								onResetCookingChecks={hasCookingChecks ? reset : undefined}
 							/>

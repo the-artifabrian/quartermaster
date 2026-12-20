@@ -16,7 +16,6 @@ const ROUTE_ARGS = {
 async function setupHousehold(displayName = 'Salt') {
 	const user = await createSignedInHousehold({
 		name: 'Restocking Household',
-		tier: 'pro',
 	})
 	const staple = await prisma.householdIngredient.create({
 		data: {
@@ -82,7 +81,6 @@ describe('tapping a Staple restocks Next shop', () => {
 				name: 'SALTS',
 				quantity: '2',
 				unit: 'boxes',
-				category: 'other',
 				source: 'recipe',
 				horizon: 'later',
 				listId: list.id,
@@ -103,7 +101,6 @@ describe('tapping a Staple restocks Next shop', () => {
 					name: true,
 					quantity: true,
 					unit: true,
-					category: true,
 					source: true,
 					horizon: true,
 					checked: true,
@@ -113,7 +110,6 @@ describe('tapping a Staple restocks Next shop', () => {
 			name: 'SALTS',
 			quantity: '2',
 			unit: 'boxes',
-			category: 'other',
 			source: 'recipe',
 			horizon: 'next',
 			checked: false,

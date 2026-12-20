@@ -25,7 +25,6 @@ model User {
   householdMembers HouseholdMember[]
   householdInvites HouseholdInvite[]
   householdEvents    HouseholdEvent[]
-  subscription       Subscription?
   usageEvents        UsageEvent[]
   demoTemplate       DemoTemplate?
 
@@ -59,6 +58,7 @@ model Session {
 
   // non-unique foreign key
   @@index([userId])
+  @@index([expirationDate])
 }
 
 model Role {
@@ -104,6 +104,7 @@ model Verification {
   expiresAt DateTime?
 
   @@unique([target, type])
+  @@index([expiresAt])
 }
 
 /// One code emailed for signup, a password reset or an email change. Only
@@ -136,6 +137,7 @@ model EmailCode {
   expiresAt DateTime
 
   @@index([target, type])
+  @@index([expiresAt])
 }
 
 model Passkey {
@@ -187,7 +189,6 @@ model HouseholdMember {
   userId      String
 
   @@unique([householdId, userId])
-  @@index([householdId])
   @@index([userId])
 }
 
@@ -205,21 +206,7 @@ model HouseholdInvite {
   createdById String
 
   @@index([householdId])
-}
-
-model Subscription {
-  id                    String    @id @default(cuid())
-  tier                  String    @default("free")
-  stripeCustomerId      String?   @unique
-  stripeSubscriptionId  String?   @unique
-  subscriptionExpiresAt DateTime?
-  trialEndsAt           DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId String @unique
+  @@index([createdById])
 }
 
 model Recipe {
@@ -260,7 +247,6 @@ model Recipe {
 
   @@unique([householdId, copiedFromRecipeId])
   @@index([userId])
-  @@index([householdId])
   @@index([title])
 }
 
@@ -325,6 +311,7 @@ model Ingredient {
   linkedRecipeId String?
 
   @@index([recipeId])
+  @@index([linkedRecipeId])
 }
 
 model Instruction {
@@ -637,7 +624,6 @@ model ShoppingListItem {
   name       String
   quantity   String?  // Freeform: "2", "1/2 cup", etc.
   unit       String?
-  category   String?  // "produce", "dairy", "meat", "pantry", "frozen", "bakery", "household", "other"
   checked    Boolean  @default(false)
   /// Local write precondition. SQLite triggers also advance it when the
   /// displayed requirement or its Meal contributions change.
@@ -653,7 +639,6 @@ model ShoppingListItem {
 
   mealContributions MealShoppingContribution[]
 
-  @@index([listId])
   @@index([listId, checked])
   @@index([listId, horizon, checked])
 }
@@ -704,8 +689,7 @@ model HouseholdEvent {
   userId      String
 
   @@index([householdId, createdAt])
-  @@index([householdId, userId])
-  @@index([householdId, type, createdAt])
+  @@index([userId])
   @@index([createdAt])
 }
 
@@ -718,6 +702,7 @@ model UsageEvent {
 
   @@index([type, createdAt])
   @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 /// One use of an AI feature by any demo visitor, counted for the daily cap all

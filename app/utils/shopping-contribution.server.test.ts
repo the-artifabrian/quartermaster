@@ -28,7 +28,6 @@ function line(name: string, quantity: string | null, unit: string | null) {
 		canonicalName: demandIdentity(name),
 		quantity,
 		unit,
-		category: 'produce',
 	}
 }
 

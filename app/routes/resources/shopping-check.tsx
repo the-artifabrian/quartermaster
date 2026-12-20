@@ -1,9 +1,9 @@
 import { prisma } from '#app/utils/db.server.ts'
+import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import {
 	readShoppingCheck,
 	writeShoppingCheck,
 } from '#app/utils/shopping-check.server.ts'
-import { requireUserWithTier } from '#app/utils/subscription.server.ts'
 import { type Route } from './+types/shopping-check.ts'
 
 const headers = { 'Cache-Control': 'private, no-store' }
@@ -12,7 +12,7 @@ const headers = { 'Cache-Control': 'private, no-store' }
 // fetcher transport otherwise sends network exceptions to the route boundary.
 async function respond(request: Request, write: boolean) {
 	try {
-		const identity = await requireUserWithTier(request)
+		const identity = await requireUserWithHousehold(request)
 		if (write) {
 			const result = await writeShoppingCheck(
 				prisma,

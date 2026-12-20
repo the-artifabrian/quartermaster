@@ -34,7 +34,6 @@ async function proUser({ demo = false } = {}) {
 					create: {
 						...createUser(),
 						demoExpiresAt: demo ? new Date(Date.now() + 3_600_000) : null,
-						subscription: { create: { tier: 'pro' } },
 					},
 				},
 			},

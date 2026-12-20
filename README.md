@@ -59,7 +59,6 @@ flowchart LR
   end
   s3[(Tigris object storage<br/>photos, backups)]
   ai[Anthropic Claude<br/>Groq Whisper]
-  stripe[Stripe]
   ph[PostHog]
   mail[Resend email]
 
@@ -69,10 +68,9 @@ flowchart LR
   app --> db
   app --> s3
   app --> ai
-  app --> stripe
   app --> mail
   app --> ph
-  app -. SSE household events, Pro .-> web
+  app -. SSE household events .-> web
   web -. analytics .-> ph
 ```
 
@@ -88,9 +86,8 @@ The details, from the data model to how loader data stays fresh, are in
 | Data    | Prisma 7, SQLite, LiteFS                                 |
 | UI      | Tailwind CSS 4, Radix UI                                 |
 | Auth    | Passwords, passkeys, emailed codes, TOTP                 |
-| AI      | Claude Haiku (text) and Sonnet (photos), Groq Whisper    |
-| Billing | Stripe (Pro is a reference implementation, see GLOSSARY) |
-| iOS     | Swift shell, TestFlight only                             |
+| AI      | Claude Haiku (text) and Sonnet (photos), Groq Whisper |
+| iOS     | Swift shell, TestFlight only                          |
 | Hosting | Fly.io, Cloudflare, Tigris                               |
 | Tests   | Vitest, Playwright, oxlint                               |
 
@@ -118,10 +115,6 @@ request. [docs/HOW_I_WORK.md](docs/HOW_I_WORK.md) has the details.
   saved weeks of auth and deploy setup, and meant owning code I didn't write. A
   review in November 2026 went through it, and Google sign-in and an unused
   permissions model came out.
-- **Pro is a reference implementation.** Checkout, the webhooks and the tier
-  checks are built and tested, but Pro isn't on sale. The demo runs as Pro. The
-  iOS app doesn't sell or mention Pro
-  ([ADR 0001](docs/adr/0001-keep-pro-out-of-the-ios-app.md)).
 - **AI reads, people decide.** Import transcribes, and suggestions wait for a
   tap. AI quantity planning was tried and removed, because checking its numbers
   was harder than setting them by hand.
@@ -153,7 +146,7 @@ bunx prisma migrate reset --force
 bunx prisma db seed
 ```
 
-The development environment mocks Stripe, storage, email and AI. See
+The development environment mocks storage, email and AI. See
 [`.env.example`](.env.example) for optional service configuration.
 
 ## Docs

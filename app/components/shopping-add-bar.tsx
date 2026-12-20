@@ -87,12 +87,10 @@ async function takeBack(row: AddedRow) {
 export function ShoppingAddBar({
 	open,
 	onOpenChange,
-	isProActive,
 	onVoiceItemsAdded,
 }: {
 	open: boolean
 	onOpenChange: (open: boolean) => void
-	isProActive: boolean
 	onVoiceItemsAdded?: (names: string[]) => void
 }) {
 	const fetcher = useFetcher<Record<string, unknown>>()
@@ -333,32 +331,30 @@ export function ShoppingAddBar({
 							// 16px, so iOS doesn't zoom the page into the field.
 							className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 focus:ring-primary/20 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-3 text-base outline-none focus:ring-1"
 						/>
-						{isProActive && (
-							<button
-								type="button"
-								onClick={isRecording ? stopRecording : startRecording}
-								disabled={isTranscribing}
-								className={cn(
-									'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
-									isRecording
-										? 'bg-destructive text-destructive-foreground animate-pulse'
-										: 'bg-muted text-muted-foreground',
-								)}
-								aria-label={
-									isRecording
-										? 'Stop recording'
-										: isTranscribing
-											? 'Transcribing…'
-											: 'Voice input'
-								}
-							>
-								{isTranscribing ? (
-									<Icon name="update" className="size-4 animate-spin" />
-								) : (
-									<Icon name="microphone" className="size-5" />
-								)}
-							</button>
-						)}
+						<button
+							type="button"
+							onClick={isRecording ? stopRecording : startRecording}
+							disabled={isTranscribing}
+							className={cn(
+								'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
+								isRecording
+									? 'bg-destructive text-destructive-foreground animate-pulse'
+									: 'bg-muted text-muted-foreground',
+							)}
+							aria-label={
+								isRecording
+									? 'Stop recording'
+									: isTranscribing
+										? 'Transcribing…'
+										: 'Voice input'
+							}
+						>
+							{isTranscribing ? (
+								<Icon name="update" className="size-4 animate-spin" />
+							) : (
+								<Icon name="microphone" className="size-5" />
+							)}
+						</button>
 						<button
 							type="submit"
 							disabled={!name.trim() || fetcher.state !== 'idle'}

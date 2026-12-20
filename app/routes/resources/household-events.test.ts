@@ -17,7 +17,7 @@ const LOADER_ARGS_BASE = {
 	url: new URL(`${BASE_URL}/resources/household-events`),
 }
 
-const setupUser = () => createSignedInHousehold({ tier: 'pro' })
+const setupUser = () => createSignedInHousehold()
 
 async function makeStream() {
 	const user = await setupUser()

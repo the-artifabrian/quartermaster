@@ -22,9 +22,8 @@ import {
 } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { cn } from '#app/utils/misc.tsx'
-import { useIsNativeShell, useRequestInfo } from '#app/utils/request-info.ts'
+import { useRequestInfo } from '#app/utils/request-info.ts'
 import { authSessionStorage } from '#app/utils/session.server.ts'
-import { getUserTier } from '#app/utils/subscription.server.ts'
 import {
 	createToastHeaders,
 	redirectWithToast,
@@ -72,15 +71,11 @@ export async function loader({ request }: Route.LoaderArgs) {
 		where: { target_type: { type: twoFAVerificationType, target: userId } },
 	})
 
-	const [tierInfo, deletionOutcome] = await Promise.all([
-		getUserTier(userId),
-		getAccountDeletionOutcome(userId),
-	])
+	const deletionOutcome = await getAccountDeletionOutcome(userId)
 
 	return {
 		user,
 		isTwoFactorEnabled: Boolean(twoFactorVerification),
-		tierInfo,
 		deletionOutcome,
 	}
 }
@@ -109,12 +104,8 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
-	const { user, tierInfo } = loaderData
+	const { user } = loaderData
 	const requestInfo = useRequestInfo()
-	// The iOS app may not point at buying Pro (ADR 0001): the row shows the
-	// tier but links nowhere and says nothing about subscribing.
-	const isNativeShell = useIsNativeShell()
-	const tierLabel = tierInfo.isProActive ? 'Pro' : 'Free'
 	// The demo can't change the account or the Household, or restore a backup
 	// (the server refuses those too), so their rows aren't offered.
 	const isDemo = useIsDemo()
@@ -161,23 +152,6 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 				{isDemo ? null : (
 					<SettingsRow to="household" icon="home" label="Household" />
 				)}
-				<SettingsRow
-					to={isNativeShell ? undefined : '/upgrade'}
-					icon="sparkles"
-					label={isNativeShell ? 'Tier' : 'Subscription'}
-					badge={
-						<span
-							className={cn(
-								'text-label rounded-full px-2 py-0.5 font-medium',
-								tierInfo.isProActive
-									? 'bg-primary-tint text-primary'
-									: 'bg-muted text-muted-foreground',
-							)}
-						>
-							{tierLabel}
-						</span>
-					}
-				/>
 				<SettingsRow icon="sun" label="Theme">
 					<ThemeSwitch userPreference={requestInfo.userPrefs.theme} />
 				</SettingsRow>

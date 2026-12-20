@@ -22,8 +22,6 @@ test('Menu critical path: build, reorder, save, reopen, missing recipe, recover'
 	// One long deliberate path — the default per-test budget is too tight.
 	test.setTimeout(60_000)
 	const user = await login()
-	await prisma.subscription.create({ data: { userId: user.id, tier: 'pro' } })
-
 	const titles = [
 		'Hummus',
 		'Pita Bread',

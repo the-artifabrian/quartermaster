@@ -198,7 +198,6 @@ test('signing up reads in the phone sizes from the email to the new account’s 
 		await page.goto('/signup')
 		const main = page.locator('#main-content')
 		const title = page.getByRole('heading', { level: 1 })
-		const trial = page.getByText(/^Free to use\./)
 		const emailMe = page.getByRole('button', { name: 'Email me a code' })
 		const haveAccount = page.getByText('Already have an account?')
 		const logInLink = main.getByRole('link', { name: 'Log in' })
@@ -206,7 +205,6 @@ test('signing up reads in the phone sizes from the email to the new account’s 
 		await fontsReady(page)
 
 		await expect(title).toHaveCSS('font-size', '28px')
-		await expect(trial).toHaveCSS('font-size', '13.5px')
 		await expect(haveAccount).toHaveCSS('font-size', '16px')
 		expect((await box(logInLink)).height).toBe(44)
 		const emailMeBox = await box(emailMe)
@@ -215,24 +213,22 @@ test('signing up reads in the phone sizes from the email to the new account’s 
 		const emailField = await box(page.getByLabel('Email'))
 		expect(emailMeBox.y - (emailField.y + emailField.height)).toBe(32)
 		expect(await sizesInMain(page)).toEqual(['13.5px', '16px', '28px'])
-		// From the title to its paragraph, and from the small line to the field.
+		// From the title to its paragraph, and from the paragraph to the field.
 		const signupTitle = await box(title)
 		const signupLead = await box(page.getByText(/^We'll email you a code/))
-		const trialBox = await box(trial)
 		const emailLabel = await box(page.getByText('Email', { exact: true }))
 		expect(signupLead.y - (signupTitle.y + signupTitle.height)).toBeCloseTo(
 			8,
 			0,
 		)
-		expect(emailLabel.y - (trialBox.y + trialBox.height)).toBeCloseTo(24, 0)
+		expect(emailLabel.y - (signupLead.y + signupLead.height)).toBeCloseTo(24, 0)
 
-		// At 560px the title, its paragraphs, the field and the button share
+		// At 560px the title, its paragraph, the field and the button share
 		// both edges of the column.
 		await band(page)
 		await expectSharedEdges(
 			title,
 			page.getByText(/^We'll email you a code/),
-			trial,
 			page.getByLabel('Email'),
 			emailMe,
 		)
@@ -246,7 +242,6 @@ test('signing up reads in the phone sizes from the email to the new account’s 
 
 		await wider(page)
 		await expect(title).toHaveCSS('font-size', '28px')
-		await expect(trial).toHaveCSS('font-size', '13.5px')
 		await expect(logInLink).toHaveCSS('font-size', '16px')
 		expect((await box(emailMe)).height).toBe(44)
 

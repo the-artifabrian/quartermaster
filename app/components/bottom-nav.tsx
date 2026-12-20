@@ -9,7 +9,6 @@ import { cn } from '#app/utils/misc.tsx'
 import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { VIA_TAB_BAR } from '#app/utils/nav-direction.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
-import { useIsProActive } from '#app/utils/subscription.ts'
 import { useShoppingActivityDot } from '#app/utils/use-shopping-activity-dot.ts'
 import { useOptionalUser } from '#app/utils/user.ts'
 import { type BottomNavDestination, useBottomNavTiming } from './nav-timing.tsx'
@@ -121,8 +120,7 @@ export function BottomNav({
 	const user = useOptionalUser()
 	const identity = user?.id && householdId ? `${user.id}-${householdId}` : null
 	const isNativeShell = useIsNativeShell()
-	const isProActive = useIsProActive()
-	const showShoppingDot = useShoppingActivityDot(isProActive, identity)
+	const showShoppingDot = useShoppingActivityDot(Boolean(user), identity)
 	const timing = useBottomNavTiming()
 	const lastPathPerTab = useRef<Record<string, string>>({})
 	const inputRef = useRef<{ tabPath: string; startedAt: number } | null>(null)

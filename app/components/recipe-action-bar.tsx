@@ -197,10 +197,8 @@ function FavoriteButton({
  */
 export function RecipeNavActions({
 	recipe,
-	isProActive,
 }: {
 	recipe: CopyableRecipe & { isFavorite: boolean }
-	isProActive: boolean
 }) {
 	const { share, copy, enhancing } = useRecipeActions(recipe)
 	const { isFavorite } = useRecipeFavorite(recipe)
@@ -241,7 +239,6 @@ export function RecipeNavActions({
 				editTo={`/recipes/${recipe.id}/edit`}
 				onResetCookingChecks={page?.reset}
 				onCopy={copy}
-				isProActive={isProActive}
 				onEnhance={() => page?.enhance()}
 				enhancing={enhancing}
 			/>
@@ -254,7 +251,6 @@ function RecipeMoreActions({
 	editTo,
 	onResetCookingChecks,
 	onCopy,
-	isProActive,
 	onEnhance,
 	enhancing,
 }: {
@@ -263,7 +259,6 @@ function RecipeMoreActions({
 	editTo?: string
 	onResetCookingChecks?: () => void
 	onCopy?: () => void
-	isProActive: boolean
 	onEnhance: () => void
 	enhancing: boolean
 }) {
@@ -298,16 +293,14 @@ function RecipeMoreActions({
 					<Icon name="file-text" size="sm" />
 					Print
 				</DropdownMenuItem>
-				{isProActive && (
-					<DropdownMenuItem onSelect={onEnhance} disabled={enhancing}>
-						{enhancing ? (
-							<Icon name="update" size="sm" className="animate-spin" />
-						) : (
-							<Icon name="sparkles" size="sm" />
-						)}
-						Suggest description & times
-					</DropdownMenuItem>
-				)}
+				<DropdownMenuItem onSelect={onEnhance} disabled={enhancing}>
+					{enhancing ? (
+						<Icon name="update" size="sm" className="animate-spin" />
+					) : (
+						<Icon name="sparkles" size="sm" />
+					)}
+					Suggest description & times
+				</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	)
@@ -317,12 +310,10 @@ function RecipeMoreActions({
  * the rest as icons. A phone has them in its nav bar and under the facts. */
 export function RecipeActionBar({
 	recipe,
-	isProActive,
 	onAddToPlan,
 	onResetCookingChecks,
 }: {
 	recipe: CopyableRecipe & { isFavorite: boolean }
-	isProActive: boolean
 	onAddToPlan: () => void
 	onResetCookingChecks?: () => void
 }) {
@@ -389,7 +380,6 @@ export function RecipeActionBar({
 					</Button>
 				}
 				onResetCookingChecks={onResetCookingChecks}
-				isProActive={isProActive}
 				onEnhance={enhance}
 				enhancing={enhancing}
 			/>

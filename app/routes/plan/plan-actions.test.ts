@@ -36,7 +36,7 @@ const ACTION_ARGS_BASE = {
 	url: new URL(`${BASE_URL}/plan`),
 }
 
-const setupUser = () => createSignedInHousehold({ tier: 'pro' })
+const setupUser = () => createSignedInHousehold()
 
 async function setupHouseholdMember(householdId: string) {
 	return prisma.$transaction(async (tx) => {
@@ -44,10 +44,7 @@ async function setupHouseholdMember(householdId: string) {
 			data: {
 				expirationDate: getSessionExpirationDate(),
 				user: {
-					create: {
-						...createUser(),
-						subscription: { create: { tier: 'pro' } },
-					},
+					create: createUser(),
 				},
 			},
 			select: { id: true, userId: true },

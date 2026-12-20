@@ -34,7 +34,7 @@ const STAPLE_RESOURCE_ARGS_BASE = {
 	url: new URL(`${BASE_URL}/resources/shopping-staples`),
 }
 
-const setupUser = () => createSignedInHousehold({ tier: 'pro' })
+const setupUser = () => createSignedInHousehold()
 
 async function setupMealPlanWithRecipe(userId: string, householdId: string) {
 	const recipe = await prisma.recipe.create({

@@ -25,9 +25,6 @@ export const DEMO_BLOCKED_ROUTES = {
 		'Renames the Household, invites, removes a member or leaves.',
 	'household/join': 'Joins another Household by invite.',
 	'settings/profile/import': 'Restores a JSON backup.',
-	upgrade: 'Starts a Stripe checkout.',
-	'resources/stripe-portal': 'Opens the Stripe billing portal.',
-	'admin/subscriptions': 'Admin.',
 } as const satisfies Record<string, string>
 
 /**
@@ -71,7 +68,6 @@ export const DEMO_ALLOWED_ROUTES = {
 	'reset-password': 'Needs a code from email, which a demo address never gets.',
 	'webauthn/authentication': 'Signs in with a passkey.',
 	demo: 'Starts or ends a demo.',
-	'resources/stripe-webhook': 'Called by Stripe, never with a session.',
 	'*': 'Answers not found.',
 } as const satisfies Record<string, string>
 

@@ -83,11 +83,6 @@ const schema = z.object({
 	// Groq API (optional, for Whisper speech-to-text)
 	GROQ_API_KEY: z.string().optional(),
 
-	// Stripe (all optional; subscription features only run when configured)
-	STRIPE_SECRET_KEY: z.string().optional(),
-	STRIPE_WEBHOOK_SECRET: z.string().optional(),
-	STRIPE_PRO_YEARLY_PRICE_ID: z.string().optional(),
-
 	// Tigris Object Storage Configuration
 	AWS_ACCESS_KEY_ID: nonEmptyString,
 	AWS_SECRET_ACCESS_KEY: nonEmptyString,

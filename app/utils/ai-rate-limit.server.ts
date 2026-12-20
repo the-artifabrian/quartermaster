@@ -10,10 +10,17 @@ import { writeTransaction } from './write-transaction.server.ts'
 /**
  * A usage type's daily caps. `perUser` limits one user. `demoPerDay` is set
  * only for a demo user: the uses all demo users share in a day, counted in
- * `DemoAiUsage`. An options object, so a cap of another kind can join it
- * without changing callers.
+ * `DemoAiUsage`. `globalPerDay` is set only for a non-admin real user: the
+ * uses all non-admin real users share across every AI feature in a day.
  */
-export type AiUsageLimits = { perUser: number; demoPerDay?: number }
+export type AiUsageLimits = {
+	perUser: number
+	demoPerDay?: number
+	globalPerDay?: number
+}
+
+/** Daily shared AI cap across all non-admin real users and features. */
+export const GLOBAL_NON_ADMIN_AI_USES_PER_DAY = 100
 
 /** The paid AI features, by the usage type each records. */
 export type AiFeature =
@@ -27,14 +34,14 @@ const DAILY_LIMITS: Record<AiFeature, number> = {
 	recipe_enhance_llm_call: 10,
 	// Each use is one Whisper clip plus one small Haiku call, a fraction of a
 	// cent. Thirty covers a big weekly shop said one item at a time, retries
-	// included, so nobody using the app for real should hit it. It caps what
-	// one account can spend in a day, and every new signup gets a Pro trial.
+	// included, so nobody using the app for real should hit it.
 	voice_transcribe_call: 30,
 }
 
 /**
- * A user's caps on one feature: a real user's own, or for a demo user the
- * demo's few uses and the shared daily cap.
+ * A user's caps on one feature: a demo user's own and shared demo caps, an
+ * admin's own cap without the global cap, or a non-admin real user's own cap
+ * plus the shared daily cap across non-admin users.
  */
 export async function aiUsageLimitsFor(
 	userId: string,
@@ -43,7 +50,10 @@ export async function aiUsageLimitsFor(
 ): Promise<AiUsageLimits> {
 	const user = await db.user.findUnique({
 		where: { id: userId },
-		select: { demoExpiresAt: true },
+		select: {
+			demoExpiresAt: true,
+			roles: { select: { name: true } },
+		},
 	})
 	if (user && isDemoUser(user)) {
 		return {
@@ -51,7 +61,13 @@ export async function aiUsageLimitsFor(
 			demoPerDay: DEMO_AI_USES_PER_DAY,
 		}
 	}
-	return { perUser: DAILY_LIMITS[feature] }
+	if (user?.roles.some((role) => role.name === 'admin')) {
+		return { perUser: DAILY_LIMITS[feature] }
+	}
+	return {
+		perUser: DAILY_LIMITS[feature],
+		globalPerDay: GLOBAL_NON_ADMIN_AI_USES_PER_DAY,
+	}
 }
 
 export type AiUsageClaim =
@@ -64,7 +80,10 @@ export type AiUsageClaim =
 			 */
 			refund: () => Promise<void>
 	  }
-	| { allowed: false; reason: 'per-user' | 'demo-day' | 'unavailable' }
+	| {
+			allowed: false
+			reason: 'per-user' | 'demo-day' | 'global-day' | 'unavailable'
+	  }
 
 /**
  * When today's uses began: local midnight on the server. The daily prune in
@@ -78,7 +97,7 @@ export function startOfUsageDay(now = new Date()) {
 
 type Recorded =
 	| { allowed: true; id: string; demoId: string | null }
-	| { allowed: false; reason: 'per-user' | 'demo-day' }
+	| { allowed: false; reason: 'per-user' | 'demo-day' | 'global-day' }
 
 async function countAndRecord(
 	tx: Prisma.TransactionClient,
@@ -91,6 +110,23 @@ async function countAndRecord(
 		where: { userId, type, createdAt: { gte: since } },
 	})
 	if (used >= limits.perUser) return { allowed: false, reason: 'per-user' }
+
+	// Non-admin real users share a daily cap across all AI features. Admin and
+	// demo rows are excluded so neither eats into the shared budget.
+	if (limits.globalPerDay != null) {
+		const globalUsed = await tx.usageEvent.count({
+			where: {
+				createdAt: { gte: since },
+				user: {
+					demoExpiresAt: null,
+					roles: { none: { name: 'admin' } },
+				},
+			},
+		})
+		if (globalUsed >= limits.globalPerDay) {
+			return { allowed: false, reason: 'global-day' }
+		}
+	}
 
 	// A demo use takes a shared slot too. The rows aren't tied to the user,
 	// so a demo user removed at expiry still counts until the day is over.
@@ -199,6 +235,12 @@ export function aiUsageRefusal(
 			return {
 				error:
 					"The demo's AI is used up for today. Try again tomorrow, or sign up.",
+				status: 429,
+			}
+		case 'global-day':
+			return {
+				error:
+					"Today's AI limit has been reached across the app. Try again tomorrow.",
 				status: 429,
 			}
 		case 'unavailable':

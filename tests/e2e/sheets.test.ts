@@ -1051,14 +1051,6 @@ test.describe('sheets while they come and go', () => {
 	}) => {
 		test.setTimeout(45_000)
 		const user = await login()
-		// Shopping follows other devices live with Pro.
-		await prisma.subscription.create({
-			data: {
-				userId: user.id,
-				tier: 'pro',
-				trialEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-			},
-		})
 		await seedShopping(user, ['foil', 'salt'])
 		await openShopping(page)
 		const sheet = await openEditItem(page, 'foil')

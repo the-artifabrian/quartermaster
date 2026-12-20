@@ -72,7 +72,7 @@ async function user() {
 		data: {
 			expirationDate: getSessionExpirationDate(),
 			user: {
-				create: { ...createUser(), subscription: { create: { tier: 'pro' } } },
+				create: createUser(),
 			},
 		},
 	})

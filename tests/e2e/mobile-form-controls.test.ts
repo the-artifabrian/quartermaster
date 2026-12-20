@@ -139,13 +139,6 @@ async function seedHousehold({
 			isStaple: true,
 		},
 	})
-	await prisma.subscription.create({
-		data: {
-			userId,
-			tier: 'pro',
-			trialEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-		},
-	})
 	await prisma.shoppingList.create({
 		data: { userId, householdId },
 	})

@@ -427,7 +427,6 @@ describe('buildShoppingDemand: ordinary note Shopping lines', () => {
 				canonicalName: expect.any(String),
 				quantity: '12',
 				unit: 'pieces',
-				category: expect.any(String),
 				fromNote: true,
 			},
 		])

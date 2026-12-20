@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { data, Link } from 'react-router'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
@@ -6,10 +5,6 @@ import { pipeHeaders } from '#app/utils/headers.server.ts'
 import { baseMetaTags } from '#app/utils/meta.ts'
 import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { type Route } from './+types/about.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => [{ route: 'about', priority: 0.3 }],
-}
 
 const description =
 	'I built Quartermaster because 100 recipes in Apple Notes is not a meal plan. My partner and I use it every day.'

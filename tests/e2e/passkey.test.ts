@@ -69,7 +69,7 @@ test('Users can register and use passkeys', async ({
 
 	// Verify the passkey appears in the UI
 	await expect(page.getByRole('list', { name: /passkeys/i })).toBeVisible()
-	await expect(page.getByText(/registered .* ago/i)).toBeVisible()
+	await expect(page.getByText(/registered (?:just now|.* ago)/i)).toBeVisible()
 	await expect(page.getByLabel('Current password')).toHaveValue('')
 
 	const afterRegistrationCredentials = await client.send(
@@ -254,7 +254,7 @@ test('Closing the passkey prompt shows no error, and one tap tries again', async
 	await tryAgain.click()
 	await added
 
-	await expect(page.getByText(/registered .* ago/i)).toBeVisible()
+	await expect(page.getByText(/registered (?:just now|.* ago)/i)).toBeVisible()
 	await expect(page.getByRole('alert')).toHaveCount(0)
 	await expect(page.getByLabel('Current password')).toHaveValue('')
 	await expect
@@ -302,7 +302,7 @@ test('Adding a passkey from the same device again says it already has one', asyn
 	})
 	await addPasskey(page, password)
 	await added
-	await expect(page.getByText(/registered .* ago/i)).toBeVisible()
+	await expect(page.getByText(/registered (?:just now|.* ago)/i)).toBeVisible()
 
 	await addPasskey(page, password)
 	await expect(
@@ -320,7 +320,7 @@ async function signUpWithPasskey(
 	const webauthn = await setupWebAuthn(page, { transport: 'internal' })
 	await page.goto('/settings/profile/passkeys')
 	await addPasskey(page, password)
-	await expect(page.getByText(/registered .* ago/i)).toBeVisible()
+	await expect(page.getByText(/registered (?:just now|.* ago)/i)).toBeVisible()
 	await page.context().clearCookies()
 	return webauthn
 }

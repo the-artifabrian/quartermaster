@@ -1,6 +1,5 @@
 import { parseWithZod } from '@conform-to/zod/v4'
 import { invariantResponse } from '@epic-web/invariant'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useIsDemo } from '#app/components/demo.tsx'
 import { goneItemMiddleware } from '#app/components/gone-item.tsx'
 import {
@@ -57,8 +56,7 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
 	goneItemMiddleware('/recipes/menus'),
 ]
 
-export const handle: SEOHandle & NavBarHandle = {
-	getSitemapEntries: () => null,
+export const handle: NavBarHandle = {
 	nav: menuDetailNav,
 	navColumn: 'form',
 	navActions: MenuBarActions,

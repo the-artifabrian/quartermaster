@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { data, Link, redirect, useLoaderData } from 'react-router'
 import { TryDemoButton } from '#app/components/demo.tsx'
 import {
@@ -18,10 +17,6 @@ import { cn } from '#app/utils/misc.tsx'
 import { SITE_DESCRIPTION } from '#app/utils/site-description.ts'
 import { getRequestToday } from '#app/utils/today.server.ts'
 import { type Route } from './+types/index.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => [{ route: '', priority: 1.0 }],
-}
 
 export const meta: Route.MetaFunction = ({ matches }) => [
 	{ title: 'Quartermaster' },

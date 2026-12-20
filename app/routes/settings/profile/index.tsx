@@ -1,5 +1,4 @@
 import { invariantResponse } from '@epic-web/invariant'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useIsDemo } from '#app/components/demo.tsx'
 import { type NavBarHandle } from '#app/components/nav-bar.tsx'
 import { useEffect, useState } from 'react'
@@ -37,8 +36,7 @@ import { twoFAVerificationType } from './two-factor/_layout.tsx'
 import { PushLink } from '#app/components/push-link.tsx'
 
 // Settings is a tab: on a phone it has no Back, and its pages go back to it.
-export const handle: SEOHandle & NavBarHandle = {
-	getSitemapEntries: () => null,
+export const handle: NavBarHandle = {
 	nav: null,
 }
 

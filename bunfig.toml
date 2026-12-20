@@ -1,6 +1,0 @@
-[install]
-# Match npm's legacy-peer-deps=true behavior: don't auto-install peerDependencies.
-# Without this, bun pulls in @remix-run/react (peer of @nasa-gcn/remix-seo)
-# which depends on react-router-dom@6, conflicting with the react-router at the
-# root.
-peer = false

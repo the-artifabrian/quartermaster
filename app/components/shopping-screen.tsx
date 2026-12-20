@@ -42,7 +42,7 @@ import {
 } from '#app/utils/shopping-check-order.ts'
 import { LATER, NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
 import { mergeOptimisticShoppingItems } from '#app/utils/shopping-optimistic.ts'
-import { useStaleRevalidate } from '#app/utils/use-stale-revalidate.ts'
+import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from '../routes/+types/shopping.ts'
 
 export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {

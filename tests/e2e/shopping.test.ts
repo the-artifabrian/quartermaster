@@ -103,11 +103,6 @@ test('Recipe ingredient addition creates an outstanding purchase beside checked 
 	await expect(
 		outstanding.getByRole('button', { name: /^Check off / }),
 	).toBeVisible()
-	await page.screenshot({
-		path: test.info().outputPath('separate-purchases.png'),
-		fullPage: true,
-		animations: 'disabled',
-	})
 
 	// Either portion can be checked and cleared without affecting the other.
 	await previous.getByRole('button', { name: /^Uncheck / }).click()

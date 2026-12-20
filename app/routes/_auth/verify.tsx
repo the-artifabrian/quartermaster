@@ -1,6 +1,5 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useEffect, useRef } from 'react'
 import { Form, Link, useLocation, useSearchParams } from 'react-router'
 import { z } from 'zod'
@@ -22,10 +21,6 @@ import {
 	SignedOutTitle,
 } from './+signed-out.tsx'
 import { validateRequest } from './verify.server.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 /** Shown wherever someone waits for an emailed code, sent or not. */
 export const SEVERAL_CODES_NOTE =

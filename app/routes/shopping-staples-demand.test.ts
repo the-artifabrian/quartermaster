@@ -9,9 +9,9 @@ import { getWeekStart } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { createSignedInHousehold } from '#tests/db-utils.ts'
 import { BASE_URL, getSessionCookieHeader } from '#tests/utils.ts'
-import { loader as planPickerLoader } from '../resources/shopping-plan.tsx'
-import { action as shoppingAction } from '../shopping.tsx'
-import { action as planAction } from './index.tsx'
+import { loader as planPickerLoader } from './resources/shopping-plan.tsx'
+import { action as shoppingAction } from './shopping.tsx'
+import { action as planAction } from './plan/index.tsx'
 import '#tests/setup/db-setup.ts'
 
 const PLAN_ARGS = {

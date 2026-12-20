@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { redirect, useFetcher } from 'react-router'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { StatusButton } from '#app/components/ui/status-button.tsx'
@@ -11,9 +10,8 @@ import { twoFAVerificationType } from './_layout.tsx'
 import { twoFAVerifyVerificationType } from './verify.tsx'
 import { PushLink } from '#app/components/push-link.tsx'
 
-export const handle: SettingsPageHandle & SEOHandle = {
+export const handle: SettingsPageHandle = {
 	pageTitle: 'Two-factor auth',
-	getSitemapEntries: () => null,
 }
 
 export async function loader({ request }: Route.LoaderArgs) {

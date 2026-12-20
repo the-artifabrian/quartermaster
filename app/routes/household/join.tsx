@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { Form } from 'react-router'
 import { Button } from '#app/components/ui/button.tsx'
 import { requireUserId } from '#app/utils/auth.server.ts'
@@ -7,10 +6,6 @@ import { emitHouseholdEvent } from '#app/utils/household-events.server.ts'
 import { getInviteByToken, acceptInvite } from '#app/utils/household.server.ts'
 import { redirectWithToast } from '#app/utils/toast.server.ts'
 import { type Route } from './+types/join.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 export const meta: Route.MetaFunction = () => {
 	return [{ title: 'Join Household | Quartermaster' }]

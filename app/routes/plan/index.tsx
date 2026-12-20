@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { Fragment, useLayoutEffect, useRef } from 'react'
 import {
 	Link,
@@ -33,13 +32,9 @@ import {
 	PLAN_VIEW_ONLY_PARAMS,
 	planShouldRevalidate,
 } from '#app/utils/plan-day-param.ts'
-import { useStaleRevalidate } from '#app/utils/use-stale-revalidate.ts'
+import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from './+types/index.ts'
 import { createPlanAction } from './plan-action.server.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 export const meta: Route.MetaFunction = () => {
 	return [{ title: 'Plan | Quartermaster' }]

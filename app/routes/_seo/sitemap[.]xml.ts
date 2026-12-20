@@ -1,20 +1,33 @@
-import { generateSitemap } from '@nasa-gcn/remix-seo'
 import { getAppOrigin } from '#app/utils/app-origin.server.ts'
-import { type Route } from './+types/sitemap[.]xml.ts'
 
-export async function loader({ request }: Route.LoaderArgs) {
-	// Imported at request time (not statically) because the server build is
-	// this bundle itself in prod. The loader runs long after module init, so
-	// the circular import is fully resolved by then. This avoids passing the
-	// build through getLoadContext, which under RR8 would require constructing
-	// a RouterContextProvider whose class identity differs between Vite's SSR
-	// module runner (development build) and the natively-loaded express
-	// adapter (production build) in dev.
-	const serverBuild = await import('virtual:react-router/server-build')
-	return generateSitemap(request, serverBuild.routes, {
-		siteUrl: getAppOrigin(),
+const PUBLIC_ROUTES = [
+	{ path: '/', priority: '1.0' },
+	{ path: '/about', priority: '0.3' },
+	{ path: '/support', priority: '0.3' },
+	{ path: '/privacy', priority: '0.2' },
+	{ path: '/tos', priority: '0.2' },
+] as const
+
+function escapeXml(value: string): string {
+	return value
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&apos;')
+}
+
+export function loader() {
+	const origin = getAppOrigin()
+	const urls = PUBLIC_ROUTES.map(
+		({ path, priority }) =>
+			`  <url>\n    <loc>${escapeXml(`${origin}${path}`)}</loc>\n    <priority>${priority}</priority>\n  </url>`,
+	).join('\n')
+	const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`
+	return new Response(body, {
 		headers: {
-			'Cache-Control': `public, max-age=${60 * 5}`,
+			'Content-Type': 'application/xml; charset=utf-8',
+			'Cache-Control': 'public, max-age=300',
 		},
 	})
 }

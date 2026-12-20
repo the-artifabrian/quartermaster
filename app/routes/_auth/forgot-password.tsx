@@ -1,6 +1,5 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import * as E from '@react-email/components'
 import { data, Link, useFetcher } from 'react-router'
 import { z } from 'zod'
@@ -28,10 +27,6 @@ import {
 } from './+signed-out.tsx'
 import { SEVERAL_CODES_NOTE } from './verify.tsx'
 import { emailCodeTarget, prepareVerification } from './verify.server.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 const ForgotPasswordSchema = z.object({
 	usernameOrEmail: z.union([EmailSchema, UsernameSchema]),

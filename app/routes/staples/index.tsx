@@ -1,5 +1,4 @@
 import { invariantResponse } from '@epic-web/invariant'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { data } from 'react-router'
 import { ActiveStaples } from '#app/components/active-staples.tsx'
 import { OfflineErrorBoundary } from '#app/components/offline-error-boundary.tsx'
@@ -18,12 +17,8 @@ import { demandIdentity } from '#app/utils/shopping-demand.server.ts'
 import { NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
 import { staleWhileRevalidate } from '#app/utils/loader-cache.ts'
-import { useStaleRevalidate } from '#app/utils/use-stale-revalidate.ts'
+import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from './+types/index.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 export const meta: Route.MetaFunction = () => {
 	return [{ title: 'Staples | Quartermaster' }]

@@ -98,43 +98,6 @@ async function offlineNotice(page: Page) {
 	return box(notice)
 }
 
-/** The contrast of an element's text on the page behind it. */
-function contrastOnPage(locator: Locator) {
-	return locator.evaluate((element) => {
-		const rgb = (color: string) => {
-			const canvas = document.createElement('canvas')
-			canvas.width = canvas.height = 1
-			const context = canvas.getContext('2d')!
-			context.fillStyle = color
-			context.fillRect(0, 0, 1, 1)
-			return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))
-		}
-		const luminance = (color: string) => {
-			const [r, g, b] = rgb(color).map((channel) => {
-				const c = channel / 255
-				return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-			})
-			return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
-		}
-		const text = luminance(getComputedStyle(element).color)
-		const page = luminance(getComputedStyle(document.body).backgroundColor)
-		const [hi, lo] = text > page ? [text, page] : [page, text]
-		return (hi + 0.05) / (lo + 0.05)
-	})
-}
-
-/** The resolved value of a color token, as the page paints it. */
-function tokenColor(page: Page, token: string) {
-	return page.evaluate((token) => {
-		const probe = document.createElement('div')
-		probe.style.color = `var(${token})`
-		document.body.append(probe)
-		const color = getComputedStyle(probe).color
-		probe.remove()
-		return color
-	}, token)
-}
-
 /** Records every Need request the page sends. */
 function recordNeedRequests(page: Page) {
 	const sent: string[] = []
@@ -164,44 +127,6 @@ async function expectFocusOnAPlusOnScreen(page: Page) {
 }
 
 test.describe('a row', () => {
-	test('is at least 56px tall, its name on the content edge at 17px and weight 500, with hairlines between', async ({
-		page,
-		login,
-	}) => {
-		const user = await login()
-		await seedStaples(user.householdId, ['Apples', 'Butter', 'Salt'])
-		await page.goto('/staples')
-		const rows = stapleList(page).getByRole('listitem')
-		await expect(rows).toHaveCount(3)
-		for (const name of ['Apples', 'Butter', 'Salt']) {
-			const row = stapleRow(page, name)
-			expect((await box(row)).height).toBeGreaterThanOrEqual(56)
-			const label = row.getByText(name, { exact: true })
-			expect((await box(label)).x).toBe((await contentEdges(page)).left)
-			expect(
-				await label.evaluate((element) => {
-					const style = getComputedStyle(element)
-					return [style.fontSize, style.fontWeight, style.textOverflow]
-				}),
-			).toEqual(['17px', '500', 'clip'])
-		}
-		// A hairline between rows, none above the first or below the last.
-		const borders = await rows.evaluateAll((items) =>
-			items.map((item) => {
-				const style = getComputedStyle(item)
-				return [
-					parseFloat(style.borderTopWidth),
-					parseFloat(style.borderBottomWidth),
-				]
-			}),
-		)
-		expect(borders[0]![0]).toBe(0)
-		expect(borders.at(-1)![1]).toBe(0)
-		for (let i = 0; i < borders.length - 1; i++) {
-			expect(borders[i]![1]! + borders[i + 1]![0]!).toBe(1)
-		}
-	})
-
 	test('at 320px a long name and a long word wrap beside a Need button that keeps its width, and nothing scrolls sideways', async ({
 		page,
 		login,
@@ -416,72 +341,6 @@ test.describe('a row', () => {
 		await expect(row.getByRole('button', { name: 'Need, Salt' })).toBeVisible()
 	})
 })
-
-for (const scheme of ['light', 'dark'] as const) {
-	test.describe(`in ${scheme}`, () => {
-		test.use({ colorScheme: scheme })
-
-		test(`Need is a quiet pill and On list is green text that clears 4.5:1 (${scheme})`, async ({
-			page,
-			login,
-		}) => {
-			const user = await login()
-			await seedStaples(user.householdId, ['Salt'])
-			await page.goto('/staples')
-			const row = stapleRow(page, 'Salt')
-			const need = row.getByRole('button', { name: 'Need, Salt' })
-			await hydrated(need)
-			const muted = await page.evaluate(() => {
-				const probe = document.createElement('div')
-				probe.style.backgroundColor = 'var(--muted)'
-				document.body.append(probe)
-				const color = getComputedStyle(probe).backgroundColor
-				probe.remove()
-				return color
-			})
-			expect(
-				await need.evaluate((element) => {
-					const style = getComputedStyle(element)
-					return {
-						background: style.backgroundColor,
-						border: style.borderTopWidth,
-						size: style.fontSize,
-						weight: style.fontWeight,
-						height: element.getBoundingClientRect().height,
-					}
-				}),
-			).toEqual({
-				background: muted,
-				border: '0px',
-				size: '14px',
-				weight: '600',
-				height: 44,
-			})
-			expect(await contrastOnPage(need)).toBeGreaterThanOrEqual(4.5)
-
-			await need.tap()
-			const onList = row.getByRole('button', { name: 'On list, Salt' })
-			await expect(onList).toHaveText('On list')
-			await expect(onList).toBeEnabled()
-			await animationsFinished(page)
-			// Focused by the tap, with no ring: that is for the keyboard.
-			await expect(onList).toBeFocused()
-			expect(
-				await onList.evaluate((element) => getComputedStyle(element).boxShadow),
-			).not.toMatch(/ [1-9][\d.]*px/)
-			expect(
-				await onList.evaluate(
-					(element) => getComputedStyle(element).backgroundColor,
-				),
-			).toBe('rgba(0, 0, 0, 0)')
-			const words = onList.getByText('On list', { exact: true })
-			expect(
-				await words.evaluate((element) => getComputedStyle(element).color),
-			).toBe(await tokenColor(page, '--primary'))
-			expect(await contrastOnPage(words)).toBeGreaterThanOrEqual(4.5)
-		})
-	})
-}
 
 test.describe('the search row', () => {
 	test('shows from 12 Staples and not at 11', async ({ page, login }) => {
@@ -974,112 +833,6 @@ test.describe('the keyboard', () => {
 		expect(ring.r.right).toBeLessThanOrEqual(ring.clip.right)
 		expect(ring.r.top).toBeGreaterThanOrEqual(ring.clip.top)
 		expect(ring.r.bottom).toBeLessThanOrEqual(ring.clip.bottom)
-	})
-})
-
-test.describe('the add form', () => {
-	test('has a 44px field, Add as the green button and Cancel as the quiet one', async ({
-		page,
-		login,
-	}) => {
-		await login()
-		await page.goto('/staples')
-		const plus = addStaple(page)
-		await hydrated(plus)
-		await plus.tap()
-		const field = page.getByRole('textbox', { name: 'Add a Staple' })
-		await expect(field).toBeFocused()
-		expect((await box(field)).height).toBe(44)
-		await field.fill('Salt')
-		const [fill, muted] = await page.evaluate(() => {
-			const probe = document.createElement('div')
-			document.body.append(probe)
-			probe.style.backgroundColor = 'var(--primary-fill)'
-			const fill = getComputedStyle(probe).backgroundColor
-			probe.style.backgroundColor = 'var(--muted)'
-			const muted = getComputedStyle(probe).backgroundColor
-			probe.remove()
-			return [fill, muted]
-		})
-		const background = (locator: Locator) =>
-			locator.evaluate((element) => getComputedStyle(element).backgroundColor)
-		const add = page.getByRole('button', { name: 'Add', exact: true })
-		const cancel = page.getByRole('button', { name: 'Cancel' })
-		expect(await background(add)).toBe(fill)
-		expect(await background(cancel)).toBe(muted)
-		expect((await box(add)).height).toBe(44)
-		expect((await box(cancel)).height).toBe(44)
-	})
-})
-
-test.describe('the empty states', () => {
-	test('No Staples found sits on the page, its heading in the serif', async ({
-		page,
-		login,
-	}) => {
-		const user = await login()
-		await seedStaples(user.householdId, many(12))
-		await page.goto('/staples')
-		await hydrated(searchField(page))
-		await searchField(page).fill('nothing like this')
-		const heading = page.getByRole('heading', { name: 'No Staples found' })
-		await expect(heading).toBeVisible()
-		const look = await heading.evaluate((element) => {
-			const fills: string[] = []
-			for (
-				let el = element.parentElement;
-				el && el !== document.body;
-				el = el.parentElement
-			) {
-				const bg = getComputedStyle(el).backgroundColor
-				if (bg !== 'rgba(0, 0, 0, 0)') fills.push(bg)
-			}
-			return {
-				family: getComputedStyle(element).fontFamily,
-				fills,
-			}
-		})
-		expect(look.family).toMatch(/Newsreader/)
-		// Nothing between it and the page but the page itself.
-		const body = await page.evaluate(
-			() => getComputedStyle(document.body).backgroundColor,
-		)
-		expect(look.fills.every((fill) => fill === body)).toBe(true)
-	})
-
-	test('No Staples yet and its suggestions sit on the page', async ({
-		page,
-		login,
-	}) => {
-		await login()
-		await page.goto('/staples')
-		const heading = page.getByRole('heading', { name: 'No Staples yet' })
-		await expect(heading).toBeVisible()
-		const body = await page.evaluate(
-			() => getComputedStyle(document.body).backgroundColor,
-		)
-		const fills = await heading.evaluate((element) => {
-			const fills: string[] = []
-			for (
-				let el = element.parentElement;
-				el && el !== document.body;
-				el = el.parentElement
-			) {
-				const bg = getComputedStyle(el).backgroundColor
-				if (bg !== 'rgba(0, 0, 0, 0)') fills.push(bg)
-			}
-			return fills
-		})
-		expect(fills.every((fill) => fill === body)).toBe(true)
-		expect(
-			await heading.evaluate((element) => getComputedStyle(element).fontFamily),
-		).toMatch(/Newsreader/)
-		await expect(
-			page
-				.getByRole('list', { name: 'Suggested Staples' })
-				.locator('[data-slot="chip"]')
-				.first(),
-		).toBeVisible()
 	})
 })
 

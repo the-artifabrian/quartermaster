@@ -4,9 +4,12 @@ import {
 	clearRefreshAfterTraversal,
 	noteRefreshAfterTraversal,
 	wasLandedByTraversal,
-} from './history-traversal.ts'
-import { type LoaderCacheOptions, loaderCache } from './loader-cache.ts'
-import { afterPageTransition } from './nav-direction.ts'
+} from '#app/utils/history-traversal.ts'
+import {
+	type LoaderCacheOptions,
+	loaderCache,
+} from '#app/utils/loader-cache.ts'
+import { afterPageTransition } from '#app/utils/nav-direction.ts'
 
 /**
  * Revalidates once when the route's loader data came from the loader cache, so

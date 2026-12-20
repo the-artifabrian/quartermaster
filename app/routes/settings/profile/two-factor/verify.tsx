@@ -1,6 +1,5 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import * as QRCode from 'qrcode'
 import { data, redirect, Form, useNavigation } from 'react-router'
 import { z } from 'zod'
@@ -19,9 +18,8 @@ import { type SettingsPageHandle } from '../../profile/_layout.tsx'
 import { type Route } from './+types/verify.ts'
 import { twoFAVerificationType } from './_layout.tsx'
 
-export const handle: SettingsPageHandle & SEOHandle = {
+export const handle: SettingsPageHandle = {
 	pageTitle: 'Verify 2FA',
-	getSitemapEntries: () => null,
 }
 
 const CancelSchema = z.object({ intent: z.literal('cancel') })

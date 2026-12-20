@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useState } from 'react'
 import { useFetcher } from 'react-router'
 import { ConfirmSheet } from '#app/components/ui/confirm-sheet.tsx'
@@ -11,9 +10,8 @@ import { type SettingsPageHandle } from '../../profile/_layout.tsx'
 import { type Route } from './+types/disable.ts'
 import { twoFAVerificationType } from './_layout.tsx'
 
-export const handle: SettingsPageHandle & SEOHandle = {
+export const handle: SettingsPageHandle = {
 	pageTitle: 'Disable 2FA',
-	getSitemapEntries: () => null,
 }
 
 export async function loader({ request }: Route.LoaderArgs) {

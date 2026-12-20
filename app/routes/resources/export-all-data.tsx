@@ -1,174 +1,130 @@
 import { prisma } from '#app/utils/db.server.ts'
 import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { groupSnapshotEntries } from '#app/utils/menu-snapshot.ts'
+import { exportHouseholdRecipes } from '#app/utils/recipe-export.server.ts'
 import { type Route } from './+types/export-all-data.ts'
 
 export async function loader({ request }: Route.LoaderArgs) {
 	const { userId, householdId } = await requireUserWithHousehold(request)
 
-	const [user, recipes, mealPlans, shoppingLists, menus] = await Promise.all([
-		prisma.user.findUniqueOrThrow({
-			where: { id: userId },
-			select: { username: true, email: true, name: true },
-		}),
-		prisma.recipe.findMany({
-			where: { householdId },
-			select: {
-				id: true,
-				title: true,
-				description: true,
-				activeTime: true,
-				totalTime: true,
-				yieldAmount: true,
-				yieldLabel: true,
-				isFavorite: true,
-				sourceUrl: true,
-				rawText: true,
-				notes: true,
-				copiedFromRecipeId: true,
-				ingredients: {
-					select: {
-						name: true,
-						amount: true,
-						unit: true,
-						notes: true,
-						isHeading: true,
-						linkedRecipeId: true,
-					},
-					orderBy: { order: 'asc' },
-				},
-				instructions: {
-					select: { content: true },
-					orderBy: { order: 'asc' },
-				},
-				image: { select: { objectKey: true, altText: true } },
-				metadataAssignments: {
-					select: {
-						value: {
-							select: {
-								dimension: true,
-								name: true,
-								nameKey: true,
-								sortOrder: true,
+	const [user, { recipes, recipeRefById }, mealPlans, shoppingLists, menus] =
+		await Promise.all([
+			prisma.user.findUniqueOrThrow({
+				where: { id: userId },
+				select: { username: true, email: true, name: true },
+			}),
+			exportHouseholdRecipes(householdId),
+			prisma.mealPlan.findMany({
+				where: { householdId },
+				select: {
+					weekStart: true,
+					meals: {
+						select: {
+							id: true,
+							date: true,
+							order: true,
+							label: true,
+							servingAt: true,
+							servingTimeZone: true,
+							genericText: true,
+							completed: true,
+							guestCount: true,
+							sourceMenu: { select: { title: true } },
+							sourceMenuRevision: true,
+							sections: {
+								orderBy: { order: 'asc' },
+								select: { id: true, name: true },
+							},
+							noteItems: {
+								orderBy: { order: 'asc' },
+								select: {
+									text: true,
+									order: true,
+									sectionId: true,
+									shoppingLines: {
+										orderBy: { order: 'asc' },
+										select: { name: true, quantity: true, unit: true },
+									},
+								},
+							},
+							recipeItems: {
+								select: {
+									recipeId: true,
+									recipeTitle: true,
+									scaleMultiplier: true,
+									cooked: true,
+									note: true,
+									order: true,
+									sectionId: true,
+								},
+								orderBy: { order: 'asc' },
 							},
 						},
+						orderBy: [{ date: 'asc' }, { order: 'asc' }],
 					},
-					orderBy: { valueId: 'asc' },
 				},
-			},
-			orderBy: { title: 'asc' },
-		}),
-		prisma.mealPlan.findMany({
-			where: { householdId },
-			select: {
-				weekStart: true,
-				meals: {
-					select: {
-						id: true,
-						date: true,
-						order: true,
-						label: true,
-						servingAt: true,
-						servingTimeZone: true,
-						genericText: true,
-						completed: true,
-						guestCount: true,
-						sourceMenu: { select: { title: true } },
-						sourceMenuRevision: true,
-						sections: {
-							orderBy: { order: 'asc' },
-							select: { id: true, name: true },
-						},
-						noteItems: {
-							orderBy: { order: 'asc' },
-							select: {
-								text: true,
-								order: true,
-								sectionId: true,
-								shoppingLines: {
-									orderBy: { order: 'asc' },
-									select: { name: true, quantity: true, unit: true },
+				orderBy: { weekStart: 'desc' },
+			}),
+			prisma.shoppingList.findMany({
+				where: { householdId },
+				select: {
+					name: true,
+					items: {
+						select: {
+							id: true,
+							name: true,
+							quantity: true,
+							unit: true,
+							checked: true,
+							source: true,
+							horizon: true,
+							mealContributions: {
+								orderBy: [{ canonicalName: 'asc' }, { id: 'asc' }],
+								select: {
+									mealId: true,
+									canonicalName: true,
+									name: true,
+									quantity: true,
+									unit: true,
 								},
 							},
 						},
-						recipeItems: {
-							select: {
-								recipeId: true,
-								recipeTitle: true,
-								scaleMultiplier: true,
-								cooked: true,
-								note: true,
-								order: true,
-								sectionId: true,
-							},
-							orderBy: { order: 'asc' },
-						},
+						orderBy: { name: 'asc' },
 					},
-					orderBy: [{ date: 'asc' }, { order: 'asc' }],
 				},
-			},
-			orderBy: { weekStart: 'desc' },
-		}),
-		prisma.shoppingList.findMany({
-			where: { householdId },
-			select: {
-				name: true,
-				items: {
-					select: {
-						id: true,
-						name: true,
-						quantity: true,
-						unit: true,
-						checked: true,
-						source: true,
-						horizon: true,
-						mealContributions: {
-							orderBy: [{ canonicalName: 'asc' }, { id: 'asc' }],
-							select: {
-								mealId: true,
-								canonicalName: true,
-								name: true,
-								quantity: true,
-								unit: true,
-							},
-						},
-					},
-					orderBy: { name: 'asc' },
-				},
-			},
-			orderBy: { updatedAt: 'desc' },
-		}),
-		prisma.menu.findMany({
-			where: { householdId },
-			select: {
-				title: true,
-				description: true,
-				defaultGuestCount: true,
-				copiedFromMenuId: true,
-				sections: {
-					orderBy: { order: 'asc' },
-					select: {
-						name: true,
-						items: {
-							orderBy: { order: 'asc' },
-							select: {
-								kind: true,
-								recipeId: true,
-								recipeTitle: true,
-								scaleMultiplier: true,
-								note: true,
-								shoppingLines: {
-									orderBy: { order: 'asc' },
-									select: { name: true, quantity: true, unit: true },
+				orderBy: { updatedAt: 'desc' },
+			}),
+			prisma.menu.findMany({
+				where: { householdId },
+				select: {
+					title: true,
+					description: true,
+					defaultGuestCount: true,
+					copiedFromMenuId: true,
+					sections: {
+						orderBy: { order: 'asc' },
+						select: {
+							name: true,
+							items: {
+								orderBy: { order: 'asc' },
+								select: {
+									kind: true,
+									recipeId: true,
+									recipeTitle: true,
+									scaleMultiplier: true,
+									note: true,
+									shoppingLines: {
+										orderBy: { order: 'asc' },
+										select: { name: true, quantity: true, unit: true },
+									},
 								},
 							},
 						},
 					},
 				},
-			},
-			orderBy: { title: 'asc' },
-		}),
-	])
+				orderBy: { title: 'asc' },
+			}),
+		])
 	const [householdIngredients, recipeMetadataValues] = await Promise.all([
 		prisma.householdIngredient.findMany({
 			where: { householdId },
@@ -191,12 +147,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 		}),
 	])
 
-	// Export-local reference keys: import restores Menu Recipe references by
-	// key, so renamed Recipes still reconnect. The title fallback is for older
-	// exports only.
-	const recipeRefById = new Map(
-		recipes.map((recipe, index) => [recipe.id, `r${index + 1}`]),
-	)
+	// Export-local reference keys: import restores Meal references on Shopping
+	// items by key.
 	const mealRefById = new Map(
 		mealPlans
 			.flatMap((plan) => plan.meals)
@@ -213,44 +165,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		},
 		householdIngredients,
 		recipeMetadataValues,
-		recipes: recipes.map((recipe) => ({
-			ref: recipeRefById.get(recipe.id)!,
-			title: recipe.title,
-			description: recipe.description,
-			activeTime: recipe.activeTime,
-			totalTime: recipe.totalTime,
-			yieldAmount: recipe.yieldAmount,
-			yieldLabel: recipe.yieldLabel,
-			isFavorite: recipe.isFavorite,
-			sourceUrl: recipe.sourceUrl,
-			rawText: recipe.rawText,
-			notes: recipe.notes,
-			...(recipe.copiedFromRecipeId
-				? { copiedFromRecipeId: recipe.copiedFromRecipeId }
-				: {}),
-			metadataValues: recipe.metadataAssignments.map(
-				(assignment) => assignment.value,
-			),
-			ingredients: recipe.ingredients.map((ing) => ({
-				name: ing.name,
-				amount: ing.amount,
-				unit: ing.unit,
-				notes: ing.notes,
-				isHeading: ing.isHeading,
-				// A sub-Recipe link is written as the linked Recipe's ref in this
-				// file, never a database id, and is resolved after every Recipe
-				// in the file is restored.
-				linkedRecipeRef:
-					(ing.linkedRecipeId && recipeRefById.get(ing.linkedRecipeId)) || null,
-			})),
-			instructions: recipe.instructions.map((inst) => inst.content),
-			image: recipe.image
-				? {
-						url: `/resources/images?objectKey=${encodeURIComponent(recipe.image.objectKey)}`,
-						altText: recipe.image.altText,
-					}
-				: null,
-		})),
+		recipes,
 		mealPlans: mealPlans.map((plan) => ({
 			weekStart: plan.weekStart.toISOString(),
 			// Meals are how the Plan is stored, so the export keeps everything a

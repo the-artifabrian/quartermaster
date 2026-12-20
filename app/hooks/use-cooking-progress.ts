@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
-import { haptic } from './shell-bridge.ts'
+import { haptic } from '#app/utils/shell-bridge.ts'
 
 const STORAGE_PREFIX = 'cooking-progress:v2:'
 const EXPIRY_MS = 7 * 24 * 60 * 60 * 1000

@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { LibrarySwitch, LibraryTitle } from '#app/components/library-switch.tsx'
 import { MenuCard } from '#app/components/menu-card.tsx'
 import { RecipeCardGrid } from '#app/components/recipe-card.tsx'
@@ -13,10 +12,6 @@ import { prisma } from '#app/utils/db.server.ts'
 import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { type Route } from './+types/index.ts'
 import { PushLink } from '#app/components/push-link.tsx'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 export const meta: Route.MetaFunction = () => {
 	return [{ title: 'Menus | Quartermaster' }]

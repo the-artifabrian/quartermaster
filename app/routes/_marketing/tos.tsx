@@ -1,13 +1,8 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { data, Link } from 'react-router'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { pipeHeaders } from '#app/utils/headers.server.ts'
 import { baseMetaTags } from '#app/utils/meta.ts'
 import { type Route } from './+types/tos.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => [{ route: 'tos', priority: 0.2 }],
-}
 
 const description =
 	'The terms for using Quartermaster. You own the Recipes you add.'

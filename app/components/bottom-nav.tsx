@@ -16,7 +16,7 @@ import { cn } from '#app/utils/misc.tsx'
 import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { VIA_TAB_BAR } from '#app/utils/nav-direction.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
-import { useShoppingActivityDot } from '#app/utils/use-shopping-activity-dot.ts'
+import { useShoppingActivityDot } from '#app/hooks/use-shopping-activity-dot.ts'
 import { useOptionalUser } from '#app/utils/user.ts'
 import { type BottomNavDestination, useBottomNavTiming } from './nav-timing.tsx'
 import {

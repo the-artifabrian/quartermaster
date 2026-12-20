@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { data } from 'react-router'
 import { OfflineErrorBoundary } from '#app/components/offline-error-boundary.tsx'
 import { ShoppingListRoute } from '#app/components/shopping-screen.tsx'
@@ -21,10 +20,6 @@ import { getRequestToday } from '#app/utils/today.server.ts'
 import { staleWhileRevalidate } from '#app/utils/loader-cache.ts'
 import { type Route } from './+types/shopping.ts'
 import { shoppingActions } from './shopping-action.server.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 export const meta: Route.MetaFunction = () => {
 	return [{ title: 'Shopping | Quartermaster' }]

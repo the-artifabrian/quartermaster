@@ -20,10 +20,6 @@ server.listen({
 		if (request.url.includes('posthog.com')) {
 			return
 		}
-		// React-router-devtools send custom requests internally to handle some functionality, we ignore those
-		if (request.url.includes('__rrdt')) {
-			return
-		}
 		// Tests that spin up a real local server (e.g. the SSE/compression
 		// harness) talk to themselves — nothing to mock.
 		if (isLocalHostname(new URL(request.url).hostname)) {

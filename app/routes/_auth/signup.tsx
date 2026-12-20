@@ -1,6 +1,5 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import * as E from '@react-email/components'
 import { data, redirect, Form, Link, useSearchParams } from 'react-router'
 import { z } from 'zod'
@@ -25,10 +24,6 @@ import {
 	SignedOutTitle,
 } from './+signed-out.tsx'
 import { NO_NEW_EMAIL_TOAST, prepareVerification } from './verify.server.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 const SignupSchema = z.object({
 	redirectTo: z.string().optional(),

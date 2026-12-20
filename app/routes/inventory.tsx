@@ -12,15 +12,10 @@
 // the redirect. A post without JavaScript gets a 308, which sends the same
 // body on to /staples.
 
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { redirect, redirectDocument } from 'react-router'
 import { type Route } from './+types/inventory.ts'
 
 export { action } from './staples/index.tsx'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 export const middleware: Route.MiddlewareFunction[] = [
 	({ request, url }, next) => {

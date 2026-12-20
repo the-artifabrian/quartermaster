@@ -1,4 +1,3 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { type NavBarHandle } from '#app/components/nav-bar.tsx'
 import { recipeImportNav } from '#app/utils/nav-back.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -33,8 +32,7 @@ import { type Route } from './+types/import.ts'
 import { importAction } from './import-action.server.ts'
 import { PushLink } from '#app/components/push-link.tsx'
 
-export const handle: SEOHandle & NavBarHandle = {
-	getSitemapEntries: () => null,
+export const handle: NavBarHandle = {
 	nav: recipeImportNav,
 	navColumn: 'form',
 }

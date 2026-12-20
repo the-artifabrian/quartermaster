@@ -1,10 +1,5 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { Outlet } from 'react-router'
 import { OfflineErrorBoundary } from '#app/components/offline-error-boundary.tsx'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 export const ErrorBoundary = OfflineErrorBoundary
 

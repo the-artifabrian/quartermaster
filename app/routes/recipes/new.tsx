@@ -3,7 +3,6 @@ import {
 	parseFormData,
 	type FileUpload,
 } from '@mjackson/form-data-parser'
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { isOfflineReply, saveUnlessOffline } from '#app/utils/offline-save.ts'
 import { type NavBarHandle } from '#app/components/nav-bar.tsx'
 import { recipeNewNav } from '#app/utils/nav-back.ts'
@@ -43,8 +42,7 @@ import { uploadRecipeImage } from '#app/utils/storage.server.ts'
 import { writeTransaction } from '#app/utils/write-transaction.server.ts'
 import { type Route } from './+types/new.ts'
 
-export const handle: SEOHandle & NavBarHandle = {
-	getSitemapEntries: () => null,
+export const handle: NavBarHandle = {
 	nav: recipeNewNav,
 	navColumn: 'form',
 	navForm: RECIPE_FORM_ID,

@@ -1,14 +1,9 @@
-import { type SEOHandle } from '@nasa-gcn/remix-seo'
 import { useState } from 'react'
 import { requireAdmin } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { REAL_USER_WHERE } from '#app/utils/demo.server.ts'
 import { getRelativeTime } from '#app/utils/relative-time.ts'
 import { type Route } from './+types/users.ts'
-
-export const handle: SEOHandle = {
-	getSitemapEntries: () => null,
-}
 
 type UserRow = {
 	id: string

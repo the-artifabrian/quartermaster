@@ -15,9 +15,9 @@ import { emitHouseholdEvent } from '#app/utils/household-events.server.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
 import { createSignedInHousehold } from '#tests/db-utils.ts'
 import { getSessionCookieHeader, BASE_URL } from '#tests/utils.ts'
-import { action as shoppingCheckAction } from '../resources/shopping-check.tsx'
-import { loader as shoppingStaplesLoader } from '../resources/shopping-staples.tsx'
-import { action, loader } from '../shopping.tsx'
+import { action as shoppingCheckAction } from './resources/shopping-check.tsx'
+import { loader as shoppingStaplesLoader } from './resources/shopping-staples.tsx'
+import { action, loader } from './shopping.tsx'
 import '#tests/setup/db-setup.ts'
 
 const ACTION_ARGS_BASE = {

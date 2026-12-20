@@ -1,4 +1,7 @@
-import { type RefObject, useEffect } from 'react'
+import { type RefObject, useEffect, useLayoutEffect } from 'react'
+
+const useIsomorphicLayoutEffect =
+	typeof document !== 'undefined' ? useLayoutEffect : useEffect
 
 const PHONE_QUERY = '(width < 48rem)'
 const HEIGHT_VAR = '--pinned-header-height'
@@ -13,7 +16,7 @@ export function usePinnedHeaderOffset(
 	ref: RefObject<HTMLElement | null>,
 	enabled = true,
 ) {
-	useEffect(() => {
+	useIsomorphicLayoutEffect(() => {
 		if (
 			!enabled ||
 			typeof window === 'undefined' ||

@@ -115,7 +115,8 @@ export async function action({ request }: Route.ActionArgs) {
 export default function JoinHousehold({ loaderData }: Route.ComponentProps) {
 	const { householdName, token } = loaderData
 	const navigation = useNavigation()
-	const isSubmitting = navigation.state === 'submitting'
+	const isSubmitting =
+		navigation.state !== 'idle' && navigation.formMethod != null
 	const submittingIntent = isSubmitting
 		? navigation.formData?.get('intent')
 		: null

@@ -1738,7 +1738,7 @@ test.describe('controls on a phone', () => {
 		const checkbox = await box(
 			milk
 				.getByRole('button', { name: 'Check off Milk' })
-				.locator('div')
+				.locator('span')
 				.first(),
 		)
 		expectNear(checkbox.left, heading.left)

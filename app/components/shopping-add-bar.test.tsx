@@ -40,11 +40,7 @@ function renderAddBar() {
 	function Page() {
 		const [open, setOpen] = useState(true)
 		return (
-			<ShoppingAddBar
-				open={open}
-				onOpenChange={setOpen}
-				isProActive={false}
-			/>
+			<ShoppingAddBar open={open} onOpenChange={setOpen} isProActive={false} />
 		)
 	}
 	const Stub = createRoutesStub([
@@ -71,11 +67,12 @@ test('undoAdd clears loaderCache without posting qm-data-invalidate when take-ba
 	const clearSpy = vi.spyOn(loaderCache, 'clear')
 	vi.stubGlobal(
 		'fetch',
-		vi.fn(async () =>
-			new Response(JSON.stringify({ status: 'deleted' }), {
-				status: 200,
-				headers: { 'Content-Type': 'application/json' },
-			}),
+		vi.fn(
+			async () =>
+				new Response(JSON.stringify({ status: 'deleted' }), {
+					status: 200,
+					headers: { 'Content-Type': 'application/json' },
+				}),
 		),
 	)
 
@@ -85,7 +82,9 @@ test('undoAdd clears loaderCache without posting qm-data-invalidate when take-ba
 		await screen.findByPlaceholderText('Add an item…'),
 		'Oat milk',
 	)
-	await userEvent.click(screen.getByRole('button', { name: 'Add to Next shop' }))
+	await userEvent.click(
+		screen.getByRole('button', { name: 'Add to Next shop' }),
+	)
 
 	const undoButton = await screen.findByRole('button', {
 		name: 'Undo adding Oat milk',
@@ -109,11 +108,12 @@ test('undoAdd leaves caches alone when the item changed before take-back', async
 	const clearSpy = vi.spyOn(loaderCache, 'clear')
 	vi.stubGlobal(
 		'fetch',
-		vi.fn(async () =>
-			new Response(JSON.stringify({ status: 'changed' }), {
-				status: 200,
-				headers: { 'Content-Type': 'application/json' },
-			}),
+		vi.fn(
+			async () =>
+				new Response(JSON.stringify({ status: 'changed' }), {
+					status: 200,
+					headers: { 'Content-Type': 'application/json' },
+				}),
 		),
 	)
 
@@ -123,7 +123,9 @@ test('undoAdd leaves caches alone when the item changed before take-back', async
 		await screen.findByPlaceholderText('Add an item…'),
 		'Oat milk',
 	)
-	await userEvent.click(screen.getByRole('button', { name: 'Add to Next shop' }))
+	await userEvent.click(
+		screen.getByRole('button', { name: 'Add to Next shop' }),
+	)
 
 	const undoButton = await screen.findByRole('button', {
 		name: 'Undo adding Oat milk',

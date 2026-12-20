@@ -379,7 +379,7 @@ test('offline document launches use the safe app response', async ({
 		const launchResponse = await page.goto('/')
 		expect(launchResponse?.fromServiceWorker()).toBe(true)
 		expect(launchResponse?.status()).toBe(503)
-		await expect(page).toHaveURL('/plan')
+		await expect(page).toHaveURL('/')
 		await expect(
 			page.getByRole('heading', { name: /you.re offline/i }),
 		).toBeVisible()

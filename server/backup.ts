@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { createGunzip, createGzip } from 'node:zlib'
@@ -110,6 +111,18 @@ export async function gunzipFile(sourcePath: string, destPath: string) {
 	return destPath
 }
 
+/** Parses a non-negative numeric env var; empty/whitespace/invalid falls back. */
+export function parseBackupNumberEnv(
+	raw: string | undefined,
+	fallback: number,
+) {
+	if (raw === undefined) return fallback
+	const trimmed = raw.trim()
+	if (trimmed === '') return fallback
+	const value = Number(trimmed)
+	return Number.isFinite(value) && value >= 0 ? value : fallback
+}
+
 async function s3Fetch({
 	credentials,
 	method,
@@ -117,6 +130,7 @@ async function s3Fetch({
 	query,
 	headers,
 	body,
+	timeoutMs = 60_000,
 }: {
 	credentials: S3Credentials
 	method: 'GET' | 'PUT' | 'DELETE' | 'HEAD'
@@ -124,12 +138,14 @@ async function s3Fetch({
 	query?: Record<string, string>
 	headers?: Record<string, string | undefined>
 	body?: BodyInit
+	timeoutMs?: number
 }) {
 	const signed = signS3Request({ credentials, method, key, query, headers })
 	const response = await fetch(signed.url, {
 		method,
 		headers: signed.headers,
 		body,
+		signal: AbortSignal.timeout(timeoutMs),
 	})
 	if (!response.ok) {
 		const detail = method === 'HEAD' ? '' : `: ${await response.text()}`
@@ -196,7 +212,21 @@ export async function downloadBackup({
 }) {
 	const response = await s3Fetch({ credentials, method: 'GET', key })
 	await mkdir(path.dirname(destPath), { recursive: true })
-	await writeFile(destPath, Buffer.from(await response.arrayBuffer()))
+	try {
+		if (response.body) {
+			await pipeline(
+				Readable.fromWeb(
+					response.body as Parameters<typeof Readable.fromWeb>[0],
+				),
+				createWriteStream(destPath),
+			)
+		} else {
+			await writeFile(destPath, Buffer.from(await response.arrayBuffer()))
+		}
+	} catch (error) {
+		await rm(destPath, { force: true })
+		throw error
+	}
 	return destPath
 }
 
@@ -376,9 +406,17 @@ export async function runBackup({
 		Math.max(0, Math.max(1, keepLocal) - 1),
 	)
 
-	await snapshotDatabase({ sourcePath, destPath: snapshotPath })
-	await gzipFile(snapshotPath, archivePath)
-	await rm(snapshotPath, { force: true })
+	try {
+		await snapshotDatabase({ sourcePath, destPath: snapshotPath })
+		try {
+			await gzipFile(snapshotPath, archivePath)
+		} catch (error) {
+			await rm(archivePath, { force: true })
+			throw error
+		}
+	} finally {
+		await rm(snapshotPath, { force: true })
+	}
 	const { size } = await stat(archivePath)
 
 	if (!upload) {

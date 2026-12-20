@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { WarningBanner } from '#app/components/shopping-warning-banner.tsx'
 import { BottomSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
-import { invalidateServiceWorkerData } from '#app/components/service-worker-data-sync.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import {
 	useSpeechToText,
@@ -15,6 +14,7 @@ import {
 	getHouseholdClientId,
 	HouseholdClientInput,
 } from '#app/utils/household-client.tsx'
+import { loaderCache } from '#app/utils/loader-cache.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
 
@@ -178,8 +178,9 @@ export function ShoppingAddBar({
 			setUndo(line.id, 'changed')
 			return
 		}
-		// A write outside the Router: drop the caches and reload the list.
-		invalidateServiceWorkerData()
+		// A Shopping-only write outside the Router: clear memory and reload the
+		// list without evicting unrelated offline `.data` fallbacks.
+		loaderCache.clear()
 		void revalidator.revalidate()
 		setAdded((lines) => lines.filter((other) => other.id !== line.id))
 	}

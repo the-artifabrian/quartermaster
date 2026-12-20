@@ -144,6 +144,17 @@ describe('startEventLoopWatchdog', () => {
 		).toBeNull()
 		expect(messages.join()).toContain('disabled')
 	})
+
+	test('a stall threshold of 0 disables it instead of clamping to 2 checks', () => {
+		const messages: string[] = []
+		expect(
+			startEventLoopWatchdog({
+				config: { ...config, stallThresholdMs: 0 },
+				log: (m) => messages.push(m),
+			}),
+		).toBeNull()
+		expect(messages.join()).toContain('disabled')
+	})
 })
 
 describe('readEventLoopWatchdogConfig', () => {

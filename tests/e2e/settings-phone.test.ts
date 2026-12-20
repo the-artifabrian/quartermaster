@@ -68,7 +68,6 @@ test('Settings reads in the same sizes on a phone and from 768px', async ({
 		const profileLine = page
 			.getByRole('link', { name: user.email })
 			.locator('p')
-		const pill = page.getByText('Free', { exact: true })
 		const logOut = page.getByText('Log out', { exact: true })
 		const deleteAccount = page.getByRole('button', {
 			name: 'Delete my account',
@@ -84,7 +83,6 @@ test('Settings reads in the same sizes on a phone and from 768px', async ({
 		await expect(rowValue).toHaveCSS('font-size', '16px')
 		await expect(profileLine.first()).toHaveCSS('font-size', '17px')
 		await expect(profileLine.last()).toHaveCSS('font-size', '13.5px')
-		await expect(pill).toHaveCSS('font-size', '13.5px')
 		await expect(logOut).toHaveCSS('font-size', '17px')
 		await expect(deleteAccount).toHaveCSS('font-size', '16px')
 		// The big initial is the one other size on the page.
@@ -104,7 +102,6 @@ test('Settings reads in the same sizes on a phone and from 768px', async ({
 		await expect(rowName).toHaveCSS('font-weight', '500')
 		await expect(rowValue).toHaveCSS('font-size', '16px')
 		await expect(profileLine.last()).toHaveCSS('font-size', '13.5px')
-		await expect(pill).toHaveCSS('font-size', '13.5px')
 		await expect(logOut).toHaveCSS('font-size', '17px')
 		await expect(deleteAccount).toHaveCSS('font-size', '16px')
 

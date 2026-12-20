@@ -22,10 +22,14 @@ let lastSeenTimestamp: string | null = null
 // Undefined until initialized so isolated unit tests that subscribe directly
 // keep working; null means signed out / no active Household.
 let currentIdentity: string | null | undefined = undefined
+// Bumped whenever identity changes so an in-flight poll() cannot broadcast
+// events from the previous Household after teardown/reset.
+let identityGeneration = 0
 
 export function setHouseholdEventIdentity(token: string | null) {
 	if (token === currentIdentity) return
 	currentIdentity = token
+	identityGeneration += 1
 	teardownConnection()
 	resetState()
 	if (token !== null && listeners.size > 0) {
@@ -58,12 +62,14 @@ function broadcast(event: HouseholdEventData) {
 
 async function poll() {
 	if (!lastSeenTimestamp) return
+	const gen = identityGeneration
 	try {
 		const res = await fetch(
 			`/resources/household-events-poll?since=${encodeURIComponent(lastSeenTimestamp)}`,
 		)
-		if (!res.ok) return
+		if (gen !== identityGeneration || !res.ok) return
 		const json = (await res.json()) as { events: HouseholdEventData[] }
+		if (gen !== identityGeneration) return
 		for (const event of json.events) {
 			broadcast(event)
 		}

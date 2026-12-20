@@ -20,6 +20,7 @@ fi
 echo "Running iOS checks"
 sh ios/checks/run.sh
 
+mkdir -p "$OUT"
 cp ios/ExportOptions.plist "$OUT/ExportOptions.plist"
 /usr/libexec/PlistBuddy -c "Set :teamID $TEAM_ID" "$OUT/ExportOptions.plist"
 

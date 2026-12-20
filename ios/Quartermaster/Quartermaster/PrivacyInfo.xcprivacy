@@ -125,7 +125,7 @@
 		</dict>
 		<dict>
 			<!-- ShareStore reads file modification dates via
-			     attributesOfItem(atPath:) and resourceValues(forKeys:). -->
+			     attributesOfItem(atPath:). -->
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>

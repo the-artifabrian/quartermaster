@@ -230,15 +230,11 @@ final class ShareViewController: UIViewController {
     /// again and restarting an iCloud download.
     private static func jpeg(from provider: NSItemProvider, deadline: Date) async -> Loaded {
         let fromFile: Loaded? = await withDeadline(deadline, timedOut: .timedOut) { finish in
-            let progress = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
+            let progress = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
                 // The file is gone once this returns, so it is read here.
-                if let url {
-                    finish(Loaded(SharedImageEncoder.encode(fileAt: url)))
-                } else if error != nil {
-                    finish(.unreadable)
-                } else {
-                    finish(nil)
-                }
+                // On nil (including NSItemProvider errors for in-memory UIImage/Data),
+                // fall through to loadItem below. Timeouts return .timedOut above.
+                finish(url.map { Loaded(SharedImageEncoder.encode(fileAt: $0)) })
             }
             return { progress.cancel() }
         }

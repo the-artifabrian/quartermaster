@@ -64,6 +64,38 @@ let sessionStateKnown = false
 let writeSeq = 0
 let trustedSeq = 0
 
+// ── Install ─────────────────────────────────────────────────────────
+// Bypass the service worker fetch handler for the household live-sync SSE
+// stream and its catch-up poll via the Static Routing API when supported.
+// Neither is ever cached, and in Chromium dispatching an EventSource through
+// the outgoing worker's fetch handler right as a waiting update calls
+// skipWaiting() holds the new worker stuck in `waiting`.
+self.addEventListener('install', (event) => {
+	if (typeof event.addRoutes !== 'function') return
+	event.waitUntil(
+		Promise.resolve(
+			event.addRoutes([
+				{
+					condition: {
+						urlPattern: { pathname: '/resources/household-events' },
+					},
+					source: 'network',
+				},
+				{
+					condition: {
+						urlPattern: { pathname: '/resources/household-events-poll' },
+					},
+					source: 'network',
+				},
+			]),
+		).catch(() => {
+			// Optional optimization: never block worker installation if a
+			// browser rejects a route shape; the fetch handler already passes
+			// both paths through to the network.
+		}),
+	)
+})
+
 // ── Activate ────────────────────────────────────────────────────────
 self.addEventListener('activate', (event) => {
 	event.waitUntil(

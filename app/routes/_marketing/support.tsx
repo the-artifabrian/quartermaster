@@ -2,7 +2,6 @@ import { data, Link } from 'react-router'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { pipeHeaders } from '#app/utils/headers.server.ts'
 import { baseMetaTags } from '#app/utils/meta.ts'
-import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { type Route } from './+types/support.ts'
 
 const pageDescription =
@@ -12,10 +11,7 @@ const faqs = [
 	{
 		question: 'How do I import Recipes?',
 		answer:
-			'Open New Recipe > Import to paste a link or a Recipe’s text. On Pro, AI can also read pasted text and screenshots. Choose Write a Recipe to type one in yourself. To restore a Quartermaster JSON export, go to Settings > Data.',
-		// The iOS app shows no copy about Pro (ADR 0001).
-		nativeShellAnswer:
-			'Open New Recipe > Import to paste a link. Choose Write a Recipe to type one in yourself. To restore a Quartermaster JSON export, go to Settings > Data.',
+			'Open New Recipe > Import to paste a link, paste a Recipe’s text, or upload screenshots. Choose Write a Recipe to type one in yourself. To restore a Quartermaster JSON export, go to Settings > Data.',
 	},
 	{
 		question: 'What lands on Shopping when I add a Meal?',
@@ -81,7 +77,6 @@ export function loader() {
 export const headers: Route.HeadersFunction = pipeHeaders
 
 export default function SupportRoute() {
-	const isNativeShell = useIsNativeShell()
 	return (
 		<div className="container max-w-2xl py-12">
 			<script
@@ -109,11 +104,7 @@ export default function SupportRoute() {
 										<dt className="text-foreground font-medium">
 											{faq.question}
 										</dt>
-										<dd className="mt-0.5">
-											{isNativeShell && faq.nativeShellAnswer
-												? faq.nativeShellAnswer
-												: faq.answer}
-										</dd>
+										<dd className="mt-0.5">{faq.answer}</dd>
 									</div>
 								))}
 							</dl>

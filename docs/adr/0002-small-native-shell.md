@@ -64,3 +64,6 @@ web view.
 
 Look again if the page needs a native call that answers back, such as a picker
 or a permission prompt, or if the bridge grows well past a handful of messages.
+
+Pro and Stripe were later retired (ADR 0001), so the shell no longer hides
+features; `isNativeShell` only controls native layout and bridge behavior.

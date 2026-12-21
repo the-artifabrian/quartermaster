@@ -22,7 +22,12 @@ import {
 	getProduceCountDisplay,
 	isWeightUnit,
 } from '#app/utils/produce-weights.ts'
+import { loadedToday } from '#app/utils/date.ts'
 import { LATER, NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
+import {
+	formatShoppingMealSource,
+	type ShoppingMealSource,
+} from '#app/utils/shopping-provenance.ts'
 import { keepsOwnAmount } from '#app/utils/shopping-row-source.ts'
 import { rowChangedMessage } from '#app/utils/meal-shopping-messages.ts'
 import { type ShoppingItemDisplay } from '#app/utils/shopping-optimistic.ts'
@@ -69,7 +74,10 @@ type RowWriteData =
 
 type ShoppingListItemCardProps = {
 	checks: ReturnType<typeof useShoppingChecks>
-	item: ShoppingListItem & { display?: ShoppingItemDisplay }
+	item: ShoppingListItem & {
+		display?: ShoppingItemDisplay
+		mealSources?: ShoppingMealSource[]
+	}
 	isVoiceAdded?: boolean
 	/**
 	 * Its check moved it and it hasn't reached its new place yet: its menu
@@ -173,6 +181,10 @@ export function ShoppingListItemCard({
 		unit: item.unit,
 		combined: false,
 	}
+	const mealSources = item.mealSources ?? []
+	// Read only inside client-opened overlays so SSR and hydration never drift.
+	const overlayToday =
+		menuOpen || isEditing ? loadedToday(undefined) : ''
 
 	// Swiping a row left reveals Later (or Next shop) and, while unchecked,
 	// Delete: the menu's two most common actions, one gesture away.
@@ -296,6 +308,13 @@ export function ShoppingListItemCard({
 				>
 					{serverError}
 				</p>
+				{mealSources.length > 0 ? (
+					<ShoppingProvenanceList
+						sources={mealSources}
+						today={overlayToday}
+						className="bg-muted/40 rounded-md px-2.5 py-2"
+					/>
+				) : null}
 				{editInSheet ? (
 					// A sheet closes by its own Close; Save is full width.
 					<StatusButton
@@ -553,6 +572,16 @@ export function ShoppingListItemCard({
 								</DropdownMenuItem>
 							</>
 						)}
+						{mealSources.length > 0 ? (
+							<>
+								<DropdownMenuSeparator />
+								<ShoppingProvenanceList
+									sources={mealSources}
+									today={overlayToday}
+									className="px-2 py-1.5"
+								/>
+							</>
+						) : null}
 					</DropdownMenuContent>
 				</DropdownMenu>
 				{checkState && (
@@ -622,6 +651,42 @@ function EditField({
 				{label}
 			</label>
 			{children}
+		</div>
+	)
+}
+
+function ShoppingProvenanceList({
+	sources,
+	today,
+	className,
+}: {
+	sources: ShoppingMealSource[]
+	today: string
+	className?: string
+}) {
+	return (
+		<div data-testid="shopping-item-provenance" className={className}>
+			<p className="text-muted-foreground text-xs font-medium">From Plan</p>
+			<ul className="mt-1 space-y-0.5">
+				{sources.map((source) => {
+					const amount = [source.quantity, source.unit]
+						.filter(Boolean)
+						.join(' ')
+					return (
+						<li
+							key={source.mealId}
+							className="text-muted-foreground flex items-baseline justify-between gap-2 text-xs"
+						>
+							<span className="min-w-0 truncate">
+								{formatShoppingMealSource(source, today)}
+							</span>
+							{amount ? (
+								<span className="shrink-0 tabular-nums">{amount}</span>
+							) : null}
+						</li>
+					)
+				})}
+			</ul>
 		</div>
 	)
 }

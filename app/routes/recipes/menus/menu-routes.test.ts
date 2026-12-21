@@ -255,6 +255,65 @@ describe('menu create', () => {
 		redirectLocation(await createMenu(session2, { title: 'Taco Night' }))
 		expect(await prisma.menu.count()).toBe(2)
 	})
+
+	test('creates a menu with sections, recipes, and notes in one pass', async () => {
+		const session = await setupUser()
+		const recipe = await createRecipe(session, session.householdId, 'Braised Leeks')
+		const response = await createMenu(session, {
+			title: 'One Pass Dinner',
+			...sectionFields(0, { name: 'Mains' }, [
+				{
+					id: createId(),
+					kind: 'recipe',
+					recipeId: recipe.id,
+					scaleMultiplier: '2',
+					note: 'Make ahead',
+				},
+				{
+					id: createId(),
+					kind: 'note',
+					text: 'Chill white wine',
+				},
+			]),
+		})
+		const location = redirectLocation(response)
+		const menu = await prisma.menu.findFirstOrThrow({
+			where: { householdId: session.householdId, title: 'One Pass Dinner' },
+			include: {
+				sections: {
+					include: { items: { orderBy: { order: 'asc' } } },
+				},
+			},
+		})
+		expect(location).toBe(`/recipes/menus/${menu.id}`)
+		expect(menu.sections).toHaveLength(1)
+		expect(menu.sections[0]!.name).toBe('Mains')
+		expect(menu.sections[0]!.items.map((item) => [item.kind, item.recipeId, item.scaleMultiplier, item.note])).toEqual([
+			['recipe', recipe.id, 2, 'Make ahead'],
+			['note', null, null, 'Chill white wine'],
+		])
+	})
+
+	test('rejects a foreign-household recipe when creating a menu', async () => {
+		const session = await setupUser()
+		const other = await setupUser()
+		const foreignRecipe = await createRecipe(other, other.householdId, 'Secret Dish')
+		const response = (await createMenu(session, {
+			title: 'Stolen Menu',
+			...sectionFields(0, {}, [
+				{
+					id: createId(),
+					kind: 'recipe',
+					recipeId: foreignRecipe.id,
+					scaleMultiplier: '1',
+				},
+			]),
+		})) as any
+		expect(response.init?.status).toBe(400)
+		expect(
+			await prisma.menu.count({ where: { householdId: session.householdId } }),
+		).toBe(0)
+	})
 })
 
 describe('menu library and detail', () => {

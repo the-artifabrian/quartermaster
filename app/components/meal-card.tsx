@@ -16,7 +16,10 @@ import {
 	useEnteringRows,
 	useHiddenRows,
 } from '#app/components/undo-delete.tsx'
+import { BottomSheet } from '#app/components/ui/bottom-sheet.tsx'
+import { Button } from '#app/components/ui/button.tsx'
 import { CheckCircle } from '#app/components/ui/check-circle.tsx'
+import { Chip } from '#app/components/ui/chip.tsx'
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -25,10 +28,19 @@ import {
 	DropdownMenuTrigger,
 } from '#app/components/ui/dropdown-menu.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
+import { Input } from '#app/components/ui/input.tsx'
+import { Label } from '#app/components/ui/label.tsx'
 import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
 import { RowCollapse } from '#app/components/ui/row-collapse.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
-import { MEAL_TYPE_LABELS, type MealType } from '#app/utils/date.ts'
+import {
+	formatShortDay,
+	isToday,
+	MEAL_TYPE_LABELS,
+	type MealType,
+	serializeDate,
+} from '#app/utils/date.ts'
+import { buildMealMoveFields, isMealMoveNoOp } from '#app/utils/meal-move.ts'
 import { IMG_SIZES } from '#app/utils/image-route.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { mealPhoto } from '#app/utils/plan-day-swipe.ts'
@@ -118,12 +130,20 @@ export function MealCard({
 	canMoveUp,
 	canMoveDown,
 	layout,
+	weekDays = [],
+	daysWithMeals,
+	today,
+	onMoveMeal,
 }: {
 	meal: PlanMeal
 	choices: PlanChoices
 	canMoveUp: boolean
 	canMoveDown: boolean
 	layout: MealLayout
+	weekDays?: Date[]
+	daysWithMeals?: ReadonlySet<string>
+	today?: string
+	onMoveMeal?: (meal: PlanMeal, mealName: string, targetDateStr: string) => void
 }) {
 	const day = layout === 'day'
 	const moveFetcher = useFetcher()
@@ -177,6 +197,8 @@ export function MealCard({
 		setAddingRecipe(false)
 	}
 	const [editingDetails, setEditingDetails] = useState(false)
+	const [movingToDay, setMovingToDay] = useState(false)
+	const [moveOtherDate, setMoveOtherDate] = useState(meal.dateStr)
 	const [menuOpen, setMenuOpen] = useState(false)
 	const menuPointer = useRef<string | null>(null)
 
@@ -345,6 +367,18 @@ export function MealCard({
 		)
 	}
 
+	function moveToDate(targetDateStr: string) {
+		setMovingToDay(false)
+		if (isMealMoveNoOp(meal.dateStr, targetDateStr)) return
+		if (onMoveMeal) {
+			onMoveMeal(meal, mealToastName ?? 'the Meal', targetDateStr)
+			return
+		}
+		void moveFetcher.submit(buildMealMoveFields(meal, targetDateStr), {
+			method: 'POST',
+			action: '/plan',
+		})
+	}
 	function submitMealCooked(cooked: boolean) {
 		haptic(cooked ? 'success' : 'selection')
 		void mealCookedFetcher.submit(
@@ -424,7 +458,16 @@ export function MealCard({
 						Move later
 					</DropdownMenuItem>
 				) : null}
-				{canMoveUp || canMoveDown ? <DropdownMenuSeparator /> : null}
+				<DropdownMenuItem
+					onSelect={() => {
+						setMoveOtherDate(meal.dateStr)
+						setMovingToDay(true)
+					}}
+				>
+					<Icon name="calendar" size="sm" />
+					Move to…
+				</DropdownMenuItem>
+				<DropdownMenuSeparator />
 				<DropdownMenuItem onSelect={() => submitMealCooked(!isComplete)}>
 					<Icon name="check" size="sm" />
 					{isComplete ? 'Mark not cooked' : 'Mark cooked'}
@@ -674,6 +717,97 @@ export function MealCard({
 					)
 				}
 			</ResponsiveOverlay>
+
+			<BottomSheet
+				open={movingToDay}
+				onClose={() => setMovingToDay(false)}
+				labelledBy={`meal-move-${meal.id}-title`}
+				title="Move to…"
+				description={mealActionName}
+				returnFocusRef={menuTriggerRef}
+			>
+				<div className="space-y-4">
+					{weekDays.length > 0 ? (
+						<div>
+							<p
+								id={`meal-move-${meal.id}-day-label`}
+								className="text-muted-foreground text-label mb-1.5 font-semibold"
+							>
+								Day
+							</p>
+							<div
+								role="group"
+								aria-labelledby={`meal-move-${meal.id}-day-label`}
+								className="flex flex-wrap gap-2"
+							>
+								{weekDays.map((date) => {
+									const dateStr = serializeDate(date)
+									const isCurrent = dateStr === meal.dateStr
+									const hasMeals = daysWithMeals?.has(dateStr) ?? false
+									const label =
+										today && isToday(date, today)
+											? 'Today'
+											: formatShortDay(date)
+									return (
+										<Chip
+											key={dateStr}
+											pressed={isCurrent}
+											aria-label={
+												hasMeals
+													? `${label}, has Meals`
+													: label
+											}
+											onClick={() => moveToDate(dateStr)}
+										>
+											<span>{label}</span>
+											{hasMeals ? (
+												<span
+													aria-hidden="true"
+													data-meal-dot=""
+													className={cn(
+														'size-[5px] shrink-0 rounded-full',
+														isCurrent
+															? 'bg-primary-foreground'
+															: 'bg-primary',
+													)}
+												/>
+											) : null}
+										</Chip>
+									)
+								})}
+							</div>
+						</div>
+					) : null}
+
+					<form
+						onSubmit={(event) => {
+							event.preventDefault()
+							moveToDate(moveOtherDate)
+						}}
+						className="space-y-2"
+					>
+						<Label htmlFor={`move-date-${meal.id}`} className="block">
+							Another date
+						</Label>
+						<div className="flex gap-2">
+							<Input
+								id={`move-date-${meal.id}`}
+								type="date"
+								required
+								value={moveOtherDate}
+								onChange={(event) => setMoveOtherDate(event.target.value)}
+								className="min-w-0 flex-1"
+							/>
+							<Button
+								type="submit"
+								disabled={isMealMoveNoOp(meal.dateStr, moveOtherDate)}
+							>
+								Move
+							</Button>
+						</div>
+					</form>
+				</div>
+			</BottomSheet>
 
 			{photo ? (
 				// Decorative: the dish names beside it say what it is.

@@ -92,19 +92,6 @@ export function InstructionFields({
 
 	return (
 		<div className="space-y-4">
-			<div className="flex justify-end">
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					className="text-base"
-					onClick={addInstruction}
-				>
-					<Icon name="plus" size="sm" />
-					Add step
-				</Button>
-			</div>
-
 			{/* dnd-kit adds its screen reader text after the list once it mounts.
 			    Inside the stack it would take the stack's spacing and push the
 			    list's end down 16px after the page has drawn. */}
@@ -136,6 +123,19 @@ export function InstructionFields({
 						</div>
 					</SortableContext>
 				</DndContext>
+			</div>
+
+			<div className="flex justify-end">
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="text-base"
+					onClick={addInstruction}
+				>
+					<Icon name="plus" size="sm" />
+					Add step
+				</Button>
 			</div>
 		</div>
 	)

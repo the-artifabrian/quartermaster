@@ -163,9 +163,9 @@ function textSizes(page: Page) {
 				continue
 			}
 			// Shared controls that keep their own size on every screen: the
-			// letter of a Recipe without a photo, and a sheet's line under its
-			// title.
-			if (el.closest('[data-recipe-thumb]')) continue
+			// letter of a Recipe without a photo, the shared Chip (14px), and a
+			// sheet's line under its title.
+			if (el.closest('[data-recipe-thumb], [data-slot="chip"]')) continue
 			if (el.id && document.querySelector(`[aria-describedby~="${el.id}"]`)) {
 				continue
 			}
@@ -516,7 +516,12 @@ test('a Menu’s page, its Add to Plan sheet and its shared page set their text 
 	await add.tap()
 	const sheet = page.getByRole('dialog', { name: 'Add to Plan' })
 	await expect(sheet).toBeVisible()
-	for (const label of ['Date', 'Label', 'Serving time', 'Guests']) {
+	for (const groupLabel of ['Day', 'Label (optional)']) {
+		const text = sheet.getByText(groupLabel, { exact: true })
+		await expect(text).toHaveCSS('font-size', '13.5px')
+		await expect(text).toHaveCSS('font-weight', '600')
+	}
+	for (const label of ['Date', 'Serving time', 'Guests']) {
 		const text = sheet.getByText(label, { exact: true })
 		await expect(text).toHaveCSS('font-size', '13.5px')
 		await expect(text).toHaveCSS('font-weight', '600')

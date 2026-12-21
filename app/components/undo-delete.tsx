@@ -15,7 +15,7 @@ import {
 
 /** How long Undo is on offer (ms). */
 export const UNDO_MS = 5000
-const UNDO_TOASTER_ID = 'undo'
+export const UNDO_TOASTER_ID = 'undo'
 const UNDO_ROUTE = '/resources/undo-delete'
 
 const store = createUndoStore({ releaseMs: 3000, enterMs: 1500 })

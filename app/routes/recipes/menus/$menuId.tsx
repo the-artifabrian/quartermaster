@@ -22,10 +22,10 @@ import {
 	useRouteLoaderData,
 } from 'react-router'
 import { toast } from 'sonner'
+import { AddToPlanPicker } from '#app/components/add-to-plan-picker.tsx'
 import { MenuContents } from '#app/components/menu-contents.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
-import { Input } from '#app/components/ui/input.tsx'
 import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
 import {
 	Tooltip,
@@ -35,8 +35,7 @@ import {
 import {
 	getWeekStart,
 	loadedToday,
-	MEAL_TYPES,
-	MEAL_TYPE_LABELS,
+	type MealType,
 	serializeDate,
 } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
@@ -287,13 +286,11 @@ export async function action({ request, params }: Route.ActionArgs) {
 	return redirect(`/plan?weekStart=${serializeDate(getWeekStart(date))}`)
 }
 
-const fieldLabel =
-	'text-muted-foreground phone:mb-1.5 mb-1 block text-label font-semibold'
-
 /**
- * The Add to Plan panel: date plus optional label, serving time, and guest
- * count. Guest count is prefilled from the Menu's default as context. It
- * never scales quantities, and multipliers copy unchanged.
+ * The Add to Plan panel: chip-based day + label picker with a date fallback,
+ * plus optional serving time and guest count. Guest count is prefilled from
+ * the Menu's default as context. It never scales quantities, and multipliers
+ * copy unchanged.
  */
 function AddToPlanPanel({
 	defaultDate,
@@ -310,11 +307,8 @@ function AddToPlanPanel({
 	/** A sheet brings its own frame and Close and puts the action full width. */
 	inSheet?: boolean
 }) {
-	// The instant is named by wall time plus the browser's IANA zone; the zone
-	// travels in a hidden input so the server can store the pair.
-	const [timeZone] = useState(
-		() => Intl.DateTimeFormat().resolvedOptions().timeZone,
-	)
+	const [planDate, setPlanDate] = useState(defaultDate)
+	const [planLabel, setPlanLabel] = useState<MealType | null>(null)
 	// Full-page POST with no server-side dedupe. A double-click would plan
 	// the Menu twice, so the submit locks while the navigation is in flight.
 	const navigation = useNavigation()
@@ -329,102 +323,20 @@ function AddToPlanPanel({
 			)}
 		>
 			<input type="hidden" name="intent" value="planMenu" />
-			<input type="hidden" name="timeZone" value={timeZone} />
-			<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-				<div className="col-span-2 sm:col-span-1">
-					<label htmlFor="plan-date" className={fieldLabel}>
-						Date
-					</label>
-					<Input
-						id="plan-date"
-						type="date"
-						name="date"
-						required
-						defaultValue={defaultDate}
-					/>
-				</div>
-				<div>
-					<label htmlFor="plan-label" className={fieldLabel}>
-						Label
-					</label>
-					<select
-						id="plan-label"
-						name="label"
-						defaultValue=""
-						className="border-input bg-background h-11 w-full rounded-md border px-3 text-base"
-					>
-						<option value="">No label</option>
-						{MEAL_TYPES.map((type) => (
-							<option key={type} value={type}>
-								{MEAL_TYPE_LABELS[type]}
-							</option>
-						))}
-					</select>
-				</div>
-				<div>
-					<label htmlFor="plan-time" className={fieldLabel}>
-						Serving time
-					</label>
-					<Input id="plan-time" type="time" name="time" />
-				</div>
-				<div>
-					<label htmlFor="plan-guests" className={fieldLabel}>
-						Guests
-					</label>
-					<Input
-						id="plan-guests"
-						type="number"
-						inputMode="numeric"
-						enterKeyHint="done"
-						name="guestCount"
-						min={1}
-						max={999}
-						defaultValue={defaultGuestCount ?? ''}
-					/>
-				</div>
-			</div>
-			<p className="text-muted-foreground phone:mt-3 text-label mt-2">
-				The number of guests doesn’t change the amounts. You can change each
-				Recipe’s scale on the Plan.
-			</p>
-			{errors.length > 0 ? (
-				<ul className="text-foreground-destructive text-label mt-2 space-y-0.5">
-					{errors.map((error) => (
-						<li key={error}>{error}</li>
-					))}
-				</ul>
-			) : null}
-			{inSheet ? (
-				<Button
-					type="submit"
-					className="phone:h-12 mt-4 w-full font-semibold"
-					disabled={submitting}
-				>
-					<Icon name="calendar" size="sm" className="phone:size-5" />
-					{submitting ? 'Adding…' : 'Add to Plan'}
-				</Button>
-			) : (
-				<div className="mt-3 flex justify-end gap-2">
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						className="text-base"
-						onClick={onCancel}
-					>
-						Cancel
-					</Button>
-					<Button
-						type="submit"
-						size="sm"
-						className="text-base"
-						disabled={submitting}
-					>
-						<Icon name="calendar" size="sm" />
-						{submitting ? 'Adding…' : 'Add to Plan'}
-					</Button>
-				</div>
-			)}
+			<AddToPlanPicker
+				today={defaultDate}
+				date={planDate}
+				onDateChange={setPlanDate}
+				label={planLabel}
+				onLabelChange={setPlanLabel}
+				showMenuOptions
+				defaultGuestCount={defaultGuestCount}
+				errors={errors}
+				submitting={submitting}
+				onCancel={onCancel}
+				inSheet={inSheet}
+				showIcon
+			/>
 		</Form>
 	)
 }

@@ -100,9 +100,9 @@ type MenuFormProps = {
 		defaultGuestCount?: number | null
 	}
 	/**
-	 * When present, the form edits the Menu's sections and Recipe cards too:
-	 * the stored sections plus the household Recipes the picker may add.
-	 * Create stays metadata-only.
+	 * When present, the form edits the Menu's sections and Recipe/note cards
+	 * too: the stored (or initial) sections plus the household Recipes the
+	 * picker may add.
 	 */
 	builder?: {
 		sections: MenuBuilderSection[]

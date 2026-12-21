@@ -1,10 +1,20 @@
-import { Fragment, useLayoutEffect, useRef } from 'react'
+import { Fragment, useCallback, useLayoutEffect, useRef } from 'react'
 import {
 	Link,
 	type ShouldRevalidateFunctionArgs,
+	useFetcher,
 	useNavigate,
 } from 'react-router'
+import { toast } from 'sonner'
 import { MealPlanCalendar } from '#app/components/meal-plan-calendar.tsx'
+import { type PlanMeal } from '#app/components/meal-card.tsx'
+import { UNDO_MS, UNDO_TOASTER_ID } from '#app/components/undo-delete.tsx'
+import {
+	buildMealMoveFields,
+	formatMoveToastMessage,
+	isMealMoveNoOp,
+} from '#app/utils/meal-move.ts'
+import { haptic } from '#app/utils/shell-bridge.ts'
 import { TabTitle } from '#app/components/ui/title-add-button.tsx'
 import { OfflineErrorBoundary } from '#app/components/offline-error-boundary.tsx'
 import { OnboardingNudge } from '#app/components/onboarding-nudge.tsx'
@@ -200,6 +210,62 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 	const nextWeek = serializeDate(getNextWeek(parseDate(weekStart)))
 	const currentWeek = serializeDate(getWeekStart(parseDate(today)))
 	const navigate = useNavigate()
+	// Lives on the route (above MealPlanCalendar's week key) so an Undo toast
+	// still has a mounted fetcher after moving a Meal to another week.
+	const moveMealFetcher = useFetcher()
+	const moveToastCount = useRef(0)
+	const moveMealToDate = useCallback(
+		(meal: PlanMeal, mealName: string, targetDateStr: string) => {
+			if (isMealMoveNoOp(meal.dateStr, targetDateStr)) return
+			if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+				toast.error(`You’re offline, so ${mealName} wasn’t moved.`)
+				return
+			}
+			const previousDateStr = meal.dateStr
+			const moveFields = buildMealMoveFields(meal, targetDateStr)
+			const undoFields = buildMealMoveFields(meal, previousDateStr)
+			void moveMealFetcher.submit(moveFields, {
+				method: 'POST',
+				action: '/plan',
+			})
+			moveToastCount.current += 1
+			const toastId = `meal-move:${meal.id}:${moveToastCount.current}`
+			toast(
+				formatMoveToastMessage({
+					mealName,
+					targetDateStr,
+					today,
+				}),
+				{
+					id: toastId,
+					toasterId: UNDO_TOASTER_ID,
+					duration: UNDO_MS,
+					classNames: {
+						actionButton:
+							'!bg-transparent !text-primary !-my-2 !-mr-2 !h-11 !px-3 !text-sm !font-semibold',
+					},
+					action: {
+						label: 'Undo',
+						onClick: () => {
+							if (
+								typeof navigator !== 'undefined' &&
+								navigator.onLine === false
+							) {
+								toast.error(`You’re offline, so ${mealName} couldn’t move back.`)
+								return
+							}
+							haptic('selection')
+							void moveMealFetcher.submit(undoFields, {
+								method: 'POST',
+								action: '/plan',
+							})
+						},
+					},
+				},
+			)
+		},
+		[moveMealFetcher, today],
+	)
 	// The week links render in the calendar's header, which is keyed by its
 	// week, so turning the week remounts them. The link that had focus gets
 	// it back, so the keyboard and VoiceOver keep their place.
@@ -235,6 +301,7 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 					weekDays={weekDays}
 					meals={meals}
 					today={today}
+					onMoveMeal={moveMealToDate}
 					onSwipeWeek={(direction) =>
 						void navigate(
 							`/plan?weekStart=${direction === 'previous' ? prevWeek : nextWeek}`,

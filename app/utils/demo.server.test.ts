@@ -23,7 +23,7 @@ import {
 	ensureDemoTemplate,
 	expireDemoUsers,
 } from './demo.server.ts'
-import { getWeekStart, parseDate, serializeDate } from './date.ts'
+import { addDaysUTC, getWeekStart, parseDate, serializeDate } from './date.ts'
 import { demandIdentity } from './shopping-demand.server.ts'
 import { defaultPickedLines, mealPickState } from './shopping-plan-picker.ts'
 import {
@@ -82,7 +82,7 @@ const SMALL: SampleHouseholdContent = {
 	plan: [
 		{ day: 0, label: 'dinner', recipes: [SAMPLE_HOUSEHOLD.recipes[0]!.title] },
 	],
-	shopping: { manual: [], boughtThroughDay: -1 },
+	shopping: { manual: [], addThroughDay: 6, boughtThroughDay: -1 },
 }
 
 let photoDir: string
@@ -677,7 +677,7 @@ test('the copy has the template’s library, owned by the visitor, sharing its p
 	expect(copied).toEqual(await library(templateHouseholdId))
 	expect(
 		copied.recipes.filter((recipe) => recipe.isFavorite).map((r) => r.title),
-	).toEqual(['Banana bread', 'Lemon chicken traybake', 'Red lentil soup'])
+	).toEqual(['Banana bread', 'Lemon chicken traybake'])
 	const listOrder = (householdId: string, by: 'createdAt' | 'updatedAt') =>
 		prisma.recipe
 			.findMany({
@@ -873,10 +873,10 @@ test.each([
 			url,
 		})
 
-		// Every Meal in the copy went on Shopping, so each of its lines is on
-		// the list already. The exceptions are the Staples (olive oil, salt),
-		// which Add to Shopping leaves off and the picker offers as usually on
-		// hand. Meals cooked before today offer nothing and drop out.
+		// Meals up to addThroughDay went on Shopping already, so their lines
+		// show as added (or on-hand for Staples) and the Meal opens done.
+		// Meals after addThroughDay stay off Shopping so From Plan immediately
+		// offers live selectable Meals with needed lines and on-hand Staples.
 		const staples = await prisma.householdIngredient.findMany({
 			where: { householdId: copy.householdId, isStaple: true },
 			select: { displayName: true },
@@ -884,30 +884,54 @@ test.each([
 		const stapleIdentities = new Set(
 			staples.map((staple) => demandIdentity(staple.displayName)),
 		)
-		const lines = choices.data.days.flatMap((day) =>
-			day.meals.flatMap((meal) =>
-				meal.lines.map((line) => [meal.title, line.canonicalName, line.status]),
+		const addCutoff = serializeDate(
+			addDaysUTC(
+				getWeekStart(parseDate(today)),
+				SAMPLE_HOUSEHOLD.shopping.addThroughDay,
 			),
 		)
-		expect(lines.length).toBeGreaterThan(0)
-		expect(lines).toEqual(
-			lines.map(([title, canonicalName]) => [
-				title,
-				canonicalName,
-				stapleIdentities.has(canonicalName!) ? 'on-hand' : 'added',
-			]),
-		)
-		expect(lines.filter(([, , status]) => status === 'added')).not.toHaveLength(
-			0,
-		)
-		// So every Meal opens done, Staple lines and all.
-		const meals = choices.data.days.flatMap((day) => day.meals)
-		expect(
-			meals.map((meal) => [
-				meal.title,
+		const preAddedMeals = choices.data.days
+			.filter((day) => day.date <= addCutoff)
+			.flatMap((day) => day.meals)
+		const unaddedMeals = choices.data.days
+			.filter((day) => day.date > addCutoff)
+			.flatMap((day) => day.meals)
+
+		expect(unaddedMeals.length).toBeGreaterThan(0)
+		for (const meal of preAddedMeals) {
+			expect(
+				meal.lines.map((line) => [meal.title, line.canonicalName, line.status]),
+			).toEqual(
+				meal.lines.map((line) => [
+					meal.title,
+					line.canonicalName,
+					stapleIdentities.has(line.canonicalName) ? 'on-hand' : 'added',
+				]),
+			)
+			expect(
 				mealPickState(meal.lines, new Set(defaultPickedLines(meal.lines))),
-			]),
-		).toEqual(meals.map((meal) => [meal.title, 'done']))
+			).toBe('done')
+		}
+		for (const meal of unaddedMeals) {
+			expect(
+				meal.lines.map((line) => [meal.title, line.canonicalName, line.status]),
+			).toEqual(
+				meal.lines.map((line) => [
+					meal.title,
+					line.canonicalName,
+					stapleIdentities.has(line.canonicalName) ? 'on-hand' : 'needed',
+				]),
+			)
+			expect(
+				mealPickState(meal.lines, new Set(defaultPickedLines(meal.lines))),
+			).toBe('some')
+		}
+		expect(
+			unaddedMeals.flatMap((meal) => meal.lines.map((line) => line.status)),
+		).toContain('needed')
+		expect(
+			unaddedMeals.flatMap((meal) => meal.lines.map((line) => line.status)),
+		).toContain('on-hand')
 	},
 )
 

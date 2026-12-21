@@ -5,7 +5,6 @@ import { deleteAccount } from '#app/utils/account-deletion.server.ts'
 import { serializeDate } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { createDemoCopy } from '#app/utils/demo.server.ts'
-import { SAMPLE_HOUSEHOLD } from '#app/utils/sample-household-data.ts'
 import { authSessionStorage } from '#app/utils/session.server.ts'
 import { sessionKey } from '#app/utils/auth.server.ts'
 import {
@@ -63,18 +62,19 @@ function postedFields(request: Request) {
 }
 
 test.describe('starting a demo', () => {
-	test('Try the demo on the homepage opens the app with the sample Recipes', async ({
+	test('Try the demo on the homepage opens the app on Plan', async ({
 		page,
 	}) => {
 		await page.goto('/')
-		await hydrated(page.getByRole('button', { name: 'Try the demo' }))
-		await page.getByRole('button', { name: 'Try the demo' }).click()
+		const button = page.getByRole('button', { name: 'Try the demo' }).first()
+		await hydrated(button)
+		await button.click()
 
-		await expect(page).toHaveURL(/\/recipes/)
+		await expect(page).toHaveURL(/\/plan/)
 		await expect(banner(page)).toBeVisible()
 		const main = page.getByRole('main')
 		await expect(
-			main.getByText(SAMPLE_HOUSEHOLD.recipes[0]!.title, { exact: true }),
+			main.getByRole('heading', { name: 'Lemon chicken traybake' }),
 		).toBeVisible()
 		const userId = await signedInUserId(page)
 		try {
@@ -89,19 +89,19 @@ test.describe('starting a demo', () => {
 		}
 	})
 
-	test('Try the demo on the login page opens the app with the sample Recipes', async ({
+	test('Try the demo on the login page opens the app on Plan', async ({
 		page,
 	}) => {
 		await page.goto('/login')
 		await hydrated(page.getByRole('button', { name: 'Try the demo' }))
 		await page.getByRole('button', { name: 'Try the demo' }).click()
 
-		await expect(page).toHaveURL(/\/recipes/)
+		await expect(page).toHaveURL(/\/plan/)
 		await expect(banner(page)).toBeVisible()
 		await expect(
 			page
 				.getByRole('main')
-				.getByText(SAMPLE_HOUSEHOLD.recipes[0]!.title, { exact: true }),
+				.getByRole('heading', { name: 'Lemon chicken traybake' }),
 		).toBeVisible()
 		const userId = await signedInUserId(page)
 		try {
@@ -134,7 +134,7 @@ test.describe('starting a demo', () => {
 				await route.abort()
 			})
 			await page.goto(from)
-			const button = page.getByRole('button', { name: 'Try the demo' })
+			const button = page.getByRole('button', { name: 'Try the demo' }).first()
 			await hydrated(button)
 			await button.click()
 
@@ -399,7 +399,9 @@ test('when time runs out and the session ends with it, the visitor is signed out
 	await page.goto('about:blank')
 	await page.goto('/')
 	await expect(page).toHaveURL(/\/$/)
-	await expect(page.getByRole('button', { name: 'Try the demo' })).toBeVisible()
+	await expect(
+		page.getByRole('button', { name: 'Try the demo' }).first(),
+	).toBeVisible()
 })
 
 test('Sign up in the banner shows a focus ring from the keyboard', async ({

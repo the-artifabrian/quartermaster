@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test'
 import sharp from 'sharp'
 import { sessionKey } from '#app/utils/auth.server.ts'
+import { addDaysUTC, getWeekStart, serializeDate } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { deleteDemoUser, expireDemoUsers } from '#app/utils/demo.server.ts'
 import { DEMO_AI_USES_PER_DAY, DEMO_BLOCKED_MESSAGE } from '#app/utils/demo.ts'
@@ -8,7 +9,12 @@ import { SAMPLE_HOUSEHOLD } from '#app/utils/sample-household-data.ts'
 import { authSessionStorage } from '#app/utils/session.server.ts'
 import { withDemoAiUses } from '#tests/demo-ai-uses.ts'
 import { aiCallsFor, newAiCallMarker } from '#tests/mocks/anthropic.ts'
-import { expect, hydrated, test } from '#tests/playwright-utils.ts'
+import {
+	browserToday,
+	expect,
+	hydrated,
+	test,
+} from '#tests/playwright-utils.ts'
 
 /**
  * The demo: a visitor gets a user of their own with a copy of the sample
@@ -57,7 +63,7 @@ async function startDemo(page: Page, demoUserIds: string[]) {
 	await setTimeZoneHint(page)
 	const response = await page.request.post('/demo', { maxRedirects: 0 })
 	expect(response.status()).toBe(302)
-	expect(response.headers().location).toBe('/recipes')
+	expect(response.headers().location).toBe('/plan')
 	const userId = await signedInUserId(page)
 	expect(userId).not.toBeNull()
 	demoUserIds.push(userId!)
@@ -106,8 +112,22 @@ test('a demo opens on the sample Recipes and this week’s Plan, and ends signed
 
 	await page.goto('/recipes')
 	const main = page.getByRole('main')
+	expect(SAMPLE_HOUSEHOLD.recipes).toHaveLength(8)
 	for (const recipe of SAMPLE_HOUSEHOLD.recipes) {
-		await expect(main.getByText(recipe.title, { exact: true })).toBeVisible()
+		const card = main.getByRole('link', { name: recipe.title })
+		await expect(card).toBeVisible()
+		const img = card.locator('img')
+		await expect(img).toHaveCount(1)
+		await expect
+			.poll(() =>
+				img.evaluate(
+					(el) =>
+						el instanceof HTMLImageElement &&
+						el.complete &&
+						el.naturalWidth > 0,
+				),
+			)
+			.toBe(true)
 	}
 
 	await page.goto('/plan')
@@ -150,13 +170,28 @@ test('a demo opens on the sample Recipes and this week’s Plan, and ends signed
 
 // Other tests make demo users with createDemoCopy. This one starts from the
 // homepage button, the way a visitor does, so the guard meets that demo too.
-test('a demo started from the homepage can’t rename its Household, and says so', async ({
+test('a demo started from the homepage hero or closing CTA lands on Plan and From Plan adds merged items without Staples', async ({
 	page,
 }) => {
+	// Closing CTA starts a demo and lands on /plan.
+	await setTimeZoneHint(page)
 	await page.goto('/')
-	await hydrated(page.getByRole('button', { name: 'Try the demo' }))
-	await page.getByRole('button', { name: 'Try the demo' }).click()
-	await expect(page).toHaveURL(/\/recipes/)
+	const demoButtons = page.getByRole('button', { name: 'Try the demo' })
+	await expect(demoButtons).toHaveCount(2)
+	await hydrated(demoButtons.nth(1))
+	await demoButtons.nth(1).click()
+	await expect(page).toHaveURL(/\/plan/)
+	const closingUserId = await signedInUserId(page)
+	expect(closingUserId).not.toBeNull()
+	demoUserIds.push(closingUserId!)
+
+	// Sign out and start again from the hero button.
+	await page.context().clearCookies()
+	await setTimeZoneHint(page)
+	await page.goto('/')
+	await hydrated(demoButtons.first())
+	await demoButtons.first().click()
+	await expect(page).toHaveURL(/\/plan/)
 	const userId = await signedInUserId(page)
 	expect(userId).not.toBeNull()
 	demoUserIds.push(userId!)
@@ -165,6 +200,52 @@ test('a demo started from the homepage can’t rename its Household, and says so
 			where: { userId: userId! },
 			select: { householdId: true, household: { select: { name: true } } },
 		})
+
+	// Shopping → From Plan immediately offers live selectable Meals that add
+	// merged shared ingredients to Next shop and omit Staples.
+	await page.goto('/shopping')
+	await hydrated(page.getByRole('button', { name: /^From Plan/ }))
+	await page.getByRole('button', { name: /^From Plan/ }).click()
+	await expect(
+		page.getByRole('heading', { name: /add from the plan/i }),
+	).toBeVisible()
+
+	const addButton = page.getByRole('button', {
+		name: /^Add \d+ from \d+ meal/i,
+	})
+	await expect(addButton).toBeVisible()
+	await addButton.click()
+	await expect(
+		page.getByRole('heading', { name: /add from the plan/i }),
+	).toBeHidden()
+
+	const today = browserToday()
+	const weekStart = getWeekStart(today)
+	const fridayDate = serializeDate(addDaysUTC(weekStart, 4))
+	const todayStr = serializeDate(today)
+	const expectedFeta = todayStr <= fridayDate ? '500 g' : '200 g'
+	const fetaRow = page.getByRole('group', {
+		name: 'feta shopping item',
+		exact: true,
+	})
+	await expect(fetaRow).toBeVisible()
+	await expect(fetaRow).toContainText(expectedFeta)
+	if (todayStr <= fridayDate) {
+		const redOnionRow = page.getByRole('group', {
+			name: 'red onion shopping item',
+			exact: true,
+		})
+		await expect(redOnionRow).toBeVisible()
+		await expect(redOnionRow).toContainText('3')
+	}
+	for (const staple of ['olive oil', 'red wine vinegar', 'dried oregano']) {
+		await expect(
+			page.getByRole('group', {
+				name: `${staple} shopping item`,
+				exact: true,
+			}),
+		).toHaveCount(0)
+	}
 
 	await page.goto('/settings/profile/household')
 	await hydrated(page.getByRole('button', { name: 'Rename', exact: true }))

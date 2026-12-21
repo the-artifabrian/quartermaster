@@ -30,8 +30,8 @@ import { type Route } from './+types/demo.ts'
  * starts don't use up the client's sign-in attempts.
  */
 
-/** Where a demo starts, as after any sign-in. */
-const APP_HOME = '/recipes'
+/** Where a demo starts: on Plan, so visitors see the week right away. */
+const APP_HOME = '/plan'
 
 export async function loader() {
 	return redirect('/')

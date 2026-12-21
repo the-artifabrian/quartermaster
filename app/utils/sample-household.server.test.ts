@@ -172,7 +172,7 @@ test('running it again finishes a run that stopped partway', async () => {
 		staples: [],
 		menus: [],
 		plan: [],
-		shopping: { manual: [], boughtThroughDay: -1 },
+		shopping: { manual: [], addThroughDay: -1, boughtThroughDay: -1 },
 	}
 	// The builder writes Recipes, then Staples, then Menus, then Meals, then
 	// Shopping, so these are the places a run can stop.
@@ -227,17 +227,24 @@ async function shoppingAsShown(householdId: string) {
 		.sort((a, b) => a.ingredient.localeCompare(b.ingredient))
 }
 
-test('Update Shopping on every seeded Meal changes nothing', async () => {
+test('Update Shopping on every pre-added Meal changes nothing', async () => {
 	const { userId, householdId } = await newHousehold()
 	await fillSampleHousehold(prisma, { userId, householdId, today: THURSDAY })
 	const before = await shoppingAsShown(householdId)
 	const list = await prisma.shoppingList.findUniqueOrThrow({
 		where: { householdId },
 	})
-	const meals = await prisma.meal.findMany({
-		where: { mealPlan: { householdId }, genericText: null },
-		select: { id: true },
-	})
+	const weekStart = getWeekStart(parseDate(THURSDAY))
+	const preAddedCutoff = serializeDate(
+		addDaysUTC(weekStart, SAMPLE_HOUSEHOLD.shopping.addThroughDay),
+	)
+	const meals = (
+		await prisma.meal.findMany({
+			where: { mealPlan: { householdId }, genericText: null },
+			select: { id: true, date: true },
+		})
+	).filter((meal) => serializeDate(meal.date) <= preAddedCutoff)
+	expect(meals.length).toBeGreaterThan(0)
 
 	for (const meal of meals) {
 		const result = await addMealToShopping(prisma, {
@@ -292,16 +299,25 @@ test('every Meal lands in the week of today, cooked only before today, and Shopp
 			expect({ date, cooked }).toEqual({ date, cooked: date < today })
 		}
 
-		// Nothing left to buy is only for a Meal that's already cooked.
+		// Every unchecked Meal row feeds at least one pre-added Meal after
+		// boughtThroughDay (and no Meal after addThroughDay has been added yet).
+		const addCutoff = serializeDate(
+			addDaysUTC(weekStart, SAMPLE_HOUSEHOLD.shopping.addThroughDay),
+		)
+		const boughtCutoff = serializeDate(
+			addDaysUTC(weekStart, SAMPLE_HOUSEHOLD.shopping.boughtThroughDay),
+		)
 		for (const row of rows) {
-			if (row.checked || row.source === 'manual') continue
+			if (row.source === 'manual') continue
 			const days = row.mealContributions.map((c) => serializeDate(c.meal!.date))
+			expect(days.every((d) => d <= addCutoff)).toBe(true)
+			if (row.checked) continue
 			expect({
 				row: row.name,
-				forTodayOrLater: days.some((d) => d >= today),
+				forUnboughtDay: days.some((d) => d > boughtCutoff),
 			}).toEqual({
 				row: row.name,
-				forTodayOrLater: true,
+				forUnboughtDay: true,
 			})
 		}
 
@@ -385,19 +401,20 @@ test('Staples stay off Shopping, and the start of the week is bought', async () 
 
 	// Monday is 0. A Meal row is bought when every Meal it feeds is on
 	// boughtThroughDay or before.
-	const { boughtThroughDay } = SAMPLE_HOUSEHOLD.shopping
+	const { addThroughDay, boughtThroughDay } = SAMPLE_HOUSEHOLD.shopping
 	const weekday = (date: Date) => (date.getUTCDay() + 6) % 7
 	const mealRows = rows.filter((row) => row.source !== 'manual')
 	for (const row of mealRows) {
 		const days = row.mealContributions.map((c) => weekday(c.meal!.date))
 		expect(days.length).toBeGreaterThan(0)
+		expect(days.every((day) => day <= addThroughDay)).toBe(true)
 		expect({ row: row.name, checked: row.checked }).toEqual({
 			row: row.name,
 			checked: days.every((day) => day <= boughtThroughDay),
 		})
 	}
 	// Both kinds are there: a row only the early Meals need, and one an early
-	// and a late Meal share.
+	// and a late pre-added Meal share.
 	expect(mealRows.some((row) => row.checked)).toBe(true)
 	expect(
 		mealRows.some(
@@ -425,23 +442,39 @@ test('Staples stay off Shopping, and the start of the week is bought', async () 
 	// Bought and still to buy together stay the size of a week's shop.
 	expect(rows.length).toBeLessThanOrEqual(70)
 
-	// Sunday is still to buy: nothing a Sunday Meal needs is checked.
-	const sundayRows = mealRows.filter((row) =>
-		row.mealContributions.some((c) => weekday(c.meal!.date) === 6),
+	// Meals after addThroughDay (including Sunday) are not pre-added yet, so
+	// From Plan immediately offers them as selectable Meals.
+	const unaddedRows = mealRows.filter((row) =>
+		row.mealContributions.some((c) => weekday(c.meal!.date) > addThroughDay),
 	)
-	expect(sundayRows.length).toBeGreaterThan(0)
-	expect(sundayRows.filter((row) => row.checked)).toEqual([])
+	expect(unaddedRows).toEqual([])
+	const sundayMeals = await prisma.meal.findMany({
+		where: { mealPlan: { householdId }, genericText: null },
+		select: { date: true, shoppingContributions: { select: { id: true } } },
+	})
+	const lateMeals = sundayMeals.filter(
+		(meal) => weekday(meal.date) > addThroughDay,
+	)
+	expect(lateMeals.length).toBeGreaterThanOrEqual(2)
+	expect(lateMeals.length).toBeLessThanOrEqual(3)
+	expect(
+		lateMeals.every((meal) => meal.shoppingContributions.length === 0),
+	).toBe(true)
 })
 
-test('three Recipes are favourites, and the Menu is saved once in a shape the builder loads', async () => {
+test('all 8 sample Recipes are photographed and two are favourites, and the Menu is saved once in a shape the builder loads', async () => {
 	const { userId, householdId } = await newHousehold()
 	await fillSampleHousehold(prisma, { userId, householdId, today: THURSDAY })
 	await fillSampleHousehold(prisma, { userId, householdId, today: THURSDAY })
 	const { recipes, menus } = await snapshot(householdId)
 
+	expect(SAMPLE_HOUSEHOLD.recipes).toHaveLength(8)
+	expect(
+		SAMPLE_HOUSEHOLD.recipes.every((r) => Boolean(r.photo && r.photoAlt)),
+	).toBe(true)
 	expect(
 		recipes.filter((recipe) => recipe.isFavorite).map((r) => r.title),
-	).toEqual(['Banana bread', 'Lemon chicken traybake', 'Red lentil soup'])
+	).toEqual(['Banana bread', 'Lemon chicken traybake'])
 
 	expect(menus).toEqual([
 		{

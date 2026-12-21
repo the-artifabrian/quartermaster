@@ -212,8 +212,13 @@ function ClosingCta() {
 			<h2 className="mx-auto max-w-[22ch] font-serif text-[2.25rem] leading-[1.1] tracking-[-0.015em] text-balance sm:text-[3rem]">
 				Decide dinner once, for the whole week.
 			</h2>
-			<div className="mt-9 flex justify-center">
+			<div className="mt-9 flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
 				<PrimaryCta />
+				<TryDemoButton
+					redirectTo="/"
+					variant="secondary"
+					className="h-12 px-6 text-base font-semibold"
+				/>
 			</div>
 		</section>
 	)

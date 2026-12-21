@@ -1,3 +1,4 @@
+import type * as DnsPromises from 'node:dns/promises'
 import { http, HttpResponse } from 'msw'
 import { RouterContextProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
@@ -14,7 +15,7 @@ import '#tests/setup/db-setup.ts'
 // and name the host in the Host header. This file's hosts are fictional, so
 // they resolve to a public address here, and their pages are mocked there.
 vi.mock('node:dns/promises', async (importOriginal) => ({
-	...(await importOriginal<typeof import('node:dns/promises')>()),
+	...(await importOriginal<typeof DnsPromises>()),
 	lookup: async () => [{ address: '93.184.216.34', family: 4 }],
 }))
 const CHECKED_ORIGIN = 'https://93.184.216.34'

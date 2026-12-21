@@ -11,7 +11,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createRoutesStub, Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { expect, test, vi } from 'vitest'
@@ -260,7 +260,9 @@ let setTodayTo: (today: string) => void = () => {}
 function renderWithToday(entry: string, initialToday: string) {
 	function Revalidated() {
 		const [current, setCurrent] = useState(initialToday)
-		setTodayTo = setCurrent
+		useEffect(() => {
+			setTodayTo = setCurrent
+		}, [])
 		return (
 			<MealPlanCalendar
 				weekDays={weekDays}

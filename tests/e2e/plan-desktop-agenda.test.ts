@@ -646,8 +646,10 @@ for (const [width, touch] of [
 			const today = browserToday()
 			const weekStart = getWeekStart(today)
 			// The longest range there is: a later week across a new year, with
-			// the year.
-			let crossing = addDaysUTC(weekStart, 7)
+			// the year. Start at least two weeks ahead so stepping back one
+			// week (`before`) never lands on the current week, where "This week"
+			// is hidden.
+			let crossing = addDaysUTC(weekStart, 14)
 			while (
 				crossing.getUTCFullYear() === addDaysUTC(crossing, 6).getUTCFullYear()
 			) {

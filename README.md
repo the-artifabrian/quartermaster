@@ -34,7 +34,7 @@ Capitalised words like Recipe and Staple are product terms, defined in
 
 ## How it's built
 
-- **Made for two phones.** On Pro, Shopping updates live on both.
+- **Made for two phones.** Shopping updates live on both.
   [How](docs/ARCHITECTURE.md#keeping-loader-data-fresh)
 - **One small machine.** SQLite on a single Fly Machine, with nightly backups, a
   restore rehearsed against real backups, and watchdogs that restart it if it

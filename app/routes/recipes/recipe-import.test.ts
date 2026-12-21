@@ -1,3 +1,4 @@
+import type * as DnsPromises from 'node:dns/promises'
 import { http, HttpResponse } from 'msw'
 import sharp from 'sharp'
 import { server } from '#tests/setup/mocks-setup.ts'
@@ -49,7 +50,7 @@ function lastExtractionEvent() {
 // and name the host in the Host header. This file's hosts are fictional, so
 // they resolve to a public address here, and their pages are mocked there.
 vi.mock('node:dns/promises', async (importOriginal) => ({
-	...(await importOriginal<typeof import('node:dns/promises')>()),
+	...(await importOriginal<typeof DnsPromises>()),
 	// One host's nameserver never answers.
 	lookup: async (hostname: string) => {
 		if (hostname !== 'slow-dns.example.test') {

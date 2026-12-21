@@ -185,15 +185,15 @@ sections have the detail.
 
 ## Live updates
 
-On Pro, a Shopping change reaches the other phone as it happens. Shopping
-actions, and Plan actions that touch the list, write a `HouseholdEvent` row and
-publish it on an in-process event bus. Each open Pro client holds one
-`EventSource` on `/resources/household-events`. Shopping revalidates, the
-Shopping tab shows a dot, and the root shows a summary toast. Sending an event
-is fire-and-forget: `emitHouseholdEvent` catches its own errors, so a failed
-event never fails the action, and the other phone sees the change on its next
-load. Edits to Recipes, Meals and Staples send no event. Events only tell other
-clients to refresh; there is no collaborative editing.
+A Shopping change reaches the other phone as it happens. Shopping actions, and
+Plan actions that touch the list, write a `HouseholdEvent` row and publish it on
+an in-process event bus. Each open client holds one `EventSource` on
+`/resources/household-events`. Shopping revalidates, the Shopping tab shows a
+dot, and the root shows a summary toast. Sending an event is fire-and-forget:
+`emitHouseholdEvent` catches its own errors, so a failed event never fails the
+action, and the other phone sees the change on its next load. Edits to Recipes,
+Meals and Staples send no event. Events only tell other clients to refresh;
+there is no collaborative editing.
 
 A navigation can also be answered from a cache: memory, the service worker, or a
 loader the router skipped.

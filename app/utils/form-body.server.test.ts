@@ -130,7 +130,7 @@ test('reading a body twice stays an error, not a 400', async () => {
 	expect(second).toBeInstanceOf(TypeError)
 })
 
-// Passkeys, undo and the Stripe webhook read the body this way.
+// Passkeys and undo read the body this way.
 test('json() and text() still read the body', async () => {
 	const json = post({
 		headers: { 'content-type': 'application/json' },

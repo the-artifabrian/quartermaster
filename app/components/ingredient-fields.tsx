@@ -279,29 +279,6 @@ export function IngredientFields({
 
 	return (
 		<div className="space-y-4">
-			<div className="flex gap-2 sm:justify-end">
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					className="text-base"
-					onClick={addHeading}
-				>
-					<Icon name="plus" size="sm" />
-					Heading
-				</Button>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					className="text-base"
-					onClick={addIngredient}
-				>
-					<Icon name="plus" size="sm" />
-					Ingredient
-				</Button>
-			</div>
-
 			{/* dnd-kit adds its screen reader text after the list once it mounts.
 			    Inside the stack it would take the stack's spacing and push the
 			    list's end down 16px after the page has drawn. */}
@@ -365,6 +342,29 @@ export function IngredientFields({
 						</div>
 					</SortableContext>
 				</DndContext>
+			</div>
+
+			<div className="flex gap-2 sm:justify-end">
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="text-base"
+					onClick={addIngredient}
+				>
+					<Icon name="plus" size="sm" />
+					Ingredient
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="text-base"
+					onClick={addHeading}
+				>
+					<Icon name="plus" size="sm" />
+					Heading
+				</Button>
 			</div>
 		</div>
 	)

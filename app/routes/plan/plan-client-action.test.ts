@@ -1,4 +1,8 @@
-import { redirect, RouterContextProvider } from 'react-router'
+import {
+	isRouteErrorResponse,
+	redirect,
+	RouterContextProvider,
+} from 'react-router'
 import { expect, test } from 'vitest'
 import { clientAction } from './index.tsx'
 
@@ -33,4 +37,61 @@ test('a successful add passes its result through', async () => {
 	expect(await clientAction(args('addMeal', () => Promise.resolve(ok)))).toBe(
 		ok,
 	)
+})
+
+test('a 404 from updateMealDetails resolves as gone instead of hitting the error boundary', async () => {
+	const notFound = new Response('Not Found', { status: 404 })
+	expect(
+		await clientAction(
+			args('updateMealDetails', () => Promise.reject(notFound)),
+		),
+	).toEqual({ status: 'gone' })
+})
+
+test('a redirect from updateMealDetails still navigates', async () => {
+	const moved = redirect('/plan?weekStart=2026-11-16&mealId=m1')
+	await expect(
+		clientAction(args('updateMealDetails', () => Promise.reject(moved))),
+	).rejects.toBe(moved)
+})
+
+test('a network failure from updateMealDetails returns an offline error object', async () => {
+	expect(
+		await clientAction(
+			args('updateMealDetails', () =>
+				Promise.reject(new TypeError('Failed to fetch')),
+			),
+		),
+	).toEqual({ status: 'error', offline: true })
+})
+
+function errorResponse(status: number, statusText: string, data = statusText) {
+	const error = { status, statusText, internal: false, data }
+	expect(isRouteErrorResponse(error)).toBe(true)
+	return error
+}
+
+test('a Single Fetch 500 ErrorResponse from addMeal returns an error object', async () => {
+	const serverError = errorResponse(500, 'Internal Server Error')
+	expect(
+		await clientAction(args('addMeal', () => Promise.reject(serverError))),
+	).toEqual({ status: 'error' })
+})
+
+test('a Single Fetch 500 ErrorResponse from updateMealDetails returns a non-offline error object', async () => {
+	const serverError = errorResponse(500, 'Internal Server Error')
+	expect(
+		await clientAction(
+			args('updateMealDetails', () => Promise.reject(serverError)),
+		),
+	).toEqual({ status: 'error', offline: false })
+})
+
+test('a Single Fetch 404 ErrorResponse from updateMealDetails resolves as gone', async () => {
+	const notFound = errorResponse(404, 'Not Found', 'Meal not found')
+	expect(
+		await clientAction(
+			args('updateMealDetails', () => Promise.reject(notFound)),
+		),
+	).toEqual({ status: 'gone' })
 })

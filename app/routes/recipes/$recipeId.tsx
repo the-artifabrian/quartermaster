@@ -21,6 +21,7 @@ import {
 	useViewTransitionState,
 } from 'react-router'
 import { toast } from 'sonner'
+import { AddToPlanPicker } from '#app/components/add-to-plan-picker.tsx'
 import { EnhanceRecipeModal } from '#app/components/enhance-recipe-modal.tsx'
 import { ImportedRecipeNotice } from '#app/components/imported-recipe-notice.tsx'
 import {
@@ -40,16 +41,13 @@ import {
 import { RecipeNotes } from '#app/components/recipe-notes.tsx'
 import { RecipeIngredientsControls } from '#app/components/recipe-scale-control.tsx'
 import { Button } from '#app/components/ui/button.tsx'
-import { Chip } from '#app/components/ui/chip.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
 import { type PlannedMealResult } from '#app/routes/plan/plan-action.server.ts'
 import {
-	addDaysUTC,
 	formatShortDay,
 	isToday,
 	loadedToday,
-	MEAL_TYPES,
 	MEAL_TYPE_LABELS,
 	type MealType,
 	parseDate,
@@ -79,7 +77,11 @@ import {
 import { getShareImageUrl, IMG_SIZES } from '#app/utils/image-route.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { getRecipeJsonLd } from '#app/utils/recipe-detail.ts'
-import { MAX_RECIPE_DESCRIPTION_LENGTH } from '#app/utils/recipe-validation.ts'
+import {
+	MAX_RECIPE_DESCRIPTION_LENGTH,
+	RecipeNotesSchema,
+} from '#app/utils/recipe-validation.ts'
+import { isNetworkFailure } from '#app/utils/network-failure.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
 import { addRecipeLineToShopping } from '#app/utils/shopping-adds.server.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
@@ -280,6 +282,28 @@ export async function action({ request, params }: Route.ActionArgs) {
 		return { success: true }
 	}
 
+	if (intent === 'updateNotes') {
+		const rawNotes = formData.get('notes')
+		const parsed = RecipeNotesSchema.safeParse(
+			typeof rawNotes === 'string' ? rawNotes : '',
+		)
+		if (!parsed.success) {
+			return data(
+				{
+					success: false,
+					error: parsed.error.issues[0]?.message ?? 'Notes are too long',
+				},
+				{ status: 400 },
+			)
+		}
+		const trimmed = (parsed.data ?? '').trim()
+		await prisma.recipe.update({
+			where: { id: recipeId },
+			data: { notes: trimmed || null },
+		})
+		return { success: true, notes: trimmed || null }
+	}
+
 	if (intent === 'applyEnhancement') {
 		const updateData: {
 			description?: string
@@ -425,6 +449,27 @@ export async function clientLoader(args: Route.ClientLoaderArgs) {
 }
 clientLoader.hydrate = false as const
 
+// Keeps an inline note edit on the page with a clear message when offline.
+export async function clientAction({
+	request,
+	serverAction,
+}: Route.ClientActionArgs) {
+	const intent = (await request.clone().formData()).get('intent')
+	try {
+		return await serverAction()
+	} catch (error) {
+		if (error instanceof Response || intent !== 'updateNotes') throw error
+		const offline = isNetworkFailure(error)
+		return {
+			success: false,
+			offline,
+			error: offline
+				? 'You’re offline, so your note wasn’t saved. Your text is still here.'
+				: 'Couldn’t save your note. Try again.',
+		}
+	}
+}
+
 export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData)
 	const { recipe } = loaderData
@@ -550,12 +595,12 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 		label: null,
 	})
 	const today = loadedToday(loaderData.today)
-	const todayUTC = parseDate(today)
 	// Until a day is picked, Add to Plan follows today, which can move on
 	// when cached data from yesterday revalidates.
 	const [pickedPlanDate, setPlanDate] = useState<string | null>(null)
 	const planDate = pickedPlanDate ?? today
 	const [planMealType, setPlanMealType] = useState<MealType | null>('dinner')
+	const [planError, setPlanError] = useState<string | null>(null)
 
 	const allStepsChecked =
 		recipe.instructions.length > 0 &&
@@ -651,6 +696,17 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	})
 
 	function handleAddToPlanSubmit() {
+		if (planFetcher.state !== 'idle') return
+		const parsedDate = parseDate(planDate)
+		if (
+			!/^\d{4}-\d{2}-\d{2}$/.test(planDate) ||
+			Number.isNaN(parsedDate.getTime()) ||
+			serializeDate(parsedDate) !== planDate
+		) {
+			setPlanError('Pick a valid date')
+			return
+		}
+		setPlanError(null)
 		submittedPlanRef.current = { date: planDate, label: planMealType }
 		const formData = new FormData()
 		formData.set('intent', 'addMeal')
@@ -672,6 +728,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 		// Each opening starts on today, so a day picked before midnight can't
 		// send yesterday.
 		setPlanDate(null)
+		setPlanError(null)
 		setPlanPickerOpen(true)
 	}
 
@@ -699,68 +756,27 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 		})
 	}
 
-	const planPickerBody = (
-		<>
-			<div className="mb-3">
-				<p
-					id="plan-picker-day-label"
-					className="text-muted-foreground text-label mb-1.5"
-				>
-					Day
-				</p>
-				<div
-					role="group"
-					aria-labelledby="plan-picker-day-label"
-					className="flex flex-wrap gap-2"
-				>
-					{Array.from({ length: 7 }, (_, i) => {
-						const d = addDaysUTC(todayUTC, i)
-						const val = serializeDate(d)
-						const label =
-							i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatShortDay(d)
-						return (
-							<Chip
-								key={val}
-								onClick={() => setPlanDate(val)}
-								pressed={planDate === val}
-							>
-								{label}
-							</Chip>
-						)
-					})}
-				</div>
-			</div>
-			<div className="mb-4">
-				<p
-					id="plan-picker-label-label"
-					className="text-muted-foreground text-label mb-1.5"
-				>
-					Label (optional)
-				</p>
-				<div
-					role="group"
-					aria-labelledby="plan-picker-label-label"
-					className="flex flex-wrap gap-2"
-				>
-					{MEAL_TYPES.map((mt) => (
-						<Chip
-							key={mt}
-							onClick={() => setPlanMealType(planMealType === mt ? null : mt)}
-							pressed={planMealType === mt}
-						>
-							{MEAL_TYPE_LABELS[mt]}
-						</Chip>
-					))}
-				</div>
-			</div>
-			<Button
-				className="w-full"
-				onClick={handleAddToPlanSubmit}
-				disabled={planFetcher.state !== 'idle'}
-			>
-				{planFetcher.state !== 'idle' ? 'Adding…' : 'Add to Plan'}
-			</Button>
-		</>
+	const renderPlanPicker = (inSheet: boolean) => (
+		<form
+			onSubmit={(event) => {
+				event.preventDefault()
+				handleAddToPlanSubmit()
+			}}
+		>
+			<AddToPlanPicker
+				today={today}
+				date={planDate}
+				onDateChange={(nextDate) => {
+					setPlanDate(nextDate)
+					if (planError) setPlanError(null)
+				}}
+				label={planMealType}
+				onLabelChange={setPlanMealType}
+				errors={planError ? [planError] : []}
+				submitting={planFetcher.state !== 'idle'}
+				inSheet={inSheet}
+			/>
+		</form>
 	)
 	return (
 		<>
@@ -884,7 +900,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 								{!inSheet ? (
 									<p className="mb-3 text-sm font-medium">Add to Plan</p>
 								) : null}
-								{planPickerBody}
+								{renderPlanPicker(inSheet)}
 							</>
 						)}
 					</ResponsiveOverlay>
@@ -892,7 +908,12 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 
 				{/* Personal notes sit under the actions, collapsed, so the header
 				    stays compact and Ingredients start within the first screen. */}
-				{recipe.notes && <RecipeNotes notes={recipe.notes} className="mt-4" />}
+				<RecipeNotes
+					key={recipe.id}
+					notes={recipe.notes}
+					action={`/recipes/${recipe.id}`}
+					className={recipe.notes ? 'mt-4' : 'mt-2'}
+				/>
 
 				<div className="phone:mt-6.5 phone:gap-4 mt-4 grid gap-5 md:mt-8 lg:grid-cols-[6fr_7fr] lg:gap-6 print:grid-cols-1 print:gap-4">
 					<div className="min-w-0 lg:sticky lg:top-[calc(var(--nav-bar-bottom,4rem)+1rem)] lg:self-start print:static">

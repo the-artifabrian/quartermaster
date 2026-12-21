@@ -100,9 +100,9 @@ type MenuFormProps = {
 		defaultGuestCount?: number | null
 	}
 	/**
-	 * When present, the form edits the Menu's sections and Recipe cards too:
-	 * the stored sections plus the household Recipes the picker may add.
-	 * Create stays metadata-only.
+	 * When present, the form edits the Menu's sections and Recipe/note cards
+	 * too: the stored (or initial) sections plus the household Recipes the
+	 * picker may add.
 	 */
 	builder?: {
 		sections: MenuBuilderSection[]
@@ -135,8 +135,8 @@ export function MenuForm({ menu, builder }: MenuFormProps) {
 	const lastResult =
 		actionData && 'result' in actionData ? actionData.result : undefined
 
-	// One schema for both modes: `sections` is optional, so metadata-only
-	// create parses cleanly and the create action simply never reads sections.
+	// One schema for both create and edit: `sections` is optional so legacy
+	// metadata-only POSTs still parse cleanly.
 	const [form, fields] = useForm({
 		// The nav bar's Save submits the form by this id (route handle).
 		id: MENU_FORM_ID,
@@ -232,9 +232,7 @@ export function MenuForm({ menu, builder }: MenuFormProps) {
 		<Form
 			method="POST"
 			{...getFormProps(form)}
-			onKeyDown={(event) =>
-				keepReturnFromSaving(event, { titleSaves: !builder })
-			}
+			onKeyDown={(event) => keepReturnFromSaving(event, { titleSaves: !menu })}
 			className="space-y-4"
 		>
 			<ClientLeavesField />

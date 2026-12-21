@@ -1,10 +1,28 @@
-import { Fragment, useLayoutEffect, useRef } from 'react'
 import {
+	Fragment,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+} from 'react'
+import {
+	isRouteErrorResponse,
 	Link,
 	type ShouldRevalidateFunctionArgs,
+	useFetcher,
 	useNavigate,
 } from 'react-router'
+import { toast } from 'sonner'
 import { MealPlanCalendar } from '#app/components/meal-plan-calendar.tsx'
+import { type PlanMeal } from '#app/components/meal-card.tsx'
+import { showUndoToast } from '#app/components/undo-delete.tsx'
+import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
+import {
+	buildMealMoveFields,
+	formatMoveToastMessage,
+	isMealMoveNoOp,
+} from '#app/utils/meal-move.ts'
+import { isNetworkFailure } from '#app/utils/network-failure.ts'
 import { TabTitle } from '#app/components/ui/title-add-button.tsx'
 import { OfflineErrorBoundary } from '#app/components/offline-error-boundary.tsx'
 import { OnboardingNudge } from '#app/components/onboarding-nudge.tsx'
@@ -169,8 +187,24 @@ export async function clientAction({
 	try {
 		return await serverAction()
 	} catch (error) {
-		// A redirect, such as to log in after the session expired, still goes.
-		if (error instanceof Response || intent !== 'addMeal') throw error
+		if (
+			intent === 'updateMealDetails' &&
+			((isRouteErrorResponse(error) && error.status === 404) ||
+				(error instanceof Response && error.status === 404))
+		) {
+			return { status: 'gone' as const }
+		}
+		if (error instanceof Response) {
+			// A redirect, such as to log in after the session expired, still goes.
+			throw error
+		}
+		if (intent === 'updateMealDetails') {
+			return {
+				status: 'error' as const,
+				offline: isNetworkFailure(error),
+			}
+		}
+		if (intent !== 'addMeal') throw error
 		return { status: 'error' as const }
 	}
 }
@@ -200,6 +234,128 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 	const nextWeek = serializeDate(getNextWeek(parseDate(weekStart)))
 	const currentWeek = serializeDate(getWeekStart(parseDate(today)))
 	const navigate = useNavigate()
+	// Lives on the route (above MealPlanCalendar's week key) so an Undo toast
+	// still has a mounted fetcher after moving a Meal to another week.
+	const moveMealFetcher = useFetcher<{
+		status: 'success' | 'gone' | 'error'
+		mealHref?: string
+		offline?: boolean
+	}>()
+	const moveToastCount = useRef(0)
+	const dismissMoveUndoRef = useRef<(() => void) | null>(null)
+	const pendingMoveRef = useRef<{
+		kind: 'move' | 'undo'
+		mealId: string
+		mealName: string
+		targetDateStr: string
+		undoFields: Record<string, string>
+	} | null>(null)
+
+	// Dismiss any active Move Undo toast when leaving /plan so it never
+	// lingers with a dead fetcher callback.
+	useEffect(
+		() => () => {
+			dismissMoveUndoRef.current?.()
+			dismissMoveUndoRef.current = null
+		},
+		[],
+	)
+
+	useFetcherSettled(moveMealFetcher, (data) => {
+		const pending = pendingMoveRef.current
+		pendingMoveRef.current = null
+		if (!pending) return
+
+		if (data?.status === 'success') {
+			if (pending.kind === 'move') {
+				moveToastCount.current += 1
+				const key = `meal-move:${pending.mealId}:${moveToastCount.current}`
+				dismissMoveUndoRef.current = showUndoToast({
+					key,
+					message: formatMoveToastMessage({
+						mealName: pending.mealName,
+						targetDateStr: pending.targetDateStr,
+						today,
+					}),
+					onUndo: () => {
+						dismissMoveUndoRef.current = null
+						if (
+							typeof navigator !== 'undefined' &&
+							navigator.onLine === false
+						) {
+							toast.error(
+								`You’re offline, so ${pending.mealName} couldn’t move back.`,
+							)
+							return
+						}
+						pendingMoveRef.current = {
+							...pending,
+							kind: 'undo',
+						}
+						void moveMealFetcher.submit(
+							{ ...pending.undoFields, noRedirect: 'true' },
+							{
+								method: 'POST',
+								action: '/plan',
+							},
+						)
+					},
+				})
+			}
+			if (data.mealHref) {
+				void navigate(data.mealHref, { replace: true })
+			}
+			return
+		}
+
+		if (data?.status === 'gone') {
+			toast.info('That Meal was just deleted.')
+			return
+		}
+
+		if (data?.status === 'error') {
+			if (pending.kind === 'undo') {
+				toast.error(
+					data.offline
+						? `You’re offline, so ${pending.mealName} couldn’t move back.`
+						: `Couldn’t move ${pending.mealName} back. Try again.`,
+				)
+			} else {
+				toast.error(
+					data.offline
+						? `You’re offline, so ${pending.mealName} wasn’t moved.`
+						: `Couldn’t move ${pending.mealName}. Try again.`,
+				)
+			}
+		}
+	})
+
+	const moveMealToDate = useCallback(
+		(meal: PlanMeal, mealName: string, targetDateStr: string) => {
+			if (isMealMoveNoOp(meal.dateStr, targetDateStr)) return
+			if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+				toast.error(`You’re offline, so ${mealName} wasn’t moved.`)
+				return
+			}
+			const moveFields = buildMealMoveFields(meal, targetDateStr)
+			const undoFields = buildMealMoveFields(meal, meal.dateStr)
+			pendingMoveRef.current = {
+				kind: 'move',
+				mealId: meal.id,
+				mealName,
+				targetDateStr,
+				undoFields,
+			}
+			void moveMealFetcher.submit(
+				{ ...moveFields, noRedirect: 'true' },
+				{
+					method: 'POST',
+					action: '/plan',
+				},
+			)
+		},
+		[moveMealFetcher],
+	)
 	// The week links render in the calendar's header, which is keyed by its
 	// week, so turning the week remounts them. The link that had focus gets
 	// it back, so the keyboard and VoiceOver keep their place.
@@ -235,6 +391,7 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 					weekDays={weekDays}
 					meals={meals}
 					today={today}
+					onMoveMeal={moveMealToDate}
 					onSwipeWeek={(direction) =>
 						void navigate(
 							`/plan?weekStart=${direction === 'previous' ? prevWeek : nextWeek}`,

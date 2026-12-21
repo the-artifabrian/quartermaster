@@ -60,6 +60,8 @@ type MealPlanCalendarProps = {
 	today: string
 	/** Swiping the phone's day strip sideways turns the week. */
 	onSwipeWeek?: (direction: 'previous' | 'next') => void
+	/** Moves a Meal to another date and offers an Undo toast. */
+	onMoveMeal?: (meal: PlanMeal, mealName: string, targetDateStr: string) => void
 	/**
 	 * The page's title and week navigation, given the phone's + (Add Meal to
 	 * the day showing) to place beside the title. The day is chosen in here,
@@ -422,10 +424,18 @@ function MealCards({
 	meals,
 	choices,
 	layout,
+	weekDays,
+	daysWithMeals,
+	today,
+	onMoveMeal,
 }: {
 	meals: PlanMeal[]
 	choices: PlanChoices
 	layout: MealLayout
+	weekDays: Date[]
+	daysWithMeals: ReadonlySet<string>
+	today: string
+	onMoveMeal?: (meal: PlanMeal, mealName: string, targetDateStr: string) => void
 }) {
 	const hidden = useHiddenRows()
 	const entering = useEnteringRows()
@@ -455,6 +465,10 @@ function MealCards({
 					layout={layout}
 					canMoveUp={index > 0}
 					canMoveDown={index !== -1 && index < shown.length - 1}
+					weekDays={weekDays}
+					daysWithMeals={daysWithMeals}
+					today={today}
+					onMoveMeal={onMoveMeal}
 				/>
 			</RowCollapse>
 		)
@@ -466,6 +480,7 @@ export function MealPlanCalendar({
 	meals,
 	today: todayDate,
 	onSwipeWeek,
+	onMoveMeal,
 	renderHeader,
 	belowStrip,
 }: MealPlanCalendarProps) {
@@ -630,6 +645,11 @@ export function MealPlanCalendar({
 		existing.push(meal)
 		mealsByDay.set(meal.dateStr, existing)
 	}
+	const daysWithMeals = new Set<string>(
+		weekDays
+			.map((date) => serializeDate(date))
+			.filter((dateStr) => shownCount(mealsByDay.get(dateStr)) > 0),
+	)
 
 	const selectedDay =
 		weekDays.find((date) => serializeDate(date) === selectedDate) ??
@@ -753,7 +773,15 @@ export function MealPlanCalendar({
 
 				{shownCount(selectedMeals) > 0 ? (
 					<div>
-						<MealCards meals={selectedMeals} choices={choices} layout="day" />
+						<MealCards
+							meals={selectedMeals}
+							choices={choices}
+							layout="day"
+							weekDays={weekDays}
+							daysWithMeals={daysWithMeals}
+							today={todayDate}
+							onMoveMeal={onMoveMeal}
+						/>
 					</div>
 				) : (
 					// Flat, like the Meals it stands in for.
@@ -817,6 +845,10 @@ export function MealPlanCalendar({
 											meals={dayMeals}
 											choices={choices}
 											layout="agenda"
+											weekDays={weekDays}
+											daysWithMeals={daysWithMeals}
+											today={todayDate}
+											onMoveMeal={onMoveMeal}
 										/>
 									</div>
 								) : null}

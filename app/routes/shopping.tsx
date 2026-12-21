@@ -11,6 +11,7 @@ import {
 } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { combineRowDisplay } from '#app/utils/shopping-demand.server.ts'
+import { buildShoppingMealSources } from '#app/utils/shopping-provenance.ts'
 import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
 import { getRequestToday } from '#app/utils/today.server.ts'
@@ -36,7 +37,26 @@ export async function loader({ request }: Route.LoaderArgs) {
 		where: { listId: ensuredShoppingList.id },
 		orderBy: [{ checked: 'asc' }],
 		include: {
-			mealContributions: { select: { quantity: true, unit: true } },
+			mealContributions: {
+				orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+				select: {
+					mealId: true,
+					quantity: true,
+					unit: true,
+					meal: {
+						select: {
+							id: true,
+							date: true,
+							label: true,
+							sourceMenu: { select: { title: true } },
+							recipeItems: {
+								orderBy: { order: 'asc' },
+								select: { recipeTitle: true },
+							},
+						},
+					},
+				},
+			},
 		},
 	})
 	const shoppingList = {
@@ -49,6 +69,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 				unit: item.unit,
 				contributions: mealContributions,
 			}),
+			mealSources: buildShoppingMealSources(mealContributions),
 		})),
 	}
 	// SQLite's name ordering is ASCII-cased ("Shaoxing wine" before

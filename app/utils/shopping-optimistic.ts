@@ -1,5 +1,6 @@
 import { type ShoppingListItem } from '#app/generated/prisma/client.ts'
 import { NEXT_SHOP, type ShoppingHorizon } from '#app/utils/shopping-horizon.ts'
+import { type ShoppingMealSource } from '#app/utils/shopping-provenance.ts'
 
 const normalizeName = (name: string) => name.toLowerCase().trim()
 
@@ -19,6 +20,7 @@ export type ShoppingItemDisplay = {
 
 export type DisplayShoppingItem = ShoppingListItem & {
 	display: ShoppingItemDisplay
+	mealSources?: ShoppingMealSource[]
 }
 
 /**

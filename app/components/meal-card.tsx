@@ -752,11 +752,7 @@ export function MealCard({
 										<Chip
 											key={dateStr}
 											pressed={isCurrent}
-											aria-label={
-												hasMeals
-													? `${label}, has Meals`
-													: label
-											}
+											aria-label={hasMeals ? `${label}, has Meals` : label}
 											onClick={() => moveToDate(dateStr)}
 										>
 											<span>{label}</span>
@@ -766,9 +762,7 @@ export function MealCard({
 													data-meal-dot=""
 													className={cn(
 														'size-[5px] shrink-0 rounded-full',
-														isCurrent
-															? 'bg-primary-foreground'
-															: 'bg-primary',
+														isCurrent ? 'bg-primary-foreground' : 'bg-primary',
 													)}
 												/>
 											) : null}

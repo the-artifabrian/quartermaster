@@ -232,9 +232,7 @@ export function MenuForm({ menu, builder }: MenuFormProps) {
 		<Form
 			method="POST"
 			{...getFormProps(form)}
-			onKeyDown={(event) =>
-				keepReturnFromSaving(event, { titleSaves: !menu })
-			}
+			onKeyDown={(event) => keepReturnFromSaving(event, { titleSaves: !menu })}
 			className="space-y-4"
 		>
 			<ClientLeavesField />

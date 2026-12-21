@@ -258,7 +258,11 @@ describe('menu create', () => {
 
 	test('creates a menu with sections, recipes, and notes in one pass', async () => {
 		const session = await setupUser()
-		const recipe = await createRecipe(session, session.householdId, 'Braised Leeks')
+		const recipe = await createRecipe(
+			session,
+			session.householdId,
+			'Braised Leeks',
+		)
 		const response = await createMenu(session, {
 			title: 'One Pass Dinner',
 			...sectionFields(0, { name: 'Mains' }, [
@@ -288,7 +292,14 @@ describe('menu create', () => {
 		expect(location).toBe(`/recipes/menus/${menu.id}`)
 		expect(menu.sections).toHaveLength(1)
 		expect(menu.sections[0]!.name).toBe('Mains')
-		expect(menu.sections[0]!.items.map((item) => [item.kind, item.recipeId, item.scaleMultiplier, item.note])).toEqual([
+		expect(
+			menu.sections[0]!.items.map((item) => [
+				item.kind,
+				item.recipeId,
+				item.scaleMultiplier,
+				item.note,
+			]),
+		).toEqual([
 			['recipe', recipe.id, 2, 'Make ahead'],
 			['note', null, null, 'Chill white wine'],
 		])
@@ -297,7 +308,11 @@ describe('menu create', () => {
 	test('rejects a foreign-household recipe when creating a menu', async () => {
 		const session = await setupUser()
 		const other = await setupUser()
-		const foreignRecipe = await createRecipe(other, other.householdId, 'Secret Dish')
+		const foreignRecipe = await createRecipe(
+			other,
+			other.householdId,
+			'Secret Dish',
+		)
 		const response = (await createMenu(session, {
 			title: 'Stolen Menu',
 			...sectionFields(0, {}, [

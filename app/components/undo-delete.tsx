@@ -189,7 +189,11 @@ function deleteWithUndo({
 }
 
 function closed(key: string, toastId?: string) {
-	if (current && current.key === key && (!toastId || current.toastId === toastId)) {
+	if (
+		current &&
+		current.key === key &&
+		(!toastId || current.toastId === toastId)
+	) {
 		current = null
 	}
 	store.close(key)

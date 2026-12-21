@@ -184,8 +184,7 @@ export function ShoppingListItemCard({
 	}
 	const mealSources = item.mealSources ?? []
 	// Read only inside client-opened overlays so SSR and hydration never drift.
-	const overlayToday =
-		menuOpen || isEditing ? loadedToday(undefined) : ''
+	const overlayToday = menuOpen || isEditing ? loadedToday(undefined) : ''
 
 	// Swiping a row left reveals Later (or Next shop) and, while unchecked,
 	// Delete: the menu's two most common actions, one gesture away.

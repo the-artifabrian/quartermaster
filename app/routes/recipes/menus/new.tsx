@@ -84,8 +84,12 @@ export async function action({ request }: Route.ActionArgs) {
 		return data({ result: submission.reply() }, { status: 400 })
 	}
 
-	const { title, description, defaultGuestCount, sections: rawSections } =
-		submission.value
+	const {
+		title,
+		description,
+		defaultGuestCount,
+		sections: rawSections,
+	} = submission.value
 
 	try {
 		const sections = (

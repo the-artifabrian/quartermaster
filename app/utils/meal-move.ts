@@ -1,9 +1,4 @@
-import {
-	addDaysUTC,
-	formatShortDay,
-	parseDate,
-	serializeDate,
-} from './date.ts'
+import { addDaysUTC, formatShortDay, parseDate, serializeDate } from './date.ts'
 import { servingWallTime } from './serving-time.ts'
 
 export type MovableMeal = {

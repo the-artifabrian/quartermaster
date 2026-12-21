@@ -1,6 +1,16 @@
-import { addDaysUTC, getWeekStart, parseDate, serializeDate } from '#app/utils/date.ts'
+import {
+	addDaysUTC,
+	getWeekStart,
+	parseDate,
+	serializeDate,
+} from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
-import { browserToday, expect, hydrated, test } from '#tests/playwright-utils.ts'
+import {
+	browserToday,
+	expect,
+	hydrated,
+	test,
+} from '#tests/playwright-utils.ts'
 
 test.use({ viewport: { width: 390, height: 844 } })
 
@@ -76,13 +86,11 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 	await expect(sheet).toBeHidden()
 	await expect
 		.poll(() =>
-			prisma.meal
-				.findUniqueOrThrow({ where: { id: meal.id } })
-				.then((m) => ({
-					date: serializeDate(m.date),
-					label: m.label,
-					guestCount: m.guestCount,
-				})),
+			prisma.meal.findUniqueOrThrow({ where: { id: meal.id } }).then((m) => ({
+				date: serializeDate(m.date),
+				label: m.label,
+				guestCount: m.guestCount,
+			})),
 		)
 		.toEqual({ date: friday, label: 'dinner', guestCount: 4 })
 
@@ -92,13 +100,11 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 	await undoButton.click()
 	await expect
 		.poll(() =>
-			prisma.meal
-				.findUniqueOrThrow({ where: { id: meal.id } })
-				.then((m) => ({
-					date: serializeDate(m.date),
-					label: m.label,
-					guestCount: m.guestCount,
-				})),
+			prisma.meal.findUniqueOrThrow({ where: { id: meal.id } }).then((m) => ({
+				date: serializeDate(m.date),
+				label: m.label,
+				guestCount: m.guestCount,
+			})),
 		)
 		.toEqual({ date: monday, label: 'dinner', guestCount: 4 })
 
@@ -188,21 +194,24 @@ test('Unified Add to Plan uses chips and date fallback on both Recipe and Menu d
 
 	// Recipe detail Add to Plan with future date fallback + label chip.
 	await page.goto(`/recipes/${recipe.id}`)
-	const recipeAdd = page.getByRole('button', { name: 'Add to Plan', exact: true })
+	const recipeAdd = page.getByRole('button', {
+		name: 'Add to Plan',
+		exact: true,
+	})
 	await hydrated(recipeAdd)
 	await recipeAdd.click()
 	const recipeSheet = page.getByRole('dialog', { name: 'Add to Plan' })
-	await expect(recipeSheet.getByRole('button', { name: 'Today' })).toHaveAttribute(
-		'aria-pressed',
-		'true',
-	)
+	await expect(
+		recipeSheet.getByRole('button', { name: 'Today' }),
+	).toHaveAttribute('aria-pressed', 'true')
 	await recipeSheet.getByRole('button', { name: 'Lunch' }).click()
 	await recipeSheet.getByLabel('Date', { exact: true }).fill(futureDate)
-	await expect(recipeSheet.getByRole('button', { name: 'Today' })).toHaveAttribute(
-		'aria-pressed',
-		'false',
-	)
-	await recipeSheet.getByRole('button', { name: 'Add to Plan', exact: true }).click()
+	await expect(
+		recipeSheet.getByRole('button', { name: 'Today' }),
+	).toHaveAttribute('aria-pressed', 'false')
+	await recipeSheet
+		.getByRole('button', { name: 'Add to Plan', exact: true })
+		.click()
 	await expect(recipeSheet).toBeHidden()
 	await expect
 		.poll(() =>
@@ -226,7 +235,9 @@ test('Unified Add to Plan uses chips and date fallback on both Recipe and Menu d
 	await menuSheet.getByRole('button', { name: 'Dinner' }).click()
 	await menuSheet.getByLabel('Serving time').fill('19:30')
 	await expect(menuSheet.getByLabel('Guests')).toHaveValue('6')
-	await menuSheet.getByRole('button', { name: 'Add to Plan', exact: true }).click()
+	await menuSheet
+		.getByRole('button', { name: 'Add to Plan', exact: true })
+		.click()
 	await expect(page).toHaveURL(/\/plan/)
 	const tomorrow = serializeDate(addDaysUTC(today, 1))
 	await expect
@@ -265,19 +276,31 @@ test('New Menu creates a Menu with Recipes and notes in one pass', async ({
 	await page.getByRole('button', { name: 'Add Recipe' }).click()
 	await page.getByRole('button', { name: /Garlic Noodles/ }).click()
 	await page.getByRole('button', { name: 'Add note' }).click()
-	await page.getByPlaceholder('e.g. Lemonade with mint, mixed just before serving').fill('Bring chopsticks')
+	await page
+		.getByPlaceholder('e.g. Lemonade with mint, mixed just before serving')
+		.fill('Bring chopsticks')
 	await page.getByRole('button', { name: 'Save', exact: true }).click()
 
 	await expect(page).toHaveURL(/\/recipes\/menus\/(?!new$)[a-z0-9]+$/)
-	await expect(page.getByRole('heading', { name: 'Friday Noodles' })).toBeVisible()
+	await expect(
+		page.getByRole('heading', { name: 'Friday Noodles' }),
+	).toBeVisible()
 	await expect(page.getByRole('link', { name: 'Garlic Noodles' })).toBeVisible()
 	await expect(page.getByText('Bring chopsticks')).toBeVisible()
 
 	const saved = await prisma.menu.findFirstOrThrow({
 		where: { householdId: user.householdId, title: 'Friday Noodles' },
-		include: { sections: { include: { items: { orderBy: { order: 'asc' } } } } },
+		include: {
+			sections: { include: { items: { orderBy: { order: 'asc' } } } },
+		},
 	})
-	expect(saved.sections[0]?.items.map((item) => [item.kind, item.recipeId, item.note])).toEqual([
+	expect(
+		saved.sections[0]?.items.map((item) => [
+			item.kind,
+			item.recipeId,
+			item.note,
+		]),
+	).toEqual([
 		['recipe', recipe.id, null],
 		['note', null, 'Bring chopsticks'],
 	])
@@ -293,8 +316,12 @@ test('New Menu creates a Menu with Recipes and notes in one pass', async ({
 		.getByPlaceholder('e.g. Lemonade with mint, mixed just before serving')
 		.fill('Sparkling water')
 	await page.getByRole('button', { name: 'Save', exact: true }).click()
-	await expect(page.getByText('You already have a Menu with this title')).toBeVisible()
-	await expect(page.getByRole('button', { name: 'Remove Garlic Noodles' })).toBeVisible()
+	await expect(
+		page.getByText('You already have a Menu with this title'),
+	).toBeVisible()
+	await expect(
+		page.getByRole('button', { name: 'Remove Garlic Noodles' }),
+	).toBeVisible()
 	await expect(
 		page.getByPlaceholder('e.g. Lemonade with mint, mixed just before serving'),
 	).toHaveValue('Sparkling water')
@@ -326,7 +353,10 @@ test('Recipe form places + Ingredient, + Heading, and + Add step at the bottom o
 	})
 
 	await page.goto(`/recipes/${recipe.id}/edit`)
-	const addIngredient = page.getByRole('button', { name: 'Ingredient', exact: true })
+	const addIngredient = page.getByRole('button', {
+		name: 'Ingredient',
+		exact: true,
+	})
 	const addHeading = page.getByRole('button', { name: 'Heading', exact: true })
 	const addStep = page.getByRole('button', { name: 'Add step', exact: true })
 	await hydrated(addIngredient)
@@ -388,7 +418,10 @@ test('Inline Recipe notes add, edit, offline error, and Demo user support', asyn
 	await expect
 		.poll(() =>
 			prisma.recipe
-				.findUniqueOrThrow({ where: { id: recipe.id }, select: { notes: true } })
+				.findUniqueOrThrow({
+					where: { id: recipe.id },
+					select: { notes: true },
+				})
 				.then((r) => r.notes),
 		)
 		.toBe('Add lemon at the end.')
@@ -399,9 +432,13 @@ test('Inline Recipe notes add, edit, offline error, and Demo user support', asyn
 	await context.setOffline(true)
 	await page.getByRole('button', { name: 'Save', exact: true }).click()
 	await expect(
-		page.getByText('You’re offline, so your note wasn’t saved. Your text is still here.'),
+		page.getByText(
+			'You’re offline, so your note wasn’t saved. Your text is still here.',
+		),
 	).toBeVisible()
-	await expect(page.getByLabel('Notes', { exact: true })).toHaveValue('Offline draft note.')
+	await expect(page.getByLabel('Notes', { exact: true })).toHaveValue(
+		'Offline draft note.',
+	)
 	await context.setOffline(false)
 
 	// Re-save online succeeds.
@@ -410,7 +447,10 @@ test('Inline Recipe notes add, edit, offline error, and Demo user support', asyn
 	await expect
 		.poll(() =>
 			prisma.recipe
-				.findUniqueOrThrow({ where: { id: recipe.id }, select: { notes: true } })
+				.findUniqueOrThrow({
+					where: { id: recipe.id },
+					select: { notes: true },
+				})
 				.then((r) => r.notes),
 		)
 		.toBe('Offline draft note.')
@@ -419,11 +459,16 @@ test('Inline Recipe notes add, edit, offline error, and Demo user support', asyn
 	await page.getByRole('button', { name: 'Edit notes' }).click()
 	await page.getByLabel('Notes', { exact: true }).fill('   \n  ')
 	await page.getByRole('button', { name: 'Save', exact: true }).click()
-	await expect(page.getByRole('button', { name: 'Add note', exact: true })).toBeVisible()
+	await expect(
+		page.getByRole('button', { name: 'Add note', exact: true }),
+	).toBeVisible()
 	await expect
 		.poll(() =>
 			prisma.recipe
-				.findUniqueOrThrow({ where: { id: recipe.id }, select: { notes: true } })
+				.findUniqueOrThrow({
+					where: { id: recipe.id },
+					select: { notes: true },
+				})
 				.then((r) => r.notes),
 		)
 		.toBeNull()
@@ -477,7 +522,10 @@ test('Recipe-to-Recipe navigation isolates RecipeNotes drafts and Menu Add to Pl
 
 	// Empty Menu Add to Plan retains its error inside the sheet.
 	await page.goto(`/recipes/menus/${emptyMenu.id}`)
-	const addToPlan = page.getByRole('button', { name: 'Add to Plan', exact: true })
+	const addToPlan = page.getByRole('button', {
+		name: 'Add to Plan',
+		exact: true,
+	})
 	await hydrated(addToPlan)
 	await addToPlan.click()
 	const sheet = page.getByRole('dialog', { name: 'Add to Plan' })
@@ -577,7 +625,9 @@ test('Shopping shows contributing Meal provenance inside item menu and edit shee
 	await actions.click()
 	const provenance = page.getByTestId('shopping-item-provenance')
 	await expect(provenance).toBeVisible()
-	await expect(provenance.getByText(/Thu 24 Dinner · Holiday Spread/)).toBeVisible()
+	await expect(
+		provenance.getByText(/Thu 24 Dinner · Holiday Spread/),
+	).toBeVisible()
 	await expect(provenance.getByText(/Fri 25 Lunch · Tomato Soup/)).toBeVisible()
 	await expect(provenance.locator('li')).toHaveCount(2)
 
@@ -585,7 +635,5 @@ test('Shopping shows contributing Meal provenance inside item menu and edit shee
 	await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
 	const sheet = page.getByRole('dialog', { name: 'Edit item' })
 	await expect(sheet.getByTestId('shopping-item-provenance')).toBeVisible()
-	await expect(
-		sheet.getByText(/Thu 24 Dinner · Holiday Spread/),
-	).toBeVisible()
+	await expect(sheet.getByText(/Thu 24 Dinner · Holiday Spread/)).toBeVisible()
 })

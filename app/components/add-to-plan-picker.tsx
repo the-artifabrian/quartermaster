@@ -78,7 +78,11 @@ export function AddToPlanPicker({
 	const submitContent = (
 		<>
 			{showIcon ? (
-				<Icon name="calendar" size="sm" className={inSheet ? 'phone:size-5' : undefined} />
+				<Icon
+					name="calendar"
+					size="sm"
+					className={inSheet ? 'phone:size-5' : undefined}
+				/>
 			) : null}
 			{submitting ? 'Adding…' : 'Add to Plan'}
 		</>
@@ -118,7 +122,11 @@ export function AddToPlanPicker({
 				</div>
 			</div>
 
-			<div className={showMenuOptions ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : undefined}>
+			<div
+				className={
+					showMenuOptions ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : undefined
+				}
+			>
 				<div>
 					<label htmlFor={dateInputId} className={sectionLabelClass}>
 						Date
@@ -202,7 +210,11 @@ export function AddToPlanPicker({
 			{inSheet || !onCancel ? (
 				<Button
 					type={onSubmit ? 'button' : 'submit'}
-					className={showMenuOptions && inSheet ? 'phone:h-12 mt-1 w-full font-semibold' : 'mt-1 w-full'}
+					className={
+						showMenuOptions && inSheet
+							? 'phone:h-12 mt-1 w-full font-semibold'
+							: 'mt-1 w-full'
+					}
 					onClick={onSubmit}
 					disabled={submitting}
 				>

@@ -1,4 +1,8 @@
-import { isRouteErrorResponse, redirect, RouterContextProvider } from 'react-router'
+import {
+	isRouteErrorResponse,
+	redirect,
+	RouterContextProvider,
+} from 'react-router'
 import { expect, test } from 'vitest'
 import { clientAction } from './index.tsx'
 

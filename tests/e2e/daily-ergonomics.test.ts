@@ -102,7 +102,7 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 		)
 		.toEqual({ date: monday, label: 'dinner', guestCount: 4 })
 
-	// Date picker fallback moves to another week.
+	// Date picker fallback moves to another week, and cross-week Undo moves it back.
 	await page.goto(`/plan?weekStart=${monday}&day=${monday}`)
 	await hydrated(actions)
 	await actions.click()
@@ -117,6 +117,35 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 				.then((m) => serializeDate(m.date)),
 		)
 		.toBe(nextTuesday)
+	await expect(page).toHaveURL(/weekStart=2026-11-23/)
+
+	const crossWeekUndo = page.getByRole('button', { name: 'Undo', exact: true })
+	await expect(crossWeekUndo).toBeVisible()
+	await crossWeekUndo.click()
+	await expect
+		.poll(() =>
+			prisma.meal
+				.findUniqueOrThrow({ where: { id: meal.id } })
+				.then((m) => serializeDate(m.date)),
+		)
+		.toBe(monday)
+	await expect(page).toHaveURL(/weekStart=2026-11-16/)
+
+	// Move again, then delete the Meal externally before clicking Undo:
+	// shows a graceful toast and never triggers the ErrorBoundary.
+	await hydrated(actions)
+	await actions.click()
+	await page.getByRole('menuitem', { name: 'Move to…' }).click()
+	await page
+		.getByRole('dialog', { name: 'Move to…' })
+		.getByRole('button', { name: 'Fri 20', exact: true })
+		.click()
+	const staleUndo = page.getByRole('button', { name: 'Undo', exact: true })
+	await expect(staleUndo).toBeVisible()
+	await prisma.meal.delete({ where: { id: meal.id } })
+	await staleUndo.click()
+	await expect(page.getByText('That Meal was just deleted.')).toBeVisible()
+	await expect(page.getByTestId('mobile-plan')).toBeVisible()
 })
 
 test('Unified Add to Plan uses chips and date fallback on both Recipe and Menu detail', async ({
@@ -241,7 +270,7 @@ test('New Menu creates a Menu with Recipes and notes in one pass', async ({
 
 	await expect(page).toHaveURL(/\/recipes\/menus\/(?!new$)[a-z0-9]+$/)
 	await expect(page.getByRole('heading', { name: 'Friday Noodles' })).toBeVisible()
-	await expect(page.getByText('Garlic Noodles')).toBeVisible()
+	await expect(page.getByRole('link', { name: 'Garlic Noodles' })).toBeVisible()
 	await expect(page.getByText('Bring chopsticks')).toBeVisible()
 
 	const saved = await prisma.menu.findFirstOrThrow({
@@ -252,6 +281,23 @@ test('New Menu creates a Menu with Recipes and notes in one pass', async ({
 		['recipe', recipe.id, null],
 		['note', null, 'Bring chopsticks'],
 	])
+
+	// Duplicate title on /recipes/menus/new preserves entered sections/items.
+	await page.goto('/recipes/menus/new')
+	await hydrated(page.getByRole('button', { name: 'Save', exact: true }))
+	await page.getByLabel('Title', { exact: true }).fill('Friday Noodles')
+	await page.getByRole('button', { name: 'Add Recipe' }).click()
+	await page.getByRole('button', { name: /Garlic Noodles/ }).click()
+	await page.getByRole('button', { name: 'Add note' }).click()
+	await page
+		.getByPlaceholder('e.g. Lemonade with mint, mixed just before serving')
+		.fill('Sparkling water')
+	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await expect(page.getByText('You already have a Menu with this title')).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Remove Garlic Noodles' })).toBeVisible()
+	await expect(
+		page.getByPlaceholder('e.g. Lemonade with mint, mixed just before serving'),
+	).toHaveValue('Sparkling water')
 })
 
 test('Recipe form places + Ingredient, + Heading, and + Add step at the bottom of their lists', async ({
@@ -296,6 +342,12 @@ test('Recipe form places + Ingredient, + Heading, and + Add step at the bottom o
 	const addStepBox = (await addStep.boundingBox())!
 	const lastStepBox = (await lastStep.boundingBox())!
 	expect(addStepBox.y).toBeGreaterThan(lastStepBox.y)
+
+	// Clicking the bottom buttons appends new rows directly above them.
+	await addIngredient.click()
+	await expect(page.getByLabel('Ingredient 3 name')).toBeVisible()
+	await addStep.click()
+	await expect(page.getByLabel('Step 3', { exact: true })).toBeVisible()
 })
 
 test('Inline Recipe notes add, edit, offline error, and Demo user support', async ({
@@ -362,6 +414,76 @@ test('Inline Recipe notes add, edit, offline error, and Demo user support', asyn
 				.then((r) => r.notes),
 		)
 		.toBe('Offline draft note.')
+
+	// Clearing notes with whitespace persists null.
+	await page.getByRole('button', { name: 'Edit notes' }).click()
+	await page.getByLabel('Notes', { exact: true }).fill('   \n  ')
+	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await expect(page.getByRole('button', { name: 'Add note', exact: true })).toBeVisible()
+	await expect
+		.poll(() =>
+			prisma.recipe
+				.findUniqueOrThrow({ where: { id: recipe.id }, select: { notes: true } })
+				.then((r) => r.notes),
+		)
+		.toBeNull()
+})
+
+test('Recipe-to-Recipe navigation isolates RecipeNotes drafts and Menu Add to Plan keeps validation errors', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const recipeB = await prisma.recipe.create({
+		data: {
+			title: 'Herb Butter',
+			userId: user.id,
+			householdId: user.householdId,
+			notes: 'Keep cold.',
+		},
+	})
+	const recipeA = await prisma.recipe.create({
+		data: {
+			title: 'Steak with Herb Butter',
+			userId: user.id,
+			householdId: user.householdId,
+			ingredients: {
+				create: {
+					name: 'herb butter',
+					linkedRecipeId: recipeB.id,
+					order: 0,
+				},
+			},
+		},
+	})
+	const emptyMenu = await prisma.menu.create({
+		data: {
+			title: 'Validation Menu',
+			titleKey: 'validation menu',
+			householdId: user.householdId,
+			sections: { create: { order: 0 } },
+		},
+	})
+
+	await page.goto(`/recipes/${recipeA.id}`)
+	const addNote = page.getByRole('button', { name: 'Add note', exact: true })
+	await hydrated(addNote)
+	await addNote.click()
+	await page.getByLabel('Notes', { exact: true }).fill('Draft for recipe A')
+	await page.getByRole('link', { name: /herb butter/i }).click()
+	await expect(page).toHaveURL(`/recipes/${recipeB.id}`)
+	await expect(page.getByText('Keep cold.')).toBeVisible()
+	await expect(page.getByText('Draft for recipe A')).toHaveCount(0)
+
+	// Empty Menu Add to Plan retains its error inside the sheet.
+	await page.goto(`/recipes/menus/${emptyMenu.id}`)
+	const addToPlan = page.getByRole('button', { name: 'Add to Plan', exact: true })
+	await hydrated(addToPlan)
+	await addToPlan.click()
+	const sheet = page.getByRole('dialog', { name: 'Add to Plan' })
+	await sheet.getByRole('button', { name: 'Add to Plan', exact: true }).click()
+	await expect(sheet.getByRole('alert')).toBeVisible()
+	await expect(sheet).toBeVisible()
 })
 
 test('Shopping shows contributing Meal provenance inside item menu and edit sheet, ignoring orphans', async ({
@@ -412,7 +534,7 @@ test('Shopping shows contributing Meal provenance inside item menu and edit shee
 			name: 'garlic',
 			quantity: '4',
 			unit: 'cloves',
-			source: 'meal_generated',
+			source: 'generated',
 			horizon: 'next',
 			mealContributions: {
 				create: [

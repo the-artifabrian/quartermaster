@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
 	buildShoppingMealSources,
+	formatShoppingMealAmounts,
 	formatShoppingMealSource,
 	type RawMealContribution,
 } from './shopping-provenance.ts'
@@ -38,8 +39,7 @@ describe('shopping-provenance', () => {
 				dateStr: '2026-12-24',
 				label: 'dinner',
 				title: 'Lentil Soup',
-				quantity: '1',
-				unit: 'cup',
+				amounts: [{ quantity: '1', unit: 'cup' }],
 			},
 		])
 	})
@@ -222,7 +222,7 @@ describe('shopping-provenance', () => {
 		).toEqual(['m-early-a', 'm-early-b', 'm-late'])
 	})
 
-	test('deduplicates repeated contributions from the same mealId', () => {
+	test('combines multiple contributions from the same mealId in order instead of dropping the second', () => {
 		const contributions: RawMealContribution[] = [
 			{
 				mealId: 'm1',
@@ -238,8 +238,8 @@ describe('shopping-provenance', () => {
 			},
 			{
 				mealId: 'm1',
-				quantity: '1',
-				unit: 'cup',
+				quantity: '2',
+				unit: 'tbsp',
 				meal: {
 					id: 'm1',
 					date: new Date('2026-12-24T00:00:00.000Z'),
@@ -249,7 +249,15 @@ describe('shopping-provenance', () => {
 				},
 			},
 		]
-		expect(buildShoppingMealSources(contributions)).toHaveLength(1)
+		const sources = buildShoppingMealSources(contributions)
+		expect(sources).toHaveLength(1)
+		expect(sources[0]?.amounts).toEqual([
+			{ quantity: '1', unit: 'cup' },
+			{ quantity: '2', unit: 'tbsp' },
+		])
+		expect(formatShoppingMealAmounts(sources[0]!.amounts)).toBe(
+			'1 cup + 2 tbsp',
+		)
 	})
 
 	test('handles ISO date strings from serialized loader data', () => {
@@ -280,8 +288,7 @@ describe('shopping-provenance', () => {
 					dateStr: '2026-12-22',
 					label: 'dinner',
 					title: 'Soup',
-					quantity: '1',
-					unit: 'cup',
+					amounts: [{ quantity: '1', unit: 'cup' }],
 				},
 				'2026-12-22',
 			),
@@ -293,8 +300,7 @@ describe('shopping-provenance', () => {
 					dateStr: '2026-12-25',
 					label: null,
 					title: 'Terrace Dinner',
-					quantity: null,
-					unit: null,
+					amounts: [],
 				},
 				'2026-12-22',
 			),

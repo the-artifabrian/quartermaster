@@ -188,9 +188,60 @@ function deleteWithUndo({
 	})
 }
 
-function closed(key: string) {
-	if (current?.key === key) current = null
+function closed(key: string, toastId?: string) {
+	if (current && current.key === key && (!toastId || current.toastId === toastId)) {
+		current = null
+	}
 	store.close(key)
+}
+
+/**
+ * Shows a non-delete Undo toast in the shared bottom slot and registers it as
+ * `current`, so opening a sheet or triggering another Undo replaces/dismisses
+ * it cleanly. Returns a dismiss function bound to this specific toast.
+ */
+export function showUndoToast({
+	key,
+	message,
+	onUndo,
+	duration = UNDO_MS,
+}: {
+	key: string
+	message: string
+	onUndo: () => void
+	duration?: number
+}) {
+	if (current) {
+		toast.dismiss(current.toastId)
+		store.close(current.key)
+	}
+	const toastId = `undo:${++toastCount}`
+	current = { key, toastId }
+	toast(message, {
+		id: toastId,
+		toasterId: UNDO_TOASTER_ID,
+		duration,
+		classNames: {
+			actionButton:
+				'!bg-transparent !text-primary !-my-2 !-mr-2 !h-11 !px-3 !text-sm !font-semibold',
+		},
+		action: {
+			label: 'Undo',
+			onClick: () => {
+				haptic('selection')
+				closed(key, toastId)
+				onUndo()
+			},
+		},
+		onAutoClose: () => closed(key, toastId),
+		onDismiss: () => closed(key, toastId),
+	})
+	return () => {
+		if (current?.toastId === toastId) {
+			toast.dismiss(toastId)
+			closed(key, toastId)
+		}
+	}
 }
 
 export function useDeleteWithUndo() {

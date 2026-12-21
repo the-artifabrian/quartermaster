@@ -34,3 +34,29 @@ test('a successful add passes its result through', async () => {
 		ok,
 	)
 })
+
+test('a 404 from updateMealDetails resolves as gone instead of hitting the error boundary', async () => {
+	const notFound = new Response('Not Found', { status: 404 })
+	expect(
+		await clientAction(
+			args('updateMealDetails', () => Promise.reject(notFound)),
+		),
+	).toEqual({ status: 'gone' })
+})
+
+test('a redirect from updateMealDetails still navigates', async () => {
+	const moved = redirect('/plan?weekStart=2026-11-16&mealId=m1')
+	await expect(
+		clientAction(args('updateMealDetails', () => Promise.reject(moved))),
+	).rejects.toBe(moved)
+})
+
+test('a network failure from updateMealDetails returns an offline error object', async () => {
+	expect(
+		await clientAction(
+			args('updateMealDetails', () =>
+				Promise.reject(new TypeError('Failed to fetch')),
+			),
+		),
+	).toEqual({ status: 'error', offline: true })
+})

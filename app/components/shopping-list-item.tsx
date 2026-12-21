@@ -25,6 +25,7 @@ import {
 import { loadedToday } from '#app/utils/date.ts'
 import { LATER, NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
 import {
+	formatShoppingMealAmounts,
 	formatShoppingMealSource,
 	type ShoppingMealSource,
 } from '#app/utils/shopping-provenance.ts'
@@ -669,9 +670,7 @@ function ShoppingProvenanceList({
 			<p className="text-muted-foreground text-xs font-medium">From Plan</p>
 			<ul className="mt-1 space-y-0.5">
 				{sources.map((source) => {
-					const amount = [source.quantity, source.unit]
-						.filter(Boolean)
-						.join(' ')
+					const amount = formatShoppingMealAmounts(source.amounts)
 					return (
 						<li
 							key={source.mealId}

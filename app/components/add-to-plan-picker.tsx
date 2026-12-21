@@ -66,7 +66,7 @@ export function AddToPlanPicker({
 	const todayUTC = parseDate(today)
 	const [timeZone] = useState(() =>
 		typeof Intl !== 'undefined'
-			? Intl.DateTimeFormat().resolvedOptions().timeZone
+			? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 			: 'UTC',
 	)
 	const dayGroupLabelId = `${id}-day-label`

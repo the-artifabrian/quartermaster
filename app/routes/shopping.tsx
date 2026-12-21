@@ -38,6 +38,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		orderBy: [{ checked: 'asc' }],
 		include: {
 			mealContributions: {
+				orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
 				select: {
 					mealId: true,
 					quantity: true,

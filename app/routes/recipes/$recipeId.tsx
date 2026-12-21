@@ -51,6 +51,7 @@ import {
 	MEAL_TYPE_LABELS,
 	type MealType,
 	parseDate,
+	serializeDate,
 } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import {
@@ -599,6 +600,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	const [pickedPlanDate, setPlanDate] = useState<string | null>(null)
 	const planDate = pickedPlanDate ?? today
 	const [planMealType, setPlanMealType] = useState<MealType | null>('dinner')
+	const [planError, setPlanError] = useState<string | null>(null)
 
 	const allStepsChecked =
 		recipe.instructions.length > 0 &&
@@ -694,6 +696,17 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	})
 
 	function handleAddToPlanSubmit() {
+		if (planFetcher.state !== 'idle') return
+		const parsedDate = parseDate(planDate)
+		if (
+			!/^\d{4}-\d{2}-\d{2}$/.test(planDate) ||
+			Number.isNaN(parsedDate.getTime()) ||
+			serializeDate(parsedDate) !== planDate
+		) {
+			setPlanError('Pick a valid date')
+			return
+		}
+		setPlanError(null)
 		submittedPlanRef.current = { date: planDate, label: planMealType }
 		const formData = new FormData()
 		formData.set('intent', 'addMeal')
@@ -715,6 +728,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 		// Each opening starts on today, so a day picked before midnight can't
 		// send yesterday.
 		setPlanDate(null)
+		setPlanError(null)
 		setPlanPickerOpen(true)
 	}
 
@@ -743,16 +757,26 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	}
 
 	const renderPlanPicker = (inSheet: boolean) => (
-		<AddToPlanPicker
-			today={today}
-			date={planDate}
-			onDateChange={setPlanDate}
-			label={planMealType}
-			onLabelChange={setPlanMealType}
-			submitting={planFetcher.state !== 'idle'}
-			onSubmit={handleAddToPlanSubmit}
-			inSheet={inSheet}
-		/>
+		<form
+			onSubmit={(event) => {
+				event.preventDefault()
+				handleAddToPlanSubmit()
+			}}
+		>
+			<AddToPlanPicker
+				today={today}
+				date={planDate}
+				onDateChange={(nextDate) => {
+					setPlanDate(nextDate)
+					if (planError) setPlanError(null)
+				}}
+				label={planMealType}
+				onLabelChange={setPlanMealType}
+				errors={planError ? [planError] : []}
+				submitting={planFetcher.state !== 'idle'}
+				inSheet={inSheet}
+			/>
+		</form>
 	)
 	return (
 		<>
@@ -885,6 +909,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 				{/* Personal notes sit under the actions, collapsed, so the header
 				    stays compact and Ingredients start within the first screen. */}
 				<RecipeNotes
+					key={recipe.id}
 					notes={recipe.notes}
 					action={`/recipes/${recipe.id}`}
 					className={recipe.notes ? 'mt-4' : 'mt-2'}

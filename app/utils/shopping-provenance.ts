@@ -19,20 +19,27 @@ export type RawMealContribution = {
 	} | null
 }
 
+export type ShoppingMealContributionAmount = {
+	quantity: string | null
+	unit: string | null
+}
+
 export type ShoppingMealSource = {
 	mealId: string
 	dateStr: string
 	label: string | null
 	title: string
-	quantity: string | null
-	unit: string | null
+	/** All non-empty contribution amounts from this Meal, in order. */
+	amounts: ShoppingMealContributionAmount[]
 }
 
 function mealLabelDisplay(label: string): string {
 	return MEAL_TYPE_LABELS[label as MealType] ?? label
 }
 
-function summarizeMealTitle(meal: NonNullable<RawMealContribution['meal']>): string {
+function summarizeMealTitle(
+	meal: NonNullable<RawMealContribution['meal']>,
+): string {
 	const menuTitle = meal.sourceMenu?.title.trim()
 	if (menuTitle) return menuTitle
 
@@ -52,9 +59,30 @@ function summarizeMealTitle(meal: NonNullable<RawMealContribution['meal']>): str
 	return meal.label ? mealLabelDisplay(meal.label) : 'Planned Meal'
 }
 
+function formatSingleAmount({
+	quantity,
+	unit,
+}: ShoppingMealContributionAmount): string | null {
+	const text = [quantity?.trim(), unit?.trim()].filter(Boolean).join(' ')
+	return text || null
+}
+
+/**
+ * Formats one or more contribution amounts from the same Meal cleanly.
+ */
+export function formatShoppingMealAmounts(
+	amounts: ReadonlyArray<ShoppingMealContributionAmount>,
+): string | null {
+	const parts = amounts
+		.map(formatSingleAmount)
+		.filter((part): part is string => part != null)
+	return parts.length > 0 ? parts.join(' + ') : null
+}
+
 /**
  * Shapes MealShoppingContribution records into sorted display provenance for a
- * Shopping row. Drops orphan contributions whose Meal has been deleted.
+ * Shopping row. Drops orphan contributions whose Meal has been deleted, and
+ * combines multiple contributions from the same Meal in order.
  */
 export function buildShoppingMealSources(
 	contributions: ReadonlyArray<RawMealContribution>,
@@ -63,7 +91,17 @@ export function buildShoppingMealSources(
 
 	for (const contribution of contributions) {
 		if (!contribution.mealId || !contribution.meal) continue
-		if (byMealId.has(contribution.meal.id)) continue
+
+		const amount: ShoppingMealContributionAmount = {
+			quantity: contribution.quantity,
+			unit: contribution.unit,
+		}
+		const hasAmount = formatSingleAmount(amount) != null
+		const existing = byMealId.get(contribution.meal.id)
+		if (existing) {
+			if (hasAmount) existing.amounts.push(amount)
+			continue
+		}
 
 		const rawDate = contribution.meal.date
 		const date = typeof rawDate === 'string' ? new Date(rawDate) : rawDate
@@ -72,8 +110,7 @@ export function buildShoppingMealSources(
 			dateStr: serializeDate(date),
 			label: contribution.meal.label,
 			title: summarizeMealTitle(contribution.meal),
-			quantity: contribution.quantity,
-			unit: contribution.unit,
+			amounts: hasAmount ? [amount] : [],
 		})
 	}
 
@@ -92,7 +129,9 @@ export function formatShoppingMealSource(
 	today: string,
 ): string {
 	const day =
-		source.dateStr === today ? 'Today' : formatShortDay(parseDate(source.dateStr))
+		source.dateStr === today
+			? 'Today'
+			: formatShortDay(parseDate(source.dateStr))
 	const when = source.label ? `${day} ${mealLabelDisplay(source.label)}` : day
 	return `${when} · ${source.title}`
 }

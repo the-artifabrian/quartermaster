@@ -342,7 +342,13 @@ export function createPlanAction(
 				return moved
 			})
 			if (moved) {
-				return redirect(mealPlanHref({ date, mealId }))
+				const mealHref = mealPlanHref({ date, mealId })
+				// Move to… submits via a route fetcher that needs a settled success
+				// response before showing its Undo toast and navigating.
+				if (formData.get('noRedirect') === 'true') {
+					return { status: 'success' as const, mealHref }
+				}
+				return redirect(mealHref)
 			}
 			return { status: 'success' as const }
 		}

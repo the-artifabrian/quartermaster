@@ -100,8 +100,7 @@ export function RecipeNotes({
 	}
 
 	if (editing && action) {
-		const errorMessage =
-			localError ?? (fetcher.data?.success === false ? fetcher.data.error : null)
+		const errorMessage = localError
 		return (
 			<div
 				className={cn(

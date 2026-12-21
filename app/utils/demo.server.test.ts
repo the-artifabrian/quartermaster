@@ -932,6 +932,27 @@ test.each([
 		expect(
 			unaddedMeals.flatMap((meal) => meal.lines.map((line) => line.status)),
 		).toContain('on-hand')
+		// Every weekday still offers Sunday's combined Meal (Black bean tacos +
+		// Greek salad), merging shared feta and red onion while omitting Staples.
+		const sundayDinner = unaddedMeals.find((meal) =>
+			meal.recipeTitles.includes('Black bean tacos'),
+		)
+		expect(sundayDinner).toBeDefined()
+		const byName = new Map(
+			sundayDinner!.lines.map((line) => [line.canonicalName, line]),
+		)
+		expect(byName.get('feta')).toMatchObject({
+			quantity: '300',
+			unit: 'g',
+			status: 'needed',
+		})
+		expect(byName.get('red onion')).toMatchObject({
+			quantity: '2',
+			status: 'needed',
+		})
+		for (const staple of ['olive oil', 'red wine vinegar', 'dried oregano']) {
+			expect(byName.get(demandIdentity(staple))?.status).toBe('on-hand')
+		}
 	},
 )
 

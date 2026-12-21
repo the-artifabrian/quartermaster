@@ -223,21 +223,23 @@ test('a demo started from the homepage hero or closing CTA lands on Plan and Fro
 	const weekStart = getWeekStart(today)
 	const fridayDate = serializeDate(addDaysUTC(weekStart, 4))
 	const todayStr = serializeDate(today)
-	const expectedFeta = todayStr <= fridayDate ? '500 g' : '200 g'
+	// Even on Saturday or Sunday, Sunday dinner (Black bean tacos + Greek
+	// salad) merges feta (300 g) and red onion (2); Mon–Fri also includes
+	// Friday's Greek salad (500 g and 3).
+	const expectedFeta = todayStr <= fridayDate ? '500 g' : '300 g'
+	const expectedRedOnion = todayStr <= fridayDate ? '3' : '2'
 	const fetaRow = page.getByRole('group', {
 		name: 'feta shopping item',
 		exact: true,
 	})
 	await expect(fetaRow).toBeVisible()
 	await expect(fetaRow).toContainText(expectedFeta)
-	if (todayStr <= fridayDate) {
-		const redOnionRow = page.getByRole('group', {
-			name: 'red onion shopping item',
-			exact: true,
-		})
-		await expect(redOnionRow).toBeVisible()
-		await expect(redOnionRow).toContainText('3')
-	}
+	const redOnionRow = page.getByRole('group', {
+		name: 'red onion shopping item',
+		exact: true,
+	})
+	await expect(redOnionRow).toBeVisible()
+	await expect(redOnionRow).toContainText(expectedRedOnion)
 	for (const staple of ['olive oil', 'red wine vinegar', 'dried oregano']) {
 		await expect(
 			page.getByRole('group', {

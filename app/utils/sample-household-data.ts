@@ -393,16 +393,18 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 		{ day: 3, label: 'dinner', recipes: ['Chickpea and spinach curry'] },
 		// The last three Recipe Meals stay off Shopping so Shopping → From Plan
 		// immediately offers selectable Meals that merge shared ingredients
-		// (red onion and feta) and omit Staples.
-		// The taco night Menu's two Recipes.
+		// (red onion and feta) and omit Staples on every weekday, including
+		// Saturday and Sunday.
+		{ day: 4, label: 'dinner', recipes: ['Greek salad'] },
+		{ day: 5, label: 'breakfast', recipes: ['Banana bread'] },
+		{ day: 5, label: 'dinner', text: 'Leftovers' },
+		// The taco night Menu's two Recipes together on Sunday, so even a
+		// weekend visitor sees From Plan merge red onion and feta.
 		{
-			day: 4,
+			day: 6,
 			label: 'dinner',
 			recipes: ['Black bean tacos', 'Greek salad'],
 		},
-		{ day: 5, label: 'breakfast', recipes: ['Banana bread'] },
-		{ day: 5, label: 'dinner', text: 'Leftovers' },
-		{ day: 6, label: 'lunch', recipes: ['Greek salad'] },
 	],
 	shopping: {
 		manual: [
@@ -413,9 +415,11 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 		// Monday to Thursday are on Shopping already; Friday to Sunday stay off
 		// so From Plan offers live selectable Meals on every weekday.
 		addThroughDay: 3,
-		// Bought for everything up to Wednesday. A row Thursday's curry also
-		// needs (garlic, ginger) stays unchecked, so every Meal row left on
-		// the list is wanted on Thursday.
+		// Rows that only serve Monday to Wednesday are checked as bought;
+		// rows Thursday's curry needs (including shared garlic and ginger)
+		// stay unchecked so Next shop opens with items to buy. On Friday to
+		// Sunday, Thursday's curry rows remain unchecked even though Thursday
+		// is marked cooked, keeping Shopping the same on every weekday.
 		boughtThroughDay: 2,
 	},
 }

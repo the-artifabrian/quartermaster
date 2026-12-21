@@ -8,7 +8,7 @@ I built it because 100 recipes in Apple Notes is not a meal plan. My partner and
 I use it every day on our phones. It runs at [useqm.app](https://useqm.app).
 
 **[Try the demo](https://useqm.app).** One tap on the homepage gives you your
-own copy of a lived-in Household for two hours, with 14 Recipes and a week
+own copy of a lived-in Household for two hours, with 8 Recipes and a week
 already under way. No sign-up.
 
 <p>

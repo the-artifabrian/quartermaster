@@ -228,7 +228,10 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 						className="group-data-[pinned]/staples:invisible"
 					/>
 				</TitleRow>
-				<ShoppingSwitch active="staples" className="mt-3 max-md:hidden" />
+				<ShoppingSwitch
+					active="staples"
+					className="mt-3 max-md:hidden print:hidden"
+				/>
 				<p className="text-muted-foreground mt-1 max-w-xl text-[0.9375rem] leading-normal">
 					Things you usually have.
 				</p>

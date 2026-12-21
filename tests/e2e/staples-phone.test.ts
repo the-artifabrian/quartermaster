@@ -883,3 +883,59 @@ test.describe('a long list', () => {
 		expect(await box(neighbour)).toEqual(before)
 	})
 })
+
+test.describe('ShoppingTitle fits beside trailing controls at 320px and 390px', () => {
+	test('no wrap or overlap with Add Staple on /staples or Search Shopping on /shopping', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		await seedStaples(user.householdId, ['Salt'])
+		await prisma.shoppingList.create({
+			data: {
+				userId: user.id,
+				householdId: user.householdId,
+				items: {
+					create: Array.from({ length: 15 }, (_, index) => ({
+						name: `Item ${index + 1}`,
+					})),
+				},
+			},
+		})
+
+		for (const width of [320, 390]) {
+			await page.setViewportSize({ width, height: 844 })
+
+			await page.goto('/staples')
+			const staplesNav = page.getByRole('navigation', { name: 'Shopping' })
+			const addButton = page.getByRole('button', { name: 'Add Staple' }).first()
+			await expect(staplesNav).toBeVisible()
+			const staplesNavBox = (await staplesNav.boundingBox())!
+			const addBox = (await addButton.boundingBox())!
+			expect(staplesNavBox.x + staplesNavBox.width).toBeLessThanOrEqual(
+				addBox.x,
+			)
+			for (const link of await staplesNav.getByRole('link').all()) {
+				expect(
+					await link.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+				).toBe(true)
+			}
+
+			await page.goto('/shopping')
+			const shoppingNav = page.getByRole('navigation', { name: 'Shopping' })
+			const searchButton = page.getByRole('button', { name: 'Search Shopping' })
+			await expect(shoppingNav).toBeVisible()
+			await expect(searchButton).toBeVisible()
+			const shoppingNavBox = (await shoppingNav.boundingBox())!
+			const searchBox = (await searchButton.boundingBox())!
+			expect(shoppingNavBox.x + shoppingNavBox.width).toBeLessThanOrEqual(
+				searchBox.x,
+			)
+			for (const link of await shoppingNav.getByRole('link').all()) {
+				expect(
+					await link.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+				).toBe(true)
+			}
+		}
+	})
+})

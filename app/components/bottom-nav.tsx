@@ -4,19 +4,12 @@ import {
 	useRef,
 	useState,
 } from 'react'
-import {
-	NavLink,
-	useLocation,
-	useNavigate,
-	useNavigation,
-	useRouteLoaderData,
-} from 'react-router'
-import { type loader as rootLoader } from '#app/root.tsx'
+import { Link, useLocation, useNavigate, useNavigation } from 'react-router'
 import { cn } from '#app/utils/misc.tsx'
 import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { VIA_TAB_BAR } from '#app/utils/nav-direction.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
-import { useShoppingActivityDot } from '#app/hooks/use-shopping-activity-dot.ts'
+import { useHasShoppingActivityDot } from '#app/hooks/use-shopping-activity-dot.ts'
 import { useOptionalUser } from '#app/utils/user.ts'
 import { type BottomNavDestination, useBottomNavTiming } from './nav-timing.tsx'
 import {
@@ -148,13 +141,9 @@ export function BottomNav({
 	const navigation = useNavigation()
 	const navigate = useNavigate()
 	const user = useOptionalUser()
-	const rootData = useRouteLoaderData<typeof rootLoader>('root')
 	const identity = user?.id && householdId ? `${user.id}-${householdId}` : null
 	const isNativeShell = useIsNativeShell()
-	const showShoppingDot = useShoppingActivityDot(
-		Boolean(user) && rootData?.demoExpiresAt == null,
-		identity,
-	)
+	const showShoppingDot = useHasShoppingActivityDot()
 	const timing = useBottomNavTiming()
 	const lastPathPerTab = useRef<Record<string, string>>({})
 	const inputRef = useRef<{ tabPath: string; startedAt: number } | null>(null)
@@ -337,12 +326,15 @@ export function BottomNav({
 					const isActive = navItemMatchesPath(item, location.pathname)
 					// The Recipes tab's root is whichever of its two libraries the
 					// page below it was opened from; Shopping remembers Shopping or
-					// Staples.
+					// Staples, unless the activity dot is lit while on Staples — then
+					// a re-tap jumps straight to Shopping to clear it.
 					const tabRoot =
 						item.to === '/recipes'
 							? library.root
 							: item.to === '/shopping'
-								? shoppingRoot.root
+								? showShoppingDot && isActive
+									? '/shopping'
+									: shoppingRoot.root
 								: item.to
 					const isOnSubPage = isActive && location.pathname !== tabRoot
 					// Switching tabs: restore last position. Active tab on sub-page: go to root.
@@ -365,11 +357,12 @@ export function BottomNav({
 					const defaultShouldRevalidate = isActive ? undefined : false
 
 					return (
-						<NavLink
+						<Link
 							key={item.to}
 							to={linkTo}
 							state={VIA_TAB_BAR}
 							defaultShouldRevalidate={defaultShouldRevalidate}
+							aria-current={isActive ? 'page' : undefined}
 							aria-busy={isPending || undefined}
 							data-bottom-nav-tab={item.destination}
 							data-pending={isPending ? 'true' : undefined}
@@ -503,7 +496,7 @@ export function BottomNav({
 							>
 								{item.label}
 							</span>
-						</NavLink>
+						</Link>
 					)
 				})}
 			</div>

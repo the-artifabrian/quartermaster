@@ -239,11 +239,11 @@ async function traceTouchNavigation(
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
 
-test('all five bottom tabs acknowledge touch and make one fresh data request', async ({
+test('all four bottom tabs acknowledge touch and make one fresh data request', async ({
 	page,
 	login,
 }) => {
-	// Five tabs, each held back 300ms, and the checks after them.
+	// Four tabs, each held back 300ms, and the checks after them.
 	test.slow()
 	const user = await login()
 	const recipe = await prisma.recipe.create({
@@ -784,6 +784,55 @@ test.describe('tapping the open tab again', () => {
 		await expect(page).toHaveURL('/plan')
 		await tab(page, 'Shopping').click()
 		await expect(page).toHaveURL('/shopping')
+	})
+
+	test('when Shopping activity arrives while on Staples, the dot shows on Shopping and re-tapping the tab jumps to Shopping to clear it', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		await page.route('**/resources/household-events', async (route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: 'text/event-stream',
+				body: `event: activity\ndata: ${JSON.stringify({
+					id: 'staples-shopping-activity',
+					type: 'shopping_list_item_added',
+					payload: { name: 'Milk' },
+					userId: 'another-household-member',
+					username: 'Another member',
+					householdId: user.householdId,
+					createdAt: new Date().toISOString(),
+				})}\n\n`,
+			})
+		})
+
+		await page.goto('/staples')
+		const nav = bottomNav(page)
+		const shopTab = tab(page, 'Shopping')
+		await expect(nav.getByTestId('shopping-activity-dot')).toBeVisible()
+		await expect(page.getByTestId('shopping-title-activity-dot')).toBeVisible()
+		await expect(shopTab).toHaveAttribute('aria-current', 'page')
+		await expect(shopTab).toHaveAttribute('href', '/shopping')
+
+		// Re-tapping the lit Shopping tab jumps to /shopping and clears the dot.
+		await hydrated(shopTab)
+		await shopTab.click()
+		await expect(page).toHaveURL('/shopping')
+		await expect(nav.getByTestId('shopping-activity-dot')).toHaveCount(0)
+
+		// Desktop ShoppingSwitch shows the dot too and clears on click.
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await page.goto('/staples')
+		await expect(page.getByTestId('shopping-switch-activity-dot')).toBeVisible()
+		await page
+			.getByRole('navigation', { name: 'Shopping' })
+			.getByRole('link', { name: 'Shopping', exact: true })
+			.click()
+		await expect(page).toHaveURL('/shopping')
+		await expect(page.getByTestId('shopping-switch-activity-dot')).toHaveCount(
+			0,
+		)
 	})
 })
 

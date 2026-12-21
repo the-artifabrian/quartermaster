@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { subscribeToHouseholdEvents } from '#app/utils/household-event-source.client.tsx'
+
+export const ShoppingActivityDotContext = createContext(false)
+
+export function useHasShoppingActivityDot(): boolean {
+	return useContext(ShoppingActivityDotContext)
+}
 
 export function useShoppingActivityDot(
 	enabled: boolean,

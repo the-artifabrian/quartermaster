@@ -63,6 +63,10 @@ import { cn, combineHeaders, getImgSrc } from './utils/misc.tsx'
 import { isNativeShell } from './utils/native-shell.server.ts'
 import { useNavDirection } from './utils/nav-direction.ts'
 import { useNonce } from './utils/nonce-provider.ts'
+import {
+	ShoppingActivityDotContext,
+	useShoppingActivityDot,
+} from './hooks/use-shopping-activity-dot.ts'
 import { getPostHogHost } from './utils/posthog-config.ts'
 import {
 	PostHogIdentify,
@@ -406,6 +410,12 @@ function App() {
 	const theme = useTheme()
 	const { pathname } = useLocation()
 	const isNativeShell = data.requestInfo.isNativeShell
+	const identity =
+		user?.id && data.householdId ? `${user.id}-${data.householdId}` : null
+	const showShoppingDot = useShoppingActivityDot(
+		Boolean(user) && data.demoExpiresAt == null,
+		identity,
+	)
 	useToast(data.toast)
 	useNavDirection()
 	useRecordHistory()
@@ -428,126 +438,133 @@ function App() {
 
 	return (
 		<NavTiming>
-			<PostHogIdentify
-				user={
-					user
-						? { id: user.id, name: user.name, username: user.username }
-						: null
-				}
-				householdId={data.householdId}
-				isDemo={data.demoExpiresAt != null}
-			/>
-			<PostHogPageview />
-			<PostHogPwaLifecycle />
-			<ServiceWorkerDataSync
-				userId={user?.id ?? null}
-				householdId={data.householdId}
-			/>
-			<ServiceWorkerUpdate />
-			{isNativeShell ? <NativeShellBridge theme={theme} /> : null}
-			<TooltipProvider>
-				<OpenImgContextProvider
-					optimizerEndpoint="/resources/images"
-					breakpoints={[...IMAGE_BREAKPOINTS]}
-					getSrc={getImgSrc}
-				>
-					<div className="flex min-h-screen flex-col justify-between">
-						{isNativeShell ? (
-							// Content scrolls under the status bar behind an opaque strip
-							// the color of what sits under it: the header or nav bar, or
-							// on a phone's tab page, the page itself.
-							<div
-								aria-hidden="true"
-								data-status-bar-backdrop=""
+			<ShoppingActivityDotContext value={showShoppingDot}>
+				<PostHogIdentify
+					user={
+						user
+							? { id: user.id, name: user.name, username: user.username }
+							: null
+					}
+					householdId={data.householdId}
+					isDemo={data.demoExpiresAt != null}
+				/>
+				<PostHogPageview />
+				<PostHogPwaLifecycle />
+				<ServiceWorkerDataSync
+					userId={user?.id ?? null}
+					householdId={data.householdId}
+				/>
+				<ServiceWorkerUpdate />
+				{isNativeShell ? <NativeShellBridge theme={theme} /> : null}
+				<TooltipProvider>
+					<OpenImgContextProvider
+						optimizerEndpoint="/resources/images"
+						breakpoints={[...IMAGE_BREAKPOINTS]}
+						getSrc={getImgSrc}
+					>
+						<div className="flex min-h-screen flex-col justify-between">
+							{isNativeShell ? (
+								// Content scrolls under the status bar behind an opaque strip
+								// the color of what sits under it: the header or nav bar, or
+								// on a phone's tab page, the page itself.
+								<div
+									aria-hidden="true"
+									data-status-bar-backdrop=""
+									className={cn(
+										'bg-card pointer-events-none fixed inset-x-0 top-0 z-50 h-(--safe-top) print:hidden',
+										tabRoot && 'max-md:bg-background',
+									)}
+								/>
+							) : null}
+							<header
+								data-site-header=""
+								data-pushed={navBar ? '' : undefined}
+								data-edit-screen={editScreen ? '' : undefined}
+								// A pushed page's bar stays pinned on phones too, opaque, so its
+								// title has somewhere to show once the page's own scrolls away.
 								className={cn(
-									'bg-card pointer-events-none fixed inset-x-0 top-0 z-50 h-(--safe-top) print:hidden',
-									tabRoot && 'max-md:bg-background',
-								)}
-							/>
-						) : null}
-						<header
-							data-site-header=""
-							data-pushed={navBar ? '' : undefined}
-							data-edit-screen={editScreen ? '' : undefined}
-							// A pushed page's bar stays pinned on phones too, opaque, so its
-							// title has somewhere to show once the page's own scrolls away.
-							className={cn(
-								'border-border/50 z-40 border-b',
-								navBar ? 'bg-card sticky top-0' : 'bg-card md:sticky md:top-0',
-								// Only the demo banner (and the status bar inset in the iOS
-								// app) is left of it there.
-								tabRoot && 'max-md:border-b-0 max-md:bg-transparent',
-							)}
-						>
-							<DemoBanner />
-							<nav
-								aria-label="Main"
-								// Signed in, the iOS app's row is as tall as a native nav bar
-								// (44pt), as is the Settings link in it.
-								className={cn(
-									'container flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap md:gap-8',
-									isNativeShell && user ? 'min-h-11 py-0' : 'py-3',
-									// Phones have the tab bar; the desktop header keeps its links.
-									(navBar || tabRoot) && 'max-md:hidden',
+									'border-border/50 z-40 border-b',
+									navBar
+										? 'bg-card sticky top-0'
+										: 'bg-card md:sticky md:top-0',
+									// Only the demo banner (and the status bar inset in the iOS
+									// app) is left of it there.
+									tabRoot && 'max-md:border-b-0 max-md:bg-transparent',
 								)}
 							>
-								<Logo />
-								<div className="ml-auto flex items-center gap-4 md:gap-10">
-									{user ? (
-										<>
-											<div className="hidden items-center gap-2 md:flex">
-												{navItems
-													// Settings is the avatar beside them.
-													.filter((item) => !('initial' in item))
-													.map((item) => {
-														const isActive = navItemMatchesPath(item, pathname)
-														return (
-															<Link
-																key={item.to}
-																to={item.to}
-																prefetch="intent"
-																aria-current={isActive ? 'page' : undefined}
-																className={headerNavLinkClass({ isActive })}
-															>
-																{item.label}
-															</Link>
-														)
-													})}
-											</div>
-											{/* On a phone Settings is a tab. */}
-											<UserDropdown className="max-md:hidden" />
-										</>
-									) : (
-										<HeaderAuthButton />
+								<DemoBanner />
+								<nav
+									aria-label="Main"
+									// Signed in, the iOS app's row is as tall as a native nav bar
+									// (44pt), as is the Settings link in it.
+									className={cn(
+										'container flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap md:gap-8',
+										isNativeShell && user ? 'min-h-11 py-0' : 'py-3',
+										// Phones have the tab bar; the desktop header keeps its links.
+										(navBar || tabRoot) && 'max-md:hidden',
 									)}
-								</div>
-							</nav>
-							{navBar ? <NavBar {...navBar} /> : null}
-						</header>
+								>
+									<Logo />
+									<div className="ml-auto flex items-center gap-4 md:gap-10">
+										{user ? (
+											<>
+												<div className="hidden items-center gap-2 md:flex">
+													{navItems
+														// Settings is the avatar beside them.
+														.filter((item) => !('initial' in item))
+														.map((item) => {
+															const isActive = navItemMatchesPath(
+																item,
+																pathname,
+															)
+															return (
+																<Link
+																	key={item.to}
+																	to={item.to}
+																	prefetch="intent"
+																	aria-current={isActive ? 'page' : undefined}
+																	className={headerNavLinkClass({ isActive })}
+																>
+																	{item.label}
+																</Link>
+															)
+														})}
+												</div>
+												{/* On a phone Settings is a tab. */}
+												<UserDropdown className="max-md:hidden" />
+											</>
+										) : (
+											<HeaderAuthButton />
+										)}
+									</div>
+								</nav>
+								{navBar ? <NavBar {...navBar} /> : null}
+							</header>
 
-						<main id="main-content" className="flex flex-1 flex-col">
-							<Outlet />
-						</main>
-					</div>
-					<BottomNav hidden={editScreen} householdId={data.householdId} />
-					<Toaster
-						closeButton
-						position="top-center"
-						theme={theme}
-						// Sonner's default offsets, pushed below the status bar in the iOS
-						// app (the inset is 0 everywhere else), and below a pushed page's
-						// pinned header (its nav bar on phones and on desktop edit screens)
-						// or the rows a phone's Plan and Recipes pin (tailwind.css).
-						offset={{ top: `calc(24px + ${toastTop})` }}
-						mobileOffset={{ top: `calc(16px + ${toastTop})` }}
-					/>
-					<UndoToaster theme={theme} />
-					<OfflineIndicator />
-					{user && data.demoExpiresAt == null ? (
-						<HouseholdActivityNotifier />
-					) : null}
-				</OpenImgContextProvider>
-			</TooltipProvider>
+							<main id="main-content" className="flex flex-1 flex-col">
+								<Outlet />
+							</main>
+						</div>
+						<BottomNav hidden={editScreen} householdId={data.householdId} />
+						<Toaster
+							closeButton
+							position="top-center"
+							theme={theme}
+							// Sonner's default offsets, pushed below the status bar in the iOS
+							// app (the inset is 0 everywhere else), and below a pushed page's
+							// pinned header (its nav bar on phones and on desktop edit screens)
+							// or the rows a phone's Plan and Recipes pin (tailwind.css).
+							offset={{ top: `calc(24px + ${toastTop})` }}
+							mobileOffset={{ top: `calc(16px + ${toastTop})` }}
+						/>
+						<UndoToaster theme={theme} />
+						<OfflineIndicator />
+						{user && data.demoExpiresAt == null ? (
+							<HouseholdActivityNotifier />
+						) : null}
+					</OpenImgContextProvider>
+				</TooltipProvider>
+			</ShoppingActivityDotContext>
 		</NavTiming>
 	)
 }

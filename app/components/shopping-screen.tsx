@@ -307,7 +307,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 					</div>
 					<ShoppingSwitch
 						active="shopping"
-						className="mt-3 mb-0 max-md:hidden"
+						className="mt-3 mb-0 max-md:hidden print:hidden"
 					/>
 				</div>
 			</div>

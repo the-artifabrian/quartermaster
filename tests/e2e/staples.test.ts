@@ -833,6 +833,7 @@ test.describe('the old /inventory address', () => {
 
 	async function expectNewStaplesDocument(page: Page) {
 		await expectReloaded(page)
+		await page.waitForLoadState('load')
 		await expect(page).toHaveURL('/staples')
 		await expect(stapleRow(page, 'Salt')).toBeVisible()
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Staples')

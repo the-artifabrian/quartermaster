@@ -86,9 +86,9 @@ const LABELS = { shopping: 'Shopping', staples: 'Staples' } as const
  * hover and press darken the text, so it never fades below 3:1 or sits on a
  * fill.
  *
- * Below 390px the two titles (and the Add Staple + or search magnifier) get
- * tight at 40px, so they step down to 34px, and to 30px with tighter spacing
- * below 360px.
+ * Below 400px (standard 390px iPhones included) the two titles (and the Add
+ * Staple + or search magnifier) get tight at 40px, so they step down to 34px,
+ * and to 30px with tighter spacing below 360px.
  */
 export function ShoppingTitle({
 	active,
@@ -136,14 +136,14 @@ export function ShoppingTitle({
 				return current ? (
 					<TabTitle
 						key={view}
-						className="max-[24.375rem]:text-[2.125rem] max-[22.5rem]:text-[1.875rem]"
+						className="max-[25rem]:text-[2.125rem] max-[22.5rem]:text-[1.875rem]"
 					>
 						{link}
 					</TabTitle>
 				) : (
 					<span
 						key={view}
-						className="font-serif text-[2.5rem] leading-[1.05] max-[24.375rem]:text-[2.125rem] max-[22.5rem]:text-[1.875rem]"
+						className="font-serif text-[2.5rem] leading-[1.05] max-[25rem]:text-[2.125rem] max-[22.5rem]:text-[1.875rem]"
 					>
 						{link}
 					</span>

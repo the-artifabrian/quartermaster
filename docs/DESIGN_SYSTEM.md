@@ -400,8 +400,8 @@ partly under the bar comes out below it.
 Edit screens (Recipe edit and new, Menu edit and new) put Cancel on the left of
 the bar and Save on the right (green, semibold, dimmed while disabled, a spinner
 while saving), shown only while the form is on screen. The form has no Save bar
-of its own, and Return in its fields does not save (a Recipe's title still
-does); Delete stays at the end of the form. Each pushed page has
+of its own, and Return in its fields does not save (a Recipe's or a new Menu's
+title still does); Delete stays at the end of the form. Each pushed page has
 exactly one h1, its big title. Toasts open below the bar.
 
 With a mouse on a wide screen (`desktop:`) the same Cancel and Save end the

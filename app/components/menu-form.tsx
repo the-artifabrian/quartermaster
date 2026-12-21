@@ -135,8 +135,8 @@ export function MenuForm({ menu, builder }: MenuFormProps) {
 	const lastResult =
 		actionData && 'result' in actionData ? actionData.result : undefined
 
-	// One schema for both modes: `sections` is optional, so metadata-only
-	// create parses cleanly and the create action simply never reads sections.
+	// One schema for both create and edit: `sections` is optional so legacy
+	// metadata-only POSTs still parse cleanly.
 	const [form, fields] = useForm({
 		// The nav bar's Save submits the form by this id (route handle).
 		id: MENU_FORM_ID,
@@ -233,7 +233,7 @@ export function MenuForm({ menu, builder }: MenuFormProps) {
 			method="POST"
 			{...getFormProps(form)}
 			onKeyDown={(event) =>
-				keepReturnFromSaving(event, { titleSaves: !builder })
+				keepReturnFromSaving(event, { titleSaves: !menu })
 			}
 			className="space-y-4"
 		>

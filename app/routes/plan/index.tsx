@@ -188,7 +188,7 @@ export async function clientAction({
 		) {
 			return { status: 'gone' as const }
 		}
-		if (error instanceof Response || isRouteErrorResponse(error)) {
+		if (error instanceof Response) {
 			// A redirect, such as to log in after the session expired, still goes.
 			throw error
 		}

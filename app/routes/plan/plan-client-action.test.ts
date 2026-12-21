@@ -1,4 +1,4 @@
-import { redirect, RouterContextProvider } from 'react-router'
+import { isRouteErrorResponse, redirect, RouterContextProvider } from 'react-router'
 import { expect, test } from 'vitest'
 import { clientAction } from './index.tsx'
 
@@ -59,4 +59,35 @@ test('a network failure from updateMealDetails returns an offline error object',
 			),
 		),
 	).toEqual({ status: 'error', offline: true })
+})
+
+function errorResponse(status: number, statusText: string, data = statusText) {
+	const error = { status, statusText, internal: false, data }
+	expect(isRouteErrorResponse(error)).toBe(true)
+	return error
+}
+
+test('a Single Fetch 500 ErrorResponse from addMeal returns an error object', async () => {
+	const serverError = errorResponse(500, 'Internal Server Error')
+	expect(
+		await clientAction(args('addMeal', () => Promise.reject(serverError))),
+	).toEqual({ status: 'error' })
+})
+
+test('a Single Fetch 500 ErrorResponse from updateMealDetails returns a non-offline error object', async () => {
+	const serverError = errorResponse(500, 'Internal Server Error')
+	expect(
+		await clientAction(
+			args('updateMealDetails', () => Promise.reject(serverError)),
+		),
+	).toEqual({ status: 'error', offline: false })
+})
+
+test('a Single Fetch 404 ErrorResponse from updateMealDetails resolves as gone', async () => {
+	const notFound = errorResponse(404, 'Not Found', 'Meal not found')
+	expect(
+		await clientAction(
+			args('updateMealDetails', () => Promise.reject(notFound)),
+		),
+	).toEqual({ status: 'gone' })
 })

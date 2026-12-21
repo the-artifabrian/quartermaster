@@ -1,22 +1,23 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// Takes the link or screenshots someone shares and opens them on the app's
-/// Recipe import page. They go into the App Group under a fresh nonce
+/// Takes the link, screenshots, or plain text someone shares and opens them on
+/// the app's Recipe import page. They go into the App Group under a fresh nonce
 /// (`ShareStore`) and the app opens through
 /// `quartermaster://import?share=<nonce>`, which tells it the share came from
 /// here, so it imports at once. Without the App Group a link falls back to
 /// `quartermaster://import?url=<encoded link>`, which waits for a tap, and
-/// screenshots cancel. The app's `IncomingURL` reads both URLs; keep them in
-/// step.
+/// screenshots or plain text cancel. The app's `IncomingURL` reads both URLs;
+/// keep them in step.
 ///
 /// One share carries one thing: a URL attachment (Safari, a site's share
 /// button) wins, then images (Photos, the screenshot editor), then a link
-/// found in shared text (Messages, Notes). A social app that shares a
-/// screenshot with a caption holding a link imports the screenshot.
+/// found in shared text (Messages, Notes), then plain shared text. A social app
+/// that shares a screenshot with a caption holding a link imports the
+/// screenshot.
 ///
 /// No network and no web view here: the app does the fetch, and the page's
-/// image import reads the screenshots.
+/// import actions read the screenshots or text.
 final class ShareViewController: UIViewController {
     private var started = false
 
@@ -54,6 +55,7 @@ final class ShareViewController: UIViewController {
         case unreadableImage
         case imageTooLarge
         case imageNotArrived
+        case textTooLong
         case appUnavailable
 
         var title: String {
@@ -61,6 +63,7 @@ final class ShareViewController: UIViewController {
             case .unreadableImage: return "Couldn’t read that image"
             case .imageTooLarge: return "That image is too large to read"
             case .imageNotArrived: return "Couldn’t get that image"
+            case .textTooLong: return "That text is too long to import"
             case .appUnavailable: return "Couldn’t open Quartermaster"
             }
         }
@@ -70,6 +73,7 @@ final class ShareViewController: UIViewController {
             case .unreadableImage: return "Share a screenshot or a photo."
             case .imageTooLarge: return "Share a smaller screenshot, or one screen of it at a time."
             case .imageNotArrived: return "If it’s in iCloud, open it in Photos first, then share it again."
+            case .textTooLong: return "Share only the Recipe’s text."
             case .appUnavailable: return "Open Quartermaster and import it from there."
             }
         }
@@ -80,8 +84,25 @@ final class ShareViewController: UIViewController {
         let providers = items.flatMap { $0.attachments ?? [] }
         let images = Self.imageProviders(in: providers)
         let attached = await Self.attachedLink(in: providers)
-        let handoff: Handoff
+        let choice: SharePick.Choice?
         if SharePick.prefersImages(attachedLink: attached, imageCount: images.count) {
+            choice = .images
+        } else if let attached {
+            choice = .link(attached)
+        } else {
+            let texts = await Self.sharedTexts(items: items, providers: providers)
+            let linkInText = texts.lazy.compactMap(Self.firstLink(inText:)).first
+            let plainText = texts.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            choice = SharePick.choose(
+                attachedLink: attached,
+                imageCount: images.count,
+                linkInText: linkInText,
+                sharedText: plainText
+            )
+        }
+        let handoff: Handoff
+        switch choice {
+        case .images:
             guard let store = ShareStore.inAppGroup() else { return fail(.appUnavailable) }
             let jpegs: [Data]
             switch await Self.jpegs(from: images, deadline: Date().addingTimeInterval(Self.imageDeadline)) {
@@ -92,13 +113,19 @@ final class ShareViewController: UIViewController {
                 return fail(.appUnavailable)
             }
             handoff = Handoff(url: url, nonce: nonce)
-        } else if let link = attached {
+        case .link(let link):
             guard let linkHandoff = Self.handoff(for: link) else { return fail(.appUnavailable) }
             handoff = linkHandoff
-        } else if let link = await Self.linkInText(items: items, providers: providers) {
-            guard let linkHandoff = Self.handoff(for: link) else { return fail(.appUnavailable) }
-            handoff = linkHandoff
-        } else {
+        case .text(let text):
+            guard let store = ShareStore.inAppGroup(),
+                  let nonce = store.put(text: text),
+                  let url = Self.shareURL(nonce: nonce) else {
+                return fail(.appUnavailable)
+            }
+            handoff = Handoff(url: url, nonce: nonce)
+        case .textTooLong:
+            return fail(.textTooLong)
+        case nil:
             extensionContext?.cancelRequest(withError: NSError(
                 domain: "app.useqm.ios.share", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "Nothing to import"]))
@@ -138,16 +165,19 @@ final class ShareViewController: UIViewController {
         return nil
     }
 
-    /// A link inside shared text (Messages, Notes).
-    private static func linkInText(items: [NSExtensionItem], providers: [NSItemProvider]) async -> URL? {
-        var texts = items.compactMap { $0.attributedContentText?.string }
+    /// Shared text strings from `plainText` attachments (in provider order)
+    /// followed by item `attributedContentText`, loaded once so providers are
+    /// never read twice.
+    private static func sharedTexts(items: [NSExtensionItem], providers: [NSItemProvider]) async -> [String] {
+        var providerTexts: [String] = []
         for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
             let item = try? await provider.loadItem(forTypeIdentifier: UTType.plainText.identifier)
             if let text = (item as? String) ?? (item as? Data).flatMap({ String(data: $0, encoding: .utf8) }) {
-                texts.insert(text, at: 0)
+                providerTexts.append(text)
             }
         }
-        return texts.lazy.compactMap(firstLink(inText:)).first
+        let itemTexts = items.compactMap { $0.attributedContentText?.string }
+        return providerTexts + itemTexts
     }
 
     private static func firstLink(inText text: String) -> URL? {

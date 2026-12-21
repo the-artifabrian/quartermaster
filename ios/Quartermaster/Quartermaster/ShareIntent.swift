@@ -2,10 +2,10 @@ import Foundation
 
 /// What was shared through the app's own Share Extension, waiting to be handed
 /// to the import page the shell opened for it (iOS README, "Share import"):
-/// a link, for the page offering that link, or screenshots, for the plain
-/// import page. The page imports only what the shell hands over this way, so a
-/// universal link or another app's `quartermaster://import?url=` still waits
-/// for a tap.
+/// a link, for the page offering that link, or screenshots or plain text, for
+/// the plain import page. The page imports only what the shell hands over this
+/// way, so a universal link or another app's `quartermaster://import?url=`
+/// still waits for a tap.
 ///
 /// Kept in memory only: a cold start that reopens the import page, or any
 /// other page, carries none.
@@ -26,14 +26,15 @@ struct ShareIntent: Equatable {
     }
 
     /// Whether `page` is the import page this share belongs on, on the app's
-    /// host: the one offering the link, or the plain one for screenshots.
+    /// host: the one offering the link, or the plain one for screenshots or
+    /// plain text.
     func matches(_ page: URL, links: LinkPolicy) -> Bool {
         guard links.isAppPage(page), page.path(percentEncoded: false) == IncomingURL.importPath else { return false }
         let offered = URLComponents(url: page, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "url" })?.value
         switch payload {
         case .link(let link): return offered == link
-        case .images: return offered == nil
+        case .images, .text: return offered == nil
         }
     }
 
@@ -52,6 +53,7 @@ struct ShareIntent: Equatable {
         switch payload {
         case .link: return Self.linkScript
         case .images: return Self.imagesScript
+        case .text: return Self.textScript
         }
     }
 
@@ -77,6 +79,14 @@ struct ShareIntent: Equatable {
         return true
         """
 
+    static let textScript = """
+        if (location.origin !== origin || location.pathname !== path) return false
+        if (new URLSearchParams(location.search).has('url')) return false
+        window.__qmShareImport = { text, for: location.pathname + location.search, expiresAt: Date.now() + 60000 }
+        window.dispatchEvent(new CustomEvent('qm:share-import'))
+        return true
+        """
+
     func arguments(baseURL: URL) -> [String: Any] {
         var arguments: [String: Any] = ["origin": Self.origin(of: baseURL), "path": IncomingURL.importPath]
         switch payload {
@@ -86,6 +96,8 @@ struct ShareIntent: Equatable {
             arguments["images"] = images.enumerated().map { index, data in
                 ["name": "Screenshot \(index + 1).jpg", "type": "image/jpeg", "data": data.base64EncodedString()]
             }
+        case .text(let text):
+            arguments["text"] = text
         }
         return arguments
     }

@@ -11,12 +11,24 @@ import { captureServerEvent } from './posthog.server.ts'
 import { writeTransaction } from './write-transaction.server.ts'
 
 export type ImportIntent =
-	'fetch' | 'parse-text' | 'extract-text' | 'extract-image'
+	| 'fetch'
+	| 'import-text'
+	| 'parse-text'
+	| 'extract-text'
+	| 'extract-url-text'
+	| 'extract-image'
+
+export type ImportAiFallback = {
+	rawText: string
+	sourceUrl: string
+}
 
 const importedFrom: Record<ImportIntent, ImportedFrom> = {
 	fetch: 'url',
+	'import-text': 'text',
 	'parse-text': 'text',
 	'extract-text': 'text',
+	'extract-url-text': 'url',
 	'extract-image': 'images',
 }
 
@@ -26,9 +38,13 @@ const importedFrom: Record<ImportIntent, ImportedFrom> = {
 const nothingToRead: Record<ImportIntent, string> = {
 	fetch:
 		'The Recipe on this page has no ingredients or steps. Paste its text in From text instead.',
+	'import-text':
+		'Couldn’t find a Recipe in the pasted text. Include its title, ingredients and steps.',
 	'parse-text':
 		'Couldn’t find a Recipe in the pasted text. Include its title, ingredients and steps.',
 	'extract-text': 'Couldn’t find a Recipe in the pasted text.',
+	'extract-url-text':
+		'Couldn’t find a Recipe on this page. Paste its text in From text instead.',
 	'extract-image': 'Couldn’t find a Recipe in the screenshots.',
 }
 
@@ -37,8 +53,17 @@ export function importFailure(
 	intent: ImportIntent | null,
 	error: string,
 	status = 400,
+	options?: { aiFallback?: ImportAiFallback },
 ) {
-	return data({ intent, error, existing: null }, { status })
+	return data(
+		{
+			intent,
+			error,
+			existing: null,
+			...(options?.aiFallback ? { aiFallback: options.aiFallback } : {}),
+		},
+		{ status },
+	)
 }
 
 /** The household's Recipe imported from `url`, if it has one. */

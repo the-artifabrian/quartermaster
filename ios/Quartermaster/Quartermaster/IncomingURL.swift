@@ -4,9 +4,9 @@ import Foundation
 ///
 /// Three kinds arrive:
 /// - `quartermaster://import?share=<nonce>`, from the app's own Share
-///   Extension. A link or screenshots wait in the App Group under that nonce
-///   (`ShareStore`); the shell opens the import page for them and hands them
-///   to the page, which imports them at once.
+///   Extension. A link, screenshots, or plain text wait in the App Group under
+///   that nonce (`ShareStore`); the shell opens the import page for them and
+///   hands them to the page, which imports them at once.
 /// - `quartermaster://import?url=<percent-encoded http(s) URL>`, from older
 ///   builds of the Share Extension or anything else that opens the scheme,
 ///   opens the Recipe import page with that URL, ready to import with one
@@ -53,9 +53,10 @@ enum IncomingURL {
     }
 
     /// What a share's nonce opens. A fresh link opens the import page
-    /// offering it, and fresh screenshots the plain import page, each with the
-    /// share to hand over. An old link opens its page waiting for a tap; old
-    /// screenshots, or an unknown or used nonce, open the plain import page.
+    /// offering it, and fresh screenshots or plain text open the plain import
+    /// page, each with the share to hand over. An old link opens its page
+    /// waiting for a tap; old screenshots or plain text, or an unknown or used
+    /// nonce, open the plain import page.
     static func sharedImport(_ lookup: ShareStore.Lookup, baseURL: URL) -> (page: URL, intent: ShareIntent?) {
         let plainImport = baseURL.appending(path: importPath)
         switch lookup {
@@ -64,6 +65,8 @@ enum IncomingURL {
             return (page, ShareIntent(.link(link)))
         case .accepted(.images(let images)):
             return (plainImport, ShareIntent(.images(images)))
+        case .accepted(.text(let text)):
+            return (plainImport, ShareIntent(.text(text)))
         case .expired(let link?):
             return (importPage(for: link, baseURL: baseURL) ?? plainImport, nil)
         case .expired(nil), .missing:

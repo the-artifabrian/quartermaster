@@ -10,6 +10,7 @@ const E2E_ORIGIN = 'https://203.0.113.10'
 export const E2E_RECIPE_URL = `${E2E_ORIGIN}/e2e/chickpea-lunch`
 export const E2E_MISSING_URL = `${E2E_ORIGIN}/e2e/missing`
 export const E2E_PHOTO_RECIPE_URL = `${E2E_ORIGIN}/e2e/tomato-soup`
+export const E2E_NO_JSONLD_URL = `${E2E_ORIGIN}/e2e/blog-pasta`
 const E2E_PHOTO_URL = `${E2E_ORIGIN}/e2e/tomato-soup.jpg`
 
 const chickpeaLunch = {
@@ -73,9 +74,12 @@ function byteStream(bytes: Uint8Array, type: string) {
 	)
 }
 
+const noJsonLdPage = `<!doctype html><html><head><title>Lemon Garlic Pasta</title></head><body><nav>Home Recipes</nav><article><h1>Lemon Garlic Pasta</h1><p>Ingredients</p><ul><li>200 g pasta</li><li>1 lemon</li></ul><p>Instructions</p><p>Boil the pasta and toss with lemon juice.</p></article><footer>Footer</footer></body></html>`
+
 export const handlers: Array<HttpHandler> = [
 	http.get(E2E_RECIPE_URL, () => htmlStream(chickpeaLunchPage)),
 	http.get(E2E_MISSING_URL, () => new HttpResponse(null, { status: 404 })),
 	http.get(E2E_PHOTO_RECIPE_URL, () => htmlStream(tomatoSoupPage)),
+	http.get(E2E_NO_JSONLD_URL, () => htmlStream(noJsonLdPage)),
 	http.get(E2E_PHOTO_URL, () => byteStream(tomatoSoupPhoto, 'image/jpeg')),
 ]

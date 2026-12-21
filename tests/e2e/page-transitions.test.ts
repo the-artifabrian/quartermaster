@@ -619,9 +619,7 @@ test.describe('in the iOS app', () => {
 			.fill(
 				'Chickpea lunch\nIngredients\n1 lemon\nInstructions\nSqueeze the lemon.',
 			)
-		await page
-			.getByRole('button', { name: 'Read as written', exact: true })
-			.tap()
+		await page.getByRole('button', { name: 'Import', exact: true }).tap()
 		const notice = page.getByRole('region', { name: 'Saved to your Recipes' })
 		await expect(notice).toBeVisible()
 		await ui.settled()

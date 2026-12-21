@@ -99,22 +99,22 @@ type Recorded =
 	| { allowed: true; id: string; demoId: string | null }
 	| { allowed: false; reason: 'per-user' | 'demo-day' | 'global-day' }
 
-async function countAndRecord(
-	tx: Prisma.TransactionClient,
+async function checkRemainingUsage(
+	db: Pick<Prisma.TransactionClient, 'usageEvent' | 'demoAiUsage'>,
 	userId: string,
 	type: string,
 	limits: AiUsageLimits,
-): Promise<Recorded> {
-	const since = startOfUsageDay()
-	const used = await tx.usageEvent.count({
+	since: Date,
+): Promise<'allowed' | 'per-user' | 'demo-day' | 'global-day'> {
+	const used = await db.usageEvent.count({
 		where: { userId, type, createdAt: { gte: since } },
 	})
-	if (used >= limits.perUser) return { allowed: false, reason: 'per-user' }
+	if (used >= limits.perUser) return 'per-user'
 
 	// Non-admin real users share a daily cap across all AI features. Admin and
 	// demo rows are excluded so neither eats into the shared budget.
 	if (limits.globalPerDay != null) {
-		const globalUsed = await tx.usageEvent.count({
+		const globalUsed = await db.usageEvent.count({
 			where: {
 				createdAt: { gte: since },
 				user: {
@@ -123,21 +123,57 @@ async function countAndRecord(
 				},
 			},
 		})
-		if (globalUsed >= limits.globalPerDay) {
-			return { allowed: false, reason: 'global-day' }
-		}
+		if (globalUsed >= limits.globalPerDay) return 'global-day'
 	}
+
+	if (limits.demoPerDay != null) {
+		const demoUsed = await db.demoAiUsage.count({
+			where: { createdAt: { gte: since } },
+		})
+		if (demoUsed >= limits.demoPerDay) return 'demo-day'
+	}
+
+	return 'allowed'
+}
+
+/**
+ * Whether a user currently has a daily slot left without spending one. Use
+ * only for UI gating; always follow up with `claimAiUsage` before calling AI.
+ */
+export async function hasRemainingAiUsage(
+	userId: string,
+	type: string,
+	limits: AiUsageLimits,
+	db: PrismaClient = prisma,
+): Promise<boolean> {
+	try {
+		const status = await checkRemainingUsage(
+			db,
+			userId,
+			type,
+			limits,
+			startOfUsageDay(),
+		)
+		return status === 'allowed'
+	} catch {
+		return false
+	}
+}
+
+async function countAndRecord(
+	tx: Prisma.TransactionClient,
+	userId: string,
+	type: string,
+	limits: AiUsageLimits,
+): Promise<Recorded> {
+	const since = startOfUsageDay()
+	const status = await checkRemainingUsage(tx, userId, type, limits, since)
+	if (status !== 'allowed') return { allowed: false, reason: status }
 
 	// A demo use takes a shared slot too. The rows aren't tied to the user,
 	// so a demo user removed at expiry still counts until the day is over.
 	let demoId: string | null = null
 	if (limits.demoPerDay != null) {
-		const demoUsed = await tx.demoAiUsage.count({
-			where: { createdAt: { gte: since } },
-		})
-		if (demoUsed >= limits.demoPerDay) {
-			return { allowed: false, reason: 'demo-day' }
-		}
 		;({ id: demoId } = await tx.demoAiUsage.create({
 			data: { type },
 			select: { id: true },

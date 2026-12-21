@@ -1,6 +1,11 @@
 import { parseWithZod } from '@conform-to/zod/v4'
 import * as cheerio from 'cheerio'
 import {
+	aiUsageLimitsFor,
+	hasRemainingAiUsage,
+} from '#app/utils/ai-rate-limit.server.ts'
+import { isAnthropicConfigured } from '#app/utils/anthropic-json.server.ts'
+import {
 	ACCEPT_ENCODING,
 	BodyTooLargeError,
 	KEEP_BODY_ENCODED,
@@ -22,7 +27,82 @@ import {
 	RecipeShapeError,
 	recipePhotoUrls,
 } from '#app/utils/recipe-jsonld.server.ts'
-import { ImportUrlSchema } from '#app/utils/recipe-validation.ts'
+import {
+	ImportUrlSchema,
+	MAX_RAW_TEXT_LENGTH,
+} from '#app/utils/recipe-validation.ts'
+
+const STRIP_SELECTORS =
+	'script, style, noscript, iframe, svg, canvas, template, nav, footer, aside, form, [hidden], [aria-hidden="true"]'
+const BLOCK_SELECTORS =
+	'p, div, li, tr, h1, h2, h3, h4, h5, h6, section, article, dt, dd, blockquote, pre, hr'
+const MIN_MAIN_TEXT_LENGTH = 50
+
+function removeComments($: cheerio.CheerioAPI) {
+	const strip = (nodes: cheerio.Cheerio<any>) => {
+		nodes.contents().each((_, node) => {
+			if (node.type === 'comment') {
+				$(node).remove()
+			}
+		})
+	}
+	strip($.root())
+	$('*').each((_, element) => {
+		strip($(element))
+	})
+}
+
+function readableTextFromRoot(
+	$: cheerio.CheerioAPI,
+	root: cheerio.Cheerio<any>,
+): string {
+	const clone = root.clone()
+	clone.find('br').replaceWith('\n')
+	clone.find(BLOCK_SELECTORS).each((_, element) => {
+		$(element).before('\n').after('\n')
+	})
+	return clone
+		.text()
+		.split('\n')
+		.map((line) => line.replace(/[ \t\f\v]+/g, ' ').trim())
+		.filter(Boolean)
+		.join('\n')
+		.trim()
+}
+
+function sliceUtf16Safe(value: string, maxLength: number): string {
+	if (value.length <= maxLength) return value
+	const code = value.charCodeAt(maxLength - 1)
+	// Avoid splitting a UTF-16 surrogate pair.
+	return code >= 0xd800 && code <= 0xdbff
+		? value.slice(0, maxLength - 1)
+		: value.slice(0, maxLength)
+}
+
+function extractReadableTextFromCheerio($: cheerio.CheerioAPI): string {
+	removeComments($)
+	$(STRIP_SELECTORS).remove()
+
+	const mainCandidate = $('main, article').first()
+	if (mainCandidate.length) {
+		const mainText = readableTextFromRoot($, mainCandidate)
+		if (mainText.length >= MIN_MAIN_TEXT_LENGTH) {
+			return sliceUtf16Safe(mainText, MAX_RAW_TEXT_LENGTH)
+		}
+	}
+
+	const body = $('body').length ? $('body') : $.root()
+	return sliceUtf16Safe(readableTextFromRoot($, body), MAX_RAW_TEXT_LENGTH)
+}
+
+/**
+ * Extract readable Recipe text from already-fetched HTML when no JSON-LD
+ * Recipe is present. Strips boilerplate, comments, and scripts, and bounds the
+ * result strictly to `MAX_RAW_TEXT_LENGTH` without splitting surrogate pairs.
+ */
+export function extractReadableTextFromHtml(html: string): string {
+	return extractReadableTextFromCheerio(cheerio.load(html))
+}
 
 /** The `fetch` intent: read the Recipe from a page's JSON-LD and save it. */
 export async function importFromUrl(
@@ -96,6 +176,26 @@ export async function importFromUrl(
 		})
 
 		if (!recipeData) {
+			const pageText = extractReadableTextFromCheerio($)
+			if (pageText && isAnthropicConfigured()) {
+				const limits = await aiUsageLimitsFor(
+					user.userId,
+					'recipe_extract_llm_call',
+				)
+				const canUseAi = await hasRemainingAiUsage(
+					user.userId,
+					'recipe_extract_llm_call',
+					limits,
+				)
+				if (canUseAi) {
+					return importFailure(
+						'fetch',
+						'No standard Recipe found on this page. You can read the page text with AI, or paste it instead.',
+						400,
+						{ aiFallback: { rawText: pageText, sourceUrl: url } },
+					)
+				}
+			}
 			return importFailure(
 				'fetch',
 				'This page has no Recipe Quartermaster can read. Paste the Recipe’s text instead.',

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { http, HttpResponse, passthrough, type HttpHandler } from 'msw'
+import { parseRecipeText } from '#app/utils/recipe-text-parser.ts'
 import { createFixture, readFixture } from './utils.ts'
 
 const passthroughAnthropic = process.env.NODE_ENV !== 'test'
@@ -44,9 +45,39 @@ async function countAiCall(prompt: string) {
 		await createFixture('anthropic', marker, (await aiCallsFor(marker)) + 1)
 }
 
+function mockTextExtraction(prompt: string) {
+	const match = /<source>\n([\s\S]*?)\n<\/source>/.exec(prompt)
+	if (!match) return { error: 'no_recipe_found' }
+	const parsed = parseRecipeText(match[1]!)
+	const hasContent =
+		parsed.ingredients.some((i) => !i.isHeading) ||
+		parsed.instructions.length > 0
+	if (!hasContent) return { error: 'no_recipe_found' }
+	return {
+		title: parsed.title || 'Untitled Recipe',
+		description: parsed.description || null,
+		notes: null,
+		activeTime: null,
+		totalTime: null,
+		yieldAmount: parsed.yieldAmount ?? null,
+		yieldLabel: parsed.yieldLabel ?? null,
+		metadata: { cuisine: [], season: [], course: [] },
+		ingredients: parsed.ingredients.map((i) => ({
+			name: i.name,
+			amount: i.amount ?? null,
+			unit: i.unit ?? null,
+			notes: i.notes ?? null,
+			isHeading: Boolean(i.isHeading),
+		})),
+		instructions: parsed.instructions.map((i) => ({ content: i.content })),
+	}
+}
+
 /**
- * A canned image extraction: a Recipe whose title counts the images that
- * arrived, or nothing found when the prompt holds `E2E_UNREADABLE_MARKER`.
+ * A canned extraction: for images, a Recipe whose title counts the images that
+ * arrived; for text, parses the `<source>` block deterministically. Returns
+ * `no_recipe_found` when the prompt holds `E2E_UNREADABLE_MARKER` or text has
+ * neither ingredients nor steps.
  */
 const e2eMessagesHandler = http.post(
 	'https://api.anthropic.com/v1/messages',
@@ -54,29 +85,36 @@ const e2eMessagesHandler = http.post(
 		if (request.headers.get('x-api-key') !== E2E_ANTHROPIC_KEY) return
 		const body = (await request.json()) as {
 			messages: Array<{
-				content: Array<{ type: string; text?: string }>
+				content: string | Array<{ type: string; text?: string }>
 			}>
 		}
-		const content = body.messages[0]?.content ?? []
+		const rawContent = body.messages[0]?.content
+		const content = Array.isArray(rawContent)
+			? rawContent
+			: typeof rawContent === 'string'
+				? [{ type: 'text', text: rawContent }]
+				: []
 		const images = content.filter((block) => block.type === 'image').length
 		const prompt = content.find((block) => block.type === 'text')?.text ?? ''
 		await countAiCall(prompt)
 		const answer = prompt.includes(E2E_UNREADABLE_MARKER)
 			? { error: 'no_recipe_found' }
-			: {
-					title: `Shared screenshot salad from ${images} ${images === 1 ? 'image' : 'images'}`,
-					description: null,
-					notes: null,
-					activeTime: null,
-					totalTime: null,
-					yieldAmount: null,
-					yieldLabel: null,
-					metadata: {},
-					ingredients: [
-						{ name: 'cucumber', amount: '1', unit: null, notes: null },
-					],
-					instructions: ['Slice the cucumber and serve.'],
-				}
+			: images === 0
+				? mockTextExtraction(prompt)
+				: {
+						title: `Shared screenshot salad from ${images} ${images === 1 ? 'image' : 'images'}`,
+						description: null,
+						notes: null,
+						activeTime: null,
+						totalTime: null,
+						yieldAmount: null,
+						yieldLabel: null,
+						metadata: {},
+						ingredients: [
+							{ name: 'cucumber', amount: '1', unit: null, notes: null },
+						],
+						instructions: ['Slice the cucumber and serve.'],
+					}
 		return HttpResponse.json({
 			type: 'message',
 			role: 'assistant',

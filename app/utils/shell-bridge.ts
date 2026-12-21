@@ -1,3 +1,5 @@
+import { MAX_RAW_TEXT_LENGTH } from './recipe-validation.ts'
+
 /**
  * The Web app's side of the iOS shell bridge. The shell registers
  * `WKScriptMessageHandler`s named `haptic`, `theme`, `refresh` and `launch`;
@@ -162,9 +164,11 @@ export function getShellLaunchTiming(): ShellLaunchTiming | null {
  */
 export const SHARE_IMPORT_EVENT = 'qm:share-import'
 
-/** What the iOS app's own Share Extension shared: a link, or screenshots. */
+/** What the iOS app's own Share Extension shared: a link, screenshots, or plain text. */
 export type ShareImport =
-	{ kind: 'link'; url: string } | { kind: 'images'; files: File[] }
+	| { kind: 'link'; url: string }
+	| { kind: 'images'; files: File[] }
+	| { kind: 'text'; text: string }
 
 /**
  * Whether the share the shell handed over still belongs here: delivered for
@@ -217,6 +221,7 @@ export function takeShareImport(
 	maxImages: number,
 	where: string,
 	now = Date.now(),
+	maxTextLength = MAX_RAW_TEXT_LENGTH,
 ): ShareImport | null {
 	if (typeof window === 'undefined' || !('__qmShareImport' in window)) {
 		return null
@@ -237,6 +242,14 @@ export function takeShareImport(
 		) {
 			return { kind: 'images', files: files as File[] }
 		}
+	}
+	if (
+		'text' in value &&
+		typeof value.text === 'string' &&
+		value.text.trim().length > 0 &&
+		value.text.length <= maxTextLength
+	) {
+		return { kind: 'text', text: value.text }
 	}
 	return null
 }

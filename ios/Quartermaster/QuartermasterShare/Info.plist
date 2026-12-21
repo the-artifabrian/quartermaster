@@ -12,8 +12,9 @@
 		<dict>
 			<!-- One shared item holding a web URL (not a file), text, or
 			     images: at most one URL, and at most five images, the import's
-			     limit (MAX_IMPORT_IMAGE_COUNT, ShareStore.maxImages). Text with
-			     no link in it still shows the extension; it then cancels. -->
+			     limit (MAX_IMPORT_IMAGE_COUNT, ShareStore.maxImages). Blank
+			     text and text over MAX_RAW_TEXT_LENGTH are rejected by the
+			     extension. -->
 			<key>NSExtensionActivationRule</key>
 			<string>SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $a, (ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url" AND NOT (ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url")) OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image").@count >= 1 AND SUBQUERY($item.attachments, $a, (ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url" AND NOT (ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url"))).@count &lt;= 1 AND SUBQUERY($item.attachments, $a, ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image").@count &lt;= 5).@count == 1</string>
 		</dict>

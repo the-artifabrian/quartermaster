@@ -16,6 +16,12 @@ export type SampleHouseholdContent = {
 		/** Typed rows. Their names are things no sample Recipe uses. */
 		manual: SampleShoppingRow[]
 		/**
+		 * Meals on this day of the week or earlier (0 is Monday) are already
+		 * on Shopping when the sample Household opens. Later Meals stay off
+		 * Shopping so From Plan immediately offers live selectable Meals.
+		 */
+		addThroughDay: number
+		/**
 		 * The shop for the start of the week is done: a Meal row is checked
 		 * when every Meal it feeds falls on this day of the week or earlier
 		 * (0 is Monday). A row a later Meal also needs stays unchecked.
@@ -79,6 +85,9 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 		{
 			title: 'Lemon chicken traybake',
 			isFavorite: true,
+			photo: 'lemon-chicken-traybake.webp',
+			photoAlt:
+				'Golden roasted chicken thighs, halved potatoes, lemon wedges, and garlic cloves in a stoneware roasting dish',
 			description:
 				'Chicken thighs roasted on a bed of potatoes with lemon and whole garlic cloves. Most of the hour is oven time.',
 			activeTime: 15,
@@ -106,6 +115,9 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 		},
 		{
 			title: 'Chickpea and spinach curry',
+			photo: 'chickpea-and-spinach-curry.webp',
+			photoAlt:
+				'Chickpea and spinach curry in a matte ceramic bowl beside a bowl of white rice',
 			description:
 				'A quick curry from the cupboard, with a bag of spinach stirred in at the end.',
 			activeTime: 15,
@@ -173,6 +185,9 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 		},
 		{
 			title: 'Greek salad',
+			photo: 'greek-salad.webp',
+			photoAlt:
+				'Tomatoes, cucumber, red onion, green pepper, and olives topped with a slab of feta in a ceramic bowl',
 			description: 'Tomato and cucumber salad with a slab of feta on top.',
 			activeTime: 15,
 			totalTime: 15,
@@ -241,6 +256,9 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 		},
 		{
 			title: 'Black bean tacos',
+			photo: 'black-bean-tacos.webp',
+			photoAlt:
+				'Three soft tortillas filled with black beans, avocado, feta, soured cream, and coriander with lime wedges',
 			description:
 				'Spiced black beans in warm tortillas, with avocado and feta on top.',
 			activeTime: 20,
@@ -270,168 +288,6 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 				'Add the beans and a splash of water. Mash about half of them and cook until thick. Squeeze in half the lime.',
 				'Warm the tortillas in a dry pan.',
 				'Fill each one with beans, sliced avocado, feta, soured cream and coriander. Serve the rest of the lime in wedges.',
-			],
-		},
-		{
-			title: 'Sausage and pepper traybake',
-			description:
-				'Sausages roasted with peppers and red onion until sticky. Good with bread or mash.',
-			activeTime: 10,
-			totalTime: 50,
-			yieldAmount: 4,
-			yieldLabel: 'servings',
-			classification: { course: ['Main'], season: ['Autumn', 'Winter'] },
-			ingredients: [
-				'8 pork sausages',
-				'3 peppers, cut into strips',
-				'2 red onions, cut into wedges',
-				'2 tbsp olive oil',
-				'1 tsp fennel seeds',
-				'1 tbsp balsamic vinegar',
-			],
-			steps: [
-				'Heat the oven to 200°C.',
-				'Toss the peppers and onions with the oil and fennel seeds in a roasting tin. Lay the sausages on top.',
-				'Roast for 35 minutes, turning the sausages halfway.',
-				'Drizzle the vinegar over and roast for 5 minutes more.',
-			],
-		},
-		{
-			title: 'Mushroom omelette',
-			description: 'A weekend breakfast for two, made one omelette at a time.',
-			activeTime: 15,
-			totalTime: 15,
-			yieldAmount: 2,
-			yieldLabel: 'servings',
-			classification: { course: ['Breakfast'], season: ['Year-round'] },
-			ingredients: [
-				'6 eggs',
-				'200 g mushrooms, sliced',
-				'2 tbsp butter',
-				'40 g cheddar, grated',
-				'2 tbsp chives, chopped',
-				'1 pinch salt',
-			],
-			steps: [
-				'Fry the mushrooms in half the butter until golden, then tip them onto a plate.',
-				'Beat the eggs with the salt.',
-				'Melt half the remaining butter in the pan. Pour in half the eggs and stir gently until almost set.',
-				'Scatter half the mushrooms, cheese and chives over one side, fold and slide onto a plate.',
-				'Make the second omelette the same way with the rest.',
-			],
-		},
-		{
-			title: 'Red lentil soup',
-			isFavorite: true,
-			description:
-				'A thick lentil soup with cumin and a squeeze of lemon. Freezes well.',
-			activeTime: 15,
-			totalTime: 40,
-			yieldAmount: 4,
-			yieldLabel: 'servings',
-			classification: {
-				cuisine: ['Turkish'],
-				course: ['Main'],
-				season: ['Winter'],
-			},
-			ingredients: [
-				'2 tbsp olive oil',
-				'1 onion, chopped',
-				'250 g carrots, chopped',
-				'2 garlic cloves, chopped',
-				'1 tsp ground cumin',
-				'250 g red lentils, rinsed',
-				'1.2 l vegetable stock',
-				'1 lemon',
-			],
-			steps: [
-				'Soften the onion and carrots in the oil for 10 minutes.',
-				'Add the garlic and cumin and cook for a minute.',
-				'Add the lentils and stock. Simmer for 20 minutes, until the lentils fall apart.',
-				'Blend until smooth and squeeze in the lemon.',
-			],
-		},
-		{
-			title: 'Soy and ginger salmon',
-			description:
-				'Salmon baked under a sticky soy and ginger glaze, with green beans on the side.',
-			activeTime: 10,
-			totalTime: 25,
-			yieldAmount: 4,
-			yieldLabel: 'servings',
-			classification: {
-				cuisine: ['Japanese'],
-				course: ['Main'],
-				season: ['Year-round'],
-			},
-			ingredients: [
-				'4 salmon fillets',
-				'3 tbsp soy sauce',
-				'1 tbsp honey',
-				'1 tbsp ginger, grated',
-				'1 tsp sesame oil',
-				'2 spring onions, sliced',
-				'300 g green beans',
-				'rice, to serve',
-			],
-			steps: [
-				'Heat the oven to 200°C.',
-				'Mix the soy sauce, honey, ginger and sesame oil. Pour it over the salmon in a baking dish.',
-				'Bake for 12 to 15 minutes, until the salmon flakes.',
-				'Boil the green beans for 4 minutes while the salmon cooks.',
-				'Scatter the spring onions over the salmon and serve with the beans and rice.',
-			],
-		},
-		{
-			title: 'Egg fried rice',
-			description: 'What to do with yesterday’s rice.',
-			activeTime: 15,
-			totalTime: 15,
-			yieldAmount: 2,
-			yieldLabel: 'servings',
-			classification: {
-				cuisine: ['Chinese'],
-				course: ['Main', 'Side'],
-				season: ['Year-round'],
-			},
-			ingredients: [
-				'500 g cooked rice, cold',
-				'3 eggs, beaten',
-				'150 g frozen peas',
-				'4 spring onions, sliced',
-				'2 tbsp vegetable oil',
-				'2 tbsp soy sauce',
-				'1 tsp sesame oil',
-			],
-			steps: [
-				'Heat the oil in a wok until very hot. Add the peas and spring onions and fry for a minute.',
-				'Add the rice and fry for 3 minutes, breaking up any clumps.',
-				'Push the rice to one side, pour the eggs into the gap and scramble them, then stir through.',
-				'Season with the soy sauce and sesame oil.',
-			],
-			notes:
-				'Rice cooked the day before and kept in the fridge fries best. Fresh rice turns sticky.',
-		},
-		{
-			title: 'Roast carrots with cumin',
-			description: 'Sweet roast carrots on a spoonful of yoghurt.',
-			activeTime: 10,
-			totalTime: 40,
-			yieldAmount: 4,
-			yieldLabel: 'servings',
-			classification: { course: ['Side'], season: ['Autumn', 'Winter'] },
-			ingredients: [
-				'600 g carrots, cut into batons',
-				'2 tbsp olive oil',
-				'1 tsp cumin seeds',
-				'1 tbsp honey',
-				'100 g Greek yoghurt',
-			],
-			steps: [
-				'Heat the oven to 200°C.',
-				'Toss the carrots with the oil and cumin seeds and roast for 25 minutes.',
-				'Drizzle with the honey and roast for 5 minutes more.',
-				'Spread the yoghurt on a plate and pile the carrots on top.',
 			],
 		},
 		{
@@ -490,12 +346,10 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 		},
 	],
 	// The cupboard basics the Recipes use, so Shopping isn't asking for a
-	// teaspoon of sugar. Not the soup's litre of stock, which you'd buy.
-	// Lowercase, like the Staples the app suggests.
+	// teaspoon of sugar. Lowercase, like the Staples the app suggests.
 	staples: [
 		'olive oil',
 		'vegetable oil',
-		'sesame oil',
 		'salt',
 		'black pepper',
 		'sugar',
@@ -508,7 +362,6 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 		'ground cumin',
 		'smoked paprika',
 		'chilli flakes',
-		'balsamic vinegar',
 		'red wine vinegar',
 	],
 	menus: [
@@ -531,33 +384,27 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 	],
 	plan: [
 		{ day: 0, label: 'breakfast', recipes: ['Overnight oats'] },
-		{
-			day: 0,
-			label: 'dinner',
-			recipes: ['Lemon chicken traybake', 'Roast carrots with cumin'],
-		},
-		{ day: 1, label: 'lunch', recipes: ['Red lentil soup'] },
-		{ day: 1, label: 'dinner', recipes: ['Chickpea and spinach curry'] },
+		{ day: 0, label: 'dinner', recipes: ['Lemon chicken traybake'] },
+		{ day: 1, label: 'lunch', text: 'Leftover traybake' },
+		{ day: 1, label: 'dinner', recipes: ['Beef and broccoli stir-fry'] },
 		{ day: 2, label: 'breakfast', recipes: ['Overnight oats'] },
-		{ day: 2, label: 'lunch', text: 'Leftover curry' },
-		// Fried with the rice left over from Tuesday's curry.
+		{ day: 2, label: 'dinner', recipes: ['Tomato and basil spaghetti'] },
+		{ day: 3, label: 'lunch', text: 'Leftover spaghetti' },
+		{ day: 3, label: 'dinner', recipes: ['Chickpea and spinach curry'] },
+		// The last three Recipe Meals stay off Shopping so Shopping → From Plan
+		// immediately offers selectable Meals that merge shared ingredients
+		// (red onion and feta) and omit Staples on every weekday, including
+		// Saturday and Sunday.
+		{ day: 4, label: 'dinner', recipes: ['Greek salad'] },
+		{ day: 5, label: 'breakfast', recipes: ['Banana bread'] },
+		{ day: 5, label: 'dinner', text: 'Leftovers' },
+		// The taco night Menu's two Recipes together on Sunday, so even a
+		// weekend visitor sees From Plan merge red onion and feta.
 		{
-			day: 2,
-			label: 'dinner',
-			recipes: ['Beef and broccoli stir-fry', 'Egg fried rice'],
-		},
-		{ day: 3, label: 'lunch', text: 'Soup from Tuesday' },
-		{ day: 3, label: 'dinner', recipes: ['Soy and ginger salmon'] },
-		// The taco night Menu's two Recipes.
-		{
-			day: 4,
+			day: 6,
 			label: 'dinner',
 			recipes: ['Black bean tacos', 'Greek salad'],
 		},
-		{ day: 5, label: 'lunch', recipes: ['Tomato and basil spaghetti'] },
-		{ day: 5, label: 'dinner', text: 'Leftovers' },
-		{ day: 6, label: 'breakfast', recipes: ['Mushroom omelette'] },
-		{ day: 6, label: 'dinner', recipes: ['Sausage and pepper traybake'] },
 	],
 	shopping: {
 		manual: [
@@ -565,9 +412,14 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 			{ name: 'dish soap', horizon: 'next' },
 			{ name: 'kitchen roll', quantity: '2', horizon: 'later' },
 		],
-		// Bought for everything up to Saturday. A row a Sunday Meal also needs
-		// stays unchecked, so every Meal row left on the list is wanted on
-		// Sunday, though its amount can include a day already gone.
-		boughtThroughDay: 5,
+		// Monday to Thursday are on Shopping already; Friday to Sunday stay off
+		// so From Plan offers live selectable Meals on every weekday.
+		addThroughDay: 3,
+		// Rows that only serve Monday to Wednesday are checked as bought;
+		// rows Thursday's curry needs (including shared garlic and ginger)
+		// stay unchecked so Next shop opens with items to buy. On Friday to
+		// Sunday, Thursday's curry rows remain unchecked even though Thursday
+		// is marked cooked, keeping Shopping the same on every weekday.
+		boughtThroughDay: 2,
 	},
 }

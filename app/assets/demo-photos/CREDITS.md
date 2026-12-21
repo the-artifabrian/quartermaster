@@ -16,3 +16,6 @@ slightly warm).
 - tomato-and-basil-spaghetti.webp: "Spaghettata" by Dr.Conati, Wikimedia
   Commons, public domain (PD-self),
   https://commons.wikimedia.org/wiki/File:Spaghettata.JPG
+- black-bean-tacos.webp, chickpea-and-spinach-curry.webp, greek-salad.webp,
+  lemon-chicken-traybake.webp: generated specifically for Quartermaster (4:3,
+  800x600 WebP).

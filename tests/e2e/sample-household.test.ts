@@ -57,22 +57,24 @@ test('the sample Household shows its Recipes, this week’s Plan and its Shoppin
 	expect(meals).toHaveLength(SAMPLE_HOUSEHOLD.plan.length)
 
 	await page.goto('/shopping')
-	// Bought for Monday to Saturday; Sunday's Meals and a typed row are still
-	// to buy.
-	for (const name of ['chickpeas', 'spaghetti', 'coffee beans']) {
+	// Bought for Monday to Wednesday; Thursday's curry and a typed row are
+	// still to buy, while Friday to Sunday stay off Shopping for From Plan.
+	for (const name of ['spaghetti', 'coffee beans']) {
 		await expect(
 			main.getByRole('button', { name: `Uncheck ${name}`, exact: true }),
 		).toHaveAttribute('aria-pressed', 'true')
 	}
-	for (const name of ['pork sausages', 'dish soap']) {
+	for (const name of ['chickpeas', 'dish soap']) {
 		await expect(
 			main.getByRole('button', { name: `Check off ${name}`, exact: true }),
 		).toBeVisible()
 	}
-	// A Staple stays off.
-	await expect(
-		main.getByRole('group', { name: 'olive oil shopping item', exact: true }),
-	).toHaveCount(0)
+	// Friday to Sunday items aren't on Shopping until added from From Plan.
+	for (const name of ['feta', 'black beans', 'olive oil']) {
+		await expect(
+			main.getByRole('group', { name: `${name} shopping item`, exact: true }),
+		).toHaveCount(0)
+	}
 	const toBuy = await prisma.shoppingListItem.count({
 		where: {
 			list: { householdId: user.householdId },

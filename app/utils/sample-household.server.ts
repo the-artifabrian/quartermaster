@@ -190,12 +190,13 @@ export async function addSampleMenus(
  * The sample Plan for the week of `today` and the Shopping it leads to. The
  * Recipes it names and the Staples must be saved first (addSampleLibrary).
  *
- * Shopping reads as a week part-way through: every Meal's amounts go on the
- * list, and then the rows that only serve Meals up to
- * `shopping.boughtThroughDay` are checked, as if the shop for the start of
- * the week is done. A row a later Meal also needs stays unchecked, and typed
- * rows keep their own checked flags. Which rows are checked doesn't depend on
- * the weekday of `today`.
+ * Shopping reads as a week part-way through: Meals up to
+ * `shopping.addThroughDay` go on the list, and then the rows that only serve
+ * Meals up to `shopping.boughtThroughDay` are checked, as if the shop for the
+ * start of the week is done. Later Meals stay off Shopping so From Plan
+ * immediately offers selectable Meals. A row a later pre-added Meal also needs
+ * stays unchecked, and typed rows keep their own checked flags. Which rows are
+ * checked doesn't depend on the weekday of `today`.
  *
  * It does nothing while the Household has Meals in another week, so a run a
  * week later leaves last week's Plan and its Shopping alone. Within the week,
@@ -266,12 +267,14 @@ export async function planSampleWeek(
 		meals.push({ id: mealId, date, day: meal.day, genericText: null })
 	}
 
-	// Every Meal's amounts go on Shopping before any Meal is cooked, as if
-	// the week was shopped for on the weekend. A cooked Meal adds nothing, so
-	// the other order would leave Shopping depending on the weekday.
+	// Meals up to addThroughDay go on Shopping before any Meal is cooked, as if
+	// the start of the week was shopped for on the weekend. A cooked Meal adds
+	// nothing, so the other order would leave Shopping depending on the
+	// weekday. Later Meals stay off so From Plan immediately offers them.
 	const list = await ensureShoppingList(db, { userId, householdId })
 	for (const meal of meals) {
 		if (meal.genericText != null) continue
+		if (meal.day > content.shopping.addThroughDay) continue
 		await addMealToShopping(db, {
 			mealId: meal.id,
 			householdId,

@@ -213,41 +213,41 @@ async function startDemo(options: Parameters<typeof request>[2] = {}) {
 
 // Start
 
-test('a visitor gets a demo user, a session and lands on their Recipes', async () => {
+test('a visitor gets a demo user, a session and lands on their Plan', async () => {
 	await buildTemplate()
 
 	const { response, userId, cookie } = await startDemo()
 
 	expect(response.status).toBe(302)
-	expect(response.headers.get('location')).toBe('/recipes')
-	await expect(getUserId(request('GET', '/recipes', { cookie }))).resolves.toBe(
+	expect(response.headers.get('location')).toBe('/plan')
+	await expect(getUserId(request('GET', '/plan', { cookie }))).resolves.toBe(
 		userId,
 	)
 	const recipes = await prisma.recipe.count({ where: { userId } })
 	expect(recipes).toBeGreaterThan(0)
 })
 
-test('a signed-in real user is sent to their Recipes and no demo is made', async () => {
+test('a signed-in real user is sent to their Plan and no demo is made', async () => {
 	await buildTemplate()
 	const { userId, cookie } = await realUser()
 
 	const response = await postDemo({ cookie })
 
-	expect(response.headers.get('location')).toBe('/recipes')
+	expect(response.headers.get('location')).toBe('/plan')
 	expect(cookieNamed(response, 'en_session')).toBeUndefined()
 	expect(await demoUsers()).toEqual([])
-	await expect(getUserId(request('GET', '/recipes', { cookie }))).resolves.toBe(
+	await expect(getUserId(request('GET', '/plan', { cookie }))).resolves.toBe(
 		userId,
 	)
 })
 
-test('a signed-in demo user is sent to their Recipes and gets no second copy', async () => {
+test('a signed-in demo user is sent to their Plan and gets no second copy', async () => {
 	await buildTemplate()
 	const first = await startDemo()
 
 	const again = await postDemo({ cookie: first.cookie })
 
-	expect(again.headers.get('location')).toBe('/recipes')
+	expect(again.headers.get('location')).toBe('/plan')
 	expect(cookieNamed(again, 'en_session')).toBeUndefined()
 	expect((await demoUsers()).map((u) => u.id)).toEqual([first.userId])
 })
@@ -266,12 +266,12 @@ test('a browser holding the cookie of a demo that ran out gets a new demo in one
 
 	const second = await postDemo({ cookie: first.cookie })
 
-	expect(second.headers.get('location')).toBe('/recipes')
+	expect(second.headers.get('location')).toBe('/plan')
 	const visitors = await demoUsers()
 	const newVisitor = visitors.find((u) => u.id !== first.userId)
 	expect(newVisitor).toBeDefined()
 	const cookie = cookieHeaderFrom(second, first.cookie)
-	await expect(getUserId(request('GET', '/recipes', { cookie }))).resolves.toBe(
+	await expect(getUserId(request('GET', '/plan', { cookie }))).resolves.toBe(
 		newVisitor!.id,
 	)
 })
@@ -437,7 +437,7 @@ test('a client gets five starts an hour; the next is refused with a message of i
 
 	for (let i = 0; i < 5; i++) {
 		const started = await postDemo({ clientKey })
-		expect(started.headers.get('location')).toBe('/recipes')
+		expect(started.headers.get('location')).toBe('/plan')
 	}
 	const refused = await postDemo({ clientKey, body: { redirectTo: '/login' } })
 
@@ -450,14 +450,14 @@ test('a client gets five starts an hour; the next is refused with a message of i
 	expect(await demoUsers()).toHaveLength(5)
 	// Another client still gets one.
 	const other = await postDemo({ clientKey: newClientKey() })
-	expect(other.headers.get('location')).toBe('/recipes')
+	expect(other.headers.get('location')).toBe('/plan')
 	// And this one does again after the hour.
 	vi.useFakeTimers({
 		toFake: ['Date'],
 		now: Date.now() + 60 * 60 * 1000 + 1000,
 	})
 	const later = await postDemo({ clientKey })
-	expect(later.headers.get('location')).toBe('/recipes')
+	expect(later.headers.get('location')).toBe('/plan')
 }, 30_000)
 
 test('ending a demo is never refused by the start limit and doesn’t use it up', async () => {
@@ -490,7 +490,7 @@ test('ending a demo is never refused by the start limit and doesn’t use it up'
 	// Four of the five starts are left.
 	for (let i = 0; i < 4; i++) {
 		const started = await postDemo({ clientKey })
-		expect(started.headers.get('location')).toBe('/recipes')
+		expect(started.headers.get('location')).toBe('/plan')
 	}
 	expect(await toastOf(await postDemo({ clientKey }))).toMatchObject({
 		description: 'You’ve started the demo a few times. Try again in an hour.',

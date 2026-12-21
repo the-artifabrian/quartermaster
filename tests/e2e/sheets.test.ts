@@ -474,58 +474,6 @@ for (const way of ['Escape', 'the backdrop', 'a pull down'] as const) {
 	})
 }
 
-test('From Staples is a sheet: picked Staples go to Next shop', async ({
-	page,
-	login,
-}) => {
-	const user = await login()
-	await prisma.householdIngredient.createMany({
-		data: ['Milk', 'Yogurt'].map((displayName) => ({
-			householdId: user.householdId,
-			displayName,
-			canonicalKey: displayName.toLowerCase(),
-			isStaple: true,
-		})),
-	})
-	await prisma.shoppingList.create({
-		data: {
-			userId: user.id,
-			householdId: user.householdId,
-			items: { create: { name: 'foil' } },
-		},
-	})
-
-	await openShopping(page)
-	const sheet = page.getByRole('dialog', {
-		name: 'Add from Staples',
-	})
-	await tapUntil(page.getByRole('button', { name: /^From Staples/ }), () =>
-		expect(sheet).toBeVisible({ timeout: 1000 }),
-	)
-	await expectBottomSheet(page, sheet)
-	await sheet.getByRole('button', { name: 'Milk' }).tap()
-	await sheet.getByRole('button', { name: 'Add 1 to Next shop' }).tap()
-	await expect(sheet).toBeHidden(ROUND_TRIP)
-	await expect(
-		page.getByRole('group', { name: 'Milk shopping item' }),
-	).toBeVisible()
-	await expect
-		.poll(
-			fromDb(() =>
-				prisma.shoppingListItem.findMany({
-					where: { list: { householdId: user.householdId } },
-					select: { name: true, horizon: true },
-					orderBy: { name: 'asc' },
-				}),
-			),
-			ROUND_TRIP,
-		)
-		.toEqual([
-			{ name: 'Milk', horizon: 'next' },
-			{ name: 'foil', horizon: 'next' },
-		])
-})
-
 test('Link Recipe is a sheet; Enter in its search sends nothing; a pick leaves and focuses Remove Recipe link', async ({
 	page,
 	login,
@@ -1365,56 +1313,6 @@ test('a sheet still leaving when its page goes plays its exit to the end', async
 	await expect.poll(() => sheetExits(page), ROUND_TRIP).toBe(2)
 	expect(await sheetExitsReachable(page)).toEqual([true, false])
 	await expect(page.locator('[data-bottom-sheet]')).toHaveCount(0)
-})
-
-test('Staples picked and added are not picked again after Shopping clears them', async ({
-	page,
-	login,
-}) => {
-	const user = await login()
-	await prisma.householdIngredient.create({
-		data: {
-			householdId: user.householdId,
-			displayName: 'Milk',
-			canonicalKey: 'milk',
-			isStaple: true,
-		},
-	})
-	await seedShopping(user, ['foil'])
-	await openShopping(page)
-	const sheet = page.getByRole('dialog', {
-		name: 'Add from Staples',
-	})
-	const fromStaples = page.getByRole('button', { name: /^From Staples/ })
-	await tapUntil(fromStaples, () =>
-		expect(sheet).toBeVisible({ timeout: 1000 }),
-	)
-	await sheet.getByRole('button', { name: 'Milk' }).tap()
-	await sheet.getByRole('button', { name: 'Add 1 to Next shop' }).tap()
-	await expect(sheet).toBeHidden(ROUND_TRIP)
-
-	// Bought and cleared.
-	const milkRow = page.getByRole('group', { name: 'Milk shopping item' })
-	await milkRow.getByRole('button', { name: 'Check off Milk' }).tap()
-	await page
-		.getByRole('button', { name: 'Clear checked items from Next shop' })
-		.tap()
-	await expect(milkRow).toBeHidden()
-	await expect
-		.poll(
-			fromDb(() =>
-				prisma.shoppingListItem.count({
-					where: { name: 'Milk', list: { householdId: user.householdId } },
-				}),
-			),
-			ROUND_TRIP,
-		)
-		.toBe(0)
-
-	await fromStaples.tap()
-	const milk = sheet.getByRole('button', { name: 'Milk' })
-	await expect(milk).toBeEnabled()
-	await expect(milk).toHaveAttribute('aria-pressed', 'false')
 })
 
 test.describe('the Shopping add sheet’s motion', () => {

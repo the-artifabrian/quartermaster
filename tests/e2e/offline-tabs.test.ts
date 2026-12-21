@@ -80,11 +80,14 @@ function bottomNav(page: Page) {
 		.filter({ has: page.getByRole('link', { name: 'Shopping', exact: true }) })
 }
 
-function tab(
-	page: Page,
-	label: 'Recipes' | 'Staples' | 'Plan' | 'Shopping' | 'Settings',
-) {
+function tab(page: Page, label: 'Recipes' | 'Plan' | 'Shopping' | 'Settings') {
 	return bottomNav(page).getByRole('link', { name: label, exact: true })
+}
+
+function shoppingViewLink(page: Page, label: 'Shopping' | 'Staples') {
+	return page
+		.getByRole('navigation', { name: 'Shopping' })
+		.getByRole('link', { name: label, exact: true })
 }
 
 async function seedHousehold(user: { id: string; householdId: string }) {
@@ -126,9 +129,7 @@ test('offline, a tab keeps the app and its tab bar, and retries by itself once b
 			.getByRole('navigation', { name: 'Library' })
 			.getByRole('heading', { name: 'Recipes' }),
 	).toBeVisible()
-	await tab(page, 'Staples').click()
-	await expect(page.getByText('Oat milk')).toBeVisible()
-	await waitForCachedData(page, '/staples.data')
+	await waitForCachedData(page, '/recipes.data')
 
 	const navigations: string[] = []
 	const failedAssets: string[] = []
@@ -144,15 +145,16 @@ test('offline, a tab keeps the app and its tab bar, and retries by itself once b
 	await context.setOffline(true)
 
 	// A tab visited this session shows its content.
+	await tab(page, 'Plan').click()
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Plan', exact: true }),
+	).toBeVisible()
 	await tab(page, 'Recipes').click()
 	await expect(
 		page
 			.getByRole('navigation', { name: 'Library' })
 			.getByRole('heading', { name: 'Recipes' }),
 	).toBeVisible()
-	await tab(page, 'Staples').click()
-	await expect(page).toHaveURL('/staples')
-	await expect(page.getByText('Oat milk')).toBeVisible()
 	await expect(bottomNav(page)).toBeVisible()
 
 	// A tab never loaded shows the notice, inside the app, without a reload.
@@ -210,16 +212,17 @@ test('a restarted worker serves the page its own cached data offline', async ({
 	await seedHousehold(user)
 	await takeControl(page)
 	await waitForWarmWorker(page)
-	await tab(page, 'Staples').click()
+	await tab(page, 'Shopping').click()
+	await expect(page).toHaveURL('/shopping')
+	await shoppingViewLink(page, 'Staples').click()
 	await expect(page.getByText('Oat milk')).toBeVisible()
 	await waitForCachedData(page, '/staples.data')
+	await waitForCachedData(page, '/shopping.data')
 
 	// A document load empties the in-memory loader cache, so the next Staples
 	// tap must ask the worker. The worker's data cache survives it.
-	await page.goto('/plan')
-	await expect(
-		page.getByRole('heading', { level: 1, name: 'Plan', exact: true }),
-	).toBeVisible()
+	await page.goto('/shopping')
+	await expect(page.getByText('Lemons')).toBeVisible()
 	await waitForCachedData(page, '/staples.data')
 
 	// The server's answer would now say Almond milk; only the worker's cache
@@ -250,7 +253,7 @@ test('a restarted worker serves the page its own cached data offline', async ({
 	const dataResponse = page.waitForResponse(
 		(response) => new URL(response.url()).pathname === '/staples.data',
 	)
-	await tab(page, 'Staples').click()
+	await shoppingViewLink(page, 'Staples').click()
 	const response = await dataResponse
 	expect(response.fromServiceWorker()).toBe(true)
 	expect(response.status()).toBe(200)

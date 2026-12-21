@@ -5,7 +5,6 @@ import {
 	Link,
 	Links,
 	Meta,
-	NavLink,
 	Outlet,
 	Scripts,
 	ScrollRestoration,
@@ -17,7 +16,12 @@ import appleTouchIconAssetUrl from './assets/favicons/apple-touch-icon.png'
 import newsreaderFontUrl from './assets/fonts/newsreader-latin.woff2?url'
 import schibstedGroteskFontUrl from './assets/fonts/schibsted-grotesk-latin.woff2?url'
 import faviconAssetUrl from './assets/favicons/favicon.svg'
-import { BottomNav, isTabRootPath, navItems } from './components/bottom-nav.tsx'
+import {
+	BottomNav,
+	isTabRootPath,
+	navItemMatchesPath,
+	navItems,
+} from './components/bottom-nav.tsx'
 import { DemoBanner } from './components/demo.tsx'
 import { GeneralErrorBoundary } from './components/error-boundary.tsx'
 import { useRefreshAfterTraversal } from './components/gone-item.tsx'
@@ -495,16 +499,20 @@ function App() {
 												{navItems
 													// Settings is the avatar beside them.
 													.filter((item) => !('initial' in item))
-													.map((item) => (
-														<NavLink
-															key={item.to}
-															to={item.to}
-															prefetch="intent"
-															className={headerNavLinkClass}
-														>
-															{item.label}
-														</NavLink>
-													))}
+													.map((item) => {
+														const isActive = navItemMatchesPath(item, pathname)
+														return (
+															<Link
+																key={item.to}
+																to={item.to}
+																prefetch="intent"
+																aria-current={isActive ? 'page' : undefined}
+																className={headerNavLinkClass({ isActive })}
+															>
+																{item.label}
+															</Link>
+														)
+													})}
 											</div>
 											{/* On a phone Settings is a tab. */}
 											<UserDropdown className="max-md:hidden" />

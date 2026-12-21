@@ -111,9 +111,8 @@ export async function action({ request }: Route.ActionArgs) {
 		})
 		invariantResponse(staple, 'Staple not found', { status: 404 })
 
-		// Only Need uses this resolution; Shopping's From Staples picker posts
-		// bulk-add instead. A row already in Next shop is left alone, a Later
-		// one moves up, and a checked one comes back rather than arriving twice.
+		// A row already in Next shop is left alone, a Later one moves up, and a
+		// checked one comes back rather than arriving twice.
 		let shoppingEffect: NextShopRestockEffect
 		try {
 			shoppingEffect = await prisma.$transaction(async (tx) => {

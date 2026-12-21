@@ -53,6 +53,6 @@ test('ordinary Shopping loading leaves Staple choices on demand', async () => {
 	const routeQueries = observedQueries.slice(queryStart).join('\n')
 
 	expect(result).not.toHaveProperty('staples')
-	expect(result).toMatchObject({ shoppingIdentities: ['salt'] })
+	expect(result).not.toHaveProperty('shoppingIdentities')
 	expect(routeQueries).not.toMatch(/\bHouseholdIngredient\b/)
 })

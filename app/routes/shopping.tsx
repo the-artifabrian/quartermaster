@@ -10,10 +10,7 @@ import {
 	formatWeekRange,
 } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
-import {
-	combineRowDisplay,
-	demandIdentity,
-} from '#app/utils/shopping-demand.server.ts'
+import { combineRowDisplay } from '#app/utils/shopping-demand.server.ts'
 import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
 import { getRequestToday } from '#app/utils/today.server.ts'
@@ -108,14 +105,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 		}))
 
 	const hasMealPlan = weeksWithPlans.length > 0
-	const shoppingIdentities = [
-		...new Set(shoppingList.items.map((item) => demandIdentity(item.name))),
-	]
 	return {
 		shoppingList,
 		hasMealPlan,
 		weeksWithPlans,
-		shoppingIdentities,
 	}
 }
 

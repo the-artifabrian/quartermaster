@@ -25,6 +25,11 @@ import {
 	type RecipesLibraryRoot,
 	recipesLibraryRootAfter,
 } from './recipes-library-root.ts'
+import {
+	DEFAULT_SHOPPING_LIBRARY_ROOT,
+	type ShoppingLibraryRoot,
+	shoppingLibraryRootAfter,
+} from './shopping-library-root.ts'
 import { Icon, type IconName } from './ui/icon.tsx'
 
 type NavItem = {
@@ -52,14 +57,6 @@ export const navItems: NavItem[] = [
 		matchPaths: ['/recipes'],
 	},
 	{
-		to: '/staples',
-		icon: 'file-text' as IconName,
-		iconFilled: 'file-text-filled' as IconName,
-		label: 'Staples',
-		destination: 'staples',
-		matchPaths: ['/staples'],
-	},
-	{
 		to: '/plan',
 		icon: 'calendar' as IconName,
 		iconFilled: 'calendar-filled' as IconName,
@@ -73,7 +70,7 @@ export const navItems: NavItem[] = [
 		iconFilled: 'cart-filled' as IconName,
 		label: 'Shopping',
 		destination: 'shop',
-		matchPaths: ['/shopping'],
+		matchPaths: ['/shopping', '/staples'],
 	},
 	{
 		to: '/settings/profile',
@@ -98,16 +95,42 @@ export function isNormalLinkActivation(
 }
 
 /**
- * A tab's own page: the page its tab opens, or Menus, the Recipes tab's other
- * library. Not a page pushed on a tab, nor a page not found under one.
+ * A tab's own page: the page its tab opens, Menus (the Recipes tab's other
+ * library), or Staples (beside Shopping). Not a page pushed on a tab, nor a
+ * page not found under one.
  */
 export function isTabRootPath(pathname: string) {
 	const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
-	return path === '/recipes/menus' || navItems.some((item) => item.to === path)
+	return (
+		path === '/recipes/menus' ||
+		path === '/staples' ||
+		navItems.some((item) => item.to === path)
+	)
 }
 
 function pathIsInTab(path: string | undefined, tabPath: string) {
 	return path === tabPath || path?.startsWith(`${tabPath}/`) === true
+}
+
+export function navItemMatchesPath(
+	item: NavItem,
+	pathname: string | undefined,
+) {
+	const paths = item.matchPaths ?? [item.to]
+	return paths.some((path) =>
+		path === '/' ? pathname === '/' : pathIsInTab(pathname, path),
+	)
+}
+
+function navItemForPath(tabPath: string) {
+	return navItems.find((item) => item.to === tabPath)
+}
+
+function tabMatchesPath(pathname: string | undefined, tabPath: string) {
+	const item = navItemForPath(tabPath)
+	return item
+		? navItemMatchesPath(item, pathname)
+		: pathIsInTab(pathname, tabPath)
 }
 
 /**
@@ -147,10 +170,11 @@ export function BottomNav({
 		supersededPathname: string | undefined
 	} | null>(null)
 
-	// The library a re-tap on the Recipes tab pops to. Derived in render, not
-	// in an effect: a re-tap reads the href of the render that showed the page,
-	// and nothing re-renders the bar between a list link's navigation and the
-	// tap that follows it.
+	// The library a re-tap on the Recipes tab pops to, and the screen a re-tap
+	// on the Shopping tab pops to. Derived in render, not in an effect: a
+	// re-tap reads the href of the render that showed the page, and nothing
+	// re-renders the bar between a list link's navigation and the tap that
+	// follows it.
 	const [library, setLibrary] = useState<{
 		identity: string | null
 		locationKey: string
@@ -163,6 +187,17 @@ export function BottomNav({
 		root: recipesLibraryRootAfter(DEFAULT_RECIPES_LIBRARY_ROOT, {
 			pathname: location.pathname,
 			enteredFromOutside: false,
+		}),
+	}))
+	const [shoppingRoot, setShoppingRoot] = useState<{
+		identity: string | null
+		locationKey: string
+		root: ShoppingLibraryRoot
+	}>(() => ({
+		identity,
+		locationKey: location.key,
+		root: shoppingLibraryRootAfter(DEFAULT_SHOPPING_LIBRARY_ROOT, {
+			pathname: location.pathname,
 		}),
 	}))
 	useEffect(() => {
@@ -191,14 +226,28 @@ export function BottomNav({
 			}),
 		})
 	}
+	if (shoppingRoot.identity !== identity) {
+		setShoppingRoot({
+			identity,
+			locationKey: location.key,
+			root: shoppingLibraryRootAfter(DEFAULT_SHOPPING_LIBRARY_ROOT, {
+				pathname: location.pathname,
+			}),
+		})
+	} else if (shoppingRoot.locationKey !== location.key) {
+		setShoppingRoot({
+			identity,
+			locationKey: location.key,
+			root: shoppingLibraryRootAfter(shoppingRoot.root, {
+				pathname: location.pathname,
+			}),
+		})
+	}
 
 	// Track the last visited path for each tab section
 	useEffect(() => {
 		for (const item of navItems) {
-			const matches = item.matchPaths?.some((path) =>
-				location.pathname.startsWith(path),
-			)
-			if (matches) {
+			if (navItemMatchesPath(item, location.pathname)) {
 				lastPathPerTab.current[item.to] = location.pathname + location.search
 				break
 			}
@@ -222,7 +271,7 @@ export function BottomNav({
 
 		if (navigation.state !== 'idle') {
 			const pathname = navigation.location?.pathname
-			if (pathIsInTab(pathname, pendingInput.tabPath)) {
+			if (tabMatchesPath(pathname, pendingInput.tabPath)) {
 				pendingStartedRef.current = true
 			} else if (pathname && pathname !== pendingInput.supersededPathname) {
 				// The navigation this tap interrupted can still be reported until
@@ -285,14 +334,16 @@ export function BottomNav({
 				}}
 			>
 				{navItems.map((item) => {
-					const isActive = item.matchPaths?.some((path) =>
-						path === '/'
-							? location.pathname === '/'
-							: location.pathname.startsWith(path),
-					)
+					const isActive = navItemMatchesPath(item, location.pathname)
 					// The Recipes tab's root is whichever of its two libraries the
-					// page below it was opened from.
-					const tabRoot = item.to === '/recipes' ? library.root : item.to
+					// page below it was opened from; Shopping remembers Shopping or
+					// Staples.
+					const tabRoot =
+						item.to === '/recipes'
+							? library.root
+							: item.to === '/shopping'
+								? shoppingRoot.root
+								: item.to
 					const isOnSubPage = isActive && location.pathname !== tabRoot
 					// Switching tabs: restore last position. Active tab on sub-page: go to root.
 					const linkTo = isActive
@@ -349,7 +400,7 @@ export function BottomNav({
 								if (
 									isPending &&
 									navigation.state !== 'idle' &&
-									pathIsInTab(navigation.location?.pathname, item.to)
+									navItemMatchesPath(item, navigation.location?.pathname)
 								)
 									return
 								if (isOnSubPage) delete lastPathPerTab.current[item.to]

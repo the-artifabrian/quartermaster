@@ -12,7 +12,10 @@ import {
 	LaterQuickAdd,
 	ShoppingItems,
 } from '#app/components/shopping-section.tsx'
-import { ShoppingStaplesPicker } from '#app/components/shopping-staples-picker.tsx'
+import {
+	ShoppingSwitch,
+	ShoppingTitle,
+} from '#app/components/shopping-switch.tsx'
 import { WarningBanner } from '#app/components/shopping-warning-banner.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
@@ -36,8 +39,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData)
 	const rootData = useRouteLoaderData<typeof rootLoader>('root')
 	const isDemo = rootData?.demoExpiresAt != null
-	const { shoppingList, hasMealPlan, weeksWithPlans, shoppingIdentities } =
-		loaderData
+	const { shoppingList, hasMealPlan, weeksWithPlans } = loaderData
 	const checks = useShoppingChecks(shoppingList.items, shoppingList.id)
 
 	const [search, setSearch] = useState('')
@@ -210,6 +212,26 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 
 	const pickerTrigger =
 		'max-md:bg-muted max-md:hover:bg-muted whitespace-nowrap max-md:border-transparent max-md:px-3'
+	const nextShopStatus =
+		nextItems.length > 0 ? (
+			<>
+				<span
+					aria-hidden="true"
+					className="text-muted-foreground inline-block font-sans text-base font-normal whitespace-nowrap tabular-nums print:md:hidden"
+				>
+					{toBuy > 0 ? `${toBuy} to buy` : 'All checked'}
+				</span>
+				<span
+					aria-hidden="true"
+					className="text-muted-foreground hidden font-sans text-lg font-normal tabular-nums print:md:inline"
+				>
+					({checkedNextItems}/{nextItems.length})
+				</span>
+				<span className="sr-only">
+					, {checkedNextItems} of {nextItems.length} items for this shop checked
+				</span>
+			</>
+		) : null
 
 	return (
 		// On a phone the list ends clear of the add pill: the pill's 48px with
@@ -230,32 +252,19 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			<div>
 				<div className="container-narrow md:container-form pt-4 pb-2 md:py-4">
 					<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-						{/* On a phone the title row is the full width, so From Staples
-						    and From Plan sit under it. On a wider screen they end the
-						    title row; a wide printed page sets them after the title. */}
+						{/* On a phone the title row is the full width, with Shopping |
+						    Staples side by side, and the count + From Plan sit under it.
+						    On a wider screen the count stays in the title and From Plan
+						    ends the title row above ShoppingSwitch. */}
 						<div className="wide:flex-1 flex min-w-0 items-center gap-3 max-md:w-full">
-							<TabTitle className="min-w-0 flex-1">
+							<ShoppingTitle active="shopping" className="md:hidden" />
+							<TabTitle className="min-w-0 flex-1 max-md:hidden">
 								Shopping
-								{nextItems.length > 0 && (
+								{nextShopStatus && (
 									<>
 										{/* A space, not a margin: when the count wraps under the
 										    title it starts on the title's edge. */}{' '}
-										<span
-											aria-hidden="true"
-											className="text-muted-foreground inline-block font-sans text-base font-normal whitespace-nowrap tabular-nums print:md:hidden"
-										>
-											{toBuy > 0 ? `${toBuy} to buy` : 'All checked'}
-										</span>
-										<span
-											aria-hidden="true"
-											className="text-muted-foreground hidden font-sans text-lg font-normal tabular-nums print:md:inline"
-										>
-											({checkedNextItems}/{nextItems.length})
-										</span>
-										<span className="sr-only">
-											, {checkedNextItems} of {nextItems.length} items for this
-											shop checked
-										</span>
+										{nextShopStatus}
 									</>
 								)}
 							</TabTitle>
@@ -268,22 +277,26 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									aria-expanded={searchOpen}
 									aria-controls="shopping-search"
 									// On a phone the glyph ends on the content edge, and the
-									// 44px target reaches into the gutter. Wider, From Staples
-									// and From Plan follow it. Its fill shows under the pointer
-									// only while the field is shut, so it goes on the click
-									// that opens it.
+									// 44px target reaches into the gutter. Wider, From Plan
+									// follows it. Its fill shows under the pointer only while
+									// the field is shut, so it goes on the click that opens it.
 									className="text-primary active:bg-muted not-aria-expanded:desktop:hover:bg-muted wide:mr-0 -mr-3 ml-auto flex size-11 shrink-0 items-center justify-center rounded-full print:md:hidden"
 								>
 									<Icon name="magnifying-glass" className="size-5" />
 								</button>
 							)}
 						</div>
-						<div className="wide:ml-auto flex flex-wrap items-center gap-2">
-							<ShoppingStaplesPicker
-								key={shoppingList.householdId ?? shoppingList.id}
-								shoppingIdentities={shoppingIdentities}
-								triggerClassName={pickerTrigger}
-							/>
+						<div
+							className={cn(
+								'wide:ml-auto flex flex-wrap items-center gap-x-3 gap-y-2 max-md:min-h-6 max-md:w-full',
+								!hasMealPlan && 'md:hidden',
+							)}
+						>
+							{nextShopStatus && (
+								<p data-shopping-count="" className="leading-6 md:hidden">
+									{nextShopStatus}
+								</p>
+							)}
 							{hasMealPlan && (
 								<ShoppingPlanPicker
 									weeks={weeksWithPlans}
@@ -292,6 +305,10 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 							)}
 						</div>
 					</div>
+					<ShoppingSwitch
+						active="shopping"
+						className="mt-3 mb-0 max-md:hidden"
+					/>
 				</div>
 			</div>
 

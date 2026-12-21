@@ -422,11 +422,10 @@ export const shoppingActions = {
 				})),
 			})
 
-			const source = formData.get('source') === 'staples' ? 'staples' : 'voice'
 			void emitHouseholdEvent({
 				originClientId: formData.get('originClientId'),
 				type: 'shopping_list_item_added',
-				payload: { count: newItems.length, source },
+				payload: { count: newItems.length, source: 'voice' },
 				userId,
 				householdId,
 			})

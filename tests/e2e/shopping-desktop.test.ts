@@ -440,7 +440,7 @@ for (const screen of POPOVER_SCREENS) {
 			hasTouch: screen.touch,
 		})
 
-		test('From Staples and From Plan end the title row and open inside the column', async ({
+		test('From Plan ends the title row and opens inside the column; From Staples is removed and Shopping | Staples switches cleanly', async ({
 			page,
 			login,
 		}) => {
@@ -493,7 +493,9 @@ for (const screen of POPOVER_SCREENS) {
 			const title = (await page
 				.getByRole('heading', { level: 1 })
 				.boundingBox())!
-			const staples = page.getByRole('button', { name: /^From Staples/ })
+			await expect(
+				page.getByRole('button', { name: /^From Staples/ }),
+			).toHaveCount(0)
 			const plan = page.getByRole('button', { name: /^From Plan/ })
 			const planBox = (await plan.boundingBox())!
 			// On the title's row, the last button ending on the content edge.
@@ -501,24 +503,49 @@ for (const screen of POPOVER_SCREENS) {
 			expect(Math.abs(planBox.x + planBox.width - edges.right)).toBeLessThan(1)
 
 			const popover = page.locator('[data-radix-popper-content-wrapper] > *')
-			for (const [button, heading] of [
-				[staples, 'Add from Staples'],
-				[plan, null],
-			] as const) {
-				await press(button, screen.touch)
-				if (heading)
-					await expect(
-						popover.getByRole('heading', { name: heading }),
-					).toBeVisible()
-				else await expect(page.locator('#plan-picker-title')).toBeVisible()
-				// Measured once its zoom has settled.
-				await animationsFinished(page)
-				const box = (await popover.boundingBox())!
-				expect(box.x).toBeGreaterThanOrEqual(edges.left - 0.5)
-				expect(box.x + box.width).toBeLessThanOrEqual(edges.right + 0.5)
-				await page.keyboard.press('Escape')
-				await expect(popover).toHaveCount(0)
-			}
+			await press(plan, screen.touch)
+			await expect(page.locator('#plan-picker-title')).toBeVisible()
+			// Measured once its zoom has settled.
+			await animationsFinished(page)
+			const box = (await popover.boundingBox())!
+			expect(box.x).toBeGreaterThanOrEqual(edges.left - 0.5)
+			expect(box.x + box.width).toBeLessThanOrEqual(edges.right + 0.5)
+			await page.keyboard.press('Escape')
+			await expect(popover).toHaveCount(0)
+
+			// Desktop header has 3 links (Recipes, Plan, Shopping); no Staples link.
+			const headerNav = page.getByRole('navigation', { name: 'Main' })
+			await expect(
+				headerNav.getByRole('link', { name: 'Recipes', exact: true }),
+			).toBeVisible()
+			await expect(
+				headerNav.getByRole('link', { name: 'Plan', exact: true }),
+			).toBeVisible()
+			const shoppingHeaderLink = headerNav.getByRole('link', {
+				name: 'Shopping',
+				exact: true,
+			})
+			await expect(shoppingHeaderLink).toBeVisible()
+			await expect(
+				headerNav.getByRole('link', { name: 'Staples', exact: true }),
+			).toHaveCount(0)
+
+			// Switch Shopping -> Staples via the segmented switch; Shopping stays active.
+			const switcher = page.getByRole('navigation', { name: 'Shopping' })
+			await press(
+				switcher.getByRole('link', { name: 'Staples', exact: true }),
+				screen.touch,
+			)
+			await expect(page).toHaveURL('/staples')
+			await expect(shoppingHeaderLink).toHaveAttribute('aria-current', 'page')
+			await expect(page.getByText('Salt', { exact: true })).toBeVisible()
+
+			await press(
+				switcher.getByRole('link', { name: 'Shopping', exact: true }),
+				screen.touch,
+			)
+			await expect(page).toHaveURL('/shopping')
+			await expect(shoppingHeaderLink).toHaveAttribute('aria-current', 'page')
 		})
 	})
 }

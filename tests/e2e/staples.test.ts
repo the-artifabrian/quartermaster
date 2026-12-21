@@ -64,7 +64,10 @@ test('tapping a Staple adds it to Next shop from a phone', async ({
 	await expect(saltButton).toHaveText('On list')
 	await expect(saltButton).toBeFocused()
 
-	await page.getByRole('link', { name: 'Shopping', exact: true }).click()
+	await page
+		.getByRole('navigation', { name: 'Shopping' })
+		.getByRole('link', { name: 'Shopping', exact: true })
+		.click()
 	const nextShop = page.getByTestId('next-shopping-items')
 	await expect(
 		nextShop.getByRole('group', { name: 'Salt shopping item' }),
@@ -841,13 +844,13 @@ test.describe('the old /inventory address', () => {
 	}) => {
 		const user = await login()
 		await seedStaples(user.householdId, ['Salt'])
-		await page.goto('/recipes')
+		await page.goto('/shopping')
 		await waitForHydration(page)
 		await markDocument(page)
 		await answerAsOldPage(page)
 
 		await page
-			.getByRole('navigation', { name: 'Main' })
+			.getByRole('navigation', { name: 'Shopping' })
 			.getByRole('link', { name: 'Staples', exact: true })
 			.click()
 
@@ -860,6 +863,7 @@ test.describe('the old /inventory address', () => {
 	}) => {
 		const user = await login()
 		await seedStaples(user.householdId, ['Salt'])
+		await page.setViewportSize({ width: 390, height: 844 })
 		await page.goto('/staples')
 		await expect(stapleRow(page, 'Salt')).toBeVisible()
 		await waitForHydration(page)
@@ -871,7 +875,7 @@ test.describe('the old /inventory address', () => {
 
 		// The stored Staples show at once; the refresh behind them meets the
 		// redirect.
-		await nav.getByRole('link', { name: 'Staples', exact: true }).click()
+		await nav.getByRole('link', { name: 'Shopping', exact: true }).click()
 
 		await expectNewStaplesDocument(page)
 	})

@@ -16,7 +16,6 @@ import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.
 import { createSignedInHousehold } from '#tests/db-utils.ts'
 import { getSessionCookieHeader, BASE_URL } from '#tests/utils.ts'
 import { action as shoppingCheckAction } from './resources/shopping-check.tsx'
-import { loader as shoppingStaplesLoader } from './resources/shopping-staples.tsx'
 import { action, loader } from './shopping.tsx'
 import '#tests/setup/db-setup.ts'
 
@@ -25,13 +24,6 @@ const ACTION_ARGS_BASE = {
 	context: new RouterContextProvider(),
 	pattern: '/shopping',
 	url: new URL(`${BASE_URL}/shopping`),
-}
-
-const STAPLE_RESOURCE_ARGS_BASE = {
-	params: {},
-	context: new RouterContextProvider(),
-	pattern: '/resources/shopping-staples',
-	url: new URL(`${BASE_URL}/resources/shopping-staples`),
 }
 
 const setupUser = () => createSignedInHousehold()
@@ -631,62 +623,6 @@ describe('shopping list actions', () => {
 		).toMatchObject({ checked: true })
 	})
 
-	test('the choice resource exposes only Staples while Shopping owns current identities', async () => {
-		const session = await setupUser()
-		await prisma.householdIngredient.createMany({
-			data: [
-				{
-					householdId: session.householdId,
-					displayName: 'Banana',
-					canonicalKey: 'banana',
-					isStaple: true,
-				},
-				{
-					householdId: session.householdId,
-					displayName: 'Milk',
-					canonicalKey: 'milk',
-					isStaple: true,
-				},
-				{
-					householdId: session.householdId,
-					displayName: 'Not a Staple',
-					canonicalKey: 'not a staple',
-					isStaple: false,
-				},
-			],
-		})
-
-		await action({
-			request: await makeRequest(session, {
-				intent: 'add',
-				name: 'Bananas',
-			}),
-			...ACTION_ARGS_BASE,
-		})
-
-		const shopping = await loader({
-			request: await makeLoaderRequest(session),
-			...ACTION_ARGS_BASE,
-		})
-		const choices = await shoppingStaplesLoader({
-			request: await makeLoaderRequest(session),
-			...STAPLE_RESOURCE_ARGS_BASE,
-		})
-		expect(shopping.shoppingIdentities).toEqual(['banana'])
-		expect(choices.data.staples).toEqual([
-			{
-				id: expect.any(String),
-				displayName: 'Banana',
-				shoppingIdentity: 'banana',
-			},
-			{
-				id: expect.any(String),
-				displayName: 'Milk',
-				shoppingIdentity: 'milk',
-			},
-		])
-	})
-
 	test('typed entry keeps checked purchases separate and still warns about unchecked duplicates', async () => {
 		const session = await setupUser()
 		const list = await ensureShoppingList(prisma, session)
@@ -887,7 +823,7 @@ describe('shopping list actions', () => {
 		).toBe(0)
 	})
 
-	test('bulk-add takes what voice and the Staples picker send', async () => {
+	test('bulk-add takes what voice sends', async () => {
 		const session = await setupUser()
 		const result = (await action({
 			request: await makeRequest(session, {
@@ -987,7 +923,7 @@ test('an old page that deletes a row gets a 400, and the row stays', async () =>
 	)
 })
 
-test('bulk-add emits source staples when requested and defaults to voice', async () => {
+test('bulk-add emits source voice', async () => {
 	const session = await setupUser()
 	vi.mocked(emitHouseholdEvent).mockClear()
 
@@ -1002,7 +938,7 @@ test('bulk-add emits source staples when requested and defaults to voice', async
 	expect(emitHouseholdEvent).toHaveBeenLastCalledWith(
 		expect.objectContaining({
 			type: 'shopping_list_item_added',
-			payload: { count: 1, source: 'staples' },
+			payload: { count: 1, source: 'voice' },
 		}),
 	)
 

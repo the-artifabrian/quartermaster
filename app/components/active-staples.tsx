@@ -19,6 +19,7 @@ import {
 	stapleNeedClassName,
 	stapleRowClassName,
 } from './staple-row-styles.ts'
+import { ShoppingSwitch, ShoppingTitle } from './shopping-switch.tsx'
 import { StapleSuggestions } from './staple-suggestions.tsx'
 import { usePinnedHeaderOffset } from '#app/hooks/use-pinned-header-offset.ts'
 import { useSwipeRow } from '#app/hooks/use-swipe-row.ts'
@@ -213,7 +214,8 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 		>
 			<header>
 				<TitleRow>
-					<TabTitle>Staples</TabTitle>
+					<ShoppingTitle active="staples" className="md:hidden" />
+					<TabTitle className="max-md:hidden">Staples</TabTitle>
 					<TitleAddButton
 						ref={addButtonRef}
 						data-title-add=""
@@ -226,6 +228,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 						className="group-data-[pinned]/staples:invisible"
 					/>
 				</TitleRow>
+				<ShoppingSwitch active="staples" className="mt-3 max-md:hidden" />
 				<p className="text-muted-foreground mt-1 max-w-xl text-[0.9375rem] leading-normal">
 					Things you usually have.
 				</p>

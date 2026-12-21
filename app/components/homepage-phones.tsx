@@ -613,7 +613,24 @@ export function StaplesPhone({ scale, className }: PhoneProps) {
 		>
 			<div className={cn('pt-4', page)}>
 				<div className="flex items-center justify-between gap-3">
-					<p className={tabTitleClassName}>Staples</p>
+					<div className="flex min-w-0 items-center gap-4">
+						<span
+							className={cn(
+								tabTitleClassName,
+								'text-faint flex min-h-11 items-center',
+							)}
+						>
+							Shopping
+						</span>
+						<p
+							className={cn(
+								tabTitleClassName,
+								'text-foreground flex min-h-11 items-center',
+							)}
+						>
+							Staples
+						</p>
+					</div>
 					<AddButton />
 				</div>
 				<p className="text-muted-foreground mt-1 text-[0.9375rem] leading-normal">
@@ -682,16 +699,28 @@ export function ShoppingPhone({
 			label="Shopping on a phone: 7 to buy, and 2 of 9 checked, with Clear checked"
 		>
 			<div className={cn('pt-4 pb-2', page)}>
-				<p className={tabTitleClassName}>
-					Shopping{' '}
+				<div className="flex min-w-0 items-center gap-4">
+					<p
+						className={cn(
+							tabTitleClassName,
+							'text-foreground flex min-h-11 items-center',
+						)}
+					>
+						Shopping
+					</p>
+					<span
+						className={cn(
+							tabTitleClassName,
+							'text-faint flex min-h-11 items-center',
+						)}
+					>
+						Staples
+					</span>
+				</div>
+				<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
 					<span className="text-muted-foreground inline-block font-sans text-base font-normal whitespace-nowrap tabular-nums">
 						{toBuy.length} to buy
 					</span>
-				</p>
-				<div className="mt-2 flex flex-wrap items-center gap-2">
-					<ShoppingSourceButton icon="file-text">
-						From Staples
-					</ShoppingSourceButton>
 					<ShoppingSourceButton icon="calendar">From Plan</ShoppingSourceButton>
 				</div>
 			</div>

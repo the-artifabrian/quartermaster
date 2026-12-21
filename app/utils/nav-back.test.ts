@@ -566,3 +566,11 @@ test("a Recipe's pages are its own page and its edit screen, nothing else", () =
 	expect(menu('/recipes/menus/m10')).toBe(false)
 	expect(menu('/recipes/m1')).toBe(false)
 })
+
+test('a pushed page opened from Staples pops back to Staples', () => {
+	expect(back(['/staples', '/recipes/r1'])).toEqual({
+		type: 'pop',
+		delta: 1,
+		label: 'Staples',
+	})
+})

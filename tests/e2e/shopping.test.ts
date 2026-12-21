@@ -10,6 +10,7 @@ import {
 	expect,
 	expectThumbSized,
 	expectThumbTall,
+	hydrated,
 	openShopping,
 	tapUntil,
 	test,
@@ -743,7 +744,7 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 		])
 })
 
-test('household Staples can be added together from the quiet Shopping picker', async ({
+test('From Staples is removed; switching to Staples lets Need add, move from Later, and resurface checked items', async ({
 	page,
 	login,
 }) => {
@@ -776,126 +777,71 @@ test('household Staples can be added together from the quiet Shopping picker', a
 		data: {
 			userId: user.id,
 			householdId: user.householdId,
-			items: { create: { name: 'Salt', horizon: 'later' } },
+			items: {
+				create: [
+					{ name: 'Salt', horizon: 'later' },
+					{ name: 'Milk', horizon: 'next', checked: true },
+				],
+			},
 		},
 	})
 
 	await page.setViewportSize({ width: 390, height: 844 })
-	let choiceRequestCount = 0
-	await page.route('**/resources/shopping-staples', async (route) => {
-		choiceRequestCount += 1
-		await new Promise((resolve) => setTimeout(resolve, 500))
-		if (choiceRequestCount === 1) {
-			await route.fulfill({
-				status: 503,
-				contentType: 'application/json',
-				body: JSON.stringify({ error: 'temporarily unavailable' }),
-			})
-			return
-		}
-		await route.continue()
-	})
-
 	await page.goto('/shopping')
-	// Production hydration is asynchronous and `networkidle` never settles due
-	// to live refresh, so retry the first interaction until the popover responds.
-	await expect(async () => {
-		// With Next shop empty, the button’s name is just its words.
-		await page
-			.getByRole('button', { name: 'From Staples', exact: true })
-			.click()
-		await expect(
-			page.getByRole('heading', { name: 'Add from Staples' }),
-		).toBeVisible({ timeout: 2000 })
-	}).toPass({ timeout: 15_000 })
-	await expect(page.getByRole('status')).toContainText('Loading Staples')
-	await expect(page.getByRole('alert')).toContainText('Couldn’t load Staples')
-	await page.getByRole('button', { name: 'Try again' }).click()
-	await expect(page.getByRole('status')).toContainText('Loading Staples')
-	await expect(
-		page.getByRole('button', { name: /Salt.*On list/ }),
-	).toBeDisabled()
-	expect(choiceRequestCount).toBe(2)
+	const shoppingSwitch = (name: 'Shopping' | 'Staples') =>
+		page
+			.getByRole('navigation', { name: 'Shopping' })
+			.getByRole('link', { name, exact: true })
+	await hydrated(shoppingSwitch('Staples'))
 
-	await page.getByRole('button', { name: 'Milk' }).click()
-	await page.getByRole('button', { name: 'Yogurt' }).click()
-	await page.getByRole('button', { name: 'Add 2 to Next shop' }).click()
+	// From Staples picker is retired.
+	await expect(page.getByRole('button', { name: /From Staples/ })).toHaveCount(
+		0,
+	)
 
+	// Switch to Staples and tap Need on a new Staple, a Later Staple, and a checked Staple.
+	await shoppingSwitch('Staples').click()
+	await expect(page).toHaveURL('/staples')
+	await page.getByRole('button', { name: 'Need, Yogurt' }).click()
+	await page.getByRole('button', { name: 'Need, Salt' }).click()
+	await page.getByRole('button', { name: 'Need, Milk' }).click()
 	await expect(
-		page.getByRole('heading', { name: 'Add from Staples' }),
-	).toBeHidden()
-	await expect(page.getByText('Milk', { exact: true })).toBeVisible()
-	await expect(page.getByText('Yogurt', { exact: true })).toBeVisible()
+		page.getByRole('button', { name: 'On list, Yogurt' }),
+	).toBeVisible()
+	await expect(
+		page.getByRole('button', { name: 'On list, Salt' }),
+	).toBeVisible()
+	await expect(
+		page.getByRole('button', { name: 'On list, Milk' }),
+	).toBeVisible()
+
 	await expect
 		.poll(() =>
 			prisma.shoppingListItem.findMany({
 				where: { list: { householdId: user.householdId } },
 				orderBy: { name: 'asc' },
-				select: { name: true, horizon: true },
+				select: { name: true, horizon: true, checked: true },
 			}),
 		)
 		.toEqual([
-			{ name: 'Milk', horizon: 'next' },
-			{ name: 'Salt', horizon: 'later' },
-			{ name: 'Yogurt', horizon: 'next' },
+			{ name: 'Milk', horizon: 'next', checked: false },
+			{ name: 'Salt', horizon: 'next', checked: false },
+			{ name: 'Yogurt', horizon: 'next', checked: false },
 		])
 
-	// On a phone the picker is a sheet; its Close shuts it.
-	const staplesSheet = page.getByRole('dialog', {
-		name: 'Add from Staples',
-	})
-	async function closeStaplesSheet() {
-		await staplesSheet
-			.getByRole('button', { name: 'Close', exact: true })
-			.click()
-		await expect(staplesSheet).toBeHidden()
-	}
-
-	// The successful choices stay cached, while live Shopping rows continue to
-	// drive membership through action revalidation.
-	await page.getByRole('button', { name: 'From Staples' }).click()
-	await expect(
-		page.getByRole('button', { name: /Milk.*On list/ }),
-	).toBeDisabled()
-	await expect(
-		page.getByRole('button', { name: /Yogurt.*On list/ }),
-	).toBeDisabled()
-	expect(choiceRequestCount).toBe(2)
-	await closeStaplesSheet()
-
-	const milkRow = page.getByRole('group', { name: 'Milk shopping item' })
-	await milkRow.getByRole('button', { name: /^Check off / }).click()
-	await expect(milkRow.getByRole('button', { name: /^Uncheck / })).toBeVisible()
-	await page.getByRole('button', { name: 'From Staples' }).click()
-	await expect(
-		page.getByRole('button', { name: /Milk.*On list/ }),
-	).toBeDisabled()
-	await closeStaplesSheet()
-	await milkRow.getByRole('button', { name: /^Uncheck / }).click()
-	await expect(
-		milkRow.getByRole('button', { name: /^Check off / }),
-	).toBeVisible()
-
-	const yogurtRow = page.getByRole('group', { name: 'Yogurt shopping item' })
-	await yogurtRow.getByRole('button', { name: 'Item actions' }).click()
-	await page.getByRole('menuitem', { name: 'Move to Later' }).click()
-	await expect(yogurtRow).toBeHidden()
-	await page.getByRole('button', { name: 'From Staples' }).click()
-	await expect(
-		page.getByRole('button', { name: /Yogurt.*On list/ }),
-	).toBeDisabled()
-	expect(choiceRequestCount).toBe(2)
-	await closeStaplesSheet()
-
-	await page.getByRole('link', { name: 'Staples' }).click()
-	await expect(page).toHaveURL('/staples')
-	await page.getByRole('link', { name: 'Shopping', exact: true }).click()
+	// Switch back to Shopping and confirm all three are waiting in Next shop.
+	await shoppingSwitch('Shopping').click()
 	await expect(page).toHaveURL('/shopping')
-	await page.getByRole('button', { name: 'From Staples' }).click()
+	const nextShop = page.getByTestId('next-shopping-items')
 	await expect(
-		page.getByRole('button', { name: /Milk.*On list/ }),
-	).toBeDisabled()
-	expect(choiceRequestCount).toBe(3)
+		nextShop.getByRole('group', { name: 'Milk shopping item' }),
+	).toBeVisible()
+	await expect(
+		nextShop.getByRole('group', { name: 'Salt shopping item' }),
+	).toBeVisible()
+	await expect(
+		nextShop.getByRole('group', { name: 'Yogurt shopping item' }),
+	).toBeVisible()
 })
 
 test('Next shop and Later stay usable and search-revealable on phone and desktop', async ({
@@ -940,7 +886,13 @@ test('Next shop and Later stay usable and search-revealable on phone and desktop
 		await page.goto('/shopping')
 		const pageHeading = page.getByRole('heading', { level: 1 })
 		await expect(pageHeading).toContainText('Shopping')
-		await expect(pageHeading).toContainText(activeProgress)
+		if (viewport.width < 768) {
+			await expect(page.locator('[data-shopping-count]')).toContainText(
+				activeProgress,
+			)
+		} else {
+			await expect(pageHeading).toContainText(activeProgress)
+		}
 		await expect(
 			page.getByRole('heading', { name: 'Next shop', exact: true }),
 		).toHaveCount(0)
@@ -1609,7 +1561,7 @@ test.describe('controls on a phone', () => {
 		expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1)
 	}
 
-	test('Shopping From Staples, From Plan and the item editor Save are thumb-sized', async ({
+	test('Shopping From Plan and the item editor Save are thumb-sized', async ({
 		page,
 		login,
 	}) => {
@@ -1645,7 +1597,9 @@ test.describe('controls on a phone', () => {
 		})
 
 		await openShopping(page)
-		await expectThumbTall(page.getByRole('button', { name: /^From Staples/ }))
+		await expect(
+			page.getByRole('button', { name: /^From Staples/ }),
+		).toHaveCount(0)
 		await expectThumbTall(page.getByRole('button', { name: /^From Plan/ }))
 
 		const foil = page.getByRole('group', { name: 'Foil shopping item' })
@@ -1742,8 +1696,7 @@ test.describe('controls on a phone', () => {
 				.first(),
 		)
 		expectNear(checkbox.left, heading.left)
-		// The page's right content edge: the From Staples chip starts on the left
-		// one, so measure against the list's hairline row instead.
+		// The page's right content edge, measured against the list's hairline row.
 		const row = await box(page.locator('[data-shopping-horizon]').first())
 		const dots = await box(
 			milk.getByRole('button', { name: 'Item actions' }).locator('svg'),

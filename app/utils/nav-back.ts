@@ -45,10 +45,11 @@ export type BackTarget =
 	| { type: 'pop'; delta: number; label: string }
 	| { type: 'replace'; to: string; label: string }
 
-// The tab bar's roots, plus Menus, the Recipes tab's second library.
+// The tab bar's roots, plus Menus (under Recipes) and Staples (under Shopping).
 const TAB_ROOT_LABELS: Record<string, string> = {
 	...Object.fromEntries(navItems.map((item) => [item.to, item.label])),
 	'/recipes/menus': 'Menus',
+	'/staples': 'Staples',
 }
 
 const RECIPE_DETAIL = /^\/recipes\/(?!new$|import$|menus$)[^/]+$/
@@ -73,7 +74,10 @@ function isRecipesTab(pathname: string) {
 /** A page of one of the tab bar's tabs, Settings included: not sign-in or
  * marketing. */
 function isTabPage(pathname: string) {
-	return navItems.some((item) => isInTab(pathname, item.to))
+	return (
+		navItems.some((item) => isInTab(pathname, item.to)) ||
+		isInTab(pathname, '/staples')
+	)
 }
 
 function isSettingsSubpage(pathname: string) {

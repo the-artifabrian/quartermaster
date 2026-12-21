@@ -316,9 +316,9 @@ each screen:
 - A phone is below `sm`, or a finger on a screen no taller than 500px (a phone
   on its side). On a phone nothing you type or pick in is a popover or a panel
   that opens in place: Add Meal, Add a Recipe to a Meal, Edit details, Edit
-  item, Scale, From Staples, From Plan, Add to Plan and Link recipe open as
-  sheets (`opensAsSheet`, read when they open). Wider screens keep their popover
-  or inline panel.
+  item, Scale, From Plan, Add to Plan and Link recipe open as sheets
+  (`opensAsSheet`, read when they open). Wider screens keep their popover or
+  inline panel.
 - A Delete in a menu or behind a swipe is red from the start. Shopping and
   Staples rows swipe left to show theirs; the swipe locks to one axis, so a
   vertical drag still scrolls. A Staple row with a mouse shows a trash button
@@ -344,14 +344,16 @@ each screen:
 The header, the nav bar, the status bar strip in the iOS app and the tab bar are
 opaque with no blur.
 
-Mobile has five tabs: Recipes, Staples, Plan, Shopping and Settings. Their order
-lives in `navItems` (`app/components/bottom-nav.tsx`) alone. Settings is drawn
-as the user's initial in a 24px ring, filled when it is the tab showing. The
-active tab uses green text and a medium-weight label. A small green dot on the
-Shopping icon appears when Shopping changes anywhere other than the open
-Shopping page (another member, another device, or an add from Recipes, Staples
-or Plan), and clears when you open Shopping. Each tab remembers the last page it
-showed, and a tap on the tab showing goes back to its own page.
+Mobile has four tabs: Recipes, Plan, Shopping and Settings. Their order lives in
+`navItems` (`app/components/bottom-nav.tsx`) alone. Staples sits beside Shopping
+behind the Shopping | Staples switch, just as Menus sits beside Recipes.
+Settings is drawn as the user's initial in a 24px ring, filled when it is the
+tab showing. The active tab uses green text and a medium-weight label. A small
+green dot on the Shopping icon appears when Shopping changes anywhere other than
+the open Shopping page (another member, another device, or an add from Recipes,
+Staples or Plan), and clears when you open Shopping. Each tab remembers the last
+page it showed, and a tap on the tab showing goes back to its own page (its
+current sub-root for Recipes | Menus and Shopping | Staples).
 
 On a phone a tab's own page (Recipes, Menus, Staples, Plan, Shopping, Settings)
 has no brand row: its title is the top of the page, and in the iOS app the

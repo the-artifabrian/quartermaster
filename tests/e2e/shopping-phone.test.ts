@@ -352,13 +352,13 @@ test.describe('a row checked off on a phone', () => {
 			await route.continue()
 		})
 		await openShopping(page)
-		const title = page.getByRole('heading', { level: 1 })
+		const count = page.locator('[data-shopping-count]')
 		await row(page, 'Rice')
 			.getByRole('button', { name: 'Check off Rice' })
 			.click()
 		await expect.poll(() => release !== null).toBe(true)
-		await expect(title).toContainText('1 to buy')
-		await expect(title).toContainText(', 2 of 3 items for this shop checked')
+		await expect(count).toContainText('1 to buy')
+		await expect(count).toContainText(', 2 of 3 items for this shop checked')
 		release!()
 	})
 
@@ -663,7 +663,7 @@ test.describe('a row checked off on a phone', () => {
 	})
 })
 
-test('with nothing checked yet, the first item sits right under From Staples', async ({
+test('with nothing checked yet, the first item sits right under the Shopping header', async ({
 	page,
 	login,
 }) => {
@@ -671,10 +671,10 @@ test('with nothing checked yet, the first item sits right under From Staples', a
 	await seed(user, [{ name: 'Milk' }, { name: 'Bread' }])
 	await openShopping(page)
 	await waitForHydration(page)
-	const fromStaples = page.getByRole('button', { name: /^From Staples/ })
+	const count = page.locator('[data-shopping-count]')
 	const first = row(page, 'Bread')
 	await expect(first).toBeVisible()
-	const above = (await fromStaples.boundingBox())!
+	const above = (await count.boundingBox())!
 	const below = (await first.boundingBox())!
 	expect(below.y - (above.y + above.height)).toBeLessThan(32)
 })
@@ -744,8 +744,8 @@ test('the Checked group counts, clears and leaves "Everything is checked"; Later
 		{ name: 'Tent pegs', horizon: 'later', checked: true },
 	])
 	await openShopping(page)
-	const title = page.getByRole('heading', { level: 1 })
-	await expect(title).toContainText('2 to buy')
+	const count = page.locator('[data-shopping-count]')
+	await expect(count).toContainText('2 to buy')
 	await expect(
 		page.getByRole('heading', { name: 'Checked', exact: true }),
 	).toHaveCount(0)
@@ -754,7 +754,7 @@ test('the Checked group counts, clears and leaves "Everything is checked"; Later
 		.getByRole('button', { name: 'Check off Milk' })
 		.click()
 	// The count follows the circle at once.
-	await expect(title).toContainText('1 to buy')
+	await expect(count).toContainText('1 to buy')
 	const checkedHeading = page.getByRole('heading', {
 		name: 'Checked',
 		exact: true,
@@ -766,7 +766,7 @@ test('the Checked group counts, clears and leaves "Everything is checked"; Later
 	await row(page, 'Bread')
 		.getByRole('button', { name: 'Check off Bread' })
 		.click()
-	await expect(title).toContainText('All checked')
+	await expect(count).toContainText('All checked')
 	await expect(page.getByText('Everything is checked')).toBeVisible()
 	await expect(
 		page.getByText(
@@ -864,13 +864,13 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 
 	// A search narrows the list, not the count.
 	await magnifier.click()
-	const title = page.getByRole('heading', { level: 1 })
-	await expect(title).toContainText('14 to buy', { useInnerText: true })
+	const count = page.locator('[data-shopping-count]')
+	await expect(count).toContainText('14 to buy', { useInnerText: true })
 	await field.fill('lime')
 	await expect(page.getByRole('group', { name: /shopping item$/ })).toHaveCount(
 		3,
 	)
-	await expect(title).toContainText('14 to buy', { useInnerText: true })
+	await expect(count).toContainText('14 to buy', { useInnerText: true })
 
 	// The other phone deletes a row, leaving 14: the field goes, and so does
 	// its query, rather than narrowing a list with no field to clear it.

@@ -14,15 +14,14 @@ const FEEDBACK_BUDGET_MS = 34
 const ROUTE_DELAY_MS = 300
 
 type Destination = {
-	label: 'Recipes' | 'Staples' | 'Plan' | 'Shopping' | 'Settings'
-	path: '/recipes' | '/staples' | '/plan' | '/shopping' | '/settings/profile'
+	label: 'Recipes' | 'Plan' | 'Shopping' | 'Settings'
+	path: '/recipes' | '/plan' | '/shopping' | '/settings/profile'
 }
 
 // Shopping last: the checks after the trace start on it.
 const destinations: Destination[] = [
 	{ label: 'Settings', path: '/settings/profile' },
 	{ label: 'Recipes', path: '/recipes' },
-	{ label: 'Staples', path: '/staples' },
 	{ label: 'Plan', path: '/plan' },
 	{ label: 'Shopping', path: '/shopping' },
 ]
@@ -44,7 +43,7 @@ type TransferTracker = {
 
 function dataPath(url: string) {
 	return new URL(url).pathname.match(
-		/^\/(recipes|staples|plan|shopping|settings\/profile)\.data$/,
+		/^\/(recipes|plan|shopping|settings\/profile)\.data$/,
 	)?.[1]
 }
 
@@ -240,11 +239,11 @@ async function traceTouchNavigation(
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
 
-test('all five bottom tabs acknowledge touch and make one fresh data request', async ({
+test('all four bottom tabs acknowledge touch and make one fresh data request', async ({
 	page,
 	login,
 }) => {
-	// Five tabs, each held back 300ms, and the checks after them.
+	// Four tabs, each held back 300ms, and the checks after them.
 	test.slow()
 	const user = await login()
 	const recipe = await prisma.recipe.create({
@@ -277,7 +276,7 @@ test('all five bottom tabs acknowledge touch and make one fresh data request', a
 		}
 	})
 	await page.route(
-		/\/(recipes|staples|plan|shopping|settings\/profile)\.data(?:\?|$)/,
+		/\/(recipes|plan|shopping|settings\/profile)\.data(?:\?|$)/,
 		async (route) => {
 			const path = dataPath(route.request().url())
 			if (path) {
@@ -524,7 +523,7 @@ test.describe('pressing a tab', () => {
 		pointerType: 'touch',
 	}
 
-	function tab(page: Page, name: 'Recipes' | 'Staples' | 'Plan' | 'Shopping') {
+	function tab(page: Page, name: 'Recipes' | 'Plan' | 'Shopping') {
 		return page
 			.getByRole('navigation', { name: 'Main' })
 			.getByRole('link', { name, exact: true })
@@ -533,7 +532,7 @@ test.describe('pressing a tab', () => {
 	async function countDataRequests(page: Page, delayMs = 0) {
 		const counts = new Map<string, number>()
 		await page.route(
-			/\/(recipes|staples|plan|shopping)\.data(?:\?|$)/,
+			/\/(recipes|plan|shopping)\.data(?:\?|$)/,
 			async (route) => {
 				const path = new URL(route.request().url()).pathname
 				counts.set(path, (counts.get(path) ?? 0) + 1)
@@ -738,6 +737,103 @@ test.describe('tapping the open tab again', () => {
 			page.getByRole('heading', { name: /^Recipes( \(|$)/ }),
 		).toBeVisible()
 	})
+
+	test('Shopping remembers whether Shopping or Staples was last visited, and keeps Staples a tab root', async ({
+		page,
+		login,
+	}) => {
+		await login()
+		const shoppingSwitch = (name: 'Shopping' | 'Staples') =>
+			page
+				.getByRole('navigation', { name: 'Shopping' })
+				.getByRole('link', { name, exact: true })
+
+		await page.goto('/shopping')
+		await hydrated(tab(page, 'Shopping'))
+		await expect(
+			page.getByRole('button', { name: /From Staples/ }),
+		).toHaveCount(0)
+
+		// Switching to Staples updates Shopping tab's active root.
+		await shoppingSwitch('Staples').click()
+		await expect(page).toHaveURL('/staples')
+		await expect(page.locator('[data-nav-bar]')).toHaveCount(0)
+		await expect(tab(page, 'Shopping')).toHaveAttribute('aria-current', 'page')
+		await expect(tab(page, 'Shopping')).toHaveAttribute('href', '/staples')
+
+		// Re-tapping active Shopping tab stays on Staples.
+		await tab(page, 'Shopping').click()
+		await expect(page).toHaveURL('/staples')
+
+		// Switching to another tab and back restores Staples.
+		await page
+			.getByRole('navigation', { name: 'Main' })
+			.getByRole('link', { name: 'Plan', exact: true })
+			.click()
+		await expect(page).toHaveURL('/plan')
+		await tab(page, 'Shopping').click()
+		await expect(page).toHaveURL('/staples')
+
+		// Switching back to Shopping updates the remembered root to /shopping.
+		await shoppingSwitch('Shopping').click()
+		await expect(page).toHaveURL('/shopping')
+		await page
+			.getByRole('navigation', { name: 'Main' })
+			.getByRole('link', { name: 'Plan', exact: true })
+			.click()
+		await expect(page).toHaveURL('/plan')
+		await tab(page, 'Shopping').click()
+		await expect(page).toHaveURL('/shopping')
+	})
+
+	test('when Shopping activity arrives while on Staples, the dot shows on Shopping and re-tapping the tab jumps to Shopping to clear it', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		await page.route('**/resources/household-events', async (route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: 'text/event-stream',
+				body: `event: activity\ndata: ${JSON.stringify({
+					id: 'staples-shopping-activity',
+					type: 'shopping_list_item_added',
+					payload: { name: 'Milk' },
+					userId: 'another-household-member',
+					username: 'Another member',
+					householdId: user.householdId,
+					createdAt: new Date().toISOString(),
+				})}\n\n`,
+			})
+		})
+
+		await page.goto('/staples')
+		const nav = bottomNav(page)
+		const shopTab = tab(page, 'Shopping')
+		await expect(nav.getByTestId('shopping-activity-dot')).toBeVisible()
+		await expect(page.getByTestId('shopping-title-activity-dot')).toBeVisible()
+		await expect(shopTab).toHaveAttribute('aria-current', 'page')
+		await expect(shopTab).toHaveAttribute('href', '/shopping')
+
+		// Re-tapping the lit Shopping tab jumps to /shopping and clears the dot.
+		await hydrated(shopTab)
+		await shopTab.click()
+		await expect(page).toHaveURL('/shopping')
+		await expect(nav.getByTestId('shopping-activity-dot')).toHaveCount(0)
+
+		// Desktop ShoppingSwitch shows the dot too and clears on click.
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await page.goto('/staples')
+		await expect(page.getByTestId('shopping-switch-activity-dot')).toBeVisible()
+		await page
+			.getByRole('navigation', { name: 'Shopping' })
+			.getByRole('link', { name: 'Shopping', exact: true })
+			.click()
+		await expect(page).toHaveURL('/shopping')
+		await expect(page.getByTestId('shopping-switch-activity-dot')).toHaveCount(
+			0,
+		)
+	})
 })
 
 test.describe('the Settings tab', () => {
@@ -805,7 +901,7 @@ test.describe('the Settings tab', () => {
 		await expect(page).toHaveURL('/plan')
 	})
 
-	test('five tabs fit a 320px screen: no label wraps or is cut off', async ({
+	test('four tabs fit a 320px screen: no label wraps or is cut off', async ({
 		page,
 		login,
 	}) => {
@@ -829,7 +925,13 @@ test.describe('the Settings tab', () => {
 					}
 				}),
 			)
-		expect(labels).toHaveLength(5)
+		expect(labels).toHaveLength(4)
+		expect(labels.map((label) => label.text)).toEqual([
+			'Recipes',
+			'Plan',
+			'Shopping',
+			'Settings',
+		])
 		for (const label of labels) {
 			expect(label).toEqual({
 				text: label.text,

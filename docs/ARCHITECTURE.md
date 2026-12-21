@@ -158,9 +158,8 @@ Recipes added one by one, or plain text. Meals have an explicit order within a
 day. Labels and serving times are optional and don't control the order.
 
 Shopping changes after an explicit action: Add to Shopping or Update Shopping on
-a Meal, the From Plan picker, Need on a Staple, the From Staples picker, a line
-from a Recipe, or a typed row. The amounts that come from Meals are built in
-stages:
+a Meal, the From Plan picker, Need on a Staple, a line from a Recipe, or a typed
+row. The amounts that come from Meals are built in stages:
 
 ```text
 Meal/Recipe inputs
@@ -485,9 +484,7 @@ and answers 409 with the row's current state when it moved.
 row has a stable canonical key plus `isStaple`; there is no per-Staple state.
 Tapping Need on the Staples screen puts one on Next shop through
 `resolveNextShopRestockTarget`, which adds a row, moves a Later row up, or
-brings back a checked one. Shopping's From Staples picker posts the picked names
-to Shopping's `bulk-add` instead. It lets the person pick only Staples whose
-name isn't on the list, checked rows included, and adds them to Next shop.
+brings back a checked one.
 
 `annotateShoppingDemand` is the one seam that reads them, and it answers one
 question: does this demand line match a Staple? A match is dropped from

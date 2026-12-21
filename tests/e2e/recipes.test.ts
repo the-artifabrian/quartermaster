@@ -259,7 +259,7 @@ test('editing with a file that isn’t a photo keeps the old photo, and the edit
 	).toEqual({ title: 'Leek Soup', image: { objectKey } })
 })
 
-test('a Pro user can extract with AI from text and from an image', async ({
+test('a Pro user can import from text and extract with AI from an image', async ({
 	page,
 	login,
 }) => {
@@ -267,7 +267,9 @@ test('a Pro user can extract with AI from text and from an image', async ({
 	await page.goto('/recipes/import')
 	await page.getByRole('tab', { name: 'From text' }).click()
 	await expect(page.getByLabel('Recipe text')).toBeVisible()
-	await expect(page.getByRole('button', { name: 'Read with AI' })).toBeVisible()
+	await expect(
+		page.getByRole('button', { name: 'Import', exact: true }),
+	).toBeVisible()
 	await page.getByRole('tab', { name: 'From image' }).click()
 	await expect(page.getByLabel('Upload screenshots (up to 5)')).toBeVisible()
 	await expect(page.getByRole('button', { name: 'Read with AI' })).toBeVisible()

@@ -1,5 +1,6 @@
 import { type Locator, type Page } from '@playwright/test'
 import { prisma } from '#app/utils/db.server.ts'
+import { E2E_NO_JSONLD_URL } from '#tests/mocks/recipe-pages.ts'
 import {
 	expect,
 	expectThumbTall,
@@ -35,9 +36,7 @@ test('pasted text saves at once and opens with a notice; Undo deletes it and ret
 	await page.goto('/recipes/import')
 	await page.getByRole('tab', { name: 'From text', exact: true }).click()
 	await page.getByLabel('Recipe text', { exact: true }).fill(original)
-	await page
-		.getByRole('button', { name: 'Read as written', exact: true })
-		.click()
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
 
 	await expect(page).toHaveURL(savedRecipeUrl)
 	await expect(
@@ -100,9 +99,7 @@ test('the notice shows once: not on the Recipe it links to, after Back, or on a 
 	await page.goto('/recipes/import')
 	await page.getByRole('tab', { name: 'From text', exact: true }).click()
 	await page.getByLabel('Recipe text', { exact: true }).fill(original)
-	await page
-		.getByRole('button', { name: 'Read as written', exact: true })
-		.click()
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
 	const notice = page.getByRole('region', { name: 'Saved to your Recipes' })
 	await expect(notice).toBeVisible()
 	const saved = await prisma.recipe.findFirstOrThrow({
@@ -152,9 +149,7 @@ test('an import missing its steps saves, says so, and Edit adds them; the notice
 	await page
 		.getByLabel('Recipe text', { exact: true })
 		.fill('Lemon\nIngredients\n1 lemon')
-	await page
-		.getByRole('button', { name: 'Read as written', exact: true })
-		.click()
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
 
 	await expect(page).toHaveURL(savedRecipeUrl)
 	const notice = page.getByRole('region', { name: 'Saved to your Recipes' })
@@ -183,9 +178,7 @@ test('an import missing its steps saves, says so, and Edit adds them; the notice
 	await page
 		.getByLabel('Recipe text', { exact: true })
 		.fill('Toast\nIngredients\n1 slice bread')
-	await page
-		.getByRole('button', { name: 'Read as written', exact: true })
-		.click()
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
 	await expect(page).toHaveURL(savedRecipeUrl)
 	await expect(notice).toContainText('We couldn’t find the instructions.')
 	await notice.getByRole('button', { name: 'Dismiss' }).click()
@@ -219,9 +212,7 @@ test('a clean import just opens the Recipe: no notice, one saved haptic', async 
 	await page
 		.getByLabel('Recipe text', { exact: true })
 		.fill('Toast\nIngredients\n1 slice bread\nInstructions\nToast it.')
-	await page
-		.getByRole('button', { name: 'Read as written', exact: true })
-		.click()
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
 
 	await expect(page).toHaveURL(savedRecipeUrl)
 	await expect(
@@ -267,9 +258,7 @@ test('an import that had to shorten its title still shows the notice', async ({
 	await page
 		.getByLabel('Recipe text', { exact: true })
 		.fill(`${title}\nIngredients\n4 tomatoes\nInstructions\nRoast them.`)
-	await page
-		.getByRole('button', { name: 'Read as written', exact: true })
-		.click()
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
 
 	await expect(page).toHaveURL(savedRecipeUrl)
 	await expect(
@@ -286,9 +275,7 @@ test('text with neither ingredients nor steps saves nothing and keeps what was p
 	await page.getByRole('tab', { name: 'From text', exact: true }).click()
 	const text = 'Family notes\nServe with whatever greens are left.'
 	await page.getByLabel('Recipe text', { exact: true }).fill(text)
-	await page
-		.getByRole('button', { name: 'Read as written', exact: true })
-		.click()
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
 	await expect(page.getByText(/Couldn’t find a Recipe/)).toBeVisible()
 	await expect(page.getByLabel('Recipe text', { exact: true })).toHaveValue(
 		text,
@@ -296,7 +283,7 @@ test('text with neither ingredients nor steps saves nothing and keeps what was p
 	expect(await prisma.recipe.count({ where: { userId: user.id } })).toBe(0)
 })
 
-test('a Pro user out of AI imports for the day is told so and nothing is saved', async ({
+test('a user out of AI imports for the day still imports pasted text by falling back to local parsing', async ({
 	page,
 	login,
 }) => {
@@ -315,16 +302,48 @@ test('a Pro user out of AI imports for the day is told so and nothing is saved',
 		})
 	}).toPass({ timeout: 10_000 })
 	await page.getByLabel('Recipe text', { exact: true }).fill(original)
-	await page.getByRole('button', { name: 'Read with AI' }).click()
+	await expect(
+		page.getByRole('button', { name: 'Read as written' }),
+	).toHaveCount(0)
+	await expect(page.getByRole('button', { name: 'Read with AI' })).toHaveCount(
+		0,
+	)
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
+
+	await expect(page).toHaveURL(savedRecipeUrl)
+	await expect(
+		page.getByRole('heading', { name: 'Chickpea lunch', level: 1 }),
+	).toBeVisible()
+	expect(await prisma.recipe.count({ where: { userId: user.id } })).toBe(1)
+	expect(await prisma.usageEvent.count({ where: { userId: user.id } })).toBe(10)
+})
+
+test('a non-JSON-LD page offers Read page with AI and saves the Recipe with its link', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	await page.goto('/recipes/import')
+	await page.getByLabel('Recipe link', { exact: true }).fill(E2E_NO_JSONLD_URL)
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
 
 	await expect(
-		page.getByText("You've used today's 10 AI imports. Try again tomorrow."),
+		page.getByText('No standard Recipe found on this page'),
 	).toBeVisible()
-	await expect(page.getByLabel('Recipe text', { exact: true })).toHaveValue(
-		original,
-	)
-	expect(await prisma.recipe.count({ where: { userId: user.id } })).toBe(0)
-	expect(await prisma.usageEvent.count({ where: { userId: user.id } })).toBe(10)
+	expect(await prisma.usageEvent.count({ where: { userId: user.id } })).toBe(0)
+
+	await page
+		.getByRole('button', { name: 'Read page with AI', exact: true })
+		.click()
+	await expect(page).toHaveURL(savedRecipeUrl)
+	await expect(
+		page.getByRole('heading', { name: 'Lemon Garlic Pasta', level: 1 }),
+	).toBeVisible()
+	const saved = await prisma.recipe.findFirstOrThrow({
+		where: { userId: user.id },
+	})
+	expect(saved.sourceUrl).toBe(E2E_NO_JSONLD_URL)
+	expect(await prisma.usageEvent.count({ where: { userId: user.id } })).toBe(1)
 })
 
 async function importTab(page: Page, name: string) {

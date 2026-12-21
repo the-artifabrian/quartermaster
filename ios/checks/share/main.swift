@@ -45,7 +45,16 @@ check(ShareStore.kind(of: .init(images: 3, sharedAt: 0)) == .images(count: 3), "
 check(ShareStore.kind(of: .init(images: 0, sharedAt: 0)) == nil, "zero images refused")
 check(ShareStore.kind(of: .init(images: 6, sharedAt: 0)) == nil, "six images refused")
 check(ShareStore.kind(of: .init(url: link, images: 1, sharedAt: 0)) == nil, "record with both refused")
+check(ShareStore.kind(of: .init(text: "Toast\n1 slice bread", sharedAt: 0)) == .text("Toast\n1 slice bread"), "text record")
+check(ShareStore.kind(of: .init(text: "   \n\t ", sharedAt: 0)) == nil, "blank text record refused")
+check(ShareStore.kind(of: .init(text: String(repeating: "a", count: ShareStore.maxTextLength + 1), sharedAt: 0)) == nil, "oversized text record refused")
+check(ShareStore.kind(of: .init(url: link, text: "Toast", sharedAt: 0)) == nil, "record with url and text refused")
 check(ShareStore.kind(of: .init(sharedAt: 0)) == nil, "empty record refused")
+// UTF-16 code unit count matches JavaScript String.prototype.length (emoji = 2 units)
+let emojiExact = String(repeating: "🍲", count: ShareStore.maxTextLength / 2)
+let emojiOver = emojiExact + "a"
+check(ShareStore.isShareableText(emojiExact), "exact UTF-16 limit text accepted")
+check(!ShareStore.isShareableText(emojiOver), "over UTF-16 limit text refused")
 let jpegBytes = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
 check(ShareStore.isImportableJPEG(jpegBytes), "JPEG magic accepted")
 check(!ShareStore.isImportableJPEG(Data([0x89, 0x50, 0x4E, 0x47])), "PNG refused")
@@ -75,6 +84,15 @@ check(store.put(images: [Data([0x89, 0x50])], now: now) == nil, "non-JPEG refuse
 let n4 = store.put(images: [img1], now: now)!
 check(store.take(n4, now: now.addingTimeInterval(500)) == .expired(link: nil), "late images expired, no link")
 check(!names().contains(n4), "expired images removed")
+// Plain text
+let recipeText = "Chickpea lunch\n1 can chickpeas\n1 lemon\nToss and serve."
+let nt1 = store.put(text: recipeText, now: now)!
+check(store.take(nt1, now: now.addingTimeInterval(5)) == .accepted(.text(recipeText)), "take returns the plain text")
+check(store.take(nt1, now: now.addingTimeInterval(6)) == .missing, "plain text taken once")
+let nt2 = store.put(text: recipeText, now: now)!
+check(store.take(nt2, now: now.addingTimeInterval(500)) == .expired(link: nil), "late plain text expired, no link")
+check(store.put(text: "  \n\t ", now: now) == nil, "put refuses blank plain text")
+check(store.put(text: String(repeating: "x", count: ShareStore.maxTextLength + 1), now: now) == nil, "put refuses oversized plain text")
 // A record whose image file was swapped for something else
 let n5 = store.put(images: [img1], now: now)!
 try! Data([0x89, 0x50, 0x4E, 0x47]).write(to: dir.appending(path: "\(n5)/1.jpg"))
@@ -182,6 +200,15 @@ check(missing.intent == nil && missing.page.absoluteString == "https://useqm.app
 let shotsShare = IncomingURL.sharedImport(.accepted(.images([img1])), baseURL: base)
 check(shotsShare.page.absoluteString == "https://useqm.app/recipes/import" && shotsShare.intent?.payload == .images([img1]), "images open the plain import page with their intent")
 check(IncomingURL.sharedImport(.expired(link: nil), baseURL: base).intent == nil, "expired images open the plain page, no intent")
+let textShare = IncomingURL.sharedImport(.accepted(.text(recipeText)), baseURL: base)
+check(textShare.page.absoluteString == "https://useqm.app/recipes/import" && textShare.intent?.payload == .text(recipeText), "plain text opens the plain import page with its intent")
+let textIntent = ShareIntent(.text(recipeText), now: now)
+check(textIntent.matches(URL(string: "https://useqm.app/recipes/import")!, links: links), "text intent matches the plain import page")
+check(!textIntent.matches(accepted.page, links: links), "text intent refuses a page offering a link")
+check(!textIntent.matches(URL(string: "https://evil.example/recipes/import")!, links: links), "text intent refuses another host")
+check(textIntent.script == ShareIntent.textScript, "text intent runs textScript")
+check((textIntent.arguments(baseURL: base)["text"] as? String) == recipeText, "text goes as argument")
+check(!ShareIntent.textScript.contains(recipeText), "text script source never holds the text")
 let intent = ShareIntent(.link(link), now: now)
 let shots = ShareIntent(.images([img1]), now: now)
 check(shots.matches(URL(string: "https://useqm.app/recipes/import")!, links: links), "images intent matches the plain import page")
@@ -326,6 +353,15 @@ check(!SharePick.prefersImages(attachedLink: imageLink, imageCount: 0), "pick: a
 check(!SharePick.prefersImages(attachedLink: nil, imageCount: 0), "pick: nothing picks no images")
 check(SharePick.looksLikeImageFile(URL(string: "https://example.com/a/b.webp")!), "pick: .webp is an image file")
 check(!SharePick.looksLikeImageFile(URL(string: "https://example.com/recipe.html")!), "pick: .html is not")
+check(SharePick.choose(attachedLink: pageLink, imageCount: 2, linkInText: imageLink, sharedText: recipeText) == .link(pageLink), "pick priority: web URL attachment beats images, text URL, and plain text")
+check(SharePick.choose(attachedLink: imageLink, imageCount: 2, linkInText: pageLink, sharedText: recipeText) == .images, "pick priority: images beat image URL, text URL, and plain text")
+check(SharePick.choose(attachedLink: nil, imageCount: 1, linkInText: pageLink, sharedText: recipeText) == .images, "pick priority: images beat text URL and plain text")
+check(SharePick.choose(attachedLink: nil, imageCount: 0, linkInText: pageLink, sharedText: recipeText) == .link(pageLink), "pick priority: URL in text beats plain text")
+check(SharePick.choose(attachedLink: nil, imageCount: 0, linkInText: nil, sharedText: "  \(recipeText)\n") == .text(recipeText), "pick priority: trimmed plain text chosen when nothing higher")
+check(SharePick.choose(attachedLink: nil, imageCount: 0, linkInText: nil, sharedText: "   \n\t  ") == nil, "pick priority: blank plain text rejected")
+check(SharePick.choose(attachedLink: nil, imageCount: 0, linkInText: nil, sharedText: nil) == nil, "pick priority: nothing rejected")
+check(SharePick.choose(attachedLink: nil, imageCount: 0, linkInText: nil, sharedText: "  " + String(repeating: "a", count: ShareStore.maxTextLength) + "  ") == .text(String(repeating: "a", count: ShareStore.maxTextLength)), "pick priority: exact max text length accepted after trim")
+check(SharePick.choose(attachedLink: nil, imageCount: 0, linkInText: nil, sharedText: String(repeating: "a", count: ShareStore.maxTextLength + 1)) == .textTooLong, "pick priority: over max text length flagged too long")
 
 // Activation rule, read from the extension's Info.plist
 let plistURL = URL(fileURLWithPath: CommandLine.arguments[1])

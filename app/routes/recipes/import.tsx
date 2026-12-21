@@ -74,6 +74,7 @@ function importProgress(intent: string, url: string | null) {
 				title: host ? `Importing from ${host}…` : 'Importing the page…',
 				hint: null,
 			}
+		case 'import-text':
 		case 'parse-text':
 			return { title: 'Reading your text…', hint: null }
 		case 'extract-text':
@@ -97,6 +98,7 @@ export async function action({ request }: Route.ActionArgs) {
 
 const IMPORT_INTENTS = new Set([
 	'fetch',
+	'import-text',
 	'parse-text',
 	'extract-text',
 	'extract-image',
@@ -122,7 +124,11 @@ export async function clientAction({
 		return data(
 			{
 				intent: intent as
-					'fetch' | 'parse-text' | 'extract-text' | 'extract-image',
+					| 'fetch'
+					| 'import-text'
+					| 'parse-text'
+					| 'extract-text'
+					| 'extract-image',
 				error:
 					'Couldn’t reach Quartermaster to confirm the import. Check your Recipes before you try again.',
 				existing: null,
@@ -134,10 +140,10 @@ export async function clientAction({
 
 /**
  * What the iOS app's own Share Extension shares imports at once, as if Import
- * had been tapped: a link on the page that offers that link, screenshots on
- * the plain import page. Only the shell can hand a share over (iOS README,
- * "Share import"); a link from a site or another app, or a typed URL, still
- * waits for the tap.
+ * had been tapped: a link on the page that offers that link, screenshots or
+ * plain text on the plain import page. Only the shell can hand a share over
+ * (iOS README, "Share import"); a link from a site or another app, or a typed
+ * URL, still waits for the tap.
  */
 function useShareImport({
 	enabled,
@@ -146,6 +152,7 @@ function useShareImport({
 	offerShowing,
 	importLink,
 	importImages,
+	importText,
 }: {
 	enabled: boolean
 	sharedUrl: string | null
@@ -155,6 +162,7 @@ function useShareImport({
 	offerShowing: boolean
 	importLink: () => void
 	importImages: (files: File[]) => void
+	importText: (text: string) => void
 }) {
 	useEffect(() => {
 		if (!enabled) return
@@ -174,13 +182,22 @@ function useShareImport({
 			if (share.kind === 'link') {
 				if (share.url === sharedUrl && offerShowing) importLink()
 			} else if (sharedUrl === null) {
-				importImages(share.files)
+				if (share.kind === 'images') importImages(share.files)
+				else importText(share.text)
 			}
 		}
 		take()
 		window.addEventListener(SHARE_IMPORT_EVENT, take)
 		return () => window.removeEventListener(SHARE_IMPORT_EVENT, take)
-	}, [enabled, sharedUrl, idle, offerShowing, importLink, importImages])
+	}, [
+		enabled,
+		sharedUrl,
+		idle,
+		offerShowing,
+		importLink,
+		importImages,
+		importText,
+	])
 
 	// A share handed over while this page was being left never outlives it.
 	useEffect(() => discardShareImport, [])
@@ -219,15 +236,24 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		sharedUrl !== null && !sharedExisting && !actionData && progress === null
 
 	const urlError = error && actionIntent === 'fetch' ? error : null
+	const urlAiFallback =
+		actionIntent === 'fetch' && actionData && 'aiFallback' in actionData
+			? (actionData.aiFallback ?? null)
+			: null
 	const textError =
-		error && (actionIntent === 'parse-text' || actionIntent === 'extract-text')
+		error &&
+		(actionIntent === 'import-text' ||
+			actionIntent === 'parse-text' ||
+			actionIntent === 'extract-text')
 			? error
 			: null
 	const imageError = error && actionIntent === 'extract-image' ? error : null
 
 	// Default to the tab that matches the last action
 	const defaultTab: ImportTab =
-		actionIntent === 'parse-text' || actionIntent === 'extract-text'
+		actionIntent === 'import-text' ||
+		actionIntent === 'parse-text' ||
+		actionIntent === 'extract-text'
 			? 'text'
 			: actionIntent === 'extract-image'
 				? 'image'
@@ -238,12 +264,16 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 	)
 	const isNativeShell = useIsNativeShell()
 
-	// A shared link goes through the offer's own form, and shared screenshots
-	// through the image form, each submitted as a tap would.
+	// A shared link goes through the offer's own form, shared screenshots
+	// through the image form, and shared plain text through the text form,
+	// each submitted as a tap would.
 	const offerForm = useRef<HTMLFormElement>(null)
+	const textForm = useRef<HTMLFormElement>(null)
+	const textInput = useRef<HTMLTextAreaElement>(null)
 	const imageForm = useRef<HTMLFormElement>(null)
 	const imageInput = useRef<HTMLInputElement>(null)
 	const [sharedImages, setSharedImages] = useState<File[] | null>(null)
+	const [sharedText, setSharedText] = useState<string | null>(null)
 	const importSharedLink = useCallback(
 		() => offerForm.current?.requestSubmit(),
 		[],
@@ -252,6 +282,10 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		setActiveTab('image')
 		setSharedImages(files)
 	}, [])
+	const importSharedText = useCallback((text: string) => {
+		setActiveTab('text')
+		setSharedText(text)
+	}, [])
 	useShareImport({
 		enabled: isNativeShell,
 		sharedUrl,
@@ -259,7 +293,18 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		offerShowing: offerShared,
 		importLink: importSharedLink,
 		importImages: importSharedImages,
+		importText: importSharedText,
 	})
+	// The text form is there once its tab shows. The text stays in the field,
+	// so a failed import is one tap from trying again.
+	useEffect(() => {
+		const form = textForm.current
+		const textarea = textInput.current
+		if (!sharedText || activeTab !== 'text' || !form || !textarea) return
+		textarea.value = sharedText
+		setSharedText(null)
+		form.requestSubmit()
+	}, [sharedText, activeTab])
 	// The image form is there once its tab shows. The files stay on its input,
 	// so a failed import is one tap from trying again.
 	useEffect(() => {
@@ -345,6 +390,27 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 				</div>
 			) : null}
 
+			{urlAiFallback && !progress ? (
+				<div role="status" className="bg-muted/40 mb-6 rounded-lg p-4">
+					<p className="font-medium">No standard Recipe found on this page</p>
+					<p className="text-muted-foreground text-label mt-1">
+						You can read the page text with AI, or paste it instead.
+					</p>
+					<Form method="POST" action="/recipes/import" className="mt-3">
+						<input type="hidden" name="intent" value="extract-text" />
+						<input type="hidden" name="rawText" value={urlAiFallback.rawText} />
+						<input
+							type="hidden"
+							name="sourceUrl"
+							value={urlAiFallback.sourceUrl}
+						/>
+						<Button type="submit" size="sm" className="px-4 text-base">
+							Read page with AI
+						</Button>
+					</Form>
+				</div>
+			) : null}
+
 			{/* Input forms stay mounted while an import runs, so a failed one
 			    comes back with everything that was typed or picked. */}
 			<fieldset
@@ -386,7 +452,9 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 								required
 							/>
 						</div>
-						{urlError && <div className={errorClass}>{urlError}</div>}
+						{urlError && !urlAiFallback && (
+							<div className={errorClass}>{urlError}</div>
+						)}
 						<div className={actionsClass}>
 							<Button type="submit" className={primaryActionClass}>
 								Import
@@ -397,13 +465,16 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 
 				{activeTab === 'text' && (
 					<Form
+						ref={textForm}
 						{...tabPanelProps('import', 'text')}
 						method="POST"
 						className="space-y-4"
 					>
+						<input type="hidden" name="intent" value="import-text" />
 						<div className="space-y-2">
 							<Label htmlFor="rawText">Recipe text</Label>
 							<Textarea
+								ref={textInput}
 								id="rawText"
 								name="rawText"
 								placeholder={'Paste the ingredients and steps'}
@@ -412,22 +483,8 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						</div>
 						{textError && <div className={errorClass}>{textError}</div>}
 						<div className={actionsClass}>
-							<Button
-								type="submit"
-								name="intent"
-								value="parse-text"
-								variant="outline"
-								className={actionClass}
-							>
-								Read as written
-							</Button>
-							<Button
-								type="submit"
-								name="intent"
-								value="extract-text"
-								className={primaryActionClass}
-							>
-								Read with AI
+							<Button type="submit" className={primaryActionClass}>
+								Import
 							</Button>
 						</div>
 					</Form>

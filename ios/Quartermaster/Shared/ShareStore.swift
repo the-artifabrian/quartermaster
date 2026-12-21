@@ -4,8 +4,8 @@ import Security
 /// The handoff from the Share Extension to the app (iOS README, "Share
 /// import"). Compiled into both targets.
 ///
-/// The extension writes what was shared, a link or screenshots, into the App
-/// Group container under a fresh random nonce, then opens
+/// The extension writes what was shared, a link, screenshots, or plain text,
+/// into the App Group container under a fresh random nonce, then opens
 /// `quartermaster://import?share=<nonce>`. Only the app and its own extension
 /// can reach that container, so a nonce that resolves means the share came
 /// through Quartermaster's Share Extension, not from a site or another app
@@ -32,29 +32,35 @@ struct ShareStore {
     static let maxImages = 5
     /// Each screenshot's limit at the import (`MAX_IMPORT_IMAGE_SIZE`).
     static let maxImageBytes = 5 * 1024 * 1024
+    /// Plain shared text limit (`MAX_RAW_TEXT_LENGTH`, UTF-16 code units).
+    static let maxTextLength = 50_000
 
     enum Payload: Equatable {
         /// A link, as shared: an http(s) URL string.
         case link(String)
         /// JPEG screenshots, in the order they were shared.
         case images([Data])
+        /// Non-blank plain text, within `maxTextLength`.
+        case text(String)
     }
 
     enum Lookup: Equatable {
         /// A fresh share.
         case accepted(Payload)
         /// A share too old to import by itself: its link, or nil for
-        /// screenshots, which are dropped.
+        /// screenshots or plain text, which are dropped.
         case expired(link: String?)
         /// No share under that nonce, or nothing usable in it.
         case missing
     }
 
-    /// The record. Exactly one of `url` and `images` is set.
+    /// The record. Exactly one of `url`, `images`, and `text` is set.
     struct Entry: Codable, Equatable {
         var url: String?
         /// How many screenshots sit in the share's folder.
         var images: Int?
+        /// Plain shared Recipe text.
+        var text: String?
         /// When it was shared, epoch seconds.
         var sharedAt: Double
     }
@@ -110,6 +116,12 @@ struct ShareStore {
         data.count >= 3 && data.count <= maxImageBytes && data.prefix(3) == Data([0xFF, 0xD8, 0xFF])
     }
 
+    /// Non-blank text within the import's length limit (`MAX_RAW_TEXT_LENGTH`
+    /// in UTF-16 code units, matching JavaScript's `String.prototype.length`).
+    static func isShareableText(_ value: String) -> Bool {
+        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.utf16.count <= maxTextLength
+    }
+
     /// Whether a record shared at `sharedAt` is still fresh at `now`.
     static func isFresh(sharedAt: Double, now: Date) -> Bool {
         let age = now.timeIntervalSince1970 - sharedAt
@@ -120,14 +132,17 @@ struct ShareStore {
     enum Kind: Equatable {
         case link(String)
         case images(count: Int)
+        case text(String)
     }
 
     static func kind(of entry: Entry) -> Kind? {
-        switch (entry.url, entry.images) {
-        case (let url?, nil) where isWebLink(url):
+        switch (entry.url, entry.images, entry.text) {
+        case (let url?, nil, nil) where isWebLink(url):
             return .link(url)
-        case (nil, let count?) where (1...maxImages).contains(count):
+        case (nil, let count?, nil) where (1...maxImages).contains(count):
             return .images(count: count)
+        case (nil, nil, let text?) where isShareableText(text):
+            return .text(text)
         default:
             return nil
         }
@@ -150,6 +165,13 @@ struct ShareStore {
             return nil
         }
         return put(Entry(images: images.count, sharedAt: now.timeIntervalSince1970), images: images, now: now)
+    }
+
+    /// Stores plain shared text under a new nonce and returns the nonce, or nil
+    /// when it is blank, over `maxTextLength`, or could not be written.
+    func put(text: String, now: Date = Date()) -> String? {
+        guard Self.isShareableText(text) else { return nil }
+        return put(Entry(text: text, sharedAt: now.timeIntervalSince1970), images: [], now: now)
     }
 
     /// The screenshots first, the record last, so the app never finds a
@@ -195,6 +217,8 @@ struct ShareStore {
         switch kind {
         case .link(let link):
             return fresh ? .accepted(.link(link)) : .expired(link: link)
+        case .text(let text):
+            return fresh ? .accepted(.text(text)) : .expired(link: nil)
         case .images(let count):
             guard fresh else { return .expired(link: nil) }
             var images: [Data] = []

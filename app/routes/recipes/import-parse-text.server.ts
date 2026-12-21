@@ -15,16 +15,17 @@ import { MAX_RAW_TEXT_LENGTH } from '#app/utils/recipe-validation.ts'
 export async function importFromText(
 	formData: FormData,
 	user: { userId: string; householdId: string },
+	intentKey: 'parse-text' | 'import-text' = 'parse-text',
 ) {
 	const rawText = (formData.get('rawText') as string) || ''
 
 	if (!rawText.trim()) {
-		return importFailure('parse-text', 'Paste the Recipe’s text first.')
+		return importFailure(intentKey, 'Paste the Recipe’s text first.')
 	}
 
 	if (rawText.length > MAX_RAW_TEXT_LENGTH) {
 		return importFailure(
-			'parse-text',
+			intentKey,
 			'That’s too much text. Paste only the Recipe.',
 		)
 	}
@@ -53,5 +54,5 @@ export async function importFromText(
 		instructions: parsed.instructions,
 	}
 
-	return saveImportedRecipe(recipe, 'parse-text', user)
+	return saveImportedRecipe(recipe, intentKey, user)
 }

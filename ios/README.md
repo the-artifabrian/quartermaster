@@ -25,9 +25,9 @@ both.
 | `QuickActions.swift`                           | Home Screen quick actions, app and scene delegates                                           |
 | `OfflineView.swift`                            | Native offline view with Retry                                                               |
 | `Info.plist`                                   | App-bound domains, base URL, URL scheme, quick actions, launch screen, permission strings    |
-| `QuartermasterShare/ShareViewController.swift` | Share Extension: picks the shared link or screenshots, hands them to the app                 |
+| `QuartermasterShare/ShareViewController.swift` | Share Extension: picks the shared link, screenshots, or text, hands them to the app          |
 | `QuartermasterShare/SharedImageEncoder.swift`  | Share Extension: re-encodes shared images as the JPEG the import takes                       |
-| `QuartermasterShare/SharePick.swift`           | Share Extension: whether a share imports its link or its images                              |
+| `QuartermasterShare/SharePick.swift`           | Share Extension: whether a share imports its link, its images, or its plain text             |
 | `QuartermasterShare/Info.plist`                | Share Extension activation rule                                                              |
 | `*.entitlements`                               | Associated Domains (app), and the `group.app.useqm.ios` App Group (both targets)             |
 
@@ -138,11 +138,13 @@ message body is a string, and anything outside the values below is ignored.
   view has its own Retry.
 - **Share import.** For a share through the app's own Share Extension the shell
   hands it to the import page (Share import, below): it sets
-  `window.__qmShareImport` to `{ url }` for a link or `{ files }` (an array of
-  `File`) for screenshots, each with `for` (the page's path and query when it
-  was handed over) and `expiresAt` (epoch ms, 60 s on), then dispatches
+  `window.__qmShareImport` to `{ url }` for a link, `{ files }` (an array of
+  `File`) for screenshots, or `{ text }` (a non-blank string, at most 50,000
+  characters) for plain shared text, each with `for` (the page's path and query
+  when it was handed over) and `expiresAt` (epoch ms, 60 s on), then dispatches
   `qm:share-import`. The page reads the global when it mounts and on the event,
-  and clears it.
+  and clears it. Older TestFlight builds only send `{ url }` or `{ files }`, and
+  the Web app keeps accepting both identically.
 - **Launch timing.** The first document after launch gets a document-start
   script, main frame only: `window.__qmShell = { initAt, loadAt }`, both epoch
   milliseconds (`Date.now()` units). `initAt` is when the app started and
@@ -220,13 +222,16 @@ one. With the app running, the scene delegate hands it over the same way.
 shared item holding a web URL, text, or up to five images (the import's limit).
 One share carries one thing (`SharePick.swift`): a web URL attachment (Safari, a
 site's share button) wins, then images (Photos, the screenshot editor), then the
-first link found in shared text (Messages, Notes). Images win over a URL that is
-the image's own address (its path ends in an image extension), which sharing an
-image from Safari can attach. A social app that shares a screenshot with a
-caption holding a link imports the screenshot, which is what the user picked.
-The extension hands the share to the app (Share import, below) and closes; with
+first link found in shared text (Messages, Notes), then plain shared text
+(Notes, Messages, copied Recipes). Images win over a URL that is the image's own
+address (its path ends in an image extension), which sharing an image from
+Safari can attach. A social app that shares a screenshot with a caption holding
+a link imports the screenshot, which is what the user picked. Blank or
+whitespace-only text is rejected and cancels; text over 50,000 UTF-16 code units
+(`MAX_RAW_TEXT_LENGTH`) shows "That text is too long to import" and cancels. The
+extension hands the share to the app (Share import, below) and closes; with
 nothing usable it cancels. No network and no web view in the extension: the app
-fetches the link, and the page's image import reads the screenshots.
+fetches the link, and the page's import actions read the screenshots or text.
 
 Screenshots are re-encoded in the extension with ImageIO
 (`SharedImageEncoder.swift`), one at a time: JPEG at 0.88, at most 1568 px on
@@ -268,7 +273,11 @@ with the link filled in. Screenshots show "Reading your screenshots…" and open
 the Recipe, or show the error on the image tab with the screenshots still
 attached, so trying again is one tap on Read with AI. Screenshots are read by
 the AI extraction, which is Pro; a free account gets "Screenshot import isn’t
-available on your account" and nothing is sent.
+available on your account" and nothing is sent. Plain shared text switches to
+the **From text** tab, fills **Recipe text**, shows "Reading your text…", and
+imports through the single **Import** action (AI when configured and within
+caps, falling back to local parsing otherwise), keeping the text in the box if
+the import fails so trying again is one tap.
 
 But anyone can open `/recipes/import?url=…` (a universal link from any site) or
 `quartermaster://import?url=…` (any app, or a site after Safari's prompt), and
@@ -280,40 +289,40 @@ outside the URL:
    `group.app.useqm.ios` App Group container under 128 random bits
    (`SecRandomCopyBytes`) as 32 hex characters: screenshots first, as
    `Shares/<nonce>/1.jpg` … `n.jpg`, then the record `Shares/<nonce>.json` (the
-   link, or the number of screenshots, and a timestamp). Then it opens
-   `quartermaster://import?share=<nonce>`. Only the app and its extension carry
-   the App Group entitlement, so nobody else can write there, and a nonce cannot
-   be guessed. Without the container (a build lacking the entitlement), or if
-   the write fails, a link opens `quartermaster://import?url=…` instead, which
-   waits for a tap, and screenshots cancel.
+   link, the number of screenshots, or the plain text, and a timestamp). Then it
+   opens `quartermaster://import?share=<nonce>`. Only the app and its extension
+   carry the App Group entitlement, so nobody else can write there, and a nonce
+   cannot be guessed. Without the container (a build lacking the entitlement),
+   or if the write fails, a link opens `quartermaster://import?url=…` instead,
+   which waits for a tap, and screenshots or plain text cancel.
 2. **The app takes the nonce once** (`Shared/ShareStore.swift`). It accepts a
    nonce of exactly 32 lowercase hex characters whose record exists, is under 2
    minutes old (5 seconds of clock skew allowed), and holds either an http(s)
-   link with a host or a count of 1 to 5 screenshots. It deletes the record
-   before using it, and if the delete fails the share is not used, so a nonce
-   works once. Screenshot files are named by their count, never by the record,
-   and each must be a JPEG under 5 MB, checked by size before it is read; the
-   share's folder goes after the read. Every read and write, and each app
-   launch, also prunes stale records, folders without a fresh record, and stray
-   files. An expired link opens its import page waiting for a tap; expired
-   screenshots, or an unknown, used or malformed nonce, open the plain import
-   page.
+   link with a host, a count of 1 to 5 screenshots, or non-blank text up to
+   50,000 UTF-16 code units. It deletes the record before using it, and if the
+   delete fails the share is not used, so a nonce works once. Screenshot files
+   are named by their count, never by the record, and each must be a JPEG under
+   5 MB, checked by size before it is read; the share's folder goes after the
+   read. Every read and write, and each app launch, also prunes stale records,
+   folders without a fresh record, and stray files. An expired link opens its
+   import page waiting for a tap; expired screenshots or plain text, or an
+   unknown, used or malformed nonce, open the plain import page.
 3. **The shell hands the share to the page.** For a link it loads
-   `/recipes/import?url=<link>`, for screenshots the plain `/recipes/import`,
-   and keeps a `ShareIntent` (the link or the screenshots, for 5 minutes) in
-   memory. Each time a document finishes loading, and each time `webView.url`
-   changes while nothing is loading (the page's own navigations, such as the
-   redirect after signing in), it checks that the page is that import page on
-   the app's host: offering the same link, or offering none for screenshots. If
-   so it runs `ShareIntent.linkScript` or `imagesScript` with
-   `callAsyncJavaScript` in the page's content world, with what was shared
-   passed as arguments (screenshots as base64) rather than written into the
-   source. The script checks the page again, sets the global and dispatches the
-   event (Shell bridge, above), and returns true. The intent is cleared before
-   the script runs and comes back only if the script found another page. Any
-   other incoming link or quick action replaces it, so it never reaches a page
-   the user did not share into, and a cold start that reopens the import page
-   carries none.
+   `/recipes/import?url=<link>`, for screenshots or plain text the plain
+   `/recipes/import`, and keeps a `ShareIntent` (the link, screenshots, or text,
+   for 5 minutes) in memory. Each time a document finishes loading, and each
+   time `webView.url` changes while nothing is loading (the page's own
+   navigations, such as the redirect after signing in), it checks that the page
+   is that import page on the app's host: offering the same link, or offering
+   none for screenshots or plain text. If so it runs `ShareIntent.linkScript`,
+   `imagesScript`, or `textScript` with `callAsyncJavaScript` in the page's
+   content world, with what was shared passed as arguments (screenshots as
+   base64) rather than written into the source. The script checks the page
+   again, sets the global and dispatches the event (Shell bridge, above), and
+   returns true. The intent is cleared before the script runs and comes back
+   only if the script found another page. Any other incoming link or quick
+   action replaces it, so it never reaches a page the user did not share into,
+   and a cold start that reopens the import page carries none.
 4. **The page imports only on a match.** In the shell, the import page reads
    `window.__qmShareImport` at mount and on `qm:share-import`, and deletes it
    whatever it holds. One handed to another page (`for`), or past its
@@ -326,21 +335,25 @@ outside the URL:
    in your Recipes" instead. Screenshots (1 to 5 `File`s) are imported only on
    the plain import page: they go onto the image form's file input and that form
    is submitted, the same multipart POST, Pro check, limits and AI extraction as
-   picking them by hand. Query string, hash and storage play no part, and
+   picking them by hand. Plain shared text (non-blank, at most 50,000
+   characters) is imported only on the plain import page: it fills the **From
+   text** form's **Recipe text** field and submits that form
+   (`intent=import-text`). Query string, hash and storage play no part, and
    outside the shell nothing listens.
 
 There is no Xcode test target. `ios/checks/share/main.swift` checks the pure
 parts (nonces, single use, expiry, pruning and its 30s grace period, screenshot
-files, page matching, link policy and origin matching, download filename
-sanitizing, image re-encoding and its limits, which kind a share imports) and
-evaluates the activation rule against sample shares. Run it on the Mac with:
+files, plain text bounds, page matching, link policy and origin matching,
+download filename sanitizing, image re-encoding and its limits, which kind a
+share imports) and evaluates the activation rule against sample shares. Run it
+on the Mac with:
 
 ```sh
 sh ios/checks/run.sh
 ```
 
-`tests/e2e/share-import.test.ts` runs `linkScript` and `imagesScript` as read
-from `ShareIntent.swift`.
+`tests/e2e/share-import.test.ts` runs `linkScript`, `imagesScript`, and
+`textScript` as read from `ShareIntent.swift`.
 
 Checks by hand, on the Simulator and then a device:
 

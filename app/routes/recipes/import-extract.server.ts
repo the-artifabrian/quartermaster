@@ -11,10 +11,12 @@ import {
 import { type ExtractedRecipe } from '#app/utils/import-recipe-types.ts'
 import { AI_FEATURE_USED } from '#app/utils/posthog-events.ts'
 import { captureServerEvent } from '#app/utils/posthog.server.ts'
+import { isAnthropicConfigured } from '#app/utils/anthropic-json.server.ts'
 import {
 	ALLOWED_IMAGE_MEDIA_TYPES,
 	extractRecipeFromImages,
 	extractRecipeFromText,
+	type ExtractedRecipeFromLLM,
 	type RecipeMetadataVocabulary,
 } from '#app/utils/recipe-extract-llm.server.ts'
 import {
@@ -29,10 +31,12 @@ import {
 	recipeMetadataNameKey,
 } from '#app/utils/recipe-metadata.ts'
 import {
+	ImportUrlSchema,
 	MAX_IMPORT_IMAGE_COUNT,
 	MAX_IMPORT_IMAGE_SIZE,
 	MAX_RAW_TEXT_LENGTH,
 } from '#app/utils/recipe-validation.ts'
+import { importFromText } from './import-parse-text.server.ts'
 import {
 	isTooBigToDecode,
 	sniffImageType,
@@ -90,6 +94,101 @@ async function isTooBigToRead(buffer: ArrayBuffer) {
 		.metadata()
 		.catch(() => null)
 	return metadata !== null && isTooBigToDecode(metadata)
+}
+
+function validatedSourceUrl(formData: FormData): string {
+	const raw = formData.get('sourceUrl')
+	if (typeof raw !== 'string' || !raw.trim()) return ''
+	const parsed = ImportUrlSchema.safeParse({ url: raw.trim() })
+	return parsed.success ? parsed.data.url : ''
+}
+
+function toExtractedRecipe(
+	llmResult: ExtractedRecipeFromLLM,
+	metadataValues: RecipeMetadataOptionRow[],
+	{ rawText, sourceUrl }: { rawText: string; sourceUrl: string },
+): ExtractedRecipe {
+	return {
+		title: llmResult.title,
+		description: llmResult.description,
+		notes: llmResult.notes,
+		activeTime: llmResult.activeTime,
+		totalTime: llmResult.totalTime,
+		yieldAmount: llmResult.yieldAmount,
+		yieldLabel: llmResult.yieldLabel,
+		sourceUrl,
+		metadataValueIds: matchedValueIds(metadataValues, llmResult.metadata),
+		rawText: rawText.slice(0, MAX_RAW_TEXT_LENGTH),
+		ingredients: llmResult.ingredients.map((ing) => ({
+			name: ing.name,
+			amount: ing.amount ?? undefined,
+			unit: ing.unit ?? undefined,
+			notes: ing.notes ?? undefined,
+			isHeading: ing.isHeading,
+		})),
+		instructions: llmResult.instructions,
+	}
+}
+
+/**
+ * The unified `import-text` intent: reads pasted text with AI when
+ * `ANTHROPIC_API_KEY` is configured and daily usage caps allow it; otherwise
+ * (or when AI fails before saving) falls back cleanly to local parsing.
+ */
+export async function importTextAuto(
+	formData: FormData,
+	user: { userId: string; householdId: string },
+) {
+	const rawText = (formData.get('rawText') as string) || ''
+
+	if (!rawText.trim()) {
+		return importFailure('import-text', 'Paste the Recipe’s text first.')
+	}
+
+	if (rawText.length > MAX_RAW_TEXT_LENGTH) {
+		return importFailure(
+			'import-text',
+			'That’s too much text. Paste only the Recipe.',
+		)
+	}
+
+	if (!isAnthropicConfigured()) {
+		return importFromText(formData, user, 'import-text')
+	}
+
+	const limits = await aiUsageLimitsFor(user.userId, 'recipe_extract_llm_call')
+	const usage = await claimAiUsage(
+		user.userId,
+		'recipe_extract_llm_call',
+		limits,
+	)
+	if (!usage.allowed) {
+		return importFromText(formData, user, 'import-text')
+	}
+
+	const metadataValues = await recipeMetadataOptions(user.householdId)
+	const vocabulary = metadataVocabulary(metadataValues)
+	const startedAt = performance.now()
+	const llmResult = await extractRecipeFromText(rawText, vocabulary)
+	const durationMs = Math.round(performance.now() - startedAt)
+
+	if ('error' in llmResult) {
+		if (llmResult.refundable) await usage.refund()
+		return importFromText(formData, user, 'import-text')
+	}
+
+	const recipe = toExtractedRecipe(llmResult, metadataValues, {
+		rawText,
+		sourceUrl: validatedSourceUrl(formData),
+	})
+
+	captureServerEvent(user.userId, AI_FEATURE_USED, {
+		feature: 'recipe_extract',
+		source: 'text',
+		duration_ms: durationMs,
+	})
+
+	return saveImportedRecipe(recipe, 'import-text', user)
 }
 
 /**
@@ -204,29 +303,13 @@ export async function importWithAi(
 		return importFailure(intentKey, llmResult.error, 422)
 	}
 
-	const recipe: ExtractedRecipe = {
-		title: llmResult.title,
-		description: llmResult.description,
-		notes: llmResult.notes,
-		activeTime: llmResult.activeTime,
-		totalTime: llmResult.totalTime,
-		yieldAmount: llmResult.yieldAmount,
-		yieldLabel: llmResult.yieldLabel,
-		sourceUrl: '',
-		metadataValueIds: matchedValueIds(metadataValues, llmResult.metadata),
-		rawText: (intentKey === 'extract-text'
-			? rawText
-			: JSON.stringify(llmResult, null, 2)
-		).slice(0, MAX_RAW_TEXT_LENGTH),
-		ingredients: llmResult.ingredients.map((ing) => ({
-			name: ing.name,
-			amount: ing.amount ?? undefined,
-			unit: ing.unit ?? undefined,
-			notes: ing.notes ?? undefined,
-			isHeading: ing.isHeading,
-		})),
-		instructions: llmResult.instructions,
-	}
+	const recipe = toExtractedRecipe(llmResult, metadataValues, {
+		rawText:
+			intentKey === 'extract-text'
+				? rawText
+				: JSON.stringify(llmResult, null, 2),
+		sourceUrl: intentKey === 'extract-text' ? validatedSourceUrl(formData) : '',
+	})
 
 	captureServerEvent(userId, AI_FEATURE_USED, {
 		feature: 'recipe_extract',

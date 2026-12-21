@@ -8,6 +8,7 @@ import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { importFailure } from '#app/utils/import-recipe-save.server.ts'
 import {
 	ACCEPTED_IMAGE_TYPES,
+	importTextAuto,
 	importWithAi,
 	MAX_IMAGE_COUNT,
 	MAX_IMAGE_SIZE,
@@ -59,6 +60,10 @@ export async function importAction(request: Request) {
 
 	if (intent === 'fetch') {
 		return importFromUrl(formData, { userId, householdId })
+	}
+
+	if (intent === 'import-text') {
+		return importTextAuto(formData, { userId, householdId })
 	}
 
 	if (intent === 'parse-text') {

@@ -22,9 +22,9 @@ function importPage(url: string) {
 /**
  * A script the shell runs on the import page while a share is pending, read
  * from `ShareIntent.swift` itself, so these tests run exactly what the app
- * runs: `linkScript` or `imagesScript`.
+ * runs: `linkScript`, `imagesScript`, or `textScript`.
  */
-function shellScript(name: 'linkScript' | 'imagesScript') {
+function shellScript(name: 'linkScript' | 'imagesScript' | 'textScript') {
 	const source = readFileSync(
 		path.join(
 			process.cwd(),
@@ -50,7 +50,7 @@ function shellScript(name: 'linkScript' | 'imagesScript') {
  */
 function runShellScript(
 	page: Page,
-	name: 'linkScript' | 'imagesScript',
+	name: 'linkScript' | 'imagesScript' | 'textScript',
 	args: Record<string, unknown>,
 ): Promise<boolean> {
 	const names = Object.keys(args)
@@ -839,5 +839,83 @@ test.describe('shared screenshots', () => {
 				title: 'Shared screenshot salad from 2 images',
 			}),
 		])
+	})
+})
+
+function deliverText(page: Page, text: string) {
+	return runShellScript(page, 'textScript', {
+		text,
+		origin: new URL(page.url()).origin,
+		path: '/recipes/import',
+	})
+}
+
+test.describe('shared plain text', () => {
+	const sharedText =
+		'Shared toast\nIngredients\n1 slice bread\n1 lemon\nInstructions\nToast the bread and squeeze lemon.'
+
+	test('plain shared text imports straight into From text and opens the Recipe', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		await importReady(page)
+
+		expect(await deliverText(page, sharedText)).toBe(true)
+
+		await expect(page).toHaveURL(savedRecipe)
+		await expect(
+			page.getByRole('heading', { name: 'Shared toast', level: 1 }),
+		).toBeVisible()
+		expect(await recipesIn(user.householdId)).toEqual([
+			expect.objectContaining({ title: 'Shared toast' }),
+		])
+	})
+
+	test('plain shared text handed to a page offering a link imports nothing', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		await page.goto(importPage(sharedUrl))
+		await offerReady(page)
+
+		expect(await deliverText(page, sharedText)).toBe(false)
+		await settle(page)
+		await expect(offer(page)).toBeVisible()
+		expect(await recipesIn(user.householdId)).toHaveLength(0)
+	})
+
+	test('plain shared text with no Recipe keeps the text on the From text tab', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		const notesOnly = 'Grocery reminder\nPick up candles on the way home.'
+		await importReady(page)
+
+		expect(await deliverText(page, notesOnly)).toBe(true)
+
+		await expect(page.getByText(/Couldn’t find a Recipe/)).toBeVisible()
+		await expect(
+			page.getByRole('tab', { name: 'From text', selected: true }),
+		).toBeVisible()
+		await expect(page.getByLabel('Recipe text', { exact: true })).toHaveValue(
+			notesOnly,
+		)
+		expect(await recipesIn(user.householdId)).toHaveLength(0)
+	})
+
+	test('blank plain shared text imports nothing', async ({ page, login }) => {
+		const user = await login()
+		await importReady(page)
+
+		expect(await deliverText(page, '   \n\t  ')).toBe(true)
+		await expect
+			.poll(() => page.evaluate(() => '__qmShareImport' in window))
+			.toBe(false)
+		await settle(page)
+		await expect(page).toHaveURL(/\/recipes\/import$/)
+		expect(await recipesIn(user.householdId)).toHaveLength(0)
 	})
 })

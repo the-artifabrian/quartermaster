@@ -4,13 +4,17 @@
 import { expect, test, vi } from 'vitest'
 import {
 	connectShellRefresh,
+	discardShareImport,
+	dropStaleShareImport,
 	getShellLaunchTiming,
 	haptic,
 	type HapticKind,
 	listenForShellRefresh,
 	postTheme,
 	reportLaunchPainted,
+	takeShareImport,
 } from './shell-bridge.ts'
+import { MAX_RAW_TEXT_LENGTH } from './recipe-validation.ts'
 
 type Handler = { postMessage: (message: unknown) => void }
 
@@ -34,6 +38,7 @@ function shellGlobals() {
 			vi.restoreAllMocks()
 			delete window.webkit
 			delete window.__qmShell
+			delete window.__qmShareImport
 			vi.useRealTimers()
 		},
 	}
@@ -306,4 +311,104 @@ test('reports painted once, and only after two frames', () => {
 	expect(launch.messages).toEqual(['painted'])
 	frames.flush()
 	expect(launch.messages).toEqual(['painted'])
+})
+
+// --- share import -----------------------------------------------------------
+
+test('takes a matching link share once and clears it (backward compat)', () => {
+	using _globals = shellGlobals()
+	const where = '/recipes/import?url=https%3A%2F%2Fexample.com%2Frecipe'
+	window.__qmShareImport = {
+		url: 'https://example.com/recipe',
+		for: where,
+		expiresAt: 10_000,
+	}
+	expect(takeShareImport(5, where, 5_000)).toEqual({
+		kind: 'link',
+		url: 'https://example.com/recipe',
+	})
+	expect('__qmShareImport' in window).toBe(false)
+	expect(takeShareImport(5, where, 5_000)).toBeNull()
+})
+
+test('takes valid screenshot files up to maxImages and rejects invalid counts (backward compat)', () => {
+	using _globals = shellGlobals()
+	const where = '/recipes/import'
+	const file = new File(['abc'], 'Screenshot 1.jpg', { type: 'image/jpeg' })
+	window.__qmShareImport = { files: [file], for: where, expiresAt: 10_000 }
+	expect(takeShareImport(5, where, 5_000)).toEqual({
+		kind: 'images',
+		files: [file],
+	})
+
+	window.__qmShareImport = {
+		files: Array.from({ length: 6 }, () => file),
+		for: where,
+		expiresAt: 10_000,
+	}
+	expect(takeShareImport(5, where, 5_000)).toBeNull()
+	expect('__qmShareImport' in window).toBe(false)
+})
+
+test('takes non-blank plain text share up to MAX_RAW_TEXT_LENGTH once', () => {
+	using _globals = shellGlobals()
+	const where = '/recipes/import'
+	const text = 'Pancakes\n1 cup flour\n1 egg\nCook on griddle.'
+	window.__qmShareImport = { text, for: where, expiresAt: 10_000 }
+	expect(takeShareImport(5, where, 5_000)).toEqual({ kind: 'text', text })
+	expect('__qmShareImport' in window).toBe(false)
+	expect(takeShareImport(5, where, 5_000)).toBeNull()
+
+	const exact = 'a'.repeat(MAX_RAW_TEXT_LENGTH)
+	window.__qmShareImport = { text: exact, for: where, expiresAt: 10_000 }
+	expect(takeShareImport(5, where, 5_000)).toEqual({
+		kind: 'text',
+		text: exact,
+	})
+})
+
+test('rejects blank, whitespace-only, oversized, and non-string text shares', () => {
+	using _globals = shellGlobals()
+	const where = '/recipes/import'
+	for (const bad of [
+		'',
+		'   \n\t  ',
+		'x'.repeat(MAX_RAW_TEXT_LENGTH + 1),
+		123,
+		null,
+		['recipe'],
+		{ value: 'recipe' },
+	]) {
+		window.__qmShareImport = { text: bad, for: where, expiresAt: 10_000 }
+		expect(takeShareImport(5, where, 5_000)).toBeNull()
+		expect('__qmShareImport' in window).toBe(false)
+	}
+})
+
+test('drops stale or mismatched shares without reading them', () => {
+	using _globals = shellGlobals()
+	const where = '/recipes/import'
+	window.__qmShareImport = {
+		text: 'Soup\n1 onion',
+		for: '/recipes',
+		expiresAt: 10_000,
+	}
+	dropStaleShareImport(where, 5_000)
+	expect('__qmShareImport' in window).toBe(false)
+
+	window.__qmShareImport = {
+		text: 'Soup\n1 onion',
+		for: where,
+		expiresAt: 4_999,
+	}
+	expect(takeShareImport(5, where, 5_000)).toBeNull()
+	expect('__qmShareImport' in window).toBe(false)
+
+	window.__qmShareImport = {
+		text: 'Soup\n1 onion',
+		for: where,
+		expiresAt: 10_000,
+	}
+	discardShareImport()
+	expect('__qmShareImport' in window).toBe(false)
 })

@@ -11,7 +11,12 @@ import { captureServerEvent } from './posthog.server.ts'
 import { writeTransaction } from './write-transaction.server.ts'
 
 export type ImportIntent =
-	'fetch' | 'import-text' | 'parse-text' | 'extract-text' | 'extract-image'
+	| 'fetch'
+	| 'import-text'
+	| 'parse-text'
+	| 'extract-text'
+	| 'extract-url-text'
+	| 'extract-image'
 
 export type ImportAiFallback = {
 	rawText: string
@@ -23,6 +28,7 @@ const importedFrom: Record<ImportIntent, ImportedFrom> = {
 	'import-text': 'text',
 	'parse-text': 'text',
 	'extract-text': 'text',
+	'extract-url-text': 'url',
 	'extract-image': 'images',
 }
 
@@ -37,6 +43,8 @@ const nothingToRead: Record<ImportIntent, string> = {
 	'parse-text':
 		'Couldn’t find a Recipe in the pasted text. Include its title, ingredients and steps.',
 	'extract-text': 'Couldn’t find a Recipe in the pasted text.',
+	'extract-url-text':
+		'Couldn’t find a Recipe on this page. Paste its text in From text instead.',
 	'extract-image': 'Couldn’t find a Recipe in the screenshots.',
 }
 

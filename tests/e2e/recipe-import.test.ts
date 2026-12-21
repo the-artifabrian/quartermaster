@@ -1,6 +1,7 @@
 import { type Locator, type Page } from '@playwright/test'
 import { prisma } from '#app/utils/db.server.ts'
 import { E2E_NO_JSONLD_URL } from '#tests/mocks/recipe-pages.ts'
+import { E2E_UNREADABLE_MARKER } from '#tests/mocks/anthropic.ts'
 import {
 	expect,
 	expectThumbTall,
@@ -344,6 +345,43 @@ test('a non-JSON-LD page offers Read page with AI and saves the Recipe with its 
 	})
 	expect(saved.sourceUrl).toBe(E2E_NO_JSONLD_URL)
 	expect(await prisma.usageEvent.count({ where: { userId: user.id } })).toBe(1)
+})
+
+test('a Read page with AI failure stays visibly on the From link tab and saves nothing', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	await prisma.recipeMetadataValue.create({
+		data: {
+			householdId: user.householdId,
+			dimension: 'cuisine',
+			name: E2E_UNREADABLE_MARKER,
+			nameKey: E2E_UNREADABLE_MARKER.toLowerCase(),
+		},
+	})
+	await page.goto('/recipes/import')
+	await page.getByLabel('Recipe link', { exact: true }).fill(E2E_NO_JSONLD_URL)
+	await page.getByRole('button', { name: 'Import', exact: true }).click()
+
+	await expect(
+		page.getByText('No standard Recipe found on this page'),
+	).toBeVisible()
+	await page
+		.getByRole('button', { name: 'Read page with AI', exact: true })
+		.click()
+
+	await expect(page).toHaveURL(/\/recipes\/import$/)
+	await expect(
+		page.getByRole('tab', { name: 'From link', selected: true }),
+	).toBeVisible()
+	await expect(
+		page.getByText('Couldn’t find a Recipe in the text.', { exact: false }),
+	).toBeVisible()
+	await expect(
+		page.getByText('No standard Recipe found on this page'),
+	).toHaveCount(0)
+	expect(await prisma.recipe.count({ where: { userId: user.id } })).toBe(0)
 })
 
 async function importTab(page: Page, name: string) {

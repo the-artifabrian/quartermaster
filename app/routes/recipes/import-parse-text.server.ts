@@ -6,6 +6,11 @@ import { type ExtractedRecipe } from '#app/utils/import-recipe-types.ts'
 import { parseRecipeText } from '#app/utils/recipe-text-parser.ts'
 import { MAX_RAW_TEXT_LENGTH } from '#app/utils/recipe-validation.ts'
 
+/** Normalize CRLF/CR line endings before checking length caps or storing. */
+export function normalizeRawText(value: string): string {
+	return value.replace(/\r\n?/g, '\n')
+}
+
 /**
  * The `parse-text` intent: read the Recipe from pasted text without AI and
  * save it, even with its ingredients or its steps missing. Text with neither
@@ -17,7 +22,7 @@ export async function importFromText(
 	user: { userId: string; householdId: string },
 	intentKey: 'parse-text' | 'import-text' = 'parse-text',
 ) {
-	const rawText = (formData.get('rawText') as string) || ''
+	const rawText = normalizeRawText((formData.get('rawText') as string) || '')
 
 	if (!rawText.trim()) {
 		return importFailure(intentKey, 'Paste the Recipe’s text first.')

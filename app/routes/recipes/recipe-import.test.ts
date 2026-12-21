@@ -1558,3 +1558,234 @@ test('import-text falls back cleanly to local parsing when AI is unconfigured, a
 		else process.env.ANTHROPIC_API_KEY = oldKey
 	}
 })
+
+test('import-text falls back cleanly on AI timeout and on demo daily cap', async () => {
+	const oldKey = process.env.ANTHROPIC_API_KEY
+	process.env.ANTHROPIC_API_KEY = 'test-key'
+	try {
+		// 1. Timeout -> falls back to local parser and keeps the Recipe saved.
+		const session = await user()
+		consoleError.mockImplementation(() => {})
+		const timeoutSpy = vi
+			.spyOn(AbortSignal, 'timeout')
+			.mockImplementation(() =>
+				AbortSignal.abort(new DOMException('timed out', 'TimeoutError')),
+			)
+		try {
+			const { id } = await importRecipe(session, {
+				intent: 'import-text',
+				rawText: source,
+			})
+			expect(
+				(await prisma.recipe.findUniqueOrThrow({ where: { id } })).title,
+			).toBe(title)
+		} finally {
+			timeoutSpy.mockRestore()
+		}
+
+		// 2. Demo daily cap -> skips AI call and falls back cleanly.
+		const demoSession = await prisma.session.create({
+			data: {
+				expirationDate: getSessionExpirationDate(),
+				user: {
+					create: {
+						...createUser(),
+						demoExpiresAt: new Date(Date.now() + 3_600_000),
+					},
+				},
+			},
+		})
+		await prisma.household.create({
+			data: {
+				name: 'Demo fallback household',
+				members: { create: { userId: demoSession.userId, role: 'owner' } },
+			},
+		})
+		await prisma.demoAiUsage.createMany({
+			data: Array.from({ length: 60 }, () => ({
+				type: 'recipe_extract_llm_call',
+			})),
+		})
+		let calls = 0
+		server.use(
+			http.post('https://api.anthropic.com/v1/messages', () => {
+				calls++
+				return new HttpResponse(null, { status: 500 })
+			}),
+		)
+		const { id: demoRecipeId } = await importRecipe(demoSession, {
+			intent: 'import-text',
+			rawText: source,
+		})
+		expect(
+			(await prisma.recipe.findUniqueOrThrow({ where: { id: demoRecipeId } }))
+				.title,
+		).toBe(title)
+		expect(calls).toBe(0)
+	} finally {
+		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
+		else process.env.ANTHROPIC_API_KEY = oldKey
+	}
+})
+
+test('CRLF text at the length limit passes after normalization across text import paths', async () => {
+	const session = await user()
+	const oldKey = process.env.ANTHROPIC_API_KEY
+	delete process.env.ANTHROPIC_API_KEY
+	try {
+		const header = 'CRLF Soup\nIngredients\n1 onion\nInstructions\nBoil.\n'
+		const fillerLines = MAX_RAW_TEXT_LENGTH - header.length
+		const normalized = header + 'a\n'.repeat(Math.floor(fillerLines / 2))
+		const crlf = normalized.replace(/\n/g, '\r\n')
+		expect(normalized.length).toBeLessThanOrEqual(MAX_RAW_TEXT_LENGTH)
+		expect(crlf.length).toBeGreaterThan(MAX_RAW_TEXT_LENGTH)
+
+		const { id } = await importRecipe(session, {
+			intent: 'import-text',
+			rawText: crlf,
+		})
+		const saved = await prisma.recipe.findUniqueOrThrow({ where: { id } })
+		expect(saved.title).toBe('CRLF Soup')
+		expect(saved.rawText).toBe(normalized)
+	} finally {
+		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
+		else process.env.ANTHROPIC_API_KEY = oldKey
+	}
+})
+
+test('duplicate sourceUrl returns alreadyImported without spending an AI slot or calling AI', async () => {
+	const session = await user()
+	const oldKey = process.env.ANTHROPIC_API_KEY
+	process.env.ANTHROPIC_API_KEY = 'test-key'
+	try {
+		const url = 'https://recipes.example.test/already-saved'
+		const existing = await prisma.recipe.create({
+			data: {
+				title: 'Saved Pasta',
+				sourceUrl: url,
+				userId: session.userId,
+				householdId: session.householdId,
+			},
+			select: { id: true, title: true },
+		})
+		let calls = 0
+		server.use(
+			http.post('https://api.anthropic.com/v1/messages', () => {
+				calls++
+				return new HttpResponse(null, { status: 500 })
+			}),
+		)
+
+		for (const intent of ['extract-url-text', 'import-text'] as const) {
+			const res = await importAction(
+				await args(session, '/recipes/import', {
+					intent,
+					rawText: 'Saved Pasta\n200 g pasta\nBoil.',
+					sourceUrl: url,
+				}),
+			)
+			expect(res).toMatchObject({
+				data: { intent, error: null, existing },
+			})
+		}
+		expect(calls).toBe(0)
+		expect(
+			await prisma.usageEvent.count({ where: { userId: session.userId } }),
+		).toBe(0)
+	} finally {
+		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
+		else process.env.ANTHROPIC_API_KEY = oldKey
+	}
+})
+
+test('extract-url-text rejects non-http(s) sourceUrl schemes (ftp://, data:) and keeps failures on extract-url-text', async () => {
+	const session = await user()
+	const oldKey = process.env.ANTHROPIC_API_KEY
+	process.env.ANTHROPIC_API_KEY = 'test-key'
+	try {
+		server.use(
+			http.post('https://api.anthropic.com/v1/messages', () =>
+				HttpResponse.json({
+					content: [
+						{
+							type: 'text',
+							text: JSON.stringify({
+								title: 'Scheme Check Toast',
+								description: null,
+								notes: null,
+								activeTime: null,
+								totalTime: null,
+								yieldAmount: null,
+								yieldLabel: null,
+								ingredients: [
+									{
+										name: 'bread',
+										amount: '1',
+										unit: 'slice',
+										notes: null,
+										isHeading: false,
+									},
+								],
+								instructions: [{ content: 'Toast it.' }],
+								metadata: { cuisine: [], season: [], course: [] },
+							}),
+						},
+					],
+				}),
+			),
+		)
+
+		for (const badScheme of [
+			'ftp://example.com/recipe',
+			'data:text/plain,hi',
+		]) {
+			const { id, notice } = await importRecipe(session, {
+				intent: 'extract-url-text',
+				rawText: 'Scheme Check Toast\n1 slice bread\nToast it.',
+				sourceUrl: badScheme,
+			})
+			expect(notice.get('imported')).toBe('url')
+			expect(
+				(await prisma.recipe.findUniqueOrThrow({ where: { id } })).sourceUrl,
+			).toBeNull()
+		}
+
+		// Failure stays on extract-url-text (so UI keeps it visible on From link tab).
+		consoleError.mockImplementation(() => {})
+		server.use(
+			http.post('https://api.anthropic.com/v1/messages', () =>
+				HttpResponse.json({
+					content: [
+						{
+							type: 'text',
+							text: JSON.stringify({ error: 'no_recipe_found' }),
+						},
+					],
+				}),
+			),
+		)
+		const failed = await importAction(
+			await args(session, '/recipes/import', {
+				intent: 'extract-url-text',
+				rawText: 'Just a blog intro.',
+				sourceUrl: 'https://recipes.example.test/no-recipe',
+			}),
+		)
+		expect(failed).toMatchObject({
+			init: { status: 422 },
+			data: { intent: 'extract-url-text', existing: null },
+		})
+	} finally {
+		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
+		else process.env.ANTHROPIC_API_KEY = oldKey
+	}
+})
+
+test('extractReadableTextFromHtml never splits a UTF-16 surrogate pair at MAX_RAW_TEXT_LENGTH', () => {
+	const prefix = 'a'.repeat(MAX_RAW_TEXT_LENGTH - 1)
+	const html = `<html><body><main><p>${prefix}🍲tail</p></main></body></html>`
+	const extracted = extractReadableTextFromHtml(html)
+	expect(extracted.length).toBe(MAX_RAW_TEXT_LENGTH - 1)
+	const lastCode = extracted.charCodeAt(extracted.length - 1)
+	expect(lastCode < 0xd800 || lastCode > 0xdbff).toBe(true)
+})

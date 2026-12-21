@@ -70,13 +70,16 @@ function readableTextFromRoot(
 		.trim()
 }
 
-/**
- * Extract readable Recipe text from already-fetched HTML when no JSON-LD
- * Recipe is present. Strips boilerplate, comments, and scripts, and bounds the
- * result strictly to `MAX_RAW_TEXT_LENGTH`.
- */
-export function extractReadableTextFromHtml(html: string): string {
-	const $ = cheerio.load(html)
+function sliceUtf16Safe(value: string, maxLength: number): string {
+	if (value.length <= maxLength) return value
+	const code = value.charCodeAt(maxLength - 1)
+	// Avoid splitting a UTF-16 surrogate pair.
+	return code >= 0xd800 && code <= 0xdbff
+		? value.slice(0, maxLength - 1)
+		: value.slice(0, maxLength)
+}
+
+function extractReadableTextFromCheerio($: cheerio.CheerioAPI): string {
 	removeComments($)
 	$(STRIP_SELECTORS).remove()
 
@@ -84,12 +87,21 @@ export function extractReadableTextFromHtml(html: string): string {
 	if (mainCandidate.length) {
 		const mainText = readableTextFromRoot($, mainCandidate)
 		if (mainText.length >= MIN_MAIN_TEXT_LENGTH) {
-			return mainText.slice(0, MAX_RAW_TEXT_LENGTH)
+			return sliceUtf16Safe(mainText, MAX_RAW_TEXT_LENGTH)
 		}
 	}
 
 	const body = $('body').length ? $('body') : $.root()
-	return readableTextFromRoot($, body).slice(0, MAX_RAW_TEXT_LENGTH)
+	return sliceUtf16Safe(readableTextFromRoot($, body), MAX_RAW_TEXT_LENGTH)
+}
+
+/**
+ * Extract readable Recipe text from already-fetched HTML when no JSON-LD
+ * Recipe is present. Strips boilerplate, comments, and scripts, and bounds the
+ * result strictly to `MAX_RAW_TEXT_LENGTH` without splitting surrogate pairs.
+ */
+export function extractReadableTextFromHtml(html: string): string {
+	return extractReadableTextFromCheerio(cheerio.load(html))
 }
 
 /** The `fetch` intent: read the Recipe from a page's JSON-LD and save it. */
@@ -164,7 +176,7 @@ export async function importFromUrl(
 		})
 
 		if (!recipeData) {
-			const pageText = extractReadableTextFromHtml(html)
+			const pageText = extractReadableTextFromCheerio($)
 			if (pageText && isAnthropicConfigured()) {
 				const limits = await aiUsageLimitsFor(
 					user.userId,

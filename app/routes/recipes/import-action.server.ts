@@ -70,7 +70,11 @@ export async function importAction(request: Request) {
 		return importFromText(formData, { userId, householdId })
 	}
 
-	if (intent === 'extract-text' || intent === 'extract-image') {
+	if (
+		intent === 'extract-text' ||
+		intent === 'extract-url-text' ||
+		intent === 'extract-image'
+	) {
 		return importWithAi(formData, intent, {
 			userId,
 			householdId,

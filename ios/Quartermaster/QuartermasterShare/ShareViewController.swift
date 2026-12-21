@@ -84,16 +84,24 @@ final class ShareViewController: UIViewController {
         let providers = items.flatMap { $0.attachments ?? [] }
         let images = Self.imageProviders(in: providers)
         let attached = await Self.attachedLink(in: providers)
-        let texts = await Self.sharedTexts(items: items, providers: providers)
-        let linkInText = texts.lazy.compactMap(Self.firstLink(inText:)).first
-        let plainText = texts.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let choice: SharePick.Choice?
+        if SharePick.prefersImages(attachedLink: attached, imageCount: images.count) {
+            choice = .images
+        } else if let attached {
+            choice = .link(attached)
+        } else {
+            let texts = await Self.sharedTexts(items: items, providers: providers)
+            let linkInText = texts.lazy.compactMap(Self.firstLink(inText:)).first
+            let plainText = texts.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            choice = SharePick.choose(
+                attachedLink: attached,
+                imageCount: images.count,
+                linkInText: linkInText,
+                sharedText: plainText
+            )
+        }
         let handoff: Handoff
-        switch SharePick.choose(
-            attachedLink: attached,
-            imageCount: images.count,
-            linkInText: linkInText,
-            sharedText: plainText
-        ) {
+        switch choice {
         case .images:
             guard let store = ShareStore.inAppGroup() else { return fail(.appUnavailable) }
             let jpegs: [Data]
@@ -157,17 +165,19 @@ final class ShareViewController: UIViewController {
         return nil
     }
 
-    /// Shared text strings from `plainText` attachments (first) and item
-    /// `attributedContentText`, loaded once so providers are never read twice.
+    /// Shared text strings from `plainText` attachments (in provider order)
+    /// followed by item `attributedContentText`, loaded once so providers are
+    /// never read twice.
     private static func sharedTexts(items: [NSExtensionItem], providers: [NSItemProvider]) async -> [String] {
-        var texts = items.compactMap { $0.attributedContentText?.string }
+        var providerTexts: [String] = []
         for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
             let item = try? await provider.loadItem(forTypeIdentifier: UTType.plainText.identifier)
             if let text = (item as? String) ?? (item as? Data).flatMap({ String(data: $0, encoding: .utf8) }) {
-                texts.insert(text, at: 0)
+                providerTexts.append(text)
             }
         }
-        return texts
+        let itemTexts = items.compactMap { $0.attributedContentText?.string }
+        return providerTexts + itemTexts
     }
 
     private static func firstLink(inText text: String) -> URL? {

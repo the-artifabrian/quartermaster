@@ -5,6 +5,8 @@ import {
 	claimAiUsage,
 } from '#app/utils/ai-rate-limit.server.ts'
 import {
+	alreadyImported,
+	findRecipeFromUrl,
 	importFailure,
 	saveImportedRecipe,
 } from '#app/utils/import-recipe-save.server.ts'
@@ -36,7 +38,7 @@ import {
 	MAX_IMPORT_IMAGE_SIZE,
 	MAX_RAW_TEXT_LENGTH,
 } from '#app/utils/recipe-validation.ts'
-import { importFromText } from './import-parse-text.server.ts'
+import { importFromText, normalizeRawText } from './import-parse-text.server.ts'
 import {
 	isTooBigToDecode,
 	sniffImageType,
@@ -100,7 +102,23 @@ function validatedSourceUrl(formData: FormData): string {
 	const raw = formData.get('sourceUrl')
 	if (typeof raw !== 'string' || !raw.trim()) return ''
 	const parsed = ImportUrlSchema.safeParse({ url: raw.trim() })
-	return parsed.success ? parsed.data.url : ''
+	if (!parsed.success) return ''
+	try {
+		const url = new URL(parsed.data.url)
+		return url.protocol === 'http:' || url.protocol === 'https:'
+			? parsed.data.url
+			: ''
+	} catch {
+		return ''
+	}
+}
+
+function sliceUtf16Safe(value: string, maxLength: number): string {
+	if (value.length <= maxLength) return value
+	const code = value.charCodeAt(maxLength - 1)
+	return code >= 0xd800 && code <= 0xdbff
+		? value.slice(0, maxLength - 1)
+		: value.slice(0, maxLength)
 }
 
 function toExtractedRecipe(
@@ -118,7 +136,7 @@ function toExtractedRecipe(
 		yieldLabel: llmResult.yieldLabel,
 		sourceUrl,
 		metadataValueIds: matchedValueIds(metadataValues, llmResult.metadata),
-		rawText: rawText.slice(0, MAX_RAW_TEXT_LENGTH),
+		rawText: sliceUtf16Safe(rawText, MAX_RAW_TEXT_LENGTH),
 		ingredients: llmResult.ingredients.map((ing) => ({
 			name: ing.name,
 			amount: ing.amount ?? undefined,
@@ -139,7 +157,7 @@ export async function importTextAuto(
 	formData: FormData,
 	user: { userId: string; householdId: string },
 ) {
-	const rawText = (formData.get('rawText') as string) || ''
+	const rawText = normalizeRawText((formData.get('rawText') as string) || '')
 
 	if (!rawText.trim()) {
 		return importFailure('import-text', 'Paste the Recipe’s text first.')
@@ -152,9 +170,18 @@ export async function importTextAuto(
 		)
 	}
 
+	const sourceUrl = validatedSourceUrl(formData)
+	if (sourceUrl) {
+		const existing = await findRecipeFromUrl(user.householdId, sourceUrl)
+		if (existing) return alreadyImported('import-text', existing)
+	}
+
 	if (!isAnthropicConfigured()) {
 		return importFromText(formData, user, 'import-text')
 	}
+
+	const metadataValues = await recipeMetadataOptions(user.householdId)
+	const vocabulary = metadataVocabulary(metadataValues)
 
 	const limits = await aiUsageLimitsFor(user.userId, 'recipe_extract_llm_call')
 	const usage = await claimAiUsage(
@@ -166,8 +193,6 @@ export async function importTextAuto(
 		return importFromText(formData, user, 'import-text')
 	}
 
-	const metadataValues = await recipeMetadataOptions(user.householdId)
-	const vocabulary = metadataVocabulary(metadataValues)
 	const startedAt = performance.now()
 	const llmResult = await extractRecipeFromText(rawText, vocabulary)
 	const durationMs = Math.round(performance.now() - startedAt)
@@ -179,7 +204,7 @@ export async function importTextAuto(
 
 	const recipe = toExtractedRecipe(llmResult, metadataValues, {
 		rawText,
-		sourceUrl: validatedSourceUrl(formData),
+		sourceUrl,
 	})
 
 	captureServerEvent(user.userId, AI_FEATURE_USED, {
@@ -192,12 +217,12 @@ export async function importTextAuto(
 }
 
 /**
- * The `extract-text` and `extract-image` intents: text or screenshots read by
- * the AI extraction and saved.
+ * The `extract-text`, `extract-url-text`, and `extract-image` intents: text,
+ * fallback page text, or screenshots read by the AI extraction and saved.
  */
 export async function importWithAi(
 	formData: FormData,
-	intentKey: 'extract-text' | 'extract-image',
+	intentKey: 'extract-text' | 'extract-url-text' | 'extract-image',
 	{
 		userId,
 		householdId,
@@ -208,9 +233,11 @@ export async function importWithAi(
 		imageFiles: FileUpload[]
 	},
 ) {
-	const rawText = (formData.get('rawText') as string) || ''
+	const isTextIntent =
+		intentKey === 'extract-text' || intentKey === 'extract-url-text'
+	const rawText = normalizeRawText((formData.get('rawText') as string) || '')
 
-	if (intentKey === 'extract-text' && !rawText.trim()) {
+	if (isTextIntent && !rawText.trim()) {
 		return importFailure(intentKey, 'Paste the Recipe’s text first.')
 	}
 
@@ -223,6 +250,12 @@ export async function importWithAi(
 			intentKey,
 			'That’s too much text. Paste only the Recipe.',
 		)
+	}
+
+	const sourceUrl = isTextIntent ? validatedSourceUrl(formData) : ''
+	if (sourceUrl) {
+		const existing = await findRecipeFromUrl(householdId, sourceUrl)
+		if (existing) return alreadyImported(intentKey, existing)
 	}
 
 	// The images are checked before the claim, so a bad file spends nothing.
@@ -304,16 +337,18 @@ export async function importWithAi(
 	}
 
 	const recipe = toExtractedRecipe(llmResult, metadataValues, {
-		rawText:
-			intentKey === 'extract-text'
-				? rawText
-				: JSON.stringify(llmResult, null, 2),
-		sourceUrl: intentKey === 'extract-text' ? validatedSourceUrl(formData) : '',
+		rawText: isTextIntent ? rawText : JSON.stringify(llmResult, null, 2),
+		sourceUrl,
 	})
 
 	captureServerEvent(userId, AI_FEATURE_USED, {
 		feature: 'recipe_extract',
-		source: intentKey === 'extract-image' ? 'image' : 'text',
+		source:
+			intentKey === 'extract-image'
+				? 'image'
+				: intentKey === 'extract-url-text'
+					? 'url_text'
+					: 'text',
 		...(intentKey === 'extract-image' && {
 			image_count: imageFiles.length,
 		}),

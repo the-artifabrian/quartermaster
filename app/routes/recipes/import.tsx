@@ -82,6 +82,11 @@ function importProgress(intent: string, url: string | null) {
 				title: 'Reading your text with AI…',
 				hint: 'This can take a little while.',
 			}
+		case 'extract-url-text':
+			return {
+				title: 'Reading the page with AI…',
+				hint: 'This can take a little while.',
+			}
 		case 'extract-image':
 			return {
 				title: 'Reading your screenshots…',
@@ -101,6 +106,7 @@ const IMPORT_INTENTS = new Set([
 	'import-text',
 	'parse-text',
 	'extract-text',
+	'extract-url-text',
 	'extract-image',
 ])
 
@@ -128,6 +134,7 @@ export async function clientAction({
 					| 'import-text'
 					| 'parse-text'
 					| 'extract-text'
+					| 'extract-url-text'
 					| 'extract-image',
 				error:
 					'Couldn’t reach Quartermaster to confirm the import. Check your Recipes before you try again.',
@@ -235,7 +242,10 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 	const offerShared =
 		sharedUrl !== null && !sharedExisting && !actionData && progress === null
 
-	const urlError = error && actionIntent === 'fetch' ? error : null
+	const urlError =
+		error && (actionIntent === 'fetch' || actionIntent === 'extract-url-text')
+			? error
+			: null
 	const urlAiFallback =
 		actionIntent === 'fetch' && actionData && 'aiFallback' in actionData
 			? (actionData.aiFallback ?? null)
@@ -390,14 +400,14 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 				</div>
 			) : null}
 
-			{urlAiFallback && !progress ? (
+			{urlAiFallback && activeTab === 'url' && !progress ? (
 				<div role="status" className="bg-muted/40 mb-6 rounded-lg p-4">
 					<p className="font-medium">No standard Recipe found on this page</p>
 					<p className="text-muted-foreground text-label mt-1">
 						You can read the page text with AI, or paste it instead.
 					</p>
 					<Form method="POST" action="/recipes/import" className="mt-3">
-						<input type="hidden" name="intent" value="extract-text" />
+						<input type="hidden" name="intent" value="extract-url-text" />
 						<input type="hidden" name="rawText" value={urlAiFallback.rawText} />
 						<input
 							type="hidden"

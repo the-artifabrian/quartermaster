@@ -49,6 +49,8 @@ check(ShareStore.kind(of: .init(text: "Toast\n1 slice bread", sharedAt: 0)) == .
 check(ShareStore.kind(of: .init(text: "   \n\t ", sharedAt: 0)) == nil, "blank text record refused")
 check(ShareStore.kind(of: .init(text: String(repeating: "a", count: ShareStore.maxTextLength + 1), sharedAt: 0)) == nil, "oversized text record refused")
 check(ShareStore.kind(of: .init(url: link, text: "Toast", sharedAt: 0)) == nil, "record with url and text refused")
+check(ShareStore.kind(of: .init(images: 1, text: "Toast", sharedAt: 0)) == nil, "record with images and text refused")
+check(ShareStore.kind(of: .init(url: link, images: 1, text: "Toast", sharedAt: 0)) == nil, "record with url, images, and text refused")
 check(ShareStore.kind(of: .init(sharedAt: 0)) == nil, "empty record refused")
 // UTF-16 code unit count matches JavaScript String.prototype.length (emoji = 2 units)
 let emojiExact = String(repeating: "🍲", count: ShareStore.maxTextLength / 2)
@@ -93,6 +95,9 @@ let nt2 = store.put(text: recipeText, now: now)!
 check(store.take(nt2, now: now.addingTimeInterval(500)) == .expired(link: nil), "late plain text expired, no link")
 check(store.put(text: "  \n\t ", now: now) == nil, "put refuses blank plain text")
 check(store.put(text: String(repeating: "x", count: ShareStore.maxTextLength + 1), now: now) == nil, "put refuses oversized plain text")
+let multilineEmoji = "🍲 Chickpea lunch\n\nIngredients\n• 2 cans chickpeas\n• 1 🍋 lemon\n\nInstructions\nToss & serve."
+let ntEmoji = store.put(text: multilineEmoji, now: now)!
+check(store.take(ntEmoji, now: now.addingTimeInterval(2)) == .accepted(.text(multilineEmoji)), "multi-line and emoji plain text round-trips intact")
 // A record whose image file was swapped for something else
 let n5 = store.put(images: [img1], now: now)!
 try! Data([0x89, 0x50, 0x4E, 0x47]).write(to: dir.appending(path: "\(n5)/1.jpg"))

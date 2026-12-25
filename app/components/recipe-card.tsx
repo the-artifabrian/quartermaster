@@ -15,6 +15,7 @@ type RecipeCardProps = {
 	totalTime?: number | null
 	showUnknownTime?: boolean
 	isFavorite?: boolean
+	toTry?: boolean
 }
 
 export function RecipeCard({
@@ -25,6 +26,7 @@ export function RecipeCard({
 	totalTime,
 	showUnknownTime = false,
 	isFavorite,
+	toTry,
 }: RecipeCardProps) {
 	const to = `/recipes/${id}`
 	// True while this card's Recipe page slides in or out; the image moves
@@ -125,11 +127,25 @@ export function RecipeCard({
 					</h3>
 				</div>
 
-				{phoneTime || description ? (
+				{phoneTime || description || toTry ? (
 					<p
 						data-recipe-meta=""
-						className="text-muted-foreground mt-[3px] flex min-w-0 gap-2.5 text-[0.90625rem] leading-snug md:hidden"
+						className="text-muted-foreground mt-[3px] flex min-w-0 items-center gap-2.5 text-[0.90625rem] leading-snug md:hidden"
 					>
+						{toTry ? (
+							<span
+								data-to-try=""
+								className="inline-flex shrink-0 items-center gap-1 font-medium"
+							>
+								<Icon
+									name="bookmark-filled"
+									size="xs"
+									aria-hidden="true"
+									className="text-primary"
+								/>
+								To try
+							</span>
+						) : null}
 						{phoneTime ? (
 							<span className="shrink-0 font-semibold">{phoneTime}</span>
 						) : null}
@@ -150,6 +166,20 @@ export function RecipeCard({
 						<span className="text-muted-foreground text-label flex items-center gap-1">
 							<Icon name="clock" size="xs" />
 							{totalTime != null ? formatDuration(totalTime) : 'Time unknown'}
+						</span>
+					)}
+					{toTry && (
+						<span
+							data-to-try=""
+							className="text-muted-foreground text-label flex items-center gap-1"
+						>
+							<Icon
+								name="bookmark-filled"
+								size="xs"
+								aria-hidden="true"
+								className="text-primary"
+							/>
+							To try
 						</span>
 					)}
 				</div>

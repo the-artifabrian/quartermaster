@@ -48,7 +48,7 @@ test('Plan loads shared Recipe and Menu choices only when a phone user asks', as
 	const firstRequestGate = new Promise<void>((resolve) => {
 		releaseFirstRequest = resolve
 	})
-	await page.route('**/resources/plan-choices', async (route) => {
+	await page.route('**/resources/plan-choices*', async (route) => {
 		choiceRequestCount++
 		if (choiceRequestCount === 1) {
 			await firstRequestGate
@@ -167,7 +167,10 @@ test('Plan loads shared Recipe and Menu choices only when a phone user asks', as
 			}),
 		)
 		.toBe(1)
-	expect(choiceRequestCount).toBe(4)
+	// Adding Crisp Salad changed this week's Meals, so the next picker open
+	// refreshes discovery cues once (4 -> 5), and reopening without another
+	// Plan change reuses that response (stays 5).
+	expect(choiceRequestCount).toBe(5)
 	await expect
 		.poll(() =>
 			prisma.meal.count({

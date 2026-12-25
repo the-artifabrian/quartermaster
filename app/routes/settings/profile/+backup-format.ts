@@ -130,6 +130,7 @@ const ImportRecipeSchema = z
 		yieldAmount: z.number().positive().nullable().optional(),
 		yieldLabel: z.string().trim().min(1).max(100).nullable().optional(),
 		isFavorite: z.boolean().optional(),
+		toTry: z.boolean().optional(),
 		// Older exports carry isAiGenerated. It is not declared here
 		// and the schema is not strict, so the key is ignored rather than rejected.
 		sourceUrl: z.string().max(2000).nullable().optional(),

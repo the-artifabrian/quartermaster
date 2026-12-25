@@ -128,6 +128,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 				totalTime: true,
 				yieldAmount: true,
 				yieldLabel: true,
+				toTry: true,
 				sourceUrl: true,
 				notes: true,
 				householdId: true,
@@ -244,6 +245,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 	}
 
 	const { submission, ingredients, instructions } = parseRecipeForm(formData)
+	// Preserve existing toTry when a pre-deploy cached Edit tab omits the field.
+	const hasToTryField = formData.has('toTryField') || formData.has('toTry')
 
 	// Checked before anything is saved, so a refused file leaves the Recipe
 	// and its photo as they were.
@@ -274,6 +277,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 		totalTime,
 		yieldAmount,
 		yieldLabel,
+		toTry,
 		recipeMetadata,
 		sourceUrl,
 		notes,
@@ -303,6 +307,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 					totalTime: totalTime ?? null,
 					yieldAmount: yieldAmount ?? null,
 					yieldLabel: yieldLabel ?? null,
+					...(hasToTryField ? { toTry: Boolean(toTry) } : {}),
 					sourceUrl: sourceUrl || null,
 					notes: notes || null,
 					metadataAssignments: {

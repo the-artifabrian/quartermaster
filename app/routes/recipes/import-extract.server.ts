@@ -155,7 +155,7 @@ function toExtractedRecipe(
  */
 export async function importTextAuto(
 	formData: FormData,
-	user: { userId: string; householdId: string },
+	user: { userId: string; householdId: string; toTry?: boolean },
 ) {
 	const rawText = normalizeRawText((formData.get('rawText') as string) || '')
 
@@ -226,10 +226,12 @@ export async function importWithAi(
 	{
 		userId,
 		householdId,
+		toTry = false,
 		imageFiles,
 	}: {
 		userId: string
 		householdId: string
+		toTry?: boolean
 		imageFiles: FileUpload[]
 	},
 ) {
@@ -357,5 +359,5 @@ export async function importWithAi(
 		duration_ms: durationMs,
 	})
 
-	return saveImportedRecipe(recipe, intentKey, { userId, householdId })
+	return saveImportedRecipe(recipe, intentKey, { userId, householdId, toTry })
 }

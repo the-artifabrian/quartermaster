@@ -10,11 +10,11 @@ type TitledChoiceWithRelatedTitles = TitledRecipe & {
 const MAX_SEARCH_QUERY_LENGTH = 256
 const MAX_SEARCH_TERMS = 8
 
-function normalizeSearchText(value: string) {
+export function normalizeSearchText(value: string) {
 	return value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
 }
 
-function searchTerms(query: string) {
+export function searchTerms(query: string) {
 	return normalizeSearchText(query.slice(0, MAX_SEARCH_QUERY_LENGTH))
 		.trim()
 		.split(/\s+/)
@@ -22,7 +22,7 @@ function searchTerms(query: string) {
 		.slice(0, MAX_SEARCH_TERMS)
 }
 
-function isOneEditAway(term: string, word: string) {
+export function isOneEditAway(term: string, word: string) {
 	if (Math.abs(term.length - word.length) > 1) return false
 
 	if (term.length === word.length) {
@@ -58,7 +58,7 @@ function isOneEditAway(term: string, word: string) {
 	return true
 }
 
-function titleMatchRank(title: string, terms: string[]) {
+export function titleMatchRank(title: string, terms: string[]) {
 	const normalizedTitle = normalizeSearchText(title)
 		.trim()
 		.split(/\s+/)

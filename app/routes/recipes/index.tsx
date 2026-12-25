@@ -64,6 +64,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	const sort: SortOption = explicitSort ?? 'recent'
 	const quality = url.searchParams.get('quality') ?? ''
 	const favoritesOnly = url.searchParams.get('favorites') === 'true'
+	const toTryOnly = url.searchParams.get('toTry') === 'true'
 	const rawMaxTime = url.searchParams.get('maxTime')
 	const maxTime = rawMaxTime
 		? Number.isNaN(+rawMaxTime)
@@ -135,6 +136,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	const recipeWhere = {
 		householdId,
 		...(favoritesOnly && { isFavorite: true }),
+		...(toTryOnly && { toTry: true }),
 		AND: [recipeMetadataFilterWhere(metadataFilters)],
 	}
 	const recipeSelect = {
@@ -143,6 +145,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		description: true,
 		totalTime: true,
 		isFavorite: true,
+		toTry: true,
 		image: { select: { objectKey: true } },
 		_count: {
 			select: {
@@ -205,6 +208,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		search,
 		quality,
 		favoritesOnly,
+		toTryOnly,
 		maxTime,
 		metadataOptions,
 		metadataFilters,
@@ -237,6 +241,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 		search,
 		quality,
 		favoritesOnly,
+		toTryOnly,
 		maxTime,
 		metadataOptions,
 		metadataFilters,
@@ -259,6 +264,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	)
 	const restrictions = [
 		...(favoritesOnly ? ['Favorites'] : []),
+		...(toTryOnly ? ['To try'] : []),
 		...(maxTime ? [`Up to ${formatDuration(maxTime)}`] : []),
 		...(quality === 'flagged' ? ['Flagged Recipes'] : []),
 		...RECIPE_METADATA_DIMENSIONS.flatMap((dimension) => {
@@ -276,6 +282,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	]
 	const activeFilterCount =
 		(favoritesOnly ? 1 : 0) +
+		(toTryOnly ? 1 : 0) +
 		(maxTime ? 1 : 0) +
 		(quality === 'flagged' ? 1 : 0) +
 		(sort !== 'recent' ? 1 : 0) +
@@ -339,6 +346,16 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 		navigateParams(params)
 	}
 
+	const handleToTryToggle = () => {
+		const params = pendingSearchParams()
+		if (params.get('toTry') === 'true') {
+			params.delete('toTry')
+		} else {
+			params.set('toTry', 'true')
+		}
+		navigateParams(params)
+	}
+
 	const handleSortChange = (value: string) => {
 		const params = pendingSearchParams()
 		if (value && value !== 'recent') {
@@ -370,6 +387,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 		search ||
 		quality === 'flagged' ||
 		favoritesOnly ||
+		toTryOnly ||
 		maxTime ||
 		RECIPE_METADATA_DIMENSIONS.some(
 			(dimension) => metadataFilters[dimension].length > 0,
@@ -578,6 +596,16 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 							>
 								Favorites
 							</Chip>
+							<Chip
+								onClick={handleToTryToggle}
+								aria-label={toTryOnly ? 'Show all Recipes' : 'Show To try only'}
+								pressed={toTryOnly}
+								tone="tint"
+								icon={toTryOnly ? 'bookmark-filled' : 'bookmark'}
+								className={cn('shrink-0', filterCompact)}
+							>
+								To try
+							</Chip>
 							{RECIPE_METADATA_DIMENSIONS.map((dimension) => {
 								const options = metadataOptions.filter(
 									(option) => option.dimension === dimension,
@@ -668,6 +696,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								totalTime={recipe.totalTime}
 								showUnknownTime={Boolean(maxTime)}
 								isFavorite={recipe.isFavorite}
+								toTry={recipe.toTry}
 							/>
 						))}
 					</RecipeCardGrid>
@@ -685,9 +714,23 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 						<h2 className="font-serif text-xl">
 							No Recipes match these filters
 						</h2>
-						{maxTime || favoritesOnly ? (
+						{maxTime || favoritesOnly || toTryOnly ? (
 							<p className="text-muted-foreground mt-2 max-w-sm">
-								Try a longer time, or turn Favorites off.
+								{(() => {
+									const off =
+										favoritesOnly && toTryOnly
+											? 'Favorites or To try'
+											: toTryOnly
+												? 'To try'
+												: favoritesOnly
+													? 'Favorites'
+													: null
+									if (maxTime && off) {
+										return `Try a longer time, or turn ${off} off.`
+									}
+									if (maxTime) return 'Try a longer time.'
+									return `Turn ${off} off.`
+								})()}
 							</p>
 						) : null}
 					</div>

@@ -269,6 +269,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 				? 'image'
 				: 'url'
 	const [activeTab, setActiveTab] = useState<ImportTab>(defaultTab)
+	const [toTry, setToTry] = useState(false)
 	const { preparing: preparingImages, fit: fitImages } = useFitFileInput(
 		MAX_IMPORT_IMAGE_SIZE,
 	)
@@ -375,6 +376,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						>
 							<input type="hidden" name="intent" value="fetch" />
 							<input type="hidden" name="url" value={sharedUrl} />
+							<input type="hidden" name="toTry" value={toTry ? 'true' : ''} />
 							<Button type="submit" size="sm" className="px-4 text-base">
 								Import
 							</Button>
@@ -414,6 +416,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 							name="sourceUrl"
 							value={urlAiFallback.sourceUrl}
 						/>
+						<input type="hidden" name="toTry" value={toTry ? 'true' : ''} />
 						<Button type="submit" size="sm" className="px-4 text-base">
 							Read page with AI
 						</Button>
@@ -450,6 +453,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						className="space-y-4"
 					>
 						<input type="hidden" name="intent" value="fetch" />
+						<input type="hidden" name="toTry" value={toTry ? 'true' : ''} />
 						<div className="space-y-2">
 							<Label htmlFor="url">Recipe link</Label>
 							<Input
@@ -465,6 +469,15 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						{urlError && !urlAiFallback && (
 							<div className={errorClass}>{urlError}</div>
 						)}
+						<label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-base">
+							<input
+								type="checkbox"
+								checked={toTry}
+								onChange={(e) => setToTry(e.target.checked)}
+								className="accent-primary border-control-edge size-4 rounded"
+							/>
+							<span>To try</span>
+						</label>
 						<div className={actionsClass}>
 							<Button type="submit" className={primaryActionClass}>
 								Import
@@ -481,6 +494,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						className="space-y-4"
 					>
 						<input type="hidden" name="intent" value="import-text" />
+						<input type="hidden" name="toTry" value={toTry ? 'true' : ''} />
 						<div className="space-y-2">
 							<Label htmlFor="rawText">Recipe text</Label>
 							<Textarea
@@ -492,6 +506,15 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 							/>
 						</div>
 						{textError && <div className={errorClass}>{textError}</div>}
+						<label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-base">
+							<input
+								type="checkbox"
+								checked={toTry}
+								onChange={(e) => setToTry(e.target.checked)}
+								className="accent-primary border-control-edge size-4 rounded"
+							/>
+							<span>To try</span>
+						</label>
 						<div className={actionsClass}>
 							<Button type="submit" className={primaryActionClass}>
 								Import
@@ -509,6 +532,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						className="space-y-4"
 					>
 						<input type="hidden" name="intent" value="extract-image" />
+						<input type="hidden" name="toTry" value={toTry ? 'true' : ''} />
 						<div className="space-y-2">
 							<Label htmlFor="image">
 								Upload screenshots (up to {MAX_IMPORT_IMAGE_COUNT})
@@ -528,6 +552,15 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 							</p>
 						</div>
 						{imageError && <div className={errorClass}>{imageError}</div>}
+						<label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-base">
+							<input
+								type="checkbox"
+								checked={toTry}
+								onChange={(e) => setToTry(e.target.checked)}
+								className="accent-primary border-control-edge size-4 rounded"
+							/>
+							<span>To try</span>
+						</label>
 						<div className={actionsClass}>
 							<Button
 								type="submit"

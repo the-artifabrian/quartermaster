@@ -55,6 +55,7 @@ type RecipeFormProps = {
 		totalTime?: number | null
 		yieldAmount?: number | null
 		yieldLabel?: string | null
+		toTry?: boolean
 		sourceUrl?: string | null
 		notes?: string | null
 		image?: { objectKey: string; altText?: string | null } | null
@@ -369,6 +370,18 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 				}}
 				errors={fields.title.errors}
 			/>
+
+			<label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-base">
+				<input type="hidden" name="toTryField" value="1" />
+				<input
+					type="checkbox"
+					name="toTry"
+					value="true"
+					defaultChecked={Boolean(recipe?.toTry)}
+					className="accent-primary border-control-edge size-4 rounded"
+				/>
+				<span>To try</span>
+			</label>
 
 			<FormSection
 				title="Ingredients"

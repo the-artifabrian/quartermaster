@@ -263,7 +263,20 @@ export async function setItemCooked(
 	db: PrismaClient,
 	{ itemId, cooked }: { itemId: string; cooked: boolean },
 ) {
-	await db.mealRecipeItem.update({ where: { id: itemId }, data: { cooked } })
+	if (!cooked) {
+		await db.mealRecipeItem.update({ where: { id: itemId }, data: { cooked } })
+		return
+	}
+	await db.$transaction([
+		db.mealRecipeItem.update({ where: { id: itemId }, data: { cooked: true } }),
+		db.recipe.updateMany({
+			where: {
+				toTry: true,
+				mealRecipeItems: { some: { id: itemId } },
+			},
+			data: { toTry: false },
+		}),
+	])
 }
 
 /**
@@ -288,10 +301,26 @@ export async function setMealCooked(
 		})
 		return
 	}
-	await db.mealRecipeItem.updateMany({
-		where: { mealId: meal.id },
-		data: { cooked },
-	})
+	if (!cooked) {
+		await db.mealRecipeItem.updateMany({
+			where: { mealId: meal.id },
+			data: { cooked: false },
+		})
+		return
+	}
+	await db.$transaction([
+		db.mealRecipeItem.updateMany({
+			where: { mealId: meal.id },
+			data: { cooked: true },
+		}),
+		db.recipe.updateMany({
+			where: {
+				toTry: true,
+				mealRecipeItems: { some: { mealId: meal.id } },
+			},
+			data: { toTry: false },
+		}),
+	])
 }
 
 export async function setItemMultiplier(

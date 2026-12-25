@@ -589,6 +589,7 @@ export async function deepCopyRecipes(
 			yieldAmount: recipe.yieldAmount,
 			yieldLabel: recipe.yieldLabel,
 			isFavorite: recipe.isFavorite,
+			toTry: recipe.toTry,
 			sourceUrl: recipe.sourceUrl,
 			rawText: recipe.rawText,
 			notes: recipe.notes,

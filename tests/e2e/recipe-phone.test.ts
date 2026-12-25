@@ -196,6 +196,7 @@ test('More actions holds Edit, Copy Recipe, Print and Suggest description & time
 	await more.tap()
 	await expect(page.getByRole('menuitem')).toHaveText([
 		'Edit',
+		'Add to To try',
 		'Copy Recipe',
 		'Print',
 		'Suggest description & times',
@@ -211,6 +212,7 @@ test('More actions holds Edit, Copy Recipe, Print and Suggest description & time
 	await more.tap()
 	await expect(page.getByRole('menuitem')).toHaveText([
 		'Edit',
+		'Add to To try',
 		'Reset cooking checks',
 		'Copy Recipe',
 		'Print',

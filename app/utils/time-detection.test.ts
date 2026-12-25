@@ -180,6 +180,29 @@ describe('detectTimes', () => {
 		expect(romanian[0]!.label).toBe('10 min')
 	})
 
+	test('edge cases: 48 hours, 1,500 seconds, malformed fractions/unicode, 1.5 minutes, and 0-10 minutes', () => {
+		const longMarinate = detectTimes('Marinate for 48 hours')
+		expect(longMarinate).toHaveLength(1)
+		expect(longMarinate[0]!.durationSeconds).toBe(48 * 3600)
+		expect(longMarinate[0]!.label).toBe('48 hrs')
+
+		const thousands = detectTimes('Wait 1,500 seconds')
+		expect(thousands).toHaveLength(1)
+		expect(thousands[0]!.durationSeconds).toBe(1500)
+		expect(thousands[0]!.label).toBe('25 min')
+
+		expect(detectTimes('Cook for 1/2/3 minutes')).toEqual([])
+		expect(detectTimes('Cook for 1½2 minutes')).toEqual([])
+
+		const fractionalMin = detectTimes('Stir for 1.5 minutes')
+		expect(fractionalMin).toHaveLength(1)
+		expect(fractionalMin[0]!.durationSeconds).toBe(90)
+		expect(fractionalMin[0]!.label).toBe('1 min 30 sec')
+
+		const zeroLower = detectTimes('Cook for 0-10 minutes')
+		expect(zeroLower).toEqual([])
+	})
+
 	test('Romanian non-unit words do not trigger false positives', () => {
 		expect(detectTimes('Servește într-un oraș sau 2 orașe')).toEqual([])
 		expect(detectTimes('Pune 3 ouă la fiert')).toEqual([])

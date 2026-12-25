@@ -345,6 +345,24 @@ export function RecipeTimerTray({
 	onCancel: (id: string) => void
 	onDismissDone: (id: string) => void
 }) {
+	// Persistent live region announces completed timers without dynamically
+	// toggling role="status" on existing pill nodes.
+	const announcedDoneIdsRef = useRef<Set<string>>(new Set())
+	const [liveAnnouncement, setLiveAnnouncement] = useState('')
+	useEffect(() => {
+		const doneTimers = timers.filter((t) => t.status === 'done')
+		const currentDoneIds = new Set(doneTimers.map((t) => t.id))
+		const newlyFinished = doneTimers.filter(
+			(t) => !announcedDoneIdsRef.current.has(t.id),
+		)
+		announcedDoneIdsRef.current = currentDoneIds
+		if (newlyFinished.length > 0) {
+			setLiveAnnouncement(
+				newlyFinished.map((t) => `${t.label} done`).join('. '),
+			)
+		}
+	}, [timers])
+
 	if (timers.length === 0) return null
 
 	return (
@@ -354,12 +372,15 @@ export function RecipeTimerTray({
 			role="region"
 			aria-label="Cooking timers"
 			className={cn(
-				'fixed inset-x-4 z-40 flex max-h-[45dvh] flex-col gap-2 overflow-y-auto md:inset-x-auto md:right-4 md:bottom-4 md:w-full md:max-w-sm print:hidden',
+				'fixed inset-x-3 z-40 flex max-h-[45dvh] flex-col gap-2 overflow-y-auto p-1 md:inset-x-auto md:right-3 md:bottom-3 md:w-full md:max-w-sm print:hidden',
 				ingredientsPillVisible
 					? 'bottom-[calc(var(--bottom-nav-h)+1.5rem+3.25rem+var(--bottom-nav-inset))]'
 					: 'bottom-[calc(var(--bottom-nav-h)+1.5rem+var(--bottom-nav-inset))]',
 			)}
 		>
+			<div role="status" aria-live="polite" className="sr-only">
+				{liveAnnouncement}
+			</div>
 			{timers.map((timer) => {
 				const isDone = timer.status === 'done'
 				const isPaused = timer.status === 'paused'
@@ -369,8 +390,6 @@ export function RecipeTimerTray({
 						key={timer.id}
 						data-testid="recipe-timer-pill"
 						data-timer-status={timer.status}
-						role={isDone ? 'status' : undefined}
-						aria-live={isDone ? 'polite' : undefined}
 						className={cn(
 							'bg-card text-foreground shadow-warm-lg flex items-center gap-2 rounded-2xl border px-3 py-1.5',
 							isDone ? 'border-primary/40 bg-primary-tint' : 'border-border/60',

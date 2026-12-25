@@ -460,13 +460,25 @@ test('scheduleShellTimer rejects invalid id, empty title, or out-of-range second
 	expect(timer.messages).toEqual([])
 })
 
-test('scheduleShellTimer clamps title to 200 characters', () => {
+test('scheduleShellTimer clamps title to 200 Unicode code points without splitting surrogates', () => {
 	using _globals = shellGlobals()
 	const timer = recordingHandler()
 	installHandlers({ timer: timer.handler })
 	scheduleShellTimer({ id: 't1', title: 'a'.repeat(250), seconds: 60 })
 	const payload = JSON.parse(String(timer.messages[0])) as { title: string }
 	expect(payload.title).toHaveLength(200)
+
+	// Emoji at code point index 199 (UTF-16 index 199..200) must not be sliced in half.
+	scheduleShellTimer({
+		id: 't2',
+		title: `${'a'.repeat(199)}🍲extra`,
+		seconds: 60,
+	})
+	const emojiPayload = JSON.parse(String(timer.messages[1])) as {
+		title: string
+	}
+	expect(emojiPayload.title).toBe(`${'a'.repeat(199)}🍲`)
+	expect(Array.from(emojiPayload.title)).toHaveLength(200)
 })
 
 test('cancelShellTimer posts JSON string and ignores invalid ids', () => {

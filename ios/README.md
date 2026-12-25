@@ -135,12 +135,12 @@ message body is a string, and anything outside the values below is ignored.
 - **Cooking timers.** The page posts a JSON string to `timer`:
   - `{"action":"schedule","id":"<id>","title":"<label>","seconds":<int>}`
   - `{"action":"cancel","id":"<id>"}` `id` must be a non-empty string (at most
-    128 characters). `title` must be a non-empty string (at most 200 characters;
-    trimmed on the shell side). `seconds` must be an integer in `1...86400`. The
-    shell prefixes each notification request identifier with `qm.timer.`.
-    Notification authorization (`[.alert, .sound]`) is requested lazily on the
-    first `schedule` message — never on app launch. If authorization is denied
-    or unavailable, scheduling is a silent no-op. While the app is in the
+    128 characters). `title` must be a non-empty string (trimmed and truncated
+    to 200 characters). `seconds` must be an integer in `1...86400`. The shell
+    prefixes each notification request identifier with `qm.timer.`. Notification
+    authorization (`[.alert, .sound]`) is requested lazily on the first
+    `schedule` message — never on app launch. If authorization is denied or
+    unavailable, scheduling is a silent no-op. While the app is in the
     foreground, `UNUserNotificationCenterDelegate` presents `qm.timer.*`
     notifications with `[.banner, .sound]`. Previous TestFlight builds do not
     register the `timer` handler, so the Web app checks for

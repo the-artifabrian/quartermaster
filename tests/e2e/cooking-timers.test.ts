@@ -25,14 +25,17 @@ test('In-place step timers start without checking the step, support pause/resume
 
 	await page.goto(`/recipes/${recipe.id}`)
 	const step1 = page
-		.getByRole('checkbox')
+		.locator('[data-step-id]')
 		.filter({ hasText: 'Roast for 12 to 15 minutes until golden.' })
 	const rangeCue = step1.getByRole('button', { name: 'Start 12 min timer' })
 	await hydrated(rangeCue)
 
 	// Ranged duration defaults to lower bound (12 min) and does NOT check the step.
 	await rangeCue.click()
-	await expect(step1).toHaveAttribute('aria-checked', 'false')
+	await expect(step1.getByRole('checkbox')).toHaveAttribute(
+		'aria-checked',
+		'false',
+	)
 
 	const tray = page.getByTestId('recipe-timer-tray')
 	await expect(tray).toBeVisible()
@@ -64,12 +67,15 @@ test('In-place step timers start without checking the step, support pause/resume
 
 	// Keyboard Enter on a duration cue starts a timer without checking the step.
 	const step2 = page
-		.getByRole('checkbox')
+		.locator('[data-step-id]')
 		.filter({ hasText: 'Baste quickly for 1 second.' })
 	const shortCue = step2.getByRole('button', { name: 'Start 1 sec timer' })
 	await shortCue.focus()
 	await shortCue.press('Enter')
-	await expect(step2).toHaveAttribute('aria-checked', 'false')
+	await expect(step2.getByRole('checkbox')).toHaveAttribute(
+		'aria-checked',
+		'false',
+	)
 
 	// Timer reaches 00:00 / Done state.
 	const shortPill = tray.getByTestId('recipe-timer-pill').first()
@@ -236,4 +242,107 @@ test('Multi-dish Meal switcher switches siblings via replace, keeps scale/checks
 		.getByRole('link', { name: 'Back to Plan' })
 		.click()
 	await expect(page).toHaveURL(/\/plan/)
+})
+
+test('MealDishSwitcher disambiguates duplicate recipeId entries [A 1x, A 2x, B] and toasts on cooked error', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const monday = parseDate('2026-11-23')
+	const recipeA = await prisma.recipe.create({
+		data: {
+			title: 'Herb Rice',
+			userId: user.id,
+			householdId: user.householdId,
+		},
+	})
+	const recipeB = await prisma.recipe.create({
+		data: {
+			title: 'Green Beans',
+			userId: user.id,
+			householdId: user.householdId,
+		},
+	})
+	const plan = await prisma.mealPlan.create({
+		data: { householdId: user.householdId, weekStart: monday },
+	})
+	const meal = await prisma.meal.create({
+		data: {
+			mealPlanId: plan.id,
+			date: monday,
+			order: 0,
+			label: 'dinner',
+			recipeItems: {
+				create: [
+					{
+						recipeId: recipeA.id,
+						recipeTitle: recipeA.title,
+						scaleMultiplier: 1,
+						cooked: false,
+						order: 0,
+					},
+					{
+						recipeId: recipeA.id,
+						recipeTitle: recipeA.title,
+						scaleMultiplier: 2,
+						cooked: false,
+						order: 1,
+					},
+					{
+						recipeId: recipeB.id,
+						recipeTitle: recipeB.title,
+						scaleMultiplier: 1,
+						cooked: false,
+						order: 2,
+					},
+				],
+			},
+		},
+		include: { recipeItems: { orderBy: { order: 'asc' } } },
+	})
+	const [firstA, secondA] = meal.recipeItems
+
+	// Open the second Herb Rice (2x) directly via mealItemId.
+	await page.goto(
+		`/recipes/${recipeA.id}?scale=2&mealId=${meal.id}&mealItemId=${secondA!.id}`,
+	)
+	const switcher = page.getByTestId('meal-dish-switcher')
+	const activeLinks = switcher.locator('a[aria-current="page"]')
+	await expect(activeLinks).toHaveCount(1)
+	await expect(activeLinks).toContainText('2×')
+
+	// Marking cooked updates ONLY the targeted second Herb Rice item.
+	await hydrated(
+		switcher.getByRole('button', { name: 'Mark Herb Rice cooked' }),
+	)
+	await switcher.getByRole('button', { name: 'Mark Herb Rice cooked' }).click()
+	await expect
+		.poll(async () => ({
+			first: (
+				await prisma.mealRecipeItem.findUniqueOrThrow({
+					where: { id: firstA!.id },
+				})
+			).cooked,
+			second: (
+				await prisma.mealRecipeItem.findUniqueOrThrow({
+					where: { id: secondA!.id },
+				})
+			).cooked,
+		}))
+		.toEqual({ first: false, second: true })
+
+	// Force a /plan action error and confirm toast feedback is shown.
+	await page.route('**/plan.data*', (route) => {
+		if (route.request().method() === 'POST') {
+			return route.fulfill({ status: 500, body: 'Server error' })
+		}
+		return route.continue()
+	})
+	await switcher
+		.getByRole('button', { name: 'Mark Herb Rice not cooked' })
+		.click()
+	await expect(
+		page.getByText('Couldn’t update cooked status. Try again.'),
+	).toBeVisible()
 })

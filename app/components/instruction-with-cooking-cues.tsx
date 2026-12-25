@@ -1,5 +1,6 @@
 import { InlineTemperature } from '#app/components/inline-temperature.tsx'
 import { cn } from '#app/utils/misc.tsx'
+import { MAX_TIMER_SECONDS } from '#app/utils/recipe-timers.ts'
 import {
 	detectTemperatures,
 	type TemperatureMatch,
@@ -72,7 +73,7 @@ export function InstructionWithCookingCues({
 
 		if (cue.type === 'duration') {
 			const cueText = content.slice(startIndex, endIndex)
-			if (onStartTimer) {
+			if (onStartTimer && cue.match.durationSeconds <= MAX_TIMER_SECONDS) {
 				parts.push(
 					<button
 						key={`duration-${startIndex}-${endIndex}`}

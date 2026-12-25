@@ -73,8 +73,8 @@ enum TimerAuthStatus: Equatable {
 }
 
 /// Platform-independent backend used by `TimerScheduleCoordinator` so race
-/// conditions (cancel-during-auth, supersede, coalesced prompts, stale fireAt)
-/// can be verified deterministically in `ios/checks/`.
+/// conditions (cancel-during-auth, supersede, cancel-before-commit, coalesced
+/// prompts, stale fireAt) can be verified deterministically in `ios/checks/`.
 protocol TimerNotificationBackend: AnyObject {
     func getAuthStatus(completion: @escaping (TimerAuthStatus) -> Void)
     func requestAuthorization(completion: @escaping (Bool) -> Void)
@@ -83,69 +83,89 @@ protocol TimerNotificationBackend: AnyObject {
     func removeDelivered(identifier: String)
 }
 
-/// Coordinates async `schedule`/`cancel` commands with per-id monotonic
-/// generations, absolute `fireAt` deadlines, and coalesced `.notDetermined`
-/// authorization prompts.
+/// Coordinates async `schedule`/`cancel` commands on a single serial queue so
+/// version validation, `removeDelivered`, and `addNotification` execute
+/// atomically with no TOCTOU interleaving.
 final class TimerScheduleCoordinator {
     private let backend: TimerNotificationBackend
     private let now: () -> Date
-    private let lock = NSLock()
+    private let queue: DispatchQueue
     private var versions: [String: UInt64] = [:]
     private var authInFlight = false
     private var authWaiters: [(Bool) -> Void] = []
 
-    init(backend: TimerNotificationBackend, now: @escaping () -> Date = Date.init) {
+    init(
+        backend: TimerNotificationBackend,
+        now: @escaping () -> Date = Date.init,
+        queue: DispatchQueue = DispatchQueue(label: "app.useqm.ios.timer-coordinator")
+    ) {
         self.backend = backend
         self.now = now
+        self.queue = queue
     }
 
     func handle(_ command: TimerBridgeCommand) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.handleOnQueue(command)
+        }
+    }
+
+    /// Runs a barrier block on the coordinator's serial queue (useful in tests
+    /// to wait deterministically for queued commands to settle).
+    func sync(_ block: () -> Void) {
+        queue.sync(execute: block)
+    }
+
+    private func handleOnQueue(_ command: TimerBridgeCommand) {
         switch command {
         case .schedule(let id, let title, let seconds):
-            schedule(id: id, title: title, seconds: seconds)
+            scheduleOnQueue(id: id, title: title, seconds: seconds)
         case .cancel(let id):
-            cancel(id: id)
+            cancelOnQueue(id: id)
         }
     }
 
     private func bumpVersion(for id: String) -> UInt64 {
-        lock.lock()
-        defer { lock.unlock() }
         let next = (versions[id] ?? 0) &+ 1
         versions[id] = next
         return next
     }
 
     private func isCurrent(id: String, version: UInt64) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return versions[id] == version
+        versions[id] == version
     }
 
     private func requestAuthorizationCoalesced(completion: @escaping (Bool) -> Void) {
-        lock.lock()
         authWaiters.append(completion)
         if authInFlight {
-            lock.unlock()
             return
         }
         authInFlight = true
-        lock.unlock()
 
         backend.requestAuthorization { [weak self] granted in
             guard let self else { return }
-            self.lock.lock()
-            let waiters = self.authWaiters
-            self.authWaiters = []
-            self.authInFlight = false
-            self.lock.unlock()
-            for waiter in waiters {
-                waiter(granted)
+            self.queue.async { [weak self] in
+                guard let self else { return }
+                let waiters = self.authWaiters
+                self.authWaiters = []
+                self.authInFlight = false
+                for waiter in waiters {
+                    waiter(granted)
+                }
             }
         }
     }
 
-    private func commitIfValid(id: String, version: UInt64, title: String, fireAt: Date) {
+    private func commitIfValidOnQueue(
+        id: String,
+        version: UInt64,
+        title: String,
+        fireAt: Date
+    ) {
+        // Because all mutations and backend calls run exclusively on `queue`,
+        // no cancel or superseding schedule can interleave between this check,
+        // removeDelivered, and addNotification.
         guard isCurrent(id: id, version: version) else { return }
         let remaining = fireAt.timeIntervalSince(now())
         guard remaining > 0 else { return }
@@ -155,29 +175,42 @@ final class TimerScheduleCoordinator {
         backend.addNotification(identifier: identifier, title: title, remainingSeconds: remaining)
     }
 
-    private func schedule(id: String, title: String, seconds: Int) {
+    private func scheduleOnQueue(id: String, title: String, seconds: Int) {
         let fireAt = now().addingTimeInterval(TimeInterval(seconds))
         let version = bumpVersion(for: id)
 
         backend.getAuthStatus { [weak self] status in
-            guard let self, self.isCurrent(id: id, version: version) else { return }
-            guard fireAt.timeIntervalSince(self.now()) > 0 else { return }
+            guard let self else { return }
+            self.queue.async { [weak self] in
+                guard let self, self.isCurrent(id: id, version: version) else { return }
+                guard fireAt.timeIntervalSince(self.now()) > 0 else { return }
 
-            switch status {
-            case .authorized:
-                self.commitIfValid(id: id, version: version, title: title, fireAt: fireAt)
-            case .notDetermined:
-                self.requestAuthorizationCoalesced { [weak self] granted in
-                    guard let self, granted else { return }
-                    self.commitIfValid(id: id, version: version, title: title, fireAt: fireAt)
+                switch status {
+                case .authorized:
+                    self.commitIfValidOnQueue(
+                        id: id,
+                        version: version,
+                        title: title,
+                        fireAt: fireAt
+                    )
+                case .notDetermined:
+                    self.requestAuthorizationCoalesced { [weak self] granted in
+                        guard let self, granted else { return }
+                        self.commitIfValidOnQueue(
+                            id: id,
+                            version: version,
+                            title: title,
+                            fireAt: fireAt
+                        )
+                    }
+                case .denied:
+                    break
                 }
-            case .denied:
-                break
             }
         }
     }
 
-    private func cancel(id: String) {
+    private func cancelOnQueue(id: String) {
         _ = bumpVersion(for: id)
         let identifier = TimerNotificationRules.identifier(for: id)
         backend.removePending(identifier: identifier)

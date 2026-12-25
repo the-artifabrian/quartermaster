@@ -178,4 +178,55 @@ describe('useRecipeTimers', () => {
 		expect(notifySpy).not.toHaveBeenCalled()
 		expect(env.hapticMessages).toEqual([])
 	})
+
+	test('announces unnotified expired timer once on mount and reschedules shell notification on +1m from Done', () => {
+		using env = setupEnv()
+		vi.useFakeTimers({ now: 200_000 })
+		const notifySpy = vi.fn()
+		class FakeNotification {
+			static permission = 'granted'
+			constructor(title: string, options?: NotificationOptions) {
+				notifySpy(title, options)
+			}
+		}
+		vi.stubGlobal('Notification', FakeNotification)
+
+		const expired = startTimer(
+			[],
+			{
+				id: 'expired-on-mount',
+				recipeId: 'r1',
+				recipeTitle: 'Eggs',
+				label: 'Eggs · 1 min',
+				durationSeconds: 60,
+			},
+			100_000,
+		).timers
+		saveTimers('u1', 'h1', expired)
+
+		const { result } = renderHook(
+			() => useRecipeTimers({ userId: 'u1', householdId: 'h1' }),
+			{ wrapper: strictWrapper },
+		)
+
+		expect(result.current.timers[0]!.status).toBe('done')
+		expect(result.current.timers[0]!.notified).toBe(true)
+		expect(notifySpy).toHaveBeenCalledTimes(1)
+		expect(env.hapticMessages).toEqual(['success'])
+
+		env.timerMessages.length = 0
+		act(() => {
+			result.current.extendMinute('expired-on-mount')
+		})
+		expect(result.current.timers[0]!.status).toBe('running')
+		expect(result.current.timers[0]!.notified).toBe(false)
+		expect(env.timerMessages).toEqual([
+			JSON.stringify({
+				action: 'schedule',
+				id: 'expired-on-mount',
+				title: 'Eggs · 1 min',
+				seconds: 60,
+			}),
+		])
+	})
 })

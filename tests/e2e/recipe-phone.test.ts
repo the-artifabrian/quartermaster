@@ -1159,7 +1159,7 @@ test('step numerals are 24px and green, two digits clear the text, hairlines par
 	const digit = await inRow(first.locator('[data-step-number]'))
 	// Its middle is the temperature, which converts on a tap.
 	await first.locator('[data-step-number]').tap()
-	await expect(first).toBeChecked()
+	await expect(first.getByRole('checkbox')).toBeChecked()
 	// The check in the numeral's place (print keeps the number), centred on
 	// the same first line.
 	const check = first.locator('[data-step-number] svg')

@@ -81,9 +81,9 @@ export function MealDishSwitcher({
 		<nav
 			aria-label="Meal dishes"
 			data-testid="meal-dish-switcher"
-			className="border-border/60 mb-4 flex flex-wrap items-center gap-2 border-b pb-3 print:hidden"
+			className="border-border/60 mb-4 flex flex-col items-stretch gap-2 border-b pb-3 sm:flex-row sm:items-center print:hidden"
 		>
-			<div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
+			<div className="-m-1 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto p-1">
 				{mealContext.items.map((item) => {
 					const active = activeItem
 						? item.id === activeItem.id
@@ -139,7 +139,7 @@ export function MealDishSwitcher({
 						)
 					}}
 					className={cn(
-						'desktop:min-h-9 flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors',
+						'desktop:min-h-9 flex min-h-11 shrink-0 items-center justify-center gap-1.5 self-start rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors sm:self-auto',
 						activeCooked
 							? 'border-primary/30 bg-primary-tint text-primary'
 							: 'border-border bg-card text-foreground hover:bg-muted',

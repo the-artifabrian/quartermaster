@@ -81,7 +81,9 @@ export function scheduleShellTimer({
 	seconds: number
 }) {
 	const trimmedId = id.trim()
-	const trimmedTitle = title.trim().slice(0, MAX_TIMER_TITLE_LENGTH)
+	const trimmedTitle = Array.from(title.trim())
+		.slice(0, MAX_TIMER_TITLE_LENGTH)
+		.join('')
 	const roundedSeconds = Math.round(seconds)
 	if (
 		!trimmedId ||

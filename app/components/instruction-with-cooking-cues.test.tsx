@@ -57,6 +57,31 @@ describe('InstructionWithCookingCues', () => {
 		expect(cue).toHaveTextContent('for 10 minutes')
 	})
 
+	test('renders durations over 24 hours as passive text while keeping 24h lower-bound ranges interactive', () => {
+		const onStartTimer = vi.fn()
+		const { rerender } = render(
+			<InstructionWithCookingCues
+				content="Marinate for 48 hours."
+				onStartTimer={onStartTimer}
+			/>,
+		)
+		const passiveCue = screen.getByTestId('cooking-duration-cue')
+		expect(passiveCue.tagName).toBe('SPAN')
+		expect(
+			screen.queryByRole('button', { name: /timer/i }),
+		).not.toBeInTheDocument()
+
+		rerender(
+			<InstructionWithCookingCues
+				content="Cold ferment for 24 to 48 hours."
+				onStartTimer={onStartTimer}
+			/>,
+		)
+		const activeCue = screen.getByRole('button', { name: 'Start 24 hrs timer' })
+		expect(activeCue.tagName).toBe('BUTTON')
+		expect(activeCue).toHaveTextContent('for 24 to 48 hours')
+	})
+
 	test('renders interactive timer button that stops click and Enter/Space propagation to parent checkbox', () => {
 		const onStartTimer = vi.fn()
 		const onParentClick = vi.fn()

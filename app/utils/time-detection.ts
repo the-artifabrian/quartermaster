@@ -17,47 +17,70 @@ const UNICODE_FRACTIONS: Record<string, number> = {
 }
 
 function parseNumber(s: string): number {
-	const normalized = s.replaceAll(',', '.')
-	// "1½" → 1.5
-	for (const [frac, val] of Object.entries(UNICODE_FRACTIONS)) {
-		if (normalized.includes(frac)) {
-			const whole = normalized.replace(frac, '').trim()
-			return (whole ? parseFloat(whole) : 0) + val
-		}
+	const trimmed = s.trim()
+	// Thousands separator (e.g. "1,500") vs decimal comma (e.g. "1,5").
+	let normalized: string
+	if (/^\d{1,3}(?:,\d{3})+$/.test(trimmed)) {
+		normalized = trimmed.replaceAll(',', '')
+	} else if (/^\d+,\d{1,2}$/.test(trimmed)) {
+		normalized = trimmed.replace(',', '.')
+	} else {
+		normalized = trimmed
 	}
-	// "1 1/2" or "1/2"
+
+	// "1½" or "½" (reject trailing garbage like "1½2")
+	const unicodeMatch = normalized.match(/^(\d+(?:\.\d+)?)?([½⅓⅔¼¾⅛])$/)
+	if (unicodeMatch) {
+		const whole = unicodeMatch[1] ? Number(unicodeMatch[1]) : 0
+		const frac = UNICODE_FRACTIONS[unicodeMatch[2]!]
+		return Number.isFinite(whole) && frac !== undefined
+			? whole + frac
+			: Number.NaN
+	}
+
+	// "1 1/2"
 	const fracMatch = normalized.match(/^(\d+)\s+(\d+)\/(\d+)$/)
 	if (fracMatch) {
 		const denom = parseInt(fracMatch[3]!, 10)
 		if (!Number.isFinite(denom) || denom === 0) return Number.NaN
 		return parseInt(fracMatch[1]!, 10) + parseInt(fracMatch[2]!, 10) / denom
 	}
+
+	// "1/2"
 	const simpleFrac = normalized.match(/^(\d+)\/(\d+)$/)
 	if (simpleFrac) {
 		const denom = parseInt(simpleFrac[2]!, 10)
 		if (!Number.isFinite(denom) || denom === 0) return Number.NaN
 		return parseInt(simpleFrac[1]!, 10) / denom
 	}
-	return parseFloat(normalized)
+
+	// Strict integer or decimal (rejects "1/2/3", "1.2.3", "1½2", etc.)
+	if (!/^\d+(?:\.\d+)?$/.test(normalized)) return Number.NaN
+	return Number(normalized)
 }
 
 function formatLabel(seconds: number): string {
 	let hours = Math.floor(seconds / 3600)
 	let minutes = Math.round((seconds % 3600) / 60)
-	if (minutes === 60) {
-		hours += 1
-		minutes = 0
-	}
-	if (hours > 0 && minutes > 0) {
-		return `${hours} hr ${minutes} min`
-	}
 	if (hours > 0) {
+		if (minutes === 60) {
+			hours += 1
+			minutes = 0
+		}
+		if (minutes > 0) {
+			return `${hours} hr ${minutes} min`
+		}
 		return hours === 1 ? '1 hr' : `${hours} hrs`
 	}
 	if (seconds < 60) {
 		return `${seconds} sec`
 	}
-	return `${minutes} min`
+	const wholeMinutes = Math.floor(seconds / 60)
+	const remSeconds = seconds % 60
+	if (remSeconds > 0) {
+		return `${wholeMinutes} min ${remSeconds} sec`
+	}
+	return `${wholeMinutes} min`
 }
 
 // Temperature suffix pattern to skip false positives like "350°F" or "180°C".
@@ -70,11 +93,11 @@ const TEMP_AFTER = /^\s*°[FCfc]/
 // quantifiers ambiguous and the engine tries every one of them before it can
 // fail. That is O(n³) on a long digit run: 5000 digits (the import schema's
 // per-instruction cap) took 2.7 minutes and wedged production. One leading
-// digit matches exactly the same language with no ambiguity. `(?:,\d+)?`
-// supports Romanian decimal commas ("1,5 ore") without swallowing trailing
-// punctuation ("for 10, then..."). The regression tests at and above
-// MAX_CUE_SCAN_LENGTH live in time-detection.test.ts.
-const NUMBER_PAT = `\\d[\\d./½⅓⅔¼¾⅛]*(?:,\\d+)?(?:\\s+\\d+/\\d+)?`
+// digit matches exactly the same language with no ambiguity. `(?:,\d+)*`
+// supports both thousands commas ("1,500 seconds") and Romanian decimal commas
+// ("1,5 ore") without swallowing trailing punctuation ("for 10, then..."). The
+// regression tests at and above MAX_CUE_SCAN_LENGTH live in time-detection.test.ts.
+const NUMBER_PAT = `\\d[\\d./½⅓⅔¼¾⅛]*(?:,\\d+)*(?:\\s+\\d+/\\d+)?`
 const PREFIX_PAT = `(?:(?:for|about|approximately|around|another|an\\s+additional|timp\\s+de|aproximativ|cam|[îi]nc[ăa])\\s+)?`
 const HOUR_UNIT = `(?:hours?|hrs?|ore|or[ăa])`
 const MIN_UNIT = `(?:minutes?|mins?|minute|minut|min)`

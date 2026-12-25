@@ -62,33 +62,64 @@ check(!TimerNotificationRules.isTimerIdentifier("other.abc-123"), "isTimerIdenti
 // --- TimerScheduleCoordinator ------------------------------------------------
 
 final class FakeBackend: TimerNotificationBackend {
-    var settingsCallbacks: [(TimerAuthStatus) -> Void] = []
-    var authCallbacks: [(Bool) -> Void] = []
-    var events: [String] = []
-    var added: [(id: String, title: String, remaining: TimeInterval)] = []
-    var authRequestCount = 0
+    private let lock = NSLock()
+    private var _settingsCallbacks: [(TimerAuthStatus) -> Void] = []
+    private var _authCallbacks: [(Bool) -> Void] = []
+    private var _events: [String] = []
+    private var _added: [(id: String, title: String, remaining: TimeInterval)] = []
+    private var _authRequestCount = 0
+
+    var events: [String] { lock.lock(); defer { lock.unlock() }; return _events }
+    var added: [(id: String, title: String, remaining: TimeInterval)] { lock.lock(); defer { lock.unlock() }; return _added }
+    var authRequestCount: Int { lock.lock(); defer { lock.unlock() }; return _authRequestCount }
+
+    func popSettingsCallback() -> ((TimerAuthStatus) -> Void)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return _settingsCallbacks.isEmpty ? nil : _settingsCallbacks.removeFirst()
+    }
+
+    func popAuthCallback() -> ((Bool) -> Void)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return _authCallbacks.isEmpty ? nil : _authCallbacks.removeFirst()
+    }
 
     func getAuthStatus(completion: @escaping (TimerAuthStatus) -> Void) {
-        settingsCallbacks.append(completion)
+        lock.lock()
+        _settingsCallbacks.append(completion)
+        lock.unlock()
     }
 
     func requestAuthorization(completion: @escaping (Bool) -> Void) {
-        authRequestCount += 1
-        authCallbacks.append(completion)
+        lock.lock()
+        _authRequestCount += 1
+        _authCallbacks.append(completion)
+        lock.unlock()
     }
 
     func addNotification(identifier: String, title: String, remainingSeconds: TimeInterval) {
-        events.append("add:\(identifier)")
-        added.append((id: identifier, title: title, remaining: remainingSeconds))
+        lock.lock()
+        _events.append("add:\(identifier)")
+        _added.append((id: identifier, title: title, remaining: remainingSeconds))
+        lock.unlock()
     }
 
     func removePending(identifier: String) {
-        events.append("removePending:\(identifier)")
+        lock.lock()
+        _events.append("removePending:\(identifier)")
+        lock.unlock()
     }
 
     func removeDelivered(identifier: String) {
-        events.append("removeDelivered:\(identifier)")
+        lock.lock()
+        _events.append("removeDelivered:\(identifier)")
+        lock.unlock()
     }
+}
+
+func drain(_ coord: TimerScheduleCoordinator) {
+    coord.sync {}
 }
 
 // 1. Cancel during getNotificationSettings drops add
@@ -97,8 +128,11 @@ do {
     let backend = FakeBackend()
     let coord = TimerScheduleCoordinator(backend: backend, now: { clock })
     coord.handle(.schedule(id: "t1", title: "Soup", seconds: 60))
+    drain(coord)
     coord.handle(.cancel(id: "t1"))
-    backend.settingsCallbacks.removeFirst()(.authorized)
+    drain(coord)
+    backend.popSettingsCallback()?(.authorized)
+    drain(coord)
     check(backend.added.isEmpty, "cancel during getAuthStatus drops scheduled notification")
 }
 
@@ -108,9 +142,13 @@ do {
     let backend = FakeBackend()
     let coord = TimerScheduleCoordinator(backend: backend, now: { clock })
     coord.handle(.schedule(id: "t1", title: "Old", seconds: 60))
+    drain(coord)
     coord.handle(.schedule(id: "t1", title: "New", seconds: 120))
-    backend.settingsCallbacks[0](.authorized)
-    backend.settingsCallbacks[1](.authorized)
+    drain(coord)
+    backend.popSettingsCallback()?(.authorized)
+    drain(coord)
+    backend.popSettingsCallback()?(.authorized)
+    drain(coord)
     check(backend.added.count == 1 && backend.added[0].title == "New", "superseding schedule drops old version")
     check(
         backend.events == ["removeDelivered:qm.timer.t1", "add:qm.timer.t1"],
@@ -124,9 +162,13 @@ do {
     let backend = FakeBackend()
     let coord = TimerScheduleCoordinator(backend: backend, now: { clock })
     coord.handle(.schedule(id: "t1", title: "Pasta", seconds: 300))
-    backend.settingsCallbacks.removeFirst()(.notDetermined)
+    drain(coord)
+    backend.popSettingsCallback()?(.notDetermined)
+    drain(coord)
     coord.handle(.cancel(id: "t1"))
-    backend.authCallbacks.removeFirst()(true)
+    drain(coord)
+    backend.popAuthCallback()?(true)
+    drain(coord)
     check(backend.added.isEmpty, "cancel during requestAuthorization drops scheduled notification")
 }
 
@@ -136,12 +178,17 @@ do {
     let backend = FakeBackend()
     let coord = TimerScheduleCoordinator(backend: backend, now: { clock })
     coord.handle(.schedule(id: "a", title: "Chicken", seconds: 600))
+    drain(coord)
     coord.handle(.schedule(id: "b", title: "Potatoes", seconds: 900))
-    backend.settingsCallbacks[0](.notDetermined)
-    backend.settingsCallbacks[1](.notDetermined)
+    drain(coord)
+    backend.popSettingsCallback()?(.notDetermined)
+    drain(coord)
+    backend.popSettingsCallback()?(.notDetermined)
+    drain(coord)
     check(backend.authRequestCount == 1, "concurrent notDetermined schedules coalesce into one auth prompt")
     clock = clock.addingTimeInterval(10)
-    backend.authCallbacks.removeFirst()(true)
+    backend.popAuthCallback()?(true)
+    drain(coord)
     check(backend.added.count == 2, "both coalesced timers schedule after grant")
     check(
         backend.added.map { Int($0.remaining.rounded()) } == [590, 890],
@@ -155,9 +202,67 @@ do {
     let backend = FakeBackend()
     let coord = TimerScheduleCoordinator(backend: backend, now: { clock })
     coord.handle(.schedule(id: "short", title: "Quick", seconds: 5))
+    drain(coord)
     clock = clock.addingTimeInterval(6)
-    backend.settingsCallbacks.removeFirst()(.authorized)
+    backend.popSettingsCallback()?(.authorized)
+    drain(coord)
     check(backend.added.isEmpty, "expired fireAt skips notification add")
+}
+
+// 6. Cancel-before-commit interleaving on the serial queue never adds a stale notification
+do {
+    let clock = Date(timeIntervalSince1970: 1_000)
+    let backend = FakeBackend()
+    let coord = TimerScheduleCoordinator(backend: backend, now: { clock })
+    coord.handle(.schedule(id: "race", title: "Stew", seconds: 120))
+    drain(coord)
+    let authDone = backend.popSettingsCallback()!
+    // Fire cancel and settings callback back-to-back from separate threads.
+    let group = DispatchGroup()
+    group.enter()
+    DispatchQueue.global().async {
+        coord.handle(.cancel(id: "race"))
+        group.leave()
+    }
+    group.enter()
+    DispatchQueue.global().async {
+        authDone(.authorized)
+        group.leave()
+    }
+    group.wait()
+    drain(coord)
+    // Either cancel won before commit (0 adds) or commit ran atomically before
+    // cancel's removePending (so the final event is removePending/removeDelivered).
+    if !backend.added.isEmpty {
+        check(
+            backend.events.last == "removeDelivered:qm.timer.race",
+            "if commit ran before cancel, cancel cleans up atomically after it"
+        )
+    } else {
+        check(true, "cancel prevented stale commit")
+    }
+}
+
+// 7. Supersede-before-commit on the same serial queue never leaves old notification last
+do {
+    let clock = Date(timeIntervalSince1970: 1_000)
+    let backend = FakeBackend()
+    let coord = TimerScheduleCoordinator(backend: backend, now: { clock })
+    coord.handle(.schedule(id: "dup", title: "First", seconds: 60))
+    drain(coord)
+    let firstCallback = backend.popSettingsCallback()!
+    coord.handle(.schedule(id: "dup", title: "Second", seconds: 180))
+    drain(coord)
+    let secondCallback = backend.popSettingsCallback()!
+    // Resolve second first, then stale first: stale first must be ignored completely.
+    secondCallback(.authorized)
+    drain(coord)
+    firstCallback(.authorized)
+    drain(coord)
+    check(
+        backend.added.count == 1 && backend.added[0].title == "Second",
+        "stale first callback resolving after second commit is dropped atomically"
+    )
 }
 
 if failures > 0 {

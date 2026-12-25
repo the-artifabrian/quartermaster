@@ -15,6 +15,7 @@ import {
 	saveTimers,
 	startTimer,
 	tickTimers,
+	timerStorageKey,
 } from '#app/utils/recipe-timers.ts'
 import {
 	cancelShellTimer,
@@ -82,6 +83,11 @@ function announceDoneTimers(done: RecipeTimer[]) {
 	}
 }
 
+type ScopedTimers = {
+	scopeKey: string
+	timers: RecipeTimer[]
+}
+
 export function useRecipeTimers({
 	userId,
 	householdId,
@@ -89,54 +95,93 @@ export function useRecipeTimers({
 	userId: string
 	householdId: string
 }) {
-	const [timers, setTimers] = useState<RecipeTimer[]>([])
-	const [now, setNow] = useState(() => Date.now())
-	const loadedKeyRef = useRef<string | null>(null)
 	const scopeKey = `${userId}:${householdId}`
+	const [state, setState] = useState<ScopedTimers>(() => ({
+		scopeKey,
+		timers: [],
+	}))
+	const [now, setNow] = useState(() => Date.now())
+	const timersRef = useRef<ScopedTimers>({ scopeKey, timers: [] })
+	const scopeRef = useRef({ userId, householdId, scopeKey })
+	scopeRef.current = { userId, householdId, scopeKey }
 
-	// Load and resync against wall-clock time on mount / scope change.
+	// Never expose timers from a previous user/household during render while
+	// the restore effect for the new scope has not run yet.
+	const timers = state.scopeKey === scopeKey ? state.timers : []
+
+	const readCurrent = useCallback(() => {
+		return timersRef.current.scopeKey === scopeRef.current.scopeKey
+			? timersRef.current.timers
+			: []
+	}, [])
+
+	const commit = useCallback(
+		(next: RecipeTimer[], { persist }: { persist: boolean }) => {
+			const { userId: u, householdId: h, scopeKey: k } = scopeRef.current
+			timersRef.current = { scopeKey: k, timers: next }
+			setState({ scopeKey: k, timers: next })
+			if (persist) {
+				saveTimers(u, h, next)
+			}
+		},
+		[],
+	)
+
+	// Restore and resync against wall-clock time on mount / scope change.
+	// Only write back if an unnotified done timer had to be marked notified;
+	// never overwrite localStorage with stale or empty pre-restore state.
 	useEffect(() => {
 		const currentNow = Date.now()
 		const restored = loadTimers(userId, householdId, currentNow)
-		loadedKeyRef.current = scopeKey
 		setNow(currentNow)
 		const unnotified = restored.filter(
 			(t) => t.status === 'done' && !t.notified,
 		)
 		if (unnotified.length > 0) {
-			announceDoneTimers(unnotified)
 			const marked = markTimersNotified(
 				restored,
 				unnotified.map((t) => t.id),
 			)
-			setTimers(marked)
+			timersRef.current = { scopeKey, timers: marked }
+			setState({ scopeKey, timers: marked })
 			saveTimers(userId, householdId, marked)
+			announceDoneTimers(unnotified)
 		} else {
-			setTimers(restored)
+			timersRef.current = { scopeKey, timers: restored }
+			setState({ scopeKey, timers: restored })
 		}
 	}, [userId, householdId, scopeKey])
 
-	// Persist whenever timers change after initial load for this scope.
+	// Sync changes made in other tabs for the same user/household without
+	// clobbering or re-announcing.
 	useEffect(() => {
-		if (loadedKeyRef.current !== scopeKey) return
-		saveTimers(userId, householdId, timers)
-	}, [timers, userId, householdId, scopeKey])
+		const storageKey = timerStorageKey(userId, householdId)
+		const handleStorage = (event: StorageEvent) => {
+			if (event.key !== null && event.key !== storageKey) return
+			const currentNow = Date.now()
+			const synced = loadTimers(userId, householdId, currentNow)
+			setNow(currentNow)
+			timersRef.current = { scopeKey, timers: synced }
+			setState({ scopeKey, timers: synced })
+		}
+		window.addEventListener('storage', handleStorage)
+		return () => window.removeEventListener('storage', handleStorage)
+	}, [userId, householdId, scopeKey])
 
 	const resync = useCallback(() => {
 		const currentNow = Date.now()
 		setNow(currentNow)
-		setTimers((prev) => {
-			const { timers: next, newlyDone } = tickTimers(prev, currentNow)
-			if (newlyDone.length > 0) {
-				announceDoneTimers(newlyDone)
-				return markTimersNotified(
-					next,
-					newlyDone.map((t) => t.id),
-				)
-			}
-			return next
-		})
-	}, [])
+		const current = readCurrent()
+		const { timers: next, newlyDone } = tickTimers(current, currentNow)
+		if (newlyDone.length > 0) {
+			const marked = markTimersNotified(
+				next,
+				newlyDone.map((t) => t.id),
+			)
+			commit(marked, { persist: true })
+			announceDoneTimers(newlyDone)
+		}
+	}, [readCurrent, commit])
 
 	const hasRunning = timers.some((t) => t.status === 'running')
 
@@ -169,36 +214,49 @@ export function useRecipeTimers({
 		}) => {
 			const currentNow = Date.now()
 			setNow(currentNow)
+			const {
+				timers: next,
+				timer,
+				evicted,
+			} = startTimer(readCurrent(), input, currentNow)
+			if (!timer) return
+			commit(next, { persist: true })
 			haptic('selection')
-			setTimers((prev) => {
-				const { timers: next, timer } = startTimer(prev, input, currentNow)
-				if (timer) {
-					scheduleShellTimer({
-						id: timer.id,
-						title: timer.label,
-						seconds: timer.durationSeconds,
-					})
-				}
-				return next
+			for (const dropped of evicted) {
+				cancelShellTimer(dropped.id)
+			}
+			scheduleShellTimer({
+				id: timer.id,
+				title: timer.label,
+				seconds: timer.durationSeconds,
 			})
 		},
-		[],
+		[readCurrent, commit],
 	)
 
-	const pause = useCallback((id: string) => {
-		const currentNow = Date.now()
-		setNow(currentNow)
-		haptic('selection')
-		cancelShellTimer(id)
-		setTimers((prev) => pauseTimer(prev, id, currentNow))
-	}, [])
+	const pause = useCallback(
+		(id: string) => {
+			const currentNow = Date.now()
+			setNow(currentNow)
+			const current = readCurrent()
+			const next = pauseTimer(current, id, currentNow)
+			if (next === current) return
+			commit(next, { persist: true })
+			haptic('selection')
+			cancelShellTimer(id)
+		},
+		[readCurrent, commit],
+	)
 
-	const resume = useCallback((id: string) => {
-		const currentNow = Date.now()
-		setNow(currentNow)
-		haptic('selection')
-		setTimers((prev) => {
-			const next = resumeTimer(prev, id, currentNow)
+	const resume = useCallback(
+		(id: string) => {
+			const currentNow = Date.now()
+			setNow(currentNow)
+			const current = readCurrent()
+			const next = resumeTimer(current, id, currentNow)
+			if (next === current) return
+			commit(next, { persist: true })
+			haptic('selection')
 			const resumed = next.find((t) => t.id === id)
 			if (resumed && resumed.status === 'running') {
 				scheduleShellTimer({
@@ -207,16 +265,19 @@ export function useRecipeTimers({
 					seconds: getRemainingSeconds(resumed, currentNow),
 				})
 			}
-			return next
-		})
-	}, [])
+		},
+		[readCurrent, commit],
+	)
 
-	const extendMinute = useCallback((id: string) => {
-		const currentNow = Date.now()
-		setNow(currentNow)
-		haptic('selection')
-		setTimers((prev) => {
-			const next = addMinute(prev, id, currentNow)
+	const extendMinute = useCallback(
+		(id: string) => {
+			const currentNow = Date.now()
+			setNow(currentNow)
+			const current = readCurrent()
+			const next = addMinute(current, id, currentNow)
+			if (next === current) return
+			commit(next, { persist: true })
+			haptic('selection')
 			const updated = next.find((t) => t.id === id)
 			if (updated && updated.status === 'running') {
 				scheduleShellTimer({
@@ -225,21 +286,33 @@ export function useRecipeTimers({
 					seconds: getRemainingSeconds(updated, currentNow),
 				})
 			}
-			return next
-		})
-	}, [])
+		},
+		[readCurrent, commit],
+	)
 
-	const cancel = useCallback((id: string) => {
-		haptic('light')
-		cancelShellTimer(id)
-		setTimers((prev) => cancelTimer(prev, id))
-	}, [])
+	const cancel = useCallback(
+		(id: string) => {
+			const current = readCurrent()
+			const next = cancelTimer(current, id)
+			if (next === current) return
+			commit(next, { persist: true })
+			haptic('light')
+			cancelShellTimer(id)
+		},
+		[readCurrent, commit],
+	)
 
-	const dismissDone = useCallback((id: string) => {
-		haptic('light')
-		cancelShellTimer(id)
-		setTimers((prev) => dismissDoneTimer(prev, id))
-	}, [])
+	const dismissDone = useCallback(
+		(id: string) => {
+			const current = readCurrent()
+			const next = dismissDoneTimer(current, id)
+			if (next === current) return
+			commit(next, { persist: true })
+			haptic('light')
+			cancelShellTimer(id)
+		},
+		[readCurrent, commit],
+	)
 
 	return {
 		timers,
@@ -281,7 +354,7 @@ export function RecipeTimerTray({
 			role="region"
 			aria-label="Cooking timers"
 			className={cn(
-				'fixed inset-x-4 z-40 flex flex-col gap-2 md:inset-x-auto md:right-4 md:bottom-4 md:w-full md:max-w-sm print:hidden',
+				'fixed inset-x-4 z-40 flex max-h-[45dvh] flex-col gap-2 overflow-y-auto md:inset-x-auto md:right-4 md:bottom-4 md:w-full md:max-w-sm print:hidden',
 				ingredientsPillVisible
 					? 'bottom-[calc(var(--bottom-nav-h)+1.5rem+3.25rem+var(--bottom-nav-inset))]'
 					: 'bottom-[calc(var(--bottom-nav-h)+1.5rem+var(--bottom-nav-inset))]',

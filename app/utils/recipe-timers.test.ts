@@ -10,6 +10,8 @@ import {
 	getRemainingSeconds,
 	loadTimers,
 	markTimersNotified,
+	MAX_TIMER_SECONDS,
+	MAX_TIMERS,
 	pauseTimer,
 	resumeTimer,
 	saveTimers,
@@ -271,5 +273,85 @@ describe('recipe-timers', () => {
 		expect(formatCountdown(3599)).toBe('59:59')
 		expect(formatCountdown(3600)).toBe('1:00:00')
 		expect(formatCountdown(3725)).toBe('1:02:05')
+	})
+
+	test('caps duration and addMinute at MAX_TIMER_SECONDS (86400s) to match iOS shell limit', () => {
+		const now = 10_000
+		const { timers, timer } = startTimer(
+			[],
+			{
+				id: 'long',
+				recipeId: 'r1',
+				recipeTitle: 'Slow Broth',
+				label: '25 hrs',
+				durationSeconds: 90_000,
+			},
+			now,
+		)
+		expect(timer!.durationSeconds).toBe(MAX_TIMER_SECONDS)
+		expect(timer!.endsAt).toBe(now + MAX_TIMER_SECONDS * 1000)
+
+		const extended = addMinute(timers, 'long', now)
+		expect(extended).toBe(timers)
+		expect(extended[0]!.durationSeconds).toBe(MAX_TIMER_SECONDS)
+		expect(extended[0]!.endsAt).toBe(now + MAX_TIMER_SECONDS * 1000)
+	})
+
+	test('evicting oldest timer past MAX_TIMERS returns it in evicted', () => {
+		let timers: ReturnType<typeof startTimer>['timers'] = []
+		for (let i = 1; i <= MAX_TIMERS; i++) {
+			const res = startTimer(
+				timers,
+				{
+					id: `t${i}`,
+					recipeId: 'r1',
+					recipeTitle: 'Dish',
+					label: `${i} min`,
+					durationSeconds: i * 60,
+				},
+				i * 1_000,
+			)
+			expect(res.evicted).toEqual([])
+			timers = res.timers
+		}
+
+		const overflow = startTimer(
+			timers,
+			{
+				id: 't9',
+				recipeId: 'r1',
+				recipeTitle: 'Dish',
+				label: '9 min',
+				durationSeconds: 540,
+			},
+			9_000,
+		)
+		expect(overflow.timers).toHaveLength(MAX_TIMERS)
+		expect(overflow.evicted.map((t) => t.id)).toEqual(['t1'])
+		expect(overflow.timers.map((t) => t.id)).not.toContain('t1')
+		expect(overflow.timers.map((t) => t.id)).toContain('t9')
+	})
+
+	test('loadTimers discards corrupt running timers with endsAt: null', () => {
+		using _storage = cleanStorage()
+		const now = 1_700_000_000_000
+		localStorage.setItem(
+			timerStorageKey('u1', 'h1'),
+			JSON.stringify([
+				{
+					id: 'corrupt',
+					recipeId: 'r1',
+					recipeTitle: 'Soup',
+					label: '10 min',
+					durationSeconds: 600,
+					status: 'running',
+					endsAt: null,
+					remainingSeconds: 600,
+					createdAt: now,
+				},
+			]),
+		)
+		expect(loadTimers('u1', 'h1', now)).toEqual([])
+		expect(localStorage.getItem(timerStorageKey('u1', 'h1'))).toBeNull()
 	})
 })

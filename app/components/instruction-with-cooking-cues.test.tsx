@@ -81,12 +81,18 @@ describe('InstructionWithCookingCues', () => {
 		)
 		expect(onParentClick).not.toHaveBeenCalled()
 
-		fireEvent.keyDown(cue, { key: 'Enter' })
-		expect(onStartTimer).toHaveBeenCalledTimes(2)
+		// Keydown stops propagation to parent checkbox without directly invoking
+		// onStartTimer (native <button> fires click on activation), and prevents
+		// held Enter repeat from spawning duplicate timers.
+		expect(fireEvent.keyDown(cue, { key: 'Enter' })).toBe(true)
+		expect(onStartTimer).toHaveBeenCalledTimes(1)
 		expect(onParentKeyDown).not.toHaveBeenCalled()
 
-		fireEvent.keyDown(cue, { key: ' ' })
-		expect(onStartTimer).toHaveBeenCalledTimes(3)
+		expect(fireEvent.keyDown(cue, { key: 'Enter', repeat: true })).toBe(false)
+		expect(onParentKeyDown).not.toHaveBeenCalled()
+
+		expect(fireEvent.keyDown(cue, { key: ' ' })).toBe(true)
+		expect(onStartTimer).toHaveBeenCalledTimes(1)
 		expect(onParentKeyDown).not.toHaveBeenCalled()
 	})
 })

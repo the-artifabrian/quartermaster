@@ -135,6 +135,51 @@ describe('detectTimes', () => {
 		expect(la[0]!.label).toBe('3 min')
 	})
 
+	test('Romanian comma decimals and cedilla ş', () => {
+		const commaHours = detectTimes('Coace 1,5 ore')
+		expect(commaHours).toHaveLength(1)
+		expect(commaHours[0]!.durationSeconds).toBe(5400)
+		expect(commaHours[0]!.label).toBe('1 hr 30 min')
+
+		const commaRange = detectTimes('Coace 1,5 până la 2,5 ore')
+		expect(commaRange).toHaveLength(1)
+		expect(commaRange[0]!.durationSeconds).toBe(5400)
+
+		const trailingComma = detectTimes('Cook for 10, then simmer 5 minutes')
+		expect(trailingComma).toHaveLength(1)
+		expect(trailingComma[0]!.durationSeconds).toBe(300)
+
+		const cedilla = detectTimes('Fierbe 1 oră şi 30 de minute')
+		expect(cedilla).toHaveLength(1)
+		expect(cedilla[0]!.durationSeconds).toBe(5400)
+		expect(cedilla[0]!.label).toBe('1 hr 30 min')
+	})
+
+	test('division by zero (1/0) is ignored safely instead of returning Infinity', () => {
+		expect(detectTimes('Bake for 1/0 minutes')).toEqual([])
+		expect(detectTimes('Bake for 1 1/0 hours')).toEqual([])
+		expect(detectTimes('Cook 1/0 hour 30 minutes')).toHaveLength(1)
+		expect(detectTimes('Bake for 1/0-10 minutes')).toEqual([])
+	})
+
+	test('formatLabel carries rounded 60 minutes into hours instead of "1 hr 60 min"', () => {
+		const matches = detectTimes('Cook for 1 hour 59.9 minutes')
+		expect(matches).toHaveLength(1)
+		expect(matches[0]!.label).toBe('2 hrs')
+	})
+
+	test('bare degree symbol before duration does not drop the duration', () => {
+		const english = detectTimes('Bake at 180° for 10 minutes')
+		expect(english).toHaveLength(1)
+		expect(english[0]!.durationSeconds).toBe(600)
+		expect(english[0]!.label).toBe('10 min')
+
+		const romanian = detectTimes('Coace la 180° timp de 10 minute')
+		expect(romanian).toHaveLength(1)
+		expect(romanian[0]!.durationSeconds).toBe(600)
+		expect(romanian[0]!.label).toBe('10 min')
+	})
+
 	test('Romanian non-unit words do not trigger false positives', () => {
 		expect(detectTimes('Servește într-un oraș sau 2 orașe')).toEqual([])
 		expect(detectTimes('Pune 3 ouă la fiert')).toEqual([])
@@ -267,7 +312,27 @@ describe('detectTimes', () => {
 	// two quantifiers is tried before the match can fail. 5000 digits (the import
 	// cap for one instruction) took about 2.7 minutes and wedged production on
 	// 2026-09-11.
-	test('a long digit run (5000 digits) and adversarial range inputs stay fast (< 50ms)', () => {
+	test('adversarial inputs right at MAX_CUE_SCAN_LENGTH stay fast (< 100ms)', () => {
+		const inputs = [
+			'9'.repeat(MAX_CUE_SCAN_LENGTH),
+			'1/'.repeat(990),
+			'1,'.repeat(990),
+			'1.1.1'.repeat(390),
+			`${'1'.repeat(900)} to ${'2'.repeat(900)}`,
+			`${'1'.repeat(900)} până la ${'2'.repeat(900)}`,
+			`${'1'.repeat(900)} oră și ${'2'.repeat(900)}`,
+			`${'1'.repeat(900)}-${'2'.repeat(900)}`,
+		]
+		for (const input of inputs) {
+			// Ensure every adversarial input actually runs through the regexes.
+			expect(input.length).toBeLessThanOrEqual(MAX_CUE_SCAN_LENGTH)
+			const started = performance.now()
+			expect(detectTimes(input)).toEqual([])
+			expect(performance.now() - started).toBeLessThan(100)
+		}
+	})
+
+	test('a long digit run (5000 digits) past MAX_CUE_SCAN_LENGTH degrades fast (< 50ms)', () => {
 		const inputs = [
 			'9'.repeat(5000),
 			`${'1'.repeat(2400)} to ${'2'.repeat(2400)}`,

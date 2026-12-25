@@ -17,31 +17,37 @@ const UNICODE_FRACTIONS: Record<string, number> = {
 }
 
 function parseNumber(s: string): number {
+	const normalized = s.replaceAll(',', '.')
 	// "1½" → 1.5
 	for (const [frac, val] of Object.entries(UNICODE_FRACTIONS)) {
-		if (s.includes(frac)) {
-			const whole = s.replace(frac, '').trim()
+		if (normalized.includes(frac)) {
+			const whole = normalized.replace(frac, '').trim()
 			return (whole ? parseFloat(whole) : 0) + val
 		}
 	}
 	// "1 1/2" or "1/2"
-	const fracMatch = s.match(/^(\d+)\s+(\d+)\/(\d+)$/)
+	const fracMatch = normalized.match(/^(\d+)\s+(\d+)\/(\d+)$/)
 	if (fracMatch) {
-		return (
-			parseInt(fracMatch[1]!, 10) +
-			parseInt(fracMatch[2]!, 10) / parseInt(fracMatch[3]!, 10)
-		)
+		const denom = parseInt(fracMatch[3]!, 10)
+		if (!Number.isFinite(denom) || denom === 0) return Number.NaN
+		return parseInt(fracMatch[1]!, 10) + parseInt(fracMatch[2]!, 10) / denom
 	}
-	const simpleFrac = s.match(/^(\d+)\/(\d+)$/)
+	const simpleFrac = normalized.match(/^(\d+)\/(\d+)$/)
 	if (simpleFrac) {
-		return parseInt(simpleFrac[1]!, 10) / parseInt(simpleFrac[2]!, 10)
+		const denom = parseInt(simpleFrac[2]!, 10)
+		if (!Number.isFinite(denom) || denom === 0) return Number.NaN
+		return parseInt(simpleFrac[1]!, 10) / denom
 	}
-	return parseFloat(s)
+	return parseFloat(normalized)
 }
 
 function formatLabel(seconds: number): string {
-	const hours = Math.floor(seconds / 3600)
-	const minutes = Math.round((seconds % 3600) / 60)
+	let hours = Math.floor(seconds / 3600)
+	let minutes = Math.round((seconds % 3600) / 60)
+	if (minutes === 60) {
+		hours += 1
+		minutes = 0
+	}
 	if (hours > 0 && minutes > 0) {
 		return `${hours} hr ${minutes} min`
 	}
@@ -54,8 +60,9 @@ function formatLabel(seconds: number): string {
 	return `${minutes} min`
 }
 
-// Temperature pattern to detect false positives like "350°F"
-const TEMP_BEFORE = /°\s*$/
+// Temperature suffix pattern to skip false positives like "350°F" or "180°C".
+// Intentionally does NOT inspect before the match, so "Bake at 180° for 10
+// minutes" and "Coace la 180° timp de 10 minute" still detect 10 min.
 const TEMP_AFTER = /^\s*°[FCfc]/
 
 // The number is `\d[\d./…]*`, never `\d+[\d./…]*`: the trailing class already
@@ -63,9 +70,11 @@ const TEMP_AFTER = /^\s*°[FCfc]/
 // quantifiers ambiguous and the engine tries every one of them before it can
 // fail. That is O(n³) on a long digit run: 5000 digits (the import schema's
 // per-instruction cap) took 2.7 minutes and wedged production. One leading
-// digit matches exactly the same language with no ambiguity. The regression
-// test is in time-detection.test.ts.
-const NUMBER_PAT = `\\d[\\d./½⅓⅔¼¾⅛]*(?:\\s+\\d+/\\d+)?`
+// digit matches exactly the same language with no ambiguity. `(?:,\d+)?`
+// supports Romanian decimal commas ("1,5 ore") without swallowing trailing
+// punctuation ("for 10, then..."). The regression tests at and above
+// MAX_CUE_SCAN_LENGTH live in time-detection.test.ts.
+const NUMBER_PAT = `\\d[\\d./½⅓⅔¼¾⅛]*(?:,\\d+)?(?:\\s+\\d+/\\d+)?`
 const PREFIX_PAT = `(?:(?:for|about|approximately|around|another|an\\s+additional|timp\\s+de|aproximativ|cam|[îi]nc[ăa])\\s+)?`
 const HOUR_UNIT = `(?:hours?|hrs?|ore|or[ăa])`
 const MIN_UNIT = `(?:minutes?|mins?|minute|minut|min)`
@@ -94,21 +103,19 @@ export function detectTimes(text: string): TimeMatch[] {
 	const matches: TimeMatch[] = []
 
 	// Pattern for combined times: "1 hour 30 minutes", "1 hour and 30 minutes",
-	// "1 oră și 30 de minute", "2 ore si 15 minute"
+	// "1 oră și 30 de minute", "1 oră şi 30 de minute", "2 ore si 15 minute"
 	const combinedPattern = new RegExp(
-		`(?<![\\p{L}\\p{N}])${PREFIX_PAT}(${NUMBER_PAT})\\s*${HOUR_UNIT}\\s*(?:(?:and|[șs]i)\\s+)?(${NUMBER_PAT})${UNIT_JOIN}${MIN_UNIT}(?![\\p{L}])`,
+		`(?<![\\p{L}\\p{N}])${PREFIX_PAT}(${NUMBER_PAT})\\s*${HOUR_UNIT}\\s*(?:(?:and|[șşs]i)\\s+)?(${NUMBER_PAT})${UNIT_JOIN}${MIN_UNIT}(?![\\p{L}])`,
 		'giu',
 	)
 
 	let m: RegExpExecArray | null
 	while ((m = combinedPattern.exec(text)) !== null) {
-		const before = text.slice(0, m.index)
-		if (TEMP_BEFORE.test(before)) continue
-
 		const hours = parseNumber(m[1]!)
 		const minutes = parseNumber(m[2]!)
+		if (!Number.isFinite(hours) || !Number.isFinite(minutes)) continue
 		const totalSeconds = Math.round(hours * 3600 + minutes * 60)
-		if (isNaN(totalSeconds) || totalSeconds <= 0) continue
+		if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) continue
 
 		matches.push({
 			durationSeconds: totalSeconds,
@@ -145,22 +152,22 @@ export function detectTimes(text: string): TimeMatch[] {
 		const endIndex = m.index + m[0].length
 		if (overlapsExisting(matches, m.index, endIndex)) continue
 
-		const before = text.slice(0, m.index)
 		const after = text.slice(endIndex)
 
 		// Skip temperature false positives
-		if (TEMP_BEFORE.test(before) || TEMP_AFTER.test(after)) continue
+		if (TEMP_AFTER.test(after)) continue
 
 		const unit = m[3]!.toLowerCase()
 		const first = parseNumber(m[1]!)
+		if (!Number.isFinite(first) || first <= 0) continue
 		const second = m[2] ? parseNumber(m[2]) : null
 		// Default ranges to the lower bound so food does not overcook.
 		const value =
-			second !== null && !isNaN(second) && second > 0
+			second !== null && Number.isFinite(second) && second > 0
 				? Math.min(first, second)
 				: first
 
-		if (isNaN(value) || value <= 0) continue
+		if (!Number.isFinite(value) || value <= 0) continue
 
 		let seconds: number
 		if (
@@ -176,6 +183,8 @@ export function detectTimes(text: string): TimeMatch[] {
 		} else {
 			seconds = Math.round(value)
 		}
+
+		if (!Number.isFinite(seconds) || seconds <= 0) continue
 
 		matches.push({
 			durationSeconds: seconds,

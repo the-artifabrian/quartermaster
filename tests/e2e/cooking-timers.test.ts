@@ -160,7 +160,9 @@ test('Multi-dish Meal switcher switches siblings via replace, keeps scale/checks
 	await mainLink.click()
 
 	await expect(page).toHaveURL(
-		new RegExp(`/recipes/${main.id}\\?.*scale=2.*mealId=${meal.id}`),
+		new RegExp(
+			`/recipes/${main.id}\\?.*scale=2.*mealId=${meal.id}&mealItemId=${mainItem.id}`,
+		),
 	)
 	const switcher = page.getByTestId('meal-dish-switcher')
 	await expect(switcher).toBeVisible()
@@ -184,7 +186,7 @@ test('Multi-dish Meal switcher switches siblings via replace, keeps scale/checks
 	// Switch to Lemon Potatoes via switcher (replace: true).
 	await switcher.getByRole('link', { name: /Lemon Potatoes/ }).click()
 	await expect(page).toHaveURL(
-		new RegExp(`/recipes/${side.id}\\?mealId=${meal.id}`),
+		new RegExp(`/recipes/${side.id}\\?mealId=${meal.id}&mealItemId=`),
 	)
 	await expect(
 		switcher.getByRole('link', { name: /Lemon Potatoes/ }),
@@ -202,7 +204,9 @@ test('Multi-dish Meal switcher switches siblings via replace, keeps scale/checks
 	// Switch back to Roast Chicken: scale=2 and checked ingredient are preserved.
 	await switcher.getByRole('link', { name: /Roast Chicken/ }).click()
 	await expect(page).toHaveURL(
-		new RegExp(`/recipes/${main.id}\\?scale=2&mealId=${meal.id}`),
+		new RegExp(
+			`/recipes/${main.id}\\?scale=2&mealId=${meal.id}&mealItemId=${mainItem.id}`,
+		),
 	)
 	await expect(
 		page

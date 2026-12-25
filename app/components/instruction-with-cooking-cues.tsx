@@ -86,9 +86,8 @@ export function InstructionWithCookingCues({
 						}}
 						onKeyDown={(e) => {
 							if (e.key === 'Enter' || e.key === ' ') {
-								e.preventDefault()
 								e.stopPropagation()
-								onStartTimer(cue.match)
+								if (e.repeat) e.preventDefault()
 							}
 						}}
 						className={cn(

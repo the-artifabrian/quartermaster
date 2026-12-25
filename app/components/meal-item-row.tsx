@@ -173,6 +173,7 @@ export function ItemRow({
 						}
 						if (mealId) {
 							params.set('mealId', mealId)
+							params.set('mealItemId', item.id)
 						}
 						const query = params.toString()
 						return query

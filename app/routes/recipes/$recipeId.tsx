@@ -254,7 +254,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 		})
 		if (
 			meal &&
-			meal.recipeItems.length >= 2 &&
+			new Set(meal.recipeItems.map((item) => item.recipeId)).size >= 2 &&
 			meal.recipeItems.some((item) => item.recipeId === recipe.id)
 		) {
 			mealContext = {

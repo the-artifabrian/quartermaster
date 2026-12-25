@@ -65,15 +65,38 @@ enum TimerNotificationRules {
     }
 }
 
-#if canImport(UserNotifications)
-/// Schedules and cancels local notifications for cooking timers. Requests
-/// notification authorization lazily on the first `schedule` command, never on
-/// app launch.
-final class TimerNotificationScheduler {
-    private let center: UNUserNotificationCenter
+/// Abstract notification authorization state for pure concurrency coordination.
+enum TimerAuthStatus: Equatable {
+    case authorized
+    case notDetermined
+    case denied
+}
 
-    init(center: UNUserNotificationCenter = .current()) {
-        self.center = center
+/// Platform-independent backend used by `TimerScheduleCoordinator` so race
+/// conditions (cancel-during-auth, supersede, coalesced prompts, stale fireAt)
+/// can be verified deterministically in `ios/checks/`.
+protocol TimerNotificationBackend: AnyObject {
+    func getAuthStatus(completion: @escaping (TimerAuthStatus) -> Void)
+    func requestAuthorization(completion: @escaping (Bool) -> Void)
+    func addNotification(identifier: String, title: String, remainingSeconds: TimeInterval)
+    func removePending(identifier: String)
+    func removeDelivered(identifier: String)
+}
+
+/// Coordinates async `schedule`/`cancel` commands with per-id monotonic
+/// generations, absolute `fireAt` deadlines, and coalesced `.notDetermined`
+/// authorization prompts.
+final class TimerScheduleCoordinator {
+    private let backend: TimerNotificationBackend
+    private let now: () -> Date
+    private let lock = NSLock()
+    private var versions: [String: UInt64] = [:]
+    private var authInFlight = false
+    private var authWaiters: [(Bool) -> Void] = []
+
+    init(backend: TimerNotificationBackend, now: @escaping () -> Date = Date.init) {
+        self.backend = backend
+        self.now = now
     }
 
     func handle(_ command: TimerBridgeCommand) {
@@ -81,51 +104,155 @@ final class TimerNotificationScheduler {
         case .schedule(let id, let title, let seconds):
             schedule(id: id, title: title, seconds: seconds)
         case .cancel(let id):
-            let identifier = TimerNotificationRules.identifier(for: id)
-            center.removePendingNotificationRequests(withIdentifiers: [identifier])
-            center.removeDeliveredNotifications(withIdentifiers: [identifier])
+            cancel(id: id)
         }
     }
 
+    private func bumpVersion(for id: String) -> UInt64 {
+        lock.lock()
+        defer { lock.unlock() }
+        let next = (versions[id] ?? 0) &+ 1
+        versions[id] = next
+        return next
+    }
+
+    private func isCurrent(id: String, version: UInt64) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return versions[id] == version
+    }
+
+    private func requestAuthorizationCoalesced(completion: @escaping (Bool) -> Void) {
+        lock.lock()
+        authWaiters.append(completion)
+        if authInFlight {
+            lock.unlock()
+            return
+        }
+        authInFlight = true
+        lock.unlock()
+
+        backend.requestAuthorization { [weak self] granted in
+            guard let self else { return }
+            self.lock.lock()
+            let waiters = self.authWaiters
+            self.authWaiters = []
+            self.authInFlight = false
+            self.lock.unlock()
+            for waiter in waiters {
+                waiter(granted)
+            }
+        }
+    }
+
+    private func commitIfValid(id: String, version: UInt64, title: String, fireAt: Date) {
+        guard isCurrent(id: id, version: version) else { return }
+        let remaining = fireAt.timeIntervalSince(now())
+        guard remaining > 0 else { return }
+        let identifier = TimerNotificationRules.identifier(for: id)
+        // Clear any previous delivered banner before scheduling a replacement (e.g. +1m on Done).
+        backend.removeDelivered(identifier: identifier)
+        backend.addNotification(identifier: identifier, title: title, remainingSeconds: remaining)
+    }
+
     private func schedule(id: String, title: String, seconds: Int) {
-        center.getNotificationSettings { [center] settings in
-            switch settings.authorizationStatus {
-            case .authorized, .provisional, .ephemeral:
-                Self.addRequest(center: center, id: id, title: title, seconds: seconds)
+        let fireAt = now().addingTimeInterval(TimeInterval(seconds))
+        let version = bumpVersion(for: id)
+
+        backend.getAuthStatus { [weak self] status in
+            guard let self, self.isCurrent(id: id, version: version) else { return }
+            guard fireAt.timeIntervalSince(self.now()) > 0 else { return }
+
+            switch status {
+            case .authorized:
+                self.commitIfValid(id: id, version: version, title: title, fireAt: fireAt)
             case .notDetermined:
-                center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-                    guard granted else { return }
-                    Self.addRequest(center: center, id: id, title: title, seconds: seconds)
+                self.requestAuthorizationCoalesced { [weak self] granted in
+                    guard let self, granted else { return }
+                    self.commitIfValid(id: id, version: version, title: title, fireAt: fireAt)
                 }
             case .denied:
-                break
-            @unknown default:
                 break
             }
         }
     }
 
-    private static func addRequest(
-        center: UNUserNotificationCenter,
-        id: String,
-        title: String,
-        seconds: Int
-    ) {
+    private func cancel(id: String) {
+        _ = bumpVersion(for: id)
+        let identifier = TimerNotificationRules.identifier(for: id)
+        backend.removePending(identifier: identifier)
+        backend.removeDelivered(identifier: identifier)
+    }
+}
+
+#if canImport(UserNotifications)
+private final class SystemTimerNotificationBackend: TimerNotificationBackend {
+    private let center: UNUserNotificationCenter
+
+    init(center: UNUserNotificationCenter) {
+        self.center = center
+    }
+
+    func getAuthStatus(completion: @escaping (TimerAuthStatus) -> Void) {
+        center.getNotificationSettings { settings in
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral:
+                completion(.authorized)
+            case .notDetermined:
+                completion(.notDetermined)
+            case .denied:
+                completion(.denied)
+            @unknown default:
+                completion(.denied)
+            }
+        }
+    }
+
+    func requestAuthorization(completion: @escaping (Bool) -> Void) {
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            completion(granted)
+        }
+    }
+
+    func addNotification(identifier: String, title: String, remainingSeconds: TimeInterval) {
         let content = UNMutableNotificationContent()
         content.title = "Timer done"
         content.body = title
         content.sound = .default
 
         let trigger = UNTimeIntervalNotificationTrigger(
-            timeInterval: TimeInterval(seconds),
+            timeInterval: max(0.1, remainingSeconds),
             repeats: false
         )
         let request = UNNotificationRequest(
-            identifier: TimerNotificationRules.identifier(for: id),
+            identifier: identifier,
             content: content,
             trigger: trigger
         )
         center.add(request, withCompletionHandler: nil)
+    }
+
+    func removePending(identifier: String) {
+        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+    }
+
+    func removeDelivered(identifier: String) {
+        center.removeDeliveredNotifications(withIdentifiers: [identifier])
+    }
+}
+
+/// Schedules and cancels local notifications for cooking timers. Requests
+/// notification authorization lazily on the first `schedule` command, never on
+/// app launch.
+final class TimerNotificationScheduler {
+    private let coordinator: TimerScheduleCoordinator
+
+    init(center: UNUserNotificationCenter = .current()) {
+        self.coordinator = TimerScheduleCoordinator(backend: SystemTimerNotificationBackend(center: center))
+    }
+
+    func handle(_ command: TimerBridgeCommand) {
+        coordinator.handle(command)
     }
 }
 #endif

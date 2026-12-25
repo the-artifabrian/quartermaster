@@ -1,5 +1,7 @@
-import { Link, useFetcher, useLocation } from 'react-router'
+import { Link, useFetcher, useLocation, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
 import { Icon } from '#app/components/ui/icon.tsx'
+import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { formatScaleMultiplier } from '#app/utils/menu-validation.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { haptic } from '#app/utils/shell-bridge.ts'
@@ -19,13 +21,14 @@ export type MealDishContext = {
 
 function siblingHref(
 	mealId: string,
-	item: { recipeId: string; scaleMultiplier: number },
+	item: { id: string; recipeId: string; scaleMultiplier: number },
 ) {
 	const params = new URLSearchParams()
 	if (item.scaleMultiplier !== 1) {
 		params.set('scale', formatScaleMultiplier(item.scaleMultiplier))
 	}
 	params.set('mealId', mealId)
+	params.set('mealItemId', item.id)
 	return `/recipes/${item.recipeId}?${params.toString()}`
 }
 
@@ -43,10 +46,23 @@ export function MealDishSwitcher({
 	activeRecipeId: string
 }) {
 	const location = useLocation()
-	const cookedFetcher = useFetcher()
-	const activeItem = mealContext.items.find(
-		(item) => item.recipeId === activeRecipeId,
-	)
+	const [searchParams] = useSearchParams()
+	const cookedFetcher = useFetcher<{ status?: string }>()
+	const requestedItemId = searchParams.get('mealItemId')
+	const activeItem =
+		(requestedItemId
+			? mealContext.items.find(
+					(item) =>
+						item.id === requestedItemId && item.recipeId === activeRecipeId,
+				)
+			: undefined) ??
+		mealContext.items.find((item) => item.recipeId === activeRecipeId)
+
+	useFetcherSettled(cookedFetcher, (result) => {
+		if (!result || result.status !== 'success') {
+			toast.error('Couldn’t update cooked status. Try again.')
+		}
+	})
 
 	const optimisticItemId = cookedFetcher.formData?.get('itemId')
 	const optimisticCooked =
@@ -69,7 +85,9 @@ export function MealDishSwitcher({
 		>
 			<div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
 				{mealContext.items.map((item) => {
-					const active = item.recipeId === activeRecipeId
+					const active = activeItem
+						? item.id === activeItem.id
+						: item.recipeId === activeRecipeId
 					const cooked = isCooked(item)
 					return (
 						<Link

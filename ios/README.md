@@ -119,18 +119,34 @@ was.
 
 ## Shell bridge
 
-The page and the shell talk through four `WKScriptMessageHandler`s, two
+The page and the shell talk through five `WKScriptMessageHandler`s, two
 CustomEvents and two injected scripts. `ShellBridge.swift` holds the shell's
 side. The shell only listens to the main frame of the app's own host. Each
 message body is a string, and anything outside the values below is ignored.
 
-| Page to shell                                      | Body                                                          | Shell does                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `webkit.messageHandlers.haptic.postMessage(body)`  | `selection`, `light`, `medium`, `success`, `warning`, `error` | Plays it: selection, light or medium impact, or a notification feedback |
-| `webkit.messageHandlers.theme.postMessage(body)`   | `light`, `dark`                                               | Status bar for that theme; post on load and on every theme change       |
-| `webkit.messageHandlers.refresh.postMessage(body)` | `done`                                                        | Stops the pull-to-refresh spinner                                       |
-| `webkit.messageHandlers.launch.postMessage(body)`  | `painted`                                                     | Lifts the launch screen; post once a frame of the page is up            |
+| Page to shell                                      | Body                                                           | Shell does                                                                      |
+| -------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `webkit.messageHandlers.haptic.postMessage(body)`  | `selection`, `light`, `medium`, `success`, `warning`, `error`  | Plays it: selection, light or medium impact, or a notification feedback         |
+| `webkit.messageHandlers.theme.postMessage(body)`   | `light`, `dark`                                                | Status bar for that theme; post on load and on every theme change               |
+| `webkit.messageHandlers.refresh.postMessage(body)` | `done`                                                         | Stops the pull-to-refresh spinner                                               |
+| `webkit.messageHandlers.launch.postMessage(body)`  | `painted`                                                      | Lifts the launch screen; post once a frame of the page is up                    |
+| `webkit.messageHandlers.timer.postMessage(body)`   | JSON string (`schedule` or `cancel`, see Cooking timers below) | Schedules or cancels a local notification (`qm.timer.<id>`) for a cooking timer |
 
+- **Cooking timers.** The page posts a JSON string to `timer`:
+  - `{"action":"schedule","id":"<id>","title":"<label>","seconds":<int>}`
+  - `{"action":"cancel","id":"<id>"}` `id` must be a non-empty string (at most
+    128 characters). `title` must be a non-empty string (at most 200 characters;
+    trimmed on the shell side). `seconds` must be an integer in `1...86400`. The
+    shell prefixes each notification request identifier with `qm.timer.`.
+    Notification authorization (`[.alert, .sound]`) is requested lazily on the
+    first `schedule` message — never on app launch. If authorization is denied
+    or unavailable, scheduling is a silent no-op. While the app is in the
+    foreground, `UNUserNotificationCenterDelegate` presents `qm.timer.*`
+    notifications with `[.banner, .sound]`. Previous TestFlight builds do not
+    register the `timer` handler, so the Web app checks for
+    `window.webkit?.messageHandlers?.timer` and falls back cleanly to its
+    in-page timer tray, Web Audio chime, and already-granted browser
+    `Notification` API.
 - **Pull to refresh.** Pulling the page down dispatches
   `window.dispatchEvent(new CustomEvent('qm:refresh'))`. The page revalidates
   its data and posts `done` to `refresh`; the spinner stops then, or after 5 s

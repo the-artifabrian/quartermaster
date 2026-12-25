@@ -58,8 +58,34 @@ function formatLabel(seconds: number): string {
 const TEMP_BEFORE = /°\s*$/
 const TEMP_AFTER = /^\s*°[FCfc]/
 
+// The number is `\d[\d./…]*`, never `\d+[\d./…]*`: the trailing class already
+// contains digits, so a leading `\d+` makes the split between the two
+// quantifiers ambiguous and the engine tries every one of them before it can
+// fail. That is O(n³) on a long digit run: 5000 digits (the import schema's
+// per-instruction cap) took 2.7 minutes and wedged production. One leading
+// digit matches exactly the same language with no ambiguity. The regression
+// test is in time-detection.test.ts.
+const NUMBER_PAT = `\\d[\\d./½⅓⅔¼¾⅛]*(?:\\s+\\d+/\\d+)?`
+const PREFIX_PAT = `(?:(?:for|about|approximately|around|another|an\\s+additional|timp\\s+de|aproximativ|cam|[îi]nc[ăa])\\s+)?`
+const HOUR_UNIT = `(?:hours?|hrs?|ore|or[ăa])`
+const MIN_UNIT = `(?:minutes?|mins?|minute|minut|min)`
+const SEC_UNIT = `(?:seconds?|secs?|secunde|secund[ăa]|sec)`
+const UNIT_PAT = `(?:${HOUR_UNIT}|${MIN_UNIT}|${SEC_UNIT})`
+const UNIT_JOIN = `(?:\\s+de\\s+|\\s*)`
+const RANGE_CONNECTOR = `(?:\\s*[-–]\\s*|\\s+(?:to|p[âa]n[ăa]\\s+la|la)\\s+)`
+
+function overlapsExisting(
+	matches: TimeMatch[],
+	startIndex: number,
+	endIndex: number,
+): boolean {
+	return matches.some((e) => startIndex < e.endIndex && endIndex > e.startIndex)
+}
+
 /**
- * Detects time references in instruction text and returns structured matches.
+ * Detects English and Romanian time references in instruction text and returns
+ * structured matches. Ranges default to the lower bound so food does not
+ * overcook.
  */
 export function detectTimes(text: string): TimeMatch[] {
 	// Bounded work per instruction (see MAX_CUE_SCAN_LENGTH).
@@ -67,18 +93,14 @@ export function detectTimes(text: string): TimeMatch[] {
 
 	const matches: TimeMatch[] = []
 
-	// Pattern for combined times: "1 hour 30 minutes", "1 hour and 30 minutes"
-	// The number is `\d[\d./…]*`, never `\d+[\d./…]*`: the trailing class already
-	// contains digits, so a leading `\d+` makes the split between the two
-	// quantifiers ambiguous and the engine tries every one of them before it can
-	// fail. That is O(n³) on a long digit run: 5000 digits (the import schema's
-	// per-instruction cap) took 2.7 minutes and wedged production. One leading
-	// digit matches exactly the same language with no ambiguity. `numberPat`
-	// below carries the same fix; the regression test is in time-detection.test.ts.
-	const combinedPattern =
-		/(?:(?:for|about|approximately|around|another|an additional)\s+)?(\d[\d./½⅓⅔¼¾⅛]*)\s*(?:hours?|hrs?)\s*(?:and\s+)?(\d[\d./½⅓⅔¼¾⅛]*)\s*(?:minutes?|mins?)/gi
+	// Pattern for combined times: "1 hour 30 minutes", "1 hour and 30 minutes",
+	// "1 oră și 30 de minute", "2 ore si 15 minute"
+	const combinedPattern = new RegExp(
+		`(?<![\\p{L}\\p{N}])${PREFIX_PAT}(${NUMBER_PAT})\\s*${HOUR_UNIT}\\s*(?:(?:and|[șs]i)\\s+)?(${NUMBER_PAT})${UNIT_JOIN}${MIN_UNIT}(?![\\p{L}])`,
+		'giu',
+	)
 
-	let m
+	let m: RegExpExecArray | null
 	while ((m = combinedPattern.exec(text)) !== null) {
 		const before = text.slice(0, m.index)
 		if (TEMP_BEFORE.test(before)) continue
@@ -86,6 +108,7 @@ export function detectTimes(text: string): TimeMatch[] {
 		const hours = parseNumber(m[1]!)
 		const minutes = parseNumber(m[2]!)
 		const totalSeconds = Math.round(hours * 3600 + minutes * 60)
+		if (isNaN(totalSeconds) || totalSeconds <= 0) continue
 
 		matches.push({
 			durationSeconds: totalSeconds,
@@ -95,69 +118,58 @@ export function detectTimes(text: string): TimeMatch[] {
 		})
 	}
 
-	// Pattern for "an hour"
-	const anHourPattern =
-		/(?:(?:for|about|approximately|around|another|an additional)\s+)?an\s+hour/gi
+	// Pattern for standalone "an hour" / "o oră" / "o ora"
+	const anHourPattern = new RegExp(
+		`(?<![\\p{L}\\p{N}])${PREFIX_PAT}(?:an\\s+hour|o\\s+or[ăa])(?![\\p{L}])`,
+		'giu',
+	)
 	while ((m = anHourPattern.exec(text)) !== null) {
-		// Skip if already covered by combined pattern
-		if (matches.some((e) => m!.index >= e.startIndex && m!.index < e.endIndex))
-			continue
+		const endIndex = m.index + m[0].length
+		if (overlapsExisting(matches, m.index, endIndex)) continue
 
 		matches.push({
 			durationSeconds: 3600,
 			label: '1 hr',
 			startIndex: m.index,
-			endIndex: m.index + m[0].length,
+			endIndex,
 		})
 	}
 
-	// Main pattern: N-N unit or N unit (with optional prefix)
-	// Number: digits, decimals, fractions, unicode fractions, ranges
-	const numberPat = `\\d[\\d./½⅓⅔¼¾⅛]*(?:\\s+\\d+/\\d+)?`
-	const rangePat = `(?:${numberPat})(?:\\s*[-–]\\s*(?:${numberPat}))?`
-	const unitPat = `(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)`
-	const prefixPat = `(?:(?:for|about|approximately|around|another|an\\s+additional)\\s+)?`
+	// Main pattern: single or ranged duration (with optional prefix and `de`)
 	const mainPattern = new RegExp(
-		`${prefixPat}(${rangePat})\\s*${unitPat}`,
-		'gi',
+		`(?<![\\p{L}\\p{N}])${PREFIX_PAT}(${NUMBER_PAT})(?:${RANGE_CONNECTOR}(${NUMBER_PAT}))?${UNIT_JOIN}(${UNIT_PAT})(?![\\p{L}])`,
+		'giu',
 	)
 
 	while ((m = mainPattern.exec(text)) !== null) {
-		// Skip if already covered by combined or "an hour" pattern
-		if (matches.some((e) => m!.index >= e.startIndex && m!.index < e.endIndex))
-			continue
+		const endIndex = m.index + m[0].length
+		if (overlapsExisting(matches, m.index, endIndex)) continue
 
 		const before = text.slice(0, m.index)
-		const after = text.slice(m.index + m[0].length)
+		const after = text.slice(endIndex)
 
 		// Skip temperature false positives
 		if (TEMP_BEFORE.test(before) || TEMP_AFTER.test(after)) continue
 
-		const fullMatch = m[0]
-		const numberStr = m[1]!
-
-		// Determine unit from the matched string
-		const unitMatch = fullMatch.match(
-			/hours?|hrs?|minutes?|mins?|seconds?|secs?/i,
-		)
-		if (!unitMatch) continue
-		const unit = unitMatch[0].toLowerCase()
-
-		// Parse number (use upper bound for ranges)
-		let value: number
-		const rangeMatch = numberStr.match(
-			/^([\d./½⅓⅔¼¾⅛]+(?:\s+\d+\/\d+)?)\s*[-–]\s*([\d./½⅓⅔¼¾⅛]+(?:\s+\d+\/\d+)?)$/,
-		)
-		if (rangeMatch) {
-			value = parseNumber(rangeMatch[2]!) // upper bound
-		} else {
-			value = parseNumber(numberStr)
-		}
+		const unit = m[3]!.toLowerCase()
+		const first = parseNumber(m[1]!)
+		const second = m[2] ? parseNumber(m[2]) : null
+		// Default ranges to the lower bound so food does not overcook.
+		const value =
+			second !== null && !isNaN(second) && second > 0
+				? Math.min(first, second)
+				: first
 
 		if (isNaN(value) || value <= 0) continue
 
 		let seconds: number
-		if (unit.startsWith('hour') || unit.startsWith('hr')) {
+		if (
+			unit.startsWith('hour') ||
+			unit.startsWith('hr') ||
+			unit === 'oră' ||
+			unit === 'ora' ||
+			unit === 'ore'
+		) {
 			seconds = Math.round(value * 3600)
 		} else if (unit.startsWith('min')) {
 			seconds = Math.round(value * 60)
@@ -169,7 +181,7 @@ export function detectTimes(text: string): TimeMatch[] {
 			durationSeconds: seconds,
 			label: formatLabel(seconds),
 			startIndex: m.index,
-			endIndex: m.index + m[0].length,
+			endIndex,
 		})
 	}
 

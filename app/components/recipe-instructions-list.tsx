@@ -2,17 +2,20 @@ import { InstructionWithCookingCues } from '#app/components/instruction-with-coo
 import { Icon } from '#app/components/ui/icon.tsx'
 import { convertTemperatures } from '#app/utils/metric-conversion.ts'
 import { cn } from '#app/utils/misc.tsx'
+import { type TimeMatch } from '#app/utils/time-detection.ts'
 
 export function RecipeInstructionsList({
 	instructions,
 	checkedSteps,
 	onToggleStep,
 	useMetric,
+	onStartTimer,
 }: {
 	instructions: Array<{ id: string; content: string }>
 	checkedSteps: Set<string>
 	onToggleStep: (id: string) => void
 	useMetric?: boolean
+	onStartTimer?: (match: TimeMatch, stepIndex: number) => void
 }) {
 	function handleToggle(id: string) {
 		const wasChecked = checkedSteps.has(id)
@@ -106,6 +109,11 @@ export function RecipeInstructionsList({
 											: instruction.content
 									}
 									isChecked={isChecked}
+									onStartTimer={
+										onStartTimer
+											? (match) => onStartTimer(match, index)
+											: undefined
+									}
 								/>
 							</p>
 						</li>

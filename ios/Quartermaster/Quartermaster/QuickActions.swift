@@ -1,4 +1,5 @@
 import UIKit
+import UserNotifications
 
 /// The Home Screen quick actions. Their titles and icons are the
 /// `UIApplicationShortcutItems` in Info.plist; the types there must match.
@@ -30,7 +31,7 @@ enum QuickAction: String {
 
 /// SwiftUI's `App` has no hook for quick actions, so the app installs a scene
 /// delegate for them.
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     /// Clears out shares the Share Extension stored but nothing took (the app
     /// did not open, or the share went stale). On the main thread and before
     /// any incoming link, so it never races the app taking a fresh share; a
@@ -40,7 +41,22 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         ShareStore.inAppGroup()?.prune()
+        UNUserNotificationCenter.current().delegate = self
         return true
+    }
+
+    /// Show cooking timer notifications as a banner with sound even when the
+    /// app is in the foreground.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        if TimerNotificationRules.isTimerIdentifier(notification.request.identifier) {
+            completionHandler([.banner, .sound])
+        } else {
+            completionHandler([])
+        }
     }
 
     func application(

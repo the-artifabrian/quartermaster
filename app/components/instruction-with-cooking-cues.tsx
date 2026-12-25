@@ -44,9 +44,11 @@ export function selectNonOverlappingCookingCues(
 export function InstructionWithCookingCues({
 	content,
 	isChecked = false,
+	onStartTimer,
 }: {
 	content: string
 	isChecked?: boolean
+	onStartTimer?: (match: TimeMatch) => void
 }) {
 	const cues = selectNonOverlappingCookingCues([
 		...detectTimes(content).map((match) => ({
@@ -69,21 +71,53 @@ export function InstructionWithCookingCues({
 		if (startIndex > lastIndex) parts.push(content.slice(lastIndex, startIndex))
 
 		if (cue.type === 'duration') {
-			parts.push(
-				<span
-					key={`duration-${startIndex}-${endIndex}`}
-					data-cooking-cue="duration"
-					data-testid="cooking-duration-cue"
-					className={cn(
-						'font-semibold print:text-inherit print:no-underline',
-						isChecked
-							? 'text-faint decoration-faint/60 phone:no-underline line-through'
-							: 'text-foreground',
-					)}
-				>
-					{content.slice(startIndex, endIndex)}
-				</span>,
-			)
+			const cueText = content.slice(startIndex, endIndex)
+			if (onStartTimer) {
+				parts.push(
+					<button
+						key={`duration-${startIndex}-${endIndex}`}
+						type="button"
+						data-cooking-cue="duration"
+						data-testid="cooking-duration-cue"
+						aria-label={`Start ${cue.match.label} timer`}
+						onClick={(e) => {
+							e.stopPropagation()
+							onStartTimer(cue.match)
+						}}
+						onKeyDown={(e) => {
+							if (e.key === 'Enter' || e.key === ' ') {
+								e.preventDefault()
+								e.stopPropagation()
+								onStartTimer(cue.match)
+							}
+						}}
+						className={cn(
+							'focus-visible:ring-ring inline cursor-pointer rounded-sm font-semibold focus-visible:ring-2 focus-visible:outline-none print:text-inherit print:no-underline',
+							isChecked
+								? 'text-faint decoration-faint/60 phone:no-underline line-through'
+								: 'text-primary decoration-primary/40 hover:decoration-primary underline underline-offset-2',
+						)}
+					>
+						{cueText}
+					</button>,
+				)
+			} else {
+				parts.push(
+					<span
+						key={`duration-${startIndex}-${endIndex}`}
+						data-cooking-cue="duration"
+						data-testid="cooking-duration-cue"
+						className={cn(
+							'font-semibold print:text-inherit print:no-underline',
+							isChecked
+								? 'text-faint decoration-faint/60 phone:no-underline line-through'
+								: 'text-foreground',
+						)}
+					>
+						{cueText}
+					</span>,
+				)
+			}
 		} else {
 			parts.push(
 				<InlineTemperature

@@ -17,3 +17,12 @@ xcrun swiftc -o "$BIN" \
   checks/share/main.swift
 
 "$BIN" Quartermaster/QuartermasterShare/Info.plist
+
+TIMER_BIN="$(mktemp "${TMPDIR:-/tmp}/qm-ios-timer-checks.XXXXXX")"
+trap 'rm -f "$BIN" "$TIMER_BIN"' EXIT
+
+xcrun swiftc -o "$TIMER_BIN" \
+  Quartermaster/Quartermaster/TimerNotifications.swift \
+  checks/timer/main.swift
+
+"$TIMER_BIN"

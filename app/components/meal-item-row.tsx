@@ -84,6 +84,7 @@ export function ItemRow({
 	showRemove,
 	layout,
 	withPhoto,
+	mealId,
 	controls,
 	onRemove,
 }: {
@@ -92,6 +93,8 @@ export function ItemRow({
 	layout: MealLayout
 	/** On a phone's day: the dish of a Dinner showing its photo. */
 	withPhoto: boolean
+	/** Present when the parent Meal has 2+ linked Recipes, to open the dish switcher. */
+	mealId?: string
 	/** In the agenda: the Meal's + and dots, on its first dish row. */
 	controls?: ReactNode
 	/** In the agenda: called once the trash has removed the dish. */
@@ -163,11 +166,19 @@ export function ItemRow({
 		>
 			{item.recipe ? (
 				<PushLink
-					to={
-						item.scaleMultiplier !== 1
-							? `/recipes/${item.recipe.id}?scale=${formatScaleMultiplier(item.scaleMultiplier)}`
+					to={(() => {
+						const params = new URLSearchParams()
+						if (item.scaleMultiplier !== 1) {
+							params.set('scale', formatScaleMultiplier(item.scaleMultiplier))
+						}
+						if (mealId) {
+							params.set('mealId', mealId)
+						}
+						const query = params.toString()
+						return query
+							? `/recipes/${item.recipe.id}?${query}`
 							: `/recipes/${item.recipe.id}`
-					}
+					})()}
 					className={cn(
 						'flex min-h-11 min-w-0 items-center hover:underline',
 						day ? 'py-1.5' : 'desktop:inline desktop:min-h-0',

@@ -3,6 +3,7 @@
  */
 import { expect, test, vi } from 'vitest'
 import {
+	cancelShellTimer,
 	connectShellRefresh,
 	discardShareImport,
 	dropStaleShareImport,
@@ -12,6 +13,7 @@ import {
 	listenForShellRefresh,
 	postTheme,
 	reportLaunchPainted,
+	scheduleShellTimer,
 	takeShareImport,
 } from './shell-bridge.ts'
 import { MAX_RAW_TEXT_LENGTH } from './recipe-validation.ts'
@@ -411,4 +413,86 @@ test('drops stale or mismatched shares without reading them', () => {
 	}
 	discardShareImport()
 	expect('__qmShareImport' in window).toBe(false)
+})
+
+// --- timers -----------------------------------------------------------------
+
+test('scheduleShellTimer and cancelShellTimer do nothing when timer handler is absent (prev TestFlight compat)', () => {
+	using _globals = shellGlobals()
+	const hapticHandler = recordingHandler()
+	installHandlers({ haptic: hapticHandler.handler })
+	expect(() =>
+		scheduleShellTimer({ id: 't1', title: 'Roast Chicken', seconds: 720 }),
+	).not.toThrow()
+	expect(() => cancelShellTimer('t1')).not.toThrow()
+	expect(hapticHandler.messages).toEqual([])
+})
+
+test('scheduleShellTimer posts validated JSON string to the timer handler', () => {
+	using _globals = shellGlobals()
+	const timer = recordingHandler()
+	installHandlers({ timer: timer.handler })
+	scheduleShellTimer({
+		id: 't1',
+		title: '  Roast Chicken · 12 min  ',
+		seconds: 720.4,
+	})
+	expect(timer.messages).toHaveLength(1)
+	expect(JSON.parse(String(timer.messages[0]))).toEqual({
+		action: 'schedule',
+		id: 't1',
+		title: 'Roast Chicken · 12 min',
+		seconds: 720,
+	})
+})
+
+test('scheduleShellTimer rejects invalid id, empty title, or out-of-range seconds', () => {
+	using _globals = shellGlobals()
+	const timer = recordingHandler()
+	installHandlers({ timer: timer.handler })
+	scheduleShellTimer({ id: '   ', title: 'Soup', seconds: 60 })
+	scheduleShellTimer({ id: 'x'.repeat(129), title: 'Soup', seconds: 60 })
+	scheduleShellTimer({ id: 't1', title: '   ', seconds: 60 })
+	scheduleShellTimer({ id: 't1', title: 'Soup', seconds: 0 })
+	scheduleShellTimer({ id: 't1', title: 'Soup', seconds: -10 })
+	scheduleShellTimer({ id: 't1', title: 'Soup', seconds: 86_401 })
+	scheduleShellTimer({ id: 't1', title: 'Soup', seconds: Number.NaN })
+	expect(timer.messages).toEqual([])
+})
+
+test('scheduleShellTimer clamps title to 200 characters', () => {
+	using _globals = shellGlobals()
+	const timer = recordingHandler()
+	installHandlers({ timer: timer.handler })
+	scheduleShellTimer({ id: 't1', title: 'a'.repeat(250), seconds: 60 })
+	const payload = JSON.parse(String(timer.messages[0])) as { title: string }
+	expect(payload.title).toHaveLength(200)
+})
+
+test('cancelShellTimer posts JSON string and ignores invalid ids', () => {
+	using _globals = shellGlobals()
+	const timer = recordingHandler()
+	installHandlers({ timer: timer.handler })
+	cancelShellTimer('')
+	cancelShellTimer('  ')
+	cancelShellTimer('x'.repeat(129))
+	cancelShellTimer('t1')
+	expect(timer.messages).toEqual([
+		JSON.stringify({ action: 'cancel', id: 't1' }),
+	])
+})
+
+test('timer bridge calls swallow postMessage errors', () => {
+	using _globals = shellGlobals()
+	installHandlers({
+		timer: {
+			postMessage: () => {
+				throw new Error('bridge closed')
+			},
+		},
+	})
+	expect(() =>
+		scheduleShellTimer({ id: 't1', title: 'Soup', seconds: 60 }),
+	).not.toThrow()
+	expect(() => cancelShellTimer('t1')).not.toThrow()
 })

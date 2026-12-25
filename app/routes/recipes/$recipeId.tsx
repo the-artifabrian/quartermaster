@@ -33,8 +33,16 @@ import {
 	useEnhanceFetcher,
 } from '#app/components/recipe-action-bar.tsx'
 import { IngredientList } from '#app/components/recipe-ingredient-list.tsx'
+import {
+	type MealDishContext,
+	MealDishSwitcher,
+} from '#app/components/meal-dish-switcher.tsx'
 import { RecipeIngredientsSheet } from '#app/components/recipe-ingredients-sheet.tsx'
 import { RecipeInstructionsList } from '#app/components/recipe-instructions-list.tsx'
+import {
+	RecipeTimerTray,
+	useRecipeTimers,
+} from '#app/components/recipe-timer-tray.tsx'
 import {
 	RecipeFacts,
 	RecipeMetadataCard,
@@ -209,8 +217,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 		status: 403,
 	})
 
+	const requestUrl = new URL(request.url)
+
 	// A just-imported Recipe's notice points at an older one with its title.
-	const sameTitle = new URL(request.url).searchParams.has('imported')
+	const sameTitle = requestUrl.searchParams.has('imported')
 		? await prisma.recipe.findFirst({
 				where: { householdId, title: recipe.title, id: { not: recipe.id } },
 				select: { id: true, title: true },
@@ -218,11 +228,56 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 			})
 		: null
 
+	// When opened from a multi-dish Meal on Plan, load sibling dishes scoped to
+	// this Household so the cook can switch between them in place.
+	const mealIdParam = requestUrl.searchParams.get('mealId')
+	let mealContext: MealDishContext | null = null
+	if (mealIdParam) {
+		const meal = await prisma.meal.findFirst({
+			where: { id: mealIdParam, mealPlan: { householdId } },
+			select: {
+				id: true,
+				date: true,
+				label: true,
+				recipeItems: {
+					where: { recipeId: { not: null } },
+					orderBy: { order: 'asc' },
+					select: {
+						id: true,
+						recipeId: true,
+						recipeTitle: true,
+						scaleMultiplier: true,
+						cooked: true,
+					},
+				},
+			},
+		})
+		if (
+			meal &&
+			meal.recipeItems.length >= 2 &&
+			meal.recipeItems.some((item) => item.recipeId === recipe.id)
+		) {
+			mealContext = {
+				id: meal.id,
+				date: serializeDate(meal.date),
+				label: meal.label,
+				items: meal.recipeItems.map((item) => ({
+					id: item.id,
+					recipeId: item.recipeId!,
+					recipeTitle: item.recipeTitle,
+					scaleMultiplier: item.scaleMultiplier,
+					cooked: item.cooked,
+				})),
+			}
+		}
+	}
+
 	return {
 		recipe,
 		userId,
 		householdId,
 		sameTitle,
+		mealContext,
 		// Add to Plan's Today chip, the browser's day (see getRequestToday).
 		today: getRequestToday(request),
 	}
@@ -559,6 +614,10 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 		ingredients: recipe.ingredients,
 		instructions: recipe.instructions,
 	})
+	const recipeTimers = useRecipeTimers({
+		userId: loaderData.userId,
+		householdId: loaderData.householdId,
+	})
 	const enhanceFetcher = useEnhanceFetcher()
 	// The nav bar's buttons send through the page, so an error answers here,
 	// and they go when the page does (an error after load).
@@ -833,6 +892,12 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						onDismiss={() => setImported(null)}
 					/>
 				) : null}
+				{loaderData.mealContext ? (
+					<MealDishSwitcher
+						mealContext={loaderData.mealContext}
+						activeRecipeId={recipe.id}
+					/>
+				) : null}
 				{/* On a wider screen the title, description, facts and actions
 				    make one column beside the photo, which is cut to their
 				    height, never under 200px or taller than it is wide. The wrappers in between
@@ -866,7 +931,12 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						</div>
 
 						{recipe.image && (
-							<div className="phone:mb-5 wide:relative wide:order-none wide:col-start-2 wide:row-span-5 wide:row-start-1 wide:m-0 wide:min-h-50 wide:self-stretch wide:@container order-first -mx-4 -mt-4 mb-5 shrink-0 sm:-mx-8 print:hidden">
+							<div
+								className={cn(
+									'phone:mb-5 wide:relative wide:order-none wide:col-start-2 wide:row-span-5 wide:row-start-1 wide:m-0 wide:min-h-50 wide:self-stretch wide:@container order-first -mx-4 mb-5 shrink-0 sm:-mx-8 print:hidden',
+									!loaderData.mealContext && '-mt-4',
+								)}
+							>
 								<Img
 									src={`/resources/images?objectKey=${encodeURIComponent(recipe.image.objectKey)}`}
 									alt={recipe.image.altText ?? recipe.title}
@@ -986,9 +1056,29 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 							checkedSteps={checkedSteps}
 							onToggleStep={toggleStep}
 							useMetric={useMetric}
+							onStartTimer={(match, stepIndex) => {
+								recipeTimers.start({
+									recipeId: recipe.id,
+									recipeTitle: recipe.title,
+									label: `${recipe.title} · Step ${stepIndex + 1} (${match.label})`,
+									durationSeconds: match.durationSeconds,
+								})
+							}}
 						/>
 					</div>
 				</div>
+
+				{/* Floating cooking timer pill tray, kept clear of the Ingredients pill. */}
+				<RecipeTimerTray
+					timers={recipeTimers.timers}
+					now={recipeTimers.now}
+					ingredientsPillVisible={ingredientsPassed && !allStepsChecked}
+					onPause={recipeTimers.pause}
+					onResume={recipeTimers.resume}
+					onAddMinute={recipeTimers.extendMinute}
+					onCancel={recipeTimers.cancel}
+					onDismissDone={recipeTimers.dismissDone}
+				/>
 
 				{/* Ingredients at hand while deep in the steps (mobile only).
 				    Hidden once every step is checked, since the cook is done. */}

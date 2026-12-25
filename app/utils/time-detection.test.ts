@@ -40,11 +40,110 @@ describe('detectTimes', () => {
 		expect(matches[0]!.durationSeconds).toBe(7200)
 	})
 
-	test('ranges: "20-30 minutes" → upper bound (1800s)', () => {
+	test('ranges: "20-30 minutes" → lower bound (1200s)', () => {
 		const matches = detectTimes('Bake for 20-30 minutes')
 		expect(matches).toHaveLength(1)
-		expect(matches[0]!.durationSeconds).toBe(1800)
-		expect(matches[0]!.label).toBe('30 min')
+		expect(matches[0]!.durationSeconds).toBe(1200)
+		expect(matches[0]!.label).toBe('20 min')
+	})
+
+	test('"to" ranges: "12 to 15 minutes" → lower bound (720s)', () => {
+		const matches = detectTimes('Bake for 12 to 15 minutes until golden')
+		expect(matches).toHaveLength(1)
+		expect(matches[0]!.durationSeconds).toBe(720)
+		expect(matches[0]!.label).toBe('12 min')
+	})
+
+	test('"to" ranges with hours and seconds: "1 to 2 hours", "30 to 45 seconds"', () => {
+		const hours = detectTimes('Simmer for 1 to 2 hours')
+		expect(hours).toHaveLength(1)
+		expect(hours[0]!.durationSeconds).toBe(3600)
+		expect(hours[0]!.label).toBe('1 hr')
+
+		const secs = detectTimes('Whisk 30 to 45 seconds')
+		expect(secs).toHaveLength(1)
+		expect(secs[0]!.durationSeconds).toBe(30)
+		expect(secs[0]!.label).toBe('30 sec')
+	})
+
+	test('sample household range: "55 to 60 minutes" → 3300s / 55 min', () => {
+		const matches = detectTimes(
+			'Pour into the tin and bake for 55 to 60 minutes, until a skewer comes out clean.',
+		)
+		expect(matches).toHaveLength(1)
+		expect(matches[0]!.durationSeconds).toBe(3300)
+		expect(matches[0]!.label).toBe('55 min')
+	})
+
+	test('inverted range still picks the lower bound: "30-20 minutes" → 1200s', () => {
+		const matches = detectTimes('Bake 30-20 minutes')
+		expect(matches).toHaveLength(1)
+		expect(matches[0]!.durationSeconds).toBe(1200)
+		expect(matches[0]!.label).toBe('20 min')
+	})
+
+	test('Romanian singular and plural units: minut, minute, min, oră, ora, ore, secundă, secunda, secunde, sec', () => {
+		expect(detectTimes('Amestecă 1 minut')[0]?.durationSeconds).toBe(60)
+		expect(detectTimes('Fierbe 15 minute')[0]?.durationSeconds).toBe(900)
+		expect(detectTimes('Coace 20 de minute')[0]?.durationSeconds).toBe(1200)
+		expect(detectTimes('Călește 5 min')[0]?.durationSeconds).toBe(300)
+		expect(detectTimes('Lasă 1 oră')[0]?.durationSeconds).toBe(3600)
+		expect(detectTimes('Lasă 1 ora')[0]?.durationSeconds).toBe(3600)
+		expect(detectTimes('Gătește 2 ore')[0]?.durationSeconds).toBe(7200)
+		expect(detectTimes('Bate 1 secundă')[0]?.durationSeconds).toBe(1)
+		expect(detectTimes('Bate 1 secunda')[0]?.durationSeconds).toBe(1)
+		expect(detectTimes('Bate 30 de secunde')[0]?.durationSeconds).toBe(30)
+		expect(detectTimes('Bate 10 sec')[0]?.durationSeconds).toBe(10)
+	})
+
+	test('Romanian standalone "o oră" / "o ora" → 3600s', () => {
+		const withDiacritic = detectTimes('Lasă aluatul la dospit o oră')
+		expect(withDiacritic).toHaveLength(1)
+		expect(withDiacritic[0]!.durationSeconds).toBe(3600)
+		expect(withDiacritic[0]!.label).toBe('1 hr')
+
+		const withoutDiacritic = detectTimes('Fierbe la foc mic o ora')
+		expect(withoutDiacritic).toHaveLength(1)
+		expect(withoutDiacritic[0]!.durationSeconds).toBe(3600)
+	})
+
+	test('Romanian combined duration: "1 oră și 30 de minute", "2 ore si 15 minute"', () => {
+		const first = detectTimes('Coace timp de 1 oră și 30 de minute')
+		expect(first).toHaveLength(1)
+		expect(first[0]!.durationSeconds).toBe(5400)
+		expect(first[0]!.label).toBe('1 hr 30 min')
+
+		const second = detectTimes('Lasă 2 ore si 15 minute la rece')
+		expect(second).toHaveLength(1)
+		expect(second[0]!.durationSeconds).toBe(8100)
+		expect(second[0]!.label).toBe('2 hr 15 min')
+	})
+
+	test('Romanian ranges: "până la" and "la" default to lower bound', () => {
+		const panaLa = detectTimes('Coace 12 până la 15 minute')
+		expect(panaLa).toHaveLength(1)
+		expect(panaLa[0]!.durationSeconds).toBe(720)
+		expect(panaLa[0]!.label).toBe('12 min')
+
+		const panaLaAscii = detectTimes('Fierbe 20 pana la 25 de minute')
+		expect(panaLaAscii).toHaveLength(1)
+		expect(panaLaAscii[0]!.durationSeconds).toBe(1200)
+
+		const la = detectTimes('Prăjește 3 la 5 minute')
+		expect(la).toHaveLength(1)
+		expect(la[0]!.durationSeconds).toBe(180)
+		expect(la[0]!.label).toBe('3 min')
+	})
+
+	test('Romanian non-unit words do not trigger false positives', () => {
+		expect(detectTimes('Servește într-un oraș sau 2 orașe')).toEqual([])
+		expect(detectTimes('Pune 3 ouă la fiert')).toEqual([])
+		expect(detectTimes('Așteaptă 10 minte')).toEqual([])
+		expect(detectTimes('Adaugă 20 de grame de sare')).toEqual([])
+		expect(detectTimes('O orare flexibilă')).toEqual([])
+		expect(
+			detectTimes('Preîncălzește la 180°C timp de 10 minute'),
+		).toHaveLength(1)
 	})
 
 	test('fractions: "1.5 hours" → 5400s', () => {
@@ -142,10 +241,11 @@ describe('detectTimes', () => {
 		expect(matched).toContain('15 minutes')
 	})
 
-	test('em dash range: "20–30 minutes"', () => {
+	test('em dash range: "20–30 minutes" → lower bound (1200s)', () => {
 		const matches = detectTimes('Bake for 20–30 minutes')
 		expect(matches).toHaveLength(1)
-		expect(matches[0]!.durationSeconds).toBe(1800)
+		expect(matches[0]!.durationSeconds).toBe(1200)
+		expect(matches[0]!.label).toBe('20 min')
 	})
 
 	test('1 hour (not combined)', () => {
@@ -167,10 +267,19 @@ describe('detectTimes', () => {
 	// two quantifiers is tried before the match can fail. 5000 digits (the import
 	// cap for one instruction) took about 2.7 minutes and wedged production on
 	// 2026-09-11.
-	test('a long digit run is scanned in bounded time', () => {
-		const started = Date.now()
-		expect(detectTimes('9'.repeat(1500))).toEqual([])
-		expect(Date.now() - started).toBeLessThan(1000)
+	test('a long digit run (5000 digits) and adversarial range inputs stay fast (< 50ms)', () => {
+		const inputs = [
+			'9'.repeat(5000),
+			`${'1'.repeat(2400)} to ${'2'.repeat(2400)}`,
+			`${'1'.repeat(2400)} până la ${'2'.repeat(2400)}`,
+			`${'1'.repeat(2400)} oră și ${'2'.repeat(2400)}`,
+			`${'1'.repeat(2400)}-${'2'.repeat(2400)}`,
+		]
+		for (const input of inputs) {
+			const started = performance.now()
+			expect(detectTimes(input)).toEqual([])
+			expect(performance.now() - started).toBeLessThan(50)
+		}
 	})
 
 	test('text past the scan cap degrades to no cues instead of scanning', () => {

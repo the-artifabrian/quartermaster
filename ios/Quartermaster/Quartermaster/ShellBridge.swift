@@ -21,24 +21,29 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
         case refresh
         /// `painted`, once a frame of the page is on screen.
         case launch
+        /// JSON string for scheduling or cancelling a cooking timer notification.
+        case timer
     }
 
     private let links: LinkPolicy
     private let theme: PageTheme
     private let refreshDone: () -> Void
     private let launchPainted: () -> Void
+    private let timerCommand: (TimerBridgeCommand) -> Void
     private let haptics = Haptics()
 
     /// The user content controller keeps its handlers alive, so the closures
     /// should not hold the shell strongly.
     init(
         links: LinkPolicy, theme: PageTheme, refreshDone: @escaping () -> Void,
-        launchPainted: @escaping () -> Void
+        launchPainted: @escaping () -> Void,
+        timerCommand: @escaping (TimerBridgeCommand) -> Void = { _ in }
     ) {
         self.links = links
         self.theme = theme
         self.refreshDone = refreshDone
         self.launchPainted = launchPainted
+        self.timerCommand = timerCommand
     }
 
     func install(in controller: WKUserContentController) {
@@ -70,6 +75,10 @@ final class ShellBridge: NSObject, WKScriptMessageHandler {
             if body == "painted" {
                 log.info("Page painted")
                 launchPainted()
+            }
+        case .timer:
+            if let command = TimerNotificationRules.parse(body) {
+                timerCommand(command)
             }
         }
     }

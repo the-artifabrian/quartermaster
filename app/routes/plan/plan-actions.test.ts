@@ -1221,6 +1221,63 @@ describe('meal plan actions', () => {
 		).toEqual([{ toTry: false }, { toTry: false }])
 	})
 
+	test('setItemCooked preserves toTry on cross-household 404 and handles null recipeId', async () => {
+		const owner = await setupUser()
+		const outsider = await setupUser()
+		const ownerRecipe = await prisma.recipe.create({
+			data: {
+				title: 'Owner To Try',
+				toTry: true,
+				userId: owner.userId,
+				householdId: owner.householdId,
+			},
+		})
+		await act(owner, {
+			intent: 'addMeal',
+			date: '2026-02-02',
+			recipeId: ownerRecipe.id,
+		})
+		const [ownerMeal] = await findHouseholdMeals(owner.householdId)
+		const ownerItem = ownerMeal!.recipeItems[0]!
+
+		await expect(
+			act(outsider, {
+				intent: 'setItemCooked',
+				itemId: ownerItem.id,
+				cooked: 'true',
+			}),
+		).rejects.toMatchObject({ status: 404 })
+		expect(
+			(
+				await prisma.recipe.findUniqueOrThrow({
+					where: { id: ownerRecipe.id },
+					select: { toTry: true },
+				})
+			).toTry,
+		).toBe(true)
+
+		// Deleted linked recipe (recipeId: null) still toggles cooked cleanly.
+		await prisma.mealRecipeItem.update({
+			where: { id: ownerItem.id },
+			data: { recipeId: null },
+		})
+		expect(
+			await act(owner, {
+				intent: 'setItemCooked',
+				itemId: ownerItem.id,
+				cooked: 'true',
+			}),
+		).toEqual({ status: 'success' })
+		expect(
+			(
+				await prisma.mealRecipeItem.findUniqueOrThrow({
+					where: { id: ownerItem.id },
+					select: { cooked: true },
+				})
+			).cooked,
+		).toBe(true)
+	})
+
 	test('setItemMultiplier persists the batch multiplier', async () => {
 		const session = await setupUser()
 		const recipe = await setupRecipe(session.userId, session.householdId)

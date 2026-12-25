@@ -163,9 +163,6 @@ function isPlanChoiceData(value: unknown): value is PlanChoiceData {
 				(!('sharedIngredients' in recipe) ||
 					recipe.sharedIngredients === undefined ||
 					isStringArray(recipe.sharedIngredients)) &&
-				(!('sharedIngredientScore' in recipe) ||
-					recipe.sharedIngredientScore === undefined ||
-					typeof recipe.sharedIngredientScore === 'number') &&
 				'image' in recipe &&
 				(recipe.image === null ||
 					(typeof recipe.image === 'object' &&
@@ -192,10 +189,16 @@ function isPlanChoiceData(value: unknown): value is PlanChoiceData {
 }
 
 /**
+ * Cached choices stay instant when reopening within this window on an
+ * unchanged week; after it, reopening silently revalidates in the background.
+ */
+const STALE_AFTER_MS = 30_000
+
+/**
  * Owns the one in-flight request and successful cache for a rendered Plan.
- * Cache is keyed on `weekStart` and `weekSignature` so adding/removing Meals
- * refreshes factual cues (On this week's Plan, shared ingredients) the next
- * time a picker opens, without re-fetching while the week is unchanged.
+ * Cache is keyed on `weekStart` and `weekSignature` (including cooked state)
+ * so adding/removing Meals or marking one cooked refreshes cues on the next
+ * picker open while keeping previously loaded rows visible during refresh.
  */
 export function usePlanChoices(options?: {
 	weekStart?: string
@@ -207,19 +210,28 @@ export function usePlanChoices(options?: {
 	const [state, setState] = useState<PlanChoiceState>({ status: 'idle' })
 	const successfulResult = useRef<PlanChoiceData>(null)
 	const loadedKey = useRef<string | null>(null)
+	const loadedAt = useRef<number>(0)
 	const inFlight = useRef<Promise<void>>(null)
 	const inFlightKey = useRef<string | null>(null)
 	const requestController = useRef<AbortController>(null)
 
 	const load = useCallback(() => {
-		if (successfulResult.current && loadedKey.current === requestKey) return
+		const isFresh =
+			successfulResult.current !== null &&
+			loadedKey.current === requestKey &&
+			Date.now() - loadedAt.current < STALE_AFTER_MS
+		if (isFresh) return
 		if (inFlight.current && inFlightKey.current === requestKey) return
 
 		requestController.current?.abort()
 		const controller = new AbortController()
 		requestController.current = controller
 		inFlightKey.current = requestKey
-		setState({ status: 'loading' })
+		// Only show the loading state when there are no cached rows to display;
+		// refreshes for a changed week or stale cache run silently in the background.
+		if (!successfulResult.current) {
+			setState({ status: 'loading' })
+		}
 
 		const request = (async () => {
 			try {
@@ -238,9 +250,13 @@ export function usePlanChoices(options?: {
 				if (controller.signal.aborted) return
 				successfulResult.current = result
 				loadedKey.current = requestKey
+				loadedAt.current = Date.now()
 				setState({ status: 'success', ...result })
 			} catch {
-				if (!controller.signal.aborted) setState({ status: 'error' })
+				// Keep cached rows visible if a background revalidation fails.
+				if (!controller.signal.aborted && !successfulResult.current) {
+					setState({ status: 'error' })
+				}
 			} finally {
 				if (requestController.current === controller) {
 					requestController.current = null

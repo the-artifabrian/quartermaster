@@ -581,7 +581,9 @@ export function MealPlanCalendar({
 				...new Set(
 					meals.flatMap((meal) =>
 						meal.items.flatMap((item) =>
-							item.recipe?.id ? [item.recipe.id] : [],
+							item.recipe?.id
+								? [`${item.recipe.id}:${item.cooked ? 1 : 0}`]
+								: [],
 						),
 					),
 				),

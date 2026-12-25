@@ -4,6 +4,7 @@ import { loader as exportAllDataLoader } from '#app/routes/resources/export-all-
 import { loader as exportRecipesLoader } from '#app/routes/resources/export-recipes.tsx'
 import { parseImportData } from '#app/routes/settings/profile/+backup-format.ts'
 import { action as restoreAction } from '#app/routes/settings/profile/import.tsx'
+import { importRecipes } from '#app/routes/settings/profile/restore-recipes.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { createSignedInHousehold } from '#tests/db-utils.ts'
 import { BASE_URL, getSessionCookieHeader } from '#tests/utils.ts'
@@ -224,5 +225,38 @@ describe('exportHouseholdRecipes', () => {
 			},
 		})
 		expect('type' in result && result.data.recipes[0]?.toTry).toBeUndefined()
+	})
+
+	test('importRecipes defaults missing toTry to false for legacy backups', async () => {
+		const recipient = await createSignedInHousehold()
+		const parsed = parseImportData({
+			recipeCount: 1,
+			recipes: [
+				{
+					title: 'Legacy toast',
+					ingredients: [{ name: 'bread' }],
+					instructions: [{ content: 'Toast bread.' }],
+				},
+			],
+		})
+		if (!('type' in parsed))
+			throw new Error(`Unexpected error: ${parsed.error}`)
+		const stats = await importRecipes(
+			parsed.data.recipes,
+			{
+				titleToIdMap: new Map(),
+				refToIdMap: new Map(),
+				titleById: new Map(),
+			},
+			recipient.userId,
+			recipient.householdId,
+			() => {},
+		)
+		expect(stats).toEqual({ created: 1, skipped: 0, errored: 0 })
+		const created = await prisma.recipe.findFirstOrThrow({
+			where: { householdId: recipient.householdId, title: 'Legacy toast' },
+			select: { toTry: true },
+		})
+		expect(created.toTry).toBe(false)
 	})
 })

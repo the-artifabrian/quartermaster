@@ -154,7 +154,6 @@ test('Plan choices preserve picker metadata, ordering, and Household scope', asy
 			onThisWeekPlan: false,
 			lastPlannedDate: null,
 			sharedIngredients: [],
-			sharedIngredientScore: 0,
 		},
 		{
 			id: zucchiniSoup.id,
@@ -171,7 +170,6 @@ test('Plan choices preserve picker metadata, ordering, and Household scope', asy
 			onThisWeekPlan: false,
 			lastPlannedDate: null,
 			sharedIngredients: [],
-			sharedIngredientScore: 0,
 		},
 	])
 	expect(result.data.metadataOptions).toEqual({ course: [], season: [] })
@@ -321,5 +319,114 @@ test('Plan choices compute weekStart cues, course/season metadata, non-heading i
 	expect(herbSalad.lastPlannedDate).toBe('2026-11-05')
 	expect(herbSalad.ingredientNames).toEqual(['coriander', 'olive oil'])
 	expect(herbSalad.sharedIngredients).toEqual(['coriander'])
-	expect(herbSalad.sharedIngredientScore).toBeGreaterThan(0)
+})
+
+test('Plan choices isolate MealRecipeItem, Staples, and metadata across Households', async () => {
+	const owner = await setupHousehold('Isolated owner')
+	const outsider = await setupHousehold('Isolated outsider')
+	const [ownerRecipe, outsiderRecipe] = await Promise.all([
+		prisma.recipe.create({
+			data: {
+				title: 'Shared Dish',
+				userId: owner.userId,
+				householdId: owner.householdId,
+				ingredients: {
+					create: [
+						{ name: 'tahini', order: 0 },
+						{ name: 'lemon', order: 1 },
+					],
+				},
+			},
+		}),
+		prisma.recipe.create({
+			data: {
+				title: 'Outsider Dish',
+				userId: outsider.userId,
+				householdId: outsider.householdId,
+				ingredients: { create: [{ name: 'tahini', order: 0 }] },
+			},
+		}),
+	])
+	// Outsider marks tahini as a Staple, adds a custom Course/Season, and plans
+	// their dish in both previous and current weeks. Owner has none of those.
+	await Promise.all([
+		prisma.householdIngredient.create({
+			data: {
+				householdId: outsider.householdId,
+				displayName: 'tahini',
+				canonicalKey: 'tahini',
+				isStaple: true,
+			},
+		}),
+		prisma.recipeMetadataValue.create({
+			data: {
+				householdId: outsider.householdId,
+				dimension: 'course',
+				name: 'Secret Course',
+				nameKey: 'secret course',
+				sortOrder: 0,
+			},
+		}),
+		prisma.recipeMetadataValue.create({
+			data: {
+				householdId: outsider.householdId,
+				dimension: 'season',
+				name: 'Secret Season',
+				nameKey: 'secret season',
+				sortOrder: 0,
+			},
+		}),
+		prisma.mealPlan.create({
+			data: {
+				householdId: outsider.householdId,
+				weekStart: new Date('2026-11-09T00:00:00.000Z'),
+				meals: {
+					create: {
+						date: new Date('2026-11-10T00:00:00.000Z'),
+						order: 0,
+						recipeItems: {
+							create: {
+								order: 0,
+								recipeId: outsiderRecipe.id,
+								recipeTitle: outsiderRecipe.title,
+							},
+						},
+					},
+				},
+			},
+		}),
+	])
+	// Owner plans their own recipe last week only.
+	await prisma.mealPlan.create({
+		data: {
+			householdId: owner.householdId,
+			weekStart: new Date('2026-11-02T00:00:00.000Z'),
+			meals: {
+				create: {
+					date: new Date('2026-11-03T00:00:00.000Z'),
+					order: 0,
+					recipeItems: {
+						create: {
+							order: 0,
+							recipeId: ownerRecipe.id,
+							recipeTitle: ownerRecipe.title,
+						},
+					},
+				},
+			},
+		},
+	})
+	const cookie = await getSessionCookieHeader(owner)
+	const path = '/resources/plan-choices?weekStart=2026-11-09'
+	const result = await loader({
+		...loaderArgs(new Request(`${BASE_URL}${path}`, { headers: { cookie } })),
+		url: new URL(`${BASE_URL}${path}`),
+	})
+
+	expect(result.data.metadataOptions).toEqual({ course: [], season: [] })
+	expect(result.data.recipes).toHaveLength(1)
+	const dish = result.data.recipes[0]!
+	expect(dish.onThisWeekPlan).toBe(false)
+	expect(dish.lastPlannedDate).toBe('2026-11-03')
+	expect(dish.sharedIngredients).toEqual([])
 })

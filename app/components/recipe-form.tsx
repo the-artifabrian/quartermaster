@@ -372,6 +372,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 			/>
 
 			<label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-base">
+				<input type="hidden" name="toTryField" value="1" />
 				<input
 					type="checkbox"
 					name="toTry"

@@ -31,7 +31,6 @@ export type RecipeSelectorRecipe = {
 	onThisWeekPlan?: boolean
 	lastPlannedDate?: string | null
 	sharedIngredients?: string[]
-	sharedIngredientScore?: number
 }
 
 export type PlanSelectorMetadataOptions = {
@@ -310,7 +309,15 @@ function ItemSelector({
 			{enableDiscoveryFilters ? (
 				<div
 					data-plan-discovery-filters=""
-					className="-mx-1 flex [scrollbar-width:none] flex-nowrap items-center gap-1.5 overflow-x-auto px-1 py-0.5 [&::-webkit-scrollbar]:hidden"
+					onFocus={(e) => {
+						if (e.target.matches(':focus-visible')) {
+							e.target.scrollIntoView({
+								block: 'nearest',
+								inline: 'nearest',
+							})
+						}
+					}}
+					className="-mx-1 flex scroll-px-1 [scrollbar-width:none] flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain px-1 py-1 [&::-webkit-scrollbar]:hidden"
 				>
 					<Chip
 						pressed={toTryOnly}

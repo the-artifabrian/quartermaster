@@ -22,9 +22,10 @@ function parseWeekStartParam(raw: string | null): string | null {
 export async function loader({ request }: Route.LoaderArgs) {
 	const { householdId } = await requireUserWithHousehold(request)
 	const url = new URL(request.url)
+	const todayStr = getRequestToday(request)
 	const weekStartStr =
 		parseWeekStartParam(url.searchParams.get('weekStart')) ??
-		serializeDate(getWeekStart(parseDate(getRequestToday(request))))
+		serializeDate(getWeekStart(parseDate(todayStr)))
 
 	const [rawRecipes, menuChoices, mealItems, staples, rawMetadata] =
 		await Promise.all([
@@ -106,6 +107,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 			date: item.meal.date,
 		})),
 		weekStartStr,
+		todayStr,
 	)
 	const plannedRecipeIds = new Set<string>()
 	for (const [recipeId, meta] of planMetadata) {
@@ -150,7 +152,6 @@ export async function loader({ request }: Route.LoaderArgs) {
 			onThisWeekPlan: meta?.onThisWeekPlan ?? false,
 			lastPlannedDate: meta?.lastPlannedDate ?? null,
 			sharedIngredients: shared?.sharedIngredients ?? [],
-			sharedIngredientScore: shared?.sharedIngredientScore ?? 0,
 		}
 	})
 

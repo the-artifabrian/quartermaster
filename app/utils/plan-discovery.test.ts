@@ -203,6 +203,22 @@ describe('filterPlanDiscoveryRecipes', () => {
 		})
 		expect(results).toEqual([])
 	})
+
+	test('falls back to full trimmed line when only a comma prep note matches', () => {
+		const withNote = [
+			makeRecipe({
+				id: 'n1',
+				title: 'Crisp Potatoes',
+				ingredientNames: ['olive oil, for frying', 'potatoes'],
+			}),
+		]
+		const results = filterPlanDiscoveryRecipes(withNote, {
+			...noFilters,
+			search: 'frying',
+		})
+		expect(results).toHaveLength(1)
+		expect(results[0]!.matchedIngredients).toEqual(['olive oil, for frying'])
+	})
 })
 
 describe('computeRecipePlanMetadata', () => {
@@ -258,6 +274,26 @@ describe('computeRecipePlanMetadata', () => {
 		const meta = computeRecipePlanMetadata([], '2026-11-09')
 		expect(meta.size).toBe(0)
 	})
+
+	test('never treats future planned dates as lastPlannedDate when browsing a future week', () => {
+		const meta = computeRecipePlanMetadata(
+			[
+				{ recipeId: 'r1', date: '2026-11-05' }, // past relative to today
+				{ recipeId: 'r1', date: '2026-11-18' }, // future relative to today, before browsed weekStart
+				{ recipeId: 'r2', date: '2026-11-20' }, // only future
+			],
+			'2026-11-23', // browsing next week
+			'2026-11-12', // today
+		)
+		expect(meta.get('r1')).toEqual({
+			onThisWeekPlan: false,
+			lastPlannedDate: '2026-11-05',
+		})
+		expect(meta.get('r2')).toEqual({
+			onThisWeekPlan: false,
+			lastPlannedDate: null,
+		})
+	})
 })
 
 describe('computeSharedIngredients', () => {
@@ -301,12 +337,13 @@ describe('computeSharedIngredients', () => {
 						'olive oil',
 						'spring onions',
 						'salt',
+						'salt and black pepper',
 						'red onion',
 					],
 				},
 			],
 			new Set(['planned']),
-			['olive oil', 'salt'],
+			['olive oil', 'salt', 'black pepper'],
 			{ normalizeKey: getCanonicalIngredientName },
 		)
 		// Planned recipe itself gets no shared cue
@@ -316,14 +353,36 @@ describe('computeSharedIngredients', () => {
 		})
 		const cand = shared.get('candidate')!
 		expect(cand.sharedIngredientScore).toBeGreaterThan(0)
-		// Staples (olive oil, salt) must be excluded
+		// Staples (olive oil, salt, sea salt, compound salt and black pepper) must be excluded
 		expect(cand.sharedIngredients).not.toContain('olive oil')
 		expect(cand.sharedIngredients).not.toContain('salt')
+		expect(cand.sharedIngredients).not.toContain('sea salt')
+		expect(cand.sharedIngredients).not.toContain('salt and black pepper')
+		expect(cand.sharedIngredients).toContain('coriander')
 		expect(cand.sharedIngredients).toContain('red onion')
 		// spring onions matches scallions via getCanonicalIngredientName
 		expect(cand.sharedIngredients.some((n) => n.includes('spring onion'))).toBe(
 			true,
 		)
+	})
+
+	test('excludes sea salt and compound salt and black pepper when salt and black pepper are Staples', () => {
+		const shared = computeSharedIngredients(
+			[
+				{
+					id: 'planned',
+					ingredientNames: ['sea salt', 'salt and black pepper', 'garlic'],
+				},
+				{
+					id: 'candidate',
+					ingredientNames: ['kosher salt', 'salt & black pepper', 'garlic'],
+				},
+			],
+			new Set(['planned']),
+			['salt', 'black pepper'],
+			{ normalizeKey: getCanonicalIngredientName },
+		)
+		expect(shared.get('candidate')!.sharedIngredients).toEqual(['garlic'])
 	})
 
 	test('weights rarer shared ingredients higher than ubiquitous ingredients via IDF', () => {

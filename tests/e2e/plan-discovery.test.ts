@@ -1,5 +1,6 @@
 import { addDaysUTC, getWeekStart, serializeDate } from '#app/utils/date.ts'
 import { prisma } from '#app/utils/db.server.ts'
+import { formatLastPlannedDate } from '#app/utils/plan-discovery.ts'
 import {
 	browserToday,
 	expect,
@@ -26,7 +27,7 @@ test('marking a Recipe To try works from detail, filters Recipes, and clears whe
 			},
 		},
 	})
-	const otherRecipe = await prisma.recipe.create({
+	await prisma.recipe.create({
 		data: {
 			title: 'Plain Rice',
 			totalTime: 20,
@@ -127,10 +128,10 @@ test('marking a Recipe To try works from detail, filters Recipes, and clears whe
 		)
 		.toBe(false)
 
-	// No longer shows in Recipes?toTry=true
+	// No longer shows in Recipes?toTry=true, and empty copy omits time hint
 	await page.goto('/recipes?toTry=true')
 	await expect(page.getByText('No Recipes match these filters')).toBeVisible()
-	expect(otherRecipe.id).toBeTruthy()
+	await expect(page.getByText('Turn To try off.')).toBeVisible()
 })
 
 test('New/Edit and Import Recipe support optional To try checkbox', async ({
@@ -305,13 +306,14 @@ test('Plan Add Meal supports To try, time, course, season, ingredient search, an
 	const today = browserToday()
 	const weekStart = getWeekStart(today)
 	const prevWeekStart = addDaysUTC(weekStart, -7)
+	const prevPlannedDate = addDaysUTC(prevWeekStart, 2)
 	const prevMealPlan = await prisma.mealPlan.create({
 		data: { householdId: user.householdId, weekStart: prevWeekStart },
 	})
 	await prisma.meal.create({
 		data: {
 			mealPlanId: prevMealPlan.id,
-			date: addDaysUTC(prevWeekStart, 2),
+			date: prevPlannedDate,
 			order: 0,
 			recipeItems: {
 				create: {
@@ -356,8 +358,12 @@ test('Plan Add Meal supports To try, time, course, season, ingredient search, an
 	await expect(
 		picker.getByRole('button', { name: /Herb Taco Bowl/ }),
 	).toContainText('On this week’s Plan')
+	const expectedLastPlanned = formatLastPlannedDate(
+		serializeDate(prevPlannedDate),
+		serializeDate(weekStart),
+	)
 	const salsaOption = picker.getByRole('button', { name: /Avocado Salsa/ })
-	await expect(salsaOption).toContainText('Last planned')
+	await expect(salsaOption).toContainText(`Last planned ${expectedLastPlanned}`)
 	await expect(salsaOption).toContainText('Shares coriander')
 	await expect(salsaOption).not.toContainText('olive oil')
 	await expect(
@@ -403,4 +409,82 @@ test('Plan Add Meal supports To try, time, course, season, ingredient search, an
 	await expect(
 		picker.getByRole('button', { name: /Herb Taco Bowl/ }),
 	).toHaveCount(0)
+})
+
+test('on a phone, To try toggles from the Recipe menu and filters work inside the Add Meal sheet', async ({
+	page,
+	login,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	const user = await login()
+	const target = await prisma.recipe.create({
+		data: {
+			title: 'Weeknight Ramen',
+			totalTime: 25,
+			userId: user.id,
+			householdId: user.householdId,
+			ingredients: { create: [{ name: 'noodles', order: 0 }] },
+			instructions: { create: [{ content: 'Cook noodles.', order: 0 }] },
+		},
+	})
+	await prisma.recipe.create({
+		data: {
+			title: 'Sunday Roast',
+			totalTime: 120,
+			userId: user.id,
+			householdId: user.householdId,
+		},
+	})
+
+	await page.goto(`/recipes/${target.id}`)
+	const moreButton = page.getByRole('button', { name: 'More actions' })
+	await hydrated(moreButton)
+	await moreButton.click()
+	await page.getByRole('menuitem', { name: 'Add to To try' }).click()
+	await expect
+		.poll(
+			async () =>
+				(
+					await prisma.recipe.findUniqueOrThrow({
+						where: { id: target.id },
+						select: { toTry: true },
+					})
+				).toTry,
+		)
+		.toBe(true)
+
+	await page.goto('/plan')
+	const addMeal = page.getByRole('button', { name: /^Add Meal to/ })
+	await hydrated(addMeal)
+	await addMeal.click()
+	const sheet = page.getByRole('dialog', { name: 'Add Meal' })
+	await expect(
+		sheet.getByRole('button', { name: /Sunday Roast/ }),
+	).toBeVisible()
+
+	await sheet.getByRole('button', { name: 'To try', exact: true }).click()
+	await expect(
+		sheet.getByRole('button', { name: /Weeknight Ramen/ }),
+	).toBeVisible()
+	await expect(sheet.getByRole('button', { name: /Sunday Roast/ })).toHaveCount(
+		0,
+	)
+
+	// Toggle back off via the phone ⋯ menu
+	await page.goto(`/recipes/${target.id}`)
+	const moreButtonAgain = page.getByRole('button', { name: 'More actions' })
+	await hydrated(moreButtonAgain)
+	await moreButtonAgain.click()
+	await page.getByRole('menuitem', { name: 'Remove from To try' }).click()
+	await expect
+		.poll(
+			async () =>
+				(
+					await prisma.recipe.findUniqueOrThrow({
+						where: { id: target.id },
+						select: { toTry: true },
+					})
+				).toTry,
+		)
+		.toBe(false)
 })

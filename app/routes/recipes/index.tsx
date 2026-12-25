@@ -716,11 +716,21 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 						</h2>
 						{maxTime || favoritesOnly || toTryOnly ? (
 							<p className="text-muted-foreground mt-2 max-w-sm">
-								{favoritesOnly && toTryOnly
-									? 'Try a longer time, or turn Favorites or To try off.'
-									: toTryOnly
-										? 'Try a longer time, or turn To try off.'
-										: 'Try a longer time, or turn Favorites off.'}
+								{(() => {
+									const off =
+										favoritesOnly && toTryOnly
+											? 'Favorites or To try'
+											: toTryOnly
+												? 'To try'
+												: favoritesOnly
+													? 'Favorites'
+													: null
+									if (maxTime && off) {
+										return `Try a longer time, or turn ${off} off.`
+									}
+									if (maxTime) return 'Try a longer time.'
+									return `Turn ${off} off.`
+								})()}
 							</p>
 						) : null}
 					</div>

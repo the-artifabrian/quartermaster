@@ -340,6 +340,7 @@ export function MealCard({
 			<RecipeSelector
 				key={recipeOpens}
 				recipes={choices.state.recipes}
+				weekStart={choices.state.weekStart}
 				date={new Date(meal.dateStr + 'T00:00:00.000Z')}
 				excludeRecipeIds={meal.items.flatMap((item) => item.recipe?.id ?? [])}
 				onCancel={closeRecipePicker}

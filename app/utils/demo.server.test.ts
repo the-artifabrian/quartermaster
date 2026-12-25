@@ -172,6 +172,7 @@ async function library(householdId: string) {
 			yieldLabel: true,
 			notes: true,
 			isFavorite: true,
+			toTry: true,
 			image: { select: { objectKey: true, altText: true } },
 			ingredients: {
 				orderBy: { order: 'asc' },
@@ -678,6 +679,9 @@ test('the copy has the template’s library, owned by the visitor, sharing its p
 	expect(
 		copied.recipes.filter((recipe) => recipe.isFavorite).map((r) => r.title),
 	).toEqual(['Banana bread', 'Lemon chicken traybake'])
+	expect(
+		copied.recipes.filter((recipe) => recipe.toTry).map((r) => r.title),
+	).toEqual(['Black bean tacos'])
 	const listOrder = (householdId: string, by: 'createdAt' | 'updatedAt') =>
 		prisma.recipe
 			.findMany({

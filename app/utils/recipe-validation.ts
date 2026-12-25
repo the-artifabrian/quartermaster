@@ -142,6 +142,10 @@ export const RecipeSchema = z
 		title: RecipeTitleSchema,
 		description: RecipeDescriptionSchema,
 		...recipeTimeYieldFields,
+		toTry: z
+			.preprocess((v) => v === 'true' || v === 'on', z.boolean())
+			.optional()
+			.default(false),
 		recipeMetadata: RecipeMetadataSelectionFieldSchema,
 		sourceUrl: z.url().max(MAX_SOURCE_URL_LENGTH).optional().or(z.literal('')),
 		notes: RecipeNotesSchema,

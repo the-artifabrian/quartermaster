@@ -57,17 +57,19 @@ export async function importAction(request: Request) {
 	}
 
 	const intent = formData.get('intent')
+	const rawToTry = formData.get('toTry')
+	const toTry = rawToTry === 'true' || rawToTry === 'on'
 
 	if (intent === 'fetch') {
-		return importFromUrl(formData, { userId, householdId })
+		return importFromUrl(formData, { userId, householdId, toTry })
 	}
 
 	if (intent === 'import-text') {
-		return importTextAuto(formData, { userId, householdId })
+		return importTextAuto(formData, { userId, householdId, toTry })
 	}
 
 	if (intent === 'parse-text') {
-		return importFromText(formData, { userId, householdId })
+		return importFromText(formData, { userId, householdId, toTry })
 	}
 
 	if (
@@ -78,6 +80,7 @@ export async function importAction(request: Request) {
 		return importWithAi(formData, intent, {
 			userId,
 			householdId,
+			toTry,
 			imageFiles,
 		})
 	}

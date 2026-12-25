@@ -1119,6 +1119,108 @@ describe('meal plan actions', () => {
 		expect(updated!.completed).toBe(false)
 	})
 
+	test('marking an item or Meal cooked clears toTry, and unmarking does not restore it', async () => {
+		const session = await setupUser()
+		const single = await prisma.recipe.create({
+			data: {
+				title: 'Single To Try',
+				toTry: true,
+				userId: session.userId,
+				householdId: session.householdId,
+			},
+		})
+		const pairA = await prisma.recipe.create({
+			data: {
+				title: 'Pair A',
+				toTry: true,
+				userId: session.userId,
+				householdId: session.householdId,
+			},
+		})
+		const pairB = await prisma.recipe.create({
+			data: {
+				title: 'Pair B',
+				toTry: true,
+				userId: session.userId,
+				householdId: session.householdId,
+			},
+		})
+		await act(session, {
+			intent: 'addMeal',
+			date: '2026-02-02',
+			recipeId: single.id,
+		})
+		await act(session, {
+			intent: 'addMeal',
+			date: '2026-02-03',
+			recipeId: pairA.id,
+		})
+		const meals = await findHouseholdMeals(session.householdId)
+		const singleMeal = meals.find((m) =>
+			m.recipeItems.some((i) => i.recipeId === single.id),
+		)!
+		const pairMeal = meals.find((m) =>
+			m.recipeItems.some((i) => i.recipeId === pairA.id),
+		)!
+		await act(session, {
+			intent: 'addRecipeToMeal',
+			mealId: pairMeal.id,
+			recipeId: pairB.id,
+		})
+
+		await act(session, {
+			intent: 'setItemCooked',
+			itemId: singleMeal.recipeItems[0]!.id,
+			cooked: 'true',
+		})
+		expect(
+			(
+				await prisma.recipe.findUniqueOrThrow({
+					where: { id: single.id },
+					select: { toTry: true },
+				})
+			).toTry,
+		).toBe(false)
+
+		await act(session, {
+			intent: 'setItemCooked',
+			itemId: singleMeal.recipeItems[0]!.id,
+			cooked: 'false',
+		})
+		expect(
+			(
+				await prisma.recipe.findUniqueOrThrow({
+					where: { id: single.id },
+					select: { toTry: true },
+				})
+			).toTry,
+		).toBe(false)
+
+		await act(session, {
+			intent: 'setMealCooked',
+			mealId: pairMeal.id,
+			cooked: 'true',
+		})
+		expect(
+			await prisma.recipe.findMany({
+				where: { id: { in: [pairA.id, pairB.id] } },
+				select: { toTry: true },
+			}),
+		).toEqual([{ toTry: false }, { toTry: false }])
+
+		await act(session, {
+			intent: 'setMealCooked',
+			mealId: pairMeal.id,
+			cooked: 'false',
+		})
+		expect(
+			await prisma.recipe.findMany({
+				where: { id: { in: [pairA.id, pairB.id] } },
+				select: { toTry: true },
+			}),
+		).toEqual([{ toTry: false }, { toTry: false }])
+	})
+
 	test('setItemMultiplier persists the batch multiplier', async () => {
 		const session = await setupUser()
 		const recipe = await setupRecipe(session.userId, session.householdId)

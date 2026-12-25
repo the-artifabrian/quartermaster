@@ -430,4 +430,73 @@ describe('recipe detail actions', () => {
 			expect.objectContaining({ status: 403 }),
 		)
 	})
+
+	test('toggleToTry sets explicit state, rejects invalid values, and enforces household scope', async () => {
+		const session = await setupUser()
+		const outsider = await setupUser()
+		const recipe = await setupRecipe(session.userId, session.householdId)
+
+		expect(
+			await action({
+				request: await makeRequest(session, recipe.id, {
+					intent: 'toggleToTry',
+					toTry: 'true',
+				}),
+				...makeActionArgs(recipe.id),
+			}),
+		).toEqual({ success: true })
+		expect(
+			(
+				await prisma.recipe.findUniqueOrThrow({
+					where: { id: recipe.id },
+					select: { toTry: true },
+				})
+			).toTry,
+		).toBe(true)
+
+		await expect(
+			action({
+				request: await makeRequest(session, recipe.id, {
+					intent: 'toggleToTry',
+					toTry: 'maybe',
+				}),
+				...makeActionArgs(recipe.id),
+			}),
+		).rejects.toEqual(expect.objectContaining({ status: 400 }))
+		expect(
+			(
+				await prisma.recipe.findUniqueOrThrow({
+					where: { id: recipe.id },
+					select: { toTry: true },
+				})
+			).toTry,
+		).toBe(true)
+
+		await expect(
+			action({
+				request: await makeRequest(outsider, recipe.id, {
+					intent: 'toggleToTry',
+					toTry: 'false',
+				}),
+				...makeActionArgs(recipe.id),
+			}),
+		).rejects.toEqual(expect.objectContaining({ status: 403 }))
+
+		expect(
+			await action({
+				request: await makeRequest(session, recipe.id, {
+					intent: 'toggleToTry',
+				}),
+				...makeActionArgs(recipe.id),
+			}),
+		).toEqual({ success: true })
+		expect(
+			(
+				await prisma.recipe.findUniqueOrThrow({
+					where: { id: recipe.id },
+					select: { toTry: true },
+				})
+			).toTry,
+		).toBe(false)
+	})
 })

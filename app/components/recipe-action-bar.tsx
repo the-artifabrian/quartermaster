@@ -41,6 +41,10 @@ export function favoriteFetcherKey(recipeId: string) {
 	return `recipe-favorite:${recipeId}`
 }
 
+export function toTryFetcherKey(recipeId: string) {
+	return `recipe-to-try:${recipeId}`
+}
+
 function useRecipeFavorite(recipe: { id: string; isFavorite: boolean }) {
 	const fetcher = useFetcher({ key: favoriteFetcherKey(recipe.id) })
 	// While a tap is on its way, show the state it asked for.
@@ -49,6 +53,16 @@ function useRecipeFavorite(recipe: { id: string; isFavorite: boolean }) {
 			? fetcher.formData.get('isFavorite') === 'true'
 			: recipe.isFavorite
 	return { fetcher, isFavorite }
+}
+
+function useRecipeToTry(recipe: { id: string; toTry: boolean }) {
+	const fetcher = useFetcher({ key: toTryFetcherKey(recipe.id) })
+	// While a tap is on its way, show the state it asked for.
+	const toTry =
+		fetcher.formData?.get('intent') === 'toggleToTry'
+			? fetcher.formData.get('toTry') === 'true'
+			: recipe.toTry
+	return { fetcher, toTry }
 }
 
 /** The suggestion's fetcher, keyed: the page opens its answer. */
@@ -124,6 +138,7 @@ function useRecipeActions(recipe: CopyableRecipe) {
 /** What a Recipe's page does for the bar's buttons. */
 export type RecipePageActions = {
 	toggleFavorite: (favorite: boolean) => void
+	toggleToTry: (toTry: boolean) => void
 	enhance: () => void
 	/** While the page has cooking checks. */
 	reset?: () => void
@@ -190,18 +205,44 @@ function FavoriteButton({
 	)
 }
 
+function ToTryButton({ recipe }: { recipe: { id: string; toTry: boolean } }) {
+	const { fetcher, toTry } = useRecipeToTry(recipe)
+	const label = toTry ? 'Remove from To try' : 'Add to To try'
+	return (
+		<fetcher.Form method="POST" action={`/recipes/${recipe.id}`}>
+			<input type="hidden" name="intent" value="toggleToTry" />
+			<input type="hidden" name="toTry" value={toTry ? 'false' : 'true'} />
+			<Tooltip>
+				<TooltipTrigger asChild>
+					<Button
+						type="submit"
+						variant="ghost"
+						size="icon"
+						aria-label={label}
+						aria-pressed={toTry}
+						className={cn(toTry && 'text-primary hover:text-primary/80')}
+					>
+						<Icon name={toTry ? 'bookmark-filled' : 'bookmark'} size="md" />
+					</Button>
+				</TooltipTrigger>
+				<TooltipContent>{label}</TooltipContent>
+			</Tooltip>
+		</fetcher.Form>
+	)
+}
+
 /**
- * Favourite, Share and ⋯ in the nav bar on a phone. Edit Recipe and Copy
- * Recipe, which have their own buttons in the wide row, are in the ⋯ there,
- * Edit first.
+ * Favourite, Share and ⋯ in the nav bar on a phone. Edit Recipe, To try and
+ * Copy Recipe are in the ⋯ there, Edit first.
  */
 export function RecipeNavActions({
 	recipe,
 }: {
-	recipe: CopyableRecipe & { isFavorite: boolean }
+	recipe: CopyableRecipe & { isFavorite: boolean; toTry: boolean }
 }) {
 	const { share, copy, enhancing } = useRecipeActions(recipe)
 	const { isFavorite } = useRecipeFavorite(recipe)
+	const { toTry } = useRecipeToTry(recipe)
 	const page = useRecipePage(recipe.id)
 	const button = navActionButton
 	const icon = navActionIcon
@@ -237,6 +278,8 @@ export function RecipeNavActions({
 					</Button>
 				}
 				editTo={`/recipes/${recipe.id}/edit`}
+				toTry={toTry}
+				onToggleToTry={() => page?.toggleToTry(!toTry)}
 				onResetCookingChecks={page?.reset}
 				onCopy={copy}
 				onEnhance={() => page?.enhance()}
@@ -249,6 +292,8 @@ export function RecipeNavActions({
 function RecipeMoreActions({
 	trigger,
 	editTo,
+	toTry,
+	onToggleToTry,
 	onResetCookingChecks,
 	onCopy,
 	onEnhance,
@@ -257,6 +302,8 @@ function RecipeMoreActions({
 	trigger: React.ReactNode
 	/** The edit screen, for a menu on a screen with no Edit button. */
 	editTo?: string
+	toTry?: boolean
+	onToggleToTry?: () => void
 	onResetCookingChecks?: () => void
 	onCopy?: () => void
 	onEnhance: () => void
@@ -272,6 +319,16 @@ function RecipeMoreActions({
 							<Icon name="pencil-1" size="sm" />
 							Edit
 						</PushLink>
+					</DropdownMenuItem>
+				)}
+				{onToggleToTry && (
+					<DropdownMenuItem onSelect={onToggleToTry}>
+						<Icon
+							name={toTry ? 'bookmark-filled' : 'bookmark'}
+							size="sm"
+							className={cn(toTry && 'text-primary')}
+						/>
+						{toTry ? 'Remove from To try' : 'Add to To try'}
 					</DropdownMenuItem>
 				)}
 				{onResetCookingChecks && (
@@ -313,15 +370,14 @@ export function RecipeActionBar({
 	onAddToPlan,
 	onResetCookingChecks,
 }: {
-	recipe: CopyableRecipe & { isFavorite: boolean }
+	recipe: CopyableRecipe & { isFavorite: boolean; toTry: boolean }
 	onAddToPlan: () => void
 	onResetCookingChecks?: () => void
 }) {
 	const { share, copy, enhance, enhancing } = useRecipeActions(recipe)
 	return (
-		// One line at every width: beside the photo at 768px the column is
-		// 390px and the row needs about 360, so its gaps close up below lg.
-		<div className="mt-5 flex items-center max-md:hidden lg:gap-1 print:hidden">
+		// One line at lg+; wraps gracefully if a narrow md tablet sits beside a photo.
+		<div className="mt-5 flex flex-wrap items-center max-md:hidden lg:flex-nowrap lg:gap-1 print:hidden">
 			<Button
 				onClick={onAddToPlan}
 				className="mr-1.5 pr-3.5 pl-3 font-semibold lg:mr-2 lg:pr-4.5 lg:pl-3.5"
@@ -331,6 +387,8 @@ export function RecipeActionBar({
 			</Button>
 
 			<FavoriteButton recipe={recipe} />
+
+			<ToTryButton recipe={recipe} />
 
 			<Tooltip>
 				<TooltipTrigger asChild>

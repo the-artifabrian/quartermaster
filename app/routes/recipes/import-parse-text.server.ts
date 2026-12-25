@@ -19,7 +19,7 @@ export function normalizeRawText(value: string): string {
  */
 export async function importFromText(
 	formData: FormData,
-	user: { userId: string; householdId: string },
+	user: { userId: string; householdId: string; toTry?: boolean },
 	intentKey: 'parse-text' | 'import-text' = 'parse-text',
 ) {
 	const rawText = normalizeRawText((formData.get('rawText') as string) || '')

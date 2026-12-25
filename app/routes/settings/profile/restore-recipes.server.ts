@@ -98,6 +98,7 @@ export async function importRecipes(
 							yieldAmount: recipe.yieldAmount ?? undefined,
 							yieldLabel: recipe.yieldLabel ?? undefined,
 							isFavorite: recipe.isFavorite ?? false,
+							toTry: recipe.toTry ?? false,
 							sourceUrl: recipe.sourceUrl || null,
 							rawText: recipe.rawText ?? null,
 							notes: recipe.notes || null,

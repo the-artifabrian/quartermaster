@@ -101,10 +101,12 @@ export async function saveImportedRecipe(
 	{
 		userId,
 		householdId,
+		toTry = false,
 		afterCreate,
 	}: {
 		userId: string
 		householdId: string
+		toTry?: boolean
 		afterCreate?: (recipeId: string) => Promise<void>
 	},
 	db: PrismaClient = prisma,
@@ -150,6 +152,7 @@ export async function saveImportedRecipe(
 					totalTime: recipe.totalTime,
 					yieldAmount: recipe.yieldAmount,
 					yieldLabel: recipe.yieldLabel,
+					toTry: Boolean(toTry),
 					sourceUrl: recipe.sourceUrl,
 					rawText: recipe.rawText,
 					userId,

@@ -1,16 +1,19 @@
 import { Img } from 'openimg/react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '#app/components/ui/button.tsx'
+import { Chip, chipClassName } from '#app/components/ui/chip.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
 import { formatDuration } from '#app/utils/format-duration.ts'
 import { IMG_SIZES } from '#app/utils/image-route.ts'
 import { cn } from '#app/utils/misc.tsx'
-import { getRecipePlaceholder } from '#app/utils/recipe-placeholder.ts'
 import {
-	rankRecipeTitleMatches,
-	rankTitleAndRelatedMatches,
-} from '#app/utils/recipe-search.ts'
+	filterPlanDiscoveryRecipes,
+	formatLastPlannedDate,
+	type PlanDiscoveryMetadataOption,
+} from '#app/utils/plan-discovery.ts'
+import { getRecipePlaceholder } from '#app/utils/recipe-placeholder.ts'
+import { rankTitleAndRelatedMatches } from '#app/utils/recipe-search.ts'
 import { PushLink } from './push-link.tsx'
 
 export type RecipeSelectorRecipe = {
@@ -20,7 +23,20 @@ export type RecipeSelectorRecipe = {
 	yieldAmount: number | null
 	yieldLabel: string | null
 	isFavorite: boolean
+	toTry?: boolean
 	image: { objectKey: string } | null
+	courses?: string[]
+	seasons?: string[]
+	ingredientNames?: string[]
+	onThisWeekPlan?: boolean
+	lastPlannedDate?: string | null
+	sharedIngredients?: string[]
+	sharedIngredientScore?: number
+}
+
+export type PlanSelectorMetadataOptions = {
+	course: PlanDiscoveryMetadataOption[]
+	season: PlanDiscoveryMetadataOption[]
 }
 
 export type PlanSelectorMenu = {
@@ -38,6 +54,8 @@ export type PlanItemChoice =
 type PlanItemSelectorProps = {
 	recipes: RecipeSelectorRecipe[]
 	menus: PlanSelectorMenu[]
+	metadataOptions?: PlanSelectorMetadataOptions
+	weekStart?: string
 	/** Weeknights (Mon-Thu) sort by total time; the date only drives that. */
 	date: Date
 	excludeRecipeIds?: string[]
@@ -50,6 +68,7 @@ type PlanItemSelectorProps = {
 
 type RecipeSelectorProps = {
 	recipes: RecipeSelectorRecipe[]
+	weekStart?: string
 	date: Date
 	excludeRecipeIds?: string[]
 	onCancel: () => void
@@ -133,6 +152,7 @@ export function PlanItemSelector({ ...props }: PlanItemSelectorProps) {
 	return (
 		<ItemSelector
 			{...props}
+			enableDiscoveryFilters
 			placeholder="Search Recipes and Menus…"
 			emptyMessage="No Recipes or Menus found"
 		/>
@@ -142,6 +162,7 @@ export function PlanItemSelector({ ...props }: PlanItemSelectorProps) {
 /** Recipe-only variant used when adding another Recipe to an existing Meal. */
 export function RecipeSelector({
 	recipes,
+	weekStart,
 	date,
 	excludeRecipeIds,
 	onCancel,
@@ -152,6 +173,7 @@ export function RecipeSelector({
 		<ItemSelector
 			recipes={recipes}
 			menus={[]}
+			weekStart={weekStart}
 			date={date}
 			excludeRecipeIds={excludeRecipeIds}
 			onCancel={onCancel}
@@ -165,18 +187,34 @@ export function RecipeSelector({
 	)
 }
 
+const discoveryChipClass =
+	'shrink-0 desktop:min-h-8 desktop:gap-1 desktop:px-2.5'
+const discoverySelectClass =
+	'h-11 shrink-0 desktop:h-8 desktop:min-h-8 desktop:px-2.5'
+
 function ItemSelector({
 	recipes,
 	menus,
+	metadataOptions,
+	weekStart,
 	date,
 	excludeRecipeIds = [],
 	onCancel,
 	onPick,
 	showClose = true,
+	enableDiscoveryFilters = false,
 	placeholder,
 	emptyMessage,
-}: PlanItemSelectorProps & { placeholder: string; emptyMessage: string }) {
+}: PlanItemSelectorProps & {
+	enableDiscoveryFilters?: boolean
+	placeholder: string
+	emptyMessage: string
+}) {
 	const [search, setSearch] = useState('')
+	const [toTryOnly, setToTryOnly] = useState(false)
+	const [maxTime, setMaxTime] = useState<number | null>(null)
+	const [course, setCourse] = useState<string | null>(null)
+	const [season, setSeason] = useState<string | null>(null)
 	const listRef = useRef<HTMLDivElement>(null)
 
 	// Keep the list at the height it opened with. A narrowing search would
@@ -188,28 +226,44 @@ function ItemSelector({
 		if (list) list.style.minHeight = `${list.offsetHeight}px`
 	}, [])
 
-	const filteredRecipes = rankRecipeTitleMatches(
-		recipes.filter((recipe) => !excludeRecipeIds.includes(recipe.id)),
-		search,
+	const hasActiveDiscoveryFilter =
+		toTryOnly || maxTime !== null || course !== null || season !== null
+	const filteredMatches = filterPlanDiscoveryRecipes(
+		recipes,
+		{
+			search,
+			toTryOnly,
+			course,
+			season,
+			maxTime,
+		},
+		{ excludeRecipeIds },
 	)
-	const filteredMenus = rankTitleAndRelatedMatches(
-		menus.map((menu) => ({ ...menu, relatedTitles: menu.recipeTitles })),
-		search,
-	)
+	const filteredMenus = hasActiveDiscoveryFilter
+		? []
+		: rankTitleAndRelatedMatches(
+				menus.map((menu) => ({ ...menu, relatedTitles: menu.recipeTitles })),
+				search,
+			)
 	const isSearching = search.trim().length > 0
+	const isFlatList = isSearching || hasActiveDiscoveryFilter
 
 	// Mon=1..Thu=4 are weeknights, so sort by total time
 	const isWeeknight = date.getUTCDay() >= 1 && date.getUTCDay() <= 4
-	const applySorting = (list: RecipeSelectorRecipe[]) =>
-		isWeeknight ? [...list].sort(sortByTime) : list
+	const applySorting = (list: typeof filteredMatches) =>
+		isWeeknight
+			? [...list].sort((a, b) => sortByTime(a.recipe, b.recipe))
+			: list
 
 	// Partition into favorites first, then the rest
-	const favorites = isSearching
+	const favorites = isFlatList
 		? []
-		: applySorting(filteredRecipes.filter((recipe) => recipe.isFavorite))
-	const rest = isSearching
-		? filteredRecipes
-		: applySorting(filteredRecipes.filter((recipe) => !recipe.isFavorite))
+		: applySorting(filteredMatches.filter((match) => match.recipe.isFavorite))
+	const rest = isFlatList
+		? isSearching
+			? filteredMatches
+			: applySorting(filteredMatches)
+		: applySorting(filteredMatches.filter((match) => !match.recipe.isFavorite))
 	const hasAnyChoice =
 		filteredMenus.length > 0 || favorites.length > 0 || rest.length > 0
 	const hasMenus = filteredMenus.length > 0
@@ -225,6 +279,10 @@ function ItemSelector({
 			))}
 		</>
 	) : null
+
+	const courseOptions = metadataOptions?.course ?? []
+	const seasonOptions = metadataOptions?.season ?? []
+	const referenceDate = weekStart ?? date.toISOString().slice(0, 10)
 
 	return (
 		<div className="space-y-2">
@@ -249,6 +307,66 @@ function ItemSelector({
 					</Button>
 				)}
 			</div>
+			{enableDiscoveryFilters ? (
+				<div
+					data-plan-discovery-filters=""
+					className="-mx-1 flex [scrollbar-width:none] flex-nowrap items-center gap-1.5 overflow-x-auto px-1 py-0.5 [&::-webkit-scrollbar]:hidden"
+				>
+					<Chip
+						pressed={toTryOnly}
+						tone="tint"
+						icon={toTryOnly ? 'bookmark-filled' : 'bookmark'}
+						onClick={() => setToTryOnly((prev) => !prev)}
+						className={discoveryChipClass}
+					>
+						To try
+					</Chip>
+					<Chip
+						pressed={maxTime === 30}
+						tone="tint"
+						onClick={() => setMaxTime((prev) => (prev === 30 ? null : 30))}
+						className={discoveryChipClass}
+					>
+						≤ 30 min
+					</Chip>
+					{courseOptions.length > 0 ? (
+						<select
+							aria-label="Filter by course"
+							value={course ?? ''}
+							onChange={(e) => setCourse(e.target.value || null)}
+							className={cn(
+								chipClassName(Boolean(course), 'tint'),
+								discoverySelectClass,
+							)}
+						>
+							<option value="">Course</option>
+							{courseOptions.map((option) => (
+								<option key={option.nameKey} value={option.nameKey}>
+									{option.name}
+								</option>
+							))}
+						</select>
+					) : null}
+					{seasonOptions.length > 0 ? (
+						<select
+							aria-label="Filter by season"
+							value={season ?? ''}
+							onChange={(e) => setSeason(e.target.value || null)}
+							className={cn(
+								chipClassName(Boolean(season), 'tint'),
+								discoverySelectClass,
+							)}
+						>
+							<option value="">Season</option>
+							{seasonOptions.map((option) => (
+								<option key={option.nameKey} value={option.nameKey}>
+									{option.name}
+								</option>
+							))}
+						</select>
+					) : null}
+				</div>
+			) : null}
 			<div
 				ref={listRef}
 				// Rows keep their hover padding; their thumbnails line up with the
@@ -273,10 +391,12 @@ function ItemSelector({
 								{(hasMenus || rest.length > 0) && (
 									<PickerGroupLabel>Favorites</PickerGroupLabel>
 								)}
-								{favorites.map((recipe) => (
+								{favorites.map(({ recipe, matchedIngredients }) => (
 									<RecipeOption
 										key={recipe.id}
 										recipe={recipe}
+										matchedIngredients={matchedIngredients}
+										referenceDate={referenceDate}
 										onPick={(pickedRecipe) =>
 											onPick({ kind: 'recipe', recipe: pickedRecipe })
 										}
@@ -288,13 +408,15 @@ function ItemSelector({
 							<>
 								{(hasMenus || favorites.length > 0) && (
 									<PickerGroupLabel>
-										{isSearching ? 'Recipes' : 'All Recipes'}
+										{isFlatList ? 'Recipes' : 'All Recipes'}
 									</PickerGroupLabel>
 								)}
-								{rest.map((recipe) => (
+								{rest.map(({ recipe, matchedIngredients }) => (
 									<RecipeOption
 										key={recipe.id}
 										recipe={recipe}
+										matchedIngredients={matchedIngredients}
+										referenceDate={referenceDate}
 										onPick={(pickedRecipe) =>
 											onPick({ kind: 'recipe', recipe: pickedRecipe })
 										}
@@ -355,12 +477,30 @@ function MenuOption({
 
 function RecipeOption({
 	recipe,
+	matchedIngredients,
+	referenceDate,
 	onPick,
 }: {
 	recipe: RecipeSelectorRecipe
+	matchedIngredients: string[]
+	referenceDate: string
 	onPick: (recipe: RecipeSelectorRecipe) => void
 }) {
 	const totalTime = getRecipeTotalTime(recipe)
+	const cues: string[] = []
+	if (matchedIngredients.length > 0) {
+		cues.push(`Matches ${matchedIngredients.slice(0, 2).join(', ')}`)
+	}
+	if (recipe.onThisWeekPlan) {
+		cues.push('On this week’s Plan')
+	} else if (recipe.lastPlannedDate) {
+		cues.push(
+			`Last planned ${formatLastPlannedDate(recipe.lastPlannedDate, referenceDate)}`,
+		)
+	}
+	if (!recipe.onThisWeekPlan && recipe.sharedIngredients?.length) {
+		cues.push(`Shares ${recipe.sharedIngredients.slice(0, 2).join(', ')}`)
+	}
 
 	// On a phone the photo ends the row, and a Recipe without one shows
 	// none; wider, the thumbnail (or its placeholder) leads it.
@@ -375,24 +515,41 @@ function RecipeOption({
 				image={recipe.image}
 				className="max-md:hidden"
 			/>
-			<div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-				<p className="min-w-0 truncate text-sm font-medium">
-					{recipe.isFavorite && (
-						<Icon
-							name="heart-filled"
-							className="text-primary mr-1 inline size-3"
-						/>
-					)}
-					{recipe.title}
-				</p>
-				<span className="inline-flex shrink-0 items-center gap-1.5">
-					{totalTime != null && (
-						<span className="text-muted-foreground inline-flex items-center gap-0.5 text-xs">
-							<Icon name="clock" className="size-3" />
-							{formatDuration(totalTime)}
-						</span>
-					)}
-				</span>
+			<div className="min-w-0 flex-1">
+				<div className="flex items-center justify-between gap-2">
+					<p className="min-w-0 truncate text-sm font-medium">
+						{recipe.isFavorite && (
+							<Icon
+								name="heart-filled"
+								className="text-primary mr-1 inline size-3"
+							/>
+						)}
+						{recipe.toTry && (
+							<>
+								<Icon
+									name="bookmark-filled"
+									aria-hidden="true"
+									className="text-primary mr-1 inline size-3"
+								/>
+								<span className="sr-only">To try </span>
+							</>
+						)}
+						{recipe.title}
+					</p>
+					<span className="inline-flex shrink-0 items-center gap-1.5">
+						{totalTime != null && (
+							<span className="text-muted-foreground inline-flex items-center gap-0.5 text-xs">
+								<Icon name="clock" className="size-3" />
+								{formatDuration(totalTime)}
+							</span>
+						)}
+					</span>
+				</div>
+				{cues.length > 0 ? (
+					<p className="text-muted-foreground truncate text-xs">
+						{cues.join(' · ')}
+					</p>
+				) : null}
 			</div>
 			{recipe.image ? (
 				<RecipeThumb

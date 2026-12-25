@@ -38,6 +38,7 @@ async function seedRichHousehold() {
 			yieldAmount: 2,
 			yieldLabel: 'cups',
 			isFavorite: true,
+			toTry: true,
 			sourceUrl: 'https://example.test/salsa',
 			rawText: 'Salsa verde raw text',
 			notes: 'Best chilled',
@@ -191,6 +192,7 @@ describe('exportHouseholdRecipes', () => {
 			},
 		})
 		expect(restored.map((r) => r.title)).toEqual(['Chilaquiles', 'Salsa verde'])
+		expect(restored.map((r) => r.toTry)).toEqual([false, true])
 		expect(restored[0]!.instructions.map((i) => i.content)).toEqual([
 			'Warm salsa.',
 			'Fold in chips.',
@@ -209,6 +211,18 @@ describe('exportHouseholdRecipes', () => {
 				},
 			],
 		})
-		expect('type' in result && result.type).toBe('recipe-only')
+		expect(result).toMatchObject({
+			type: 'recipe-only',
+			data: {
+				recipes: [
+					{
+						title: 'Legacy toast',
+						ingredients: [],
+						instructions: [{ content: 'Toast bread.' }],
+					},
+				],
+			},
+		})
+		expect('type' in result && result.data.recipes[0]?.toTry).toBeUndefined()
 	})
 })

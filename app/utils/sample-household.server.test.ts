@@ -37,6 +37,7 @@ async function snapshot(householdId: string) {
 		select: {
 			title: true,
 			isFavorite: true,
+			toTry: true,
 			activeTime: true,
 			totalTime: true,
 			yieldAmount: true,
@@ -475,6 +476,9 @@ test('all 8 sample Recipes are photographed and two are favourites, and the Menu
 	expect(
 		recipes.filter((recipe) => recipe.isFavorite).map((r) => r.title),
 	).toEqual(['Banana bread', 'Lemon chicken traybake'])
+	expect(recipes.filter((recipe) => recipe.toTry).map((r) => r.title)).toEqual([
+		'Black bean tacos',
+	])
 
 	expect(menus).toEqual([
 		{

@@ -1,0 +1,406 @@
+import { addDaysUTC, getWeekStart, serializeDate } from '#app/utils/date.ts'
+import { prisma } from '#app/utils/db.server.ts'
+import {
+	browserToday,
+	expect,
+	hydrated,
+	test,
+} from '#tests/playwright-utils.ts'
+
+test('marking a Recipe To try works from detail, filters Recipes, and clears when its Meal is marked cooked', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const recipe = await prisma.recipe.create({
+		data: {
+			title: 'Crispy Tofu Bowl',
+			totalTime: 25,
+			userId: user.id,
+			householdId: user.householdId,
+			ingredients: {
+				create: [{ name: 'firm tofu', order: 0 }],
+			},
+			instructions: {
+				create: [{ content: 'Crisp the tofu.', order: 0 }],
+			},
+		},
+	})
+	const otherRecipe = await prisma.recipe.create({
+		data: {
+			title: 'Plain Rice',
+			totalTime: 20,
+			userId: user.id,
+			householdId: user.householdId,
+		},
+	})
+
+	await page.goto(`/recipes/${recipe.id}`)
+	const toTryButton = page.getByRole('button', { name: 'Add to To try' })
+	await hydrated(toTryButton)
+	await toTryButton.click()
+	await expect(
+		page.getByRole('button', { name: 'Remove from To try' }),
+	).toHaveAttribute('aria-pressed', 'true')
+	await expect
+		.poll(
+			async () =>
+				(
+					await prisma.recipe.findUniqueOrThrow({
+						where: { id: recipe.id },
+						select: { toTry: true },
+					})
+				).toTry,
+		)
+		.toBe(true)
+
+	// Filter Recipes by To try
+	await page.goto('/recipes')
+	const toTryChip = page.getByRole('button', { name: 'Show To try only' })
+	await hydrated(toTryChip)
+	await toTryChip.click()
+	await expect(page).toHaveURL(/toTry=true/)
+	await expect(page.getByText('Crispy Tofu Bowl')).toBeVisible()
+	await expect(page.getByText('Plain Rice')).toHaveCount(0)
+	await expect(
+		page.getByRole('link', { name: /Crispy Tofu Bowl/ }),
+	).toContainText('To try')
+
+	// Add to Plan and mark cooked → auto-clears To try
+	const today = browserToday()
+	const weekStart = getWeekStart(today)
+	const plan = await prisma.mealPlan.create({
+		data: { householdId: user.householdId, weekStart },
+	})
+	await prisma.meal.create({
+		data: {
+			mealPlanId: plan.id,
+			date: today,
+			order: 0,
+			label: 'dinner',
+			recipeItems: {
+				create: {
+					order: 0,
+					recipeId: recipe.id,
+					recipeTitle: recipe.title,
+				},
+			},
+		},
+	})
+	await page.goto(`/plan?weekStart=${serializeDate(weekStart)}`)
+	const cookButton = page
+		.getByTestId('desktop-plan')
+		.getByRole('button', { name: /Mark Crispy Tofu Bowl cooked/i })
+	await hydrated(cookButton)
+	await cookButton.click()
+
+	await expect
+		.poll(async () => {
+			const updated = await prisma.recipe.findUniqueOrThrow({
+				where: { id: recipe.id },
+				select: { toTry: true },
+			})
+			return updated.toTry
+		})
+		.toBe(false)
+
+	// Unmark cooked must NOT turn To try back on
+	const uncookButton = page
+		.getByTestId('desktop-plan')
+		.getByRole('button', { name: /Mark Crispy Tofu Bowl not cooked/i })
+	await hydrated(uncookButton)
+	await uncookButton.click()
+	await expect(
+		page
+			.getByTestId('desktop-plan')
+			.getByRole('button', { name: /Mark Crispy Tofu Bowl cooked/i }),
+	).toBeVisible()
+	await expect
+		.poll(
+			async () =>
+				(
+					await prisma.recipe.findUniqueOrThrow({
+						where: { id: recipe.id },
+						select: { toTry: true },
+					})
+				).toTry,
+		)
+		.toBe(false)
+
+	// No longer shows in Recipes?toTry=true
+	await page.goto('/recipes?toTry=true')
+	await expect(page.getByText('No Recipes match these filters')).toBeVisible()
+	expect(otherRecipe.id).toBeTruthy()
+})
+
+test('New/Edit and Import Recipe support optional To try checkbox', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+
+	// New Recipe with To try checked
+	await page.goto('/recipes/new')
+	await page.getByLabel('Title').fill('Miso Butter Pasta')
+	await page.getByLabel('To try').check()
+	await page.getByPlaceholder('Ingredient name').fill('pasta')
+	await page.getByPlaceholder('Step 1').fill('Boil pasta.')
+	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await expect(
+		page.getByRole('heading', { name: 'Miso Butter Pasta' }),
+	).toBeVisible()
+	const created = await prisma.recipe.findFirstOrThrow({
+		where: { householdId: user.householdId, title: 'Miso Butter Pasta' },
+		select: { id: true, toTry: true },
+	})
+	expect(created.toTry).toBe(true)
+
+	// Edit Recipe to uncheck To try
+	await page.goto(`/recipes/${created.id}/edit`)
+	const editCheckbox = page.getByLabel('To try')
+	await expect(editCheckbox).toBeChecked()
+	await editCheckbox.uncheck()
+	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await expect(
+		page.getByRole('heading', { name: 'Miso Butter Pasta' }),
+	).toBeVisible()
+	expect(
+		(
+			await prisma.recipe.findUniqueOrThrow({
+				where: { id: created.id },
+				select: { toTry: true },
+			})
+		).toTry,
+	).toBe(false)
+
+	// Import from text with To try checked
+	await page.goto('/recipes/import')
+	const textTab = page.getByRole('tab', { name: 'From text' })
+	await hydrated(textTab)
+	await textTab.click()
+	await page
+		.getByLabel('Recipe text')
+		.fill(
+			[
+				'Shakshuka',
+				'',
+				'Ingredients',
+				'4 eggs',
+				'1 can tomatoes',
+				'',
+				'Instructions',
+				'1. Simmer tomatoes and poach eggs.',
+			].join('\n'),
+		)
+	await page.getByLabel('To try').check()
+	await page.getByRole('button', { name: 'Import' }).click()
+	await expect(page.getByRole('heading', { name: 'Shakshuka' })).toBeVisible()
+	const imported = await prisma.recipe.findFirstOrThrow({
+		where: { householdId: user.householdId, title: 'Shakshuka' },
+		select: { toTry: true },
+	})
+	expect(imported.toTry).toBe(true)
+})
+
+test('Plan Add Meal supports To try, time, course, season, ingredient search, and factual cues excluding Staples', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const mainCourse = await prisma.recipeMetadataValue.upsert({
+		where: {
+			householdId_dimension_nameKey: {
+				householdId: user.householdId,
+				dimension: 'course',
+				nameKey: 'main',
+			},
+		},
+		create: {
+			householdId: user.householdId,
+			dimension: 'course',
+			name: 'Main',
+			nameKey: 'main',
+			sortOrder: 0,
+		},
+		update: {},
+	})
+	const summerSeason = await prisma.recipeMetadataValue.upsert({
+		where: {
+			householdId_dimension_nameKey: {
+				householdId: user.householdId,
+				dimension: 'season',
+				nameKey: 'summer',
+			},
+		},
+		create: {
+			householdId: user.householdId,
+			dimension: 'season',
+			name: 'Summer',
+			nameKey: 'summer',
+			sortOrder: 0,
+		},
+		update: {},
+	})
+	await prisma.householdIngredient.create({
+		data: {
+			householdId: user.householdId,
+			displayName: 'olive oil',
+			canonicalKey: 'olive oil',
+			isStaple: true,
+		},
+	})
+
+	const plannedRecipe = await prisma.recipe.create({
+		data: {
+			title: 'Herb Taco Bowl',
+			totalTime: 25,
+			userId: user.id,
+			householdId: user.householdId,
+			metadataAssignments: {
+				create: [{ valueId: mainCourse.id }, { valueId: summerSeason.id }],
+			},
+			ingredients: {
+				create: [
+					{ name: 'Topping', isHeading: true, order: 0 },
+					{ name: 'cilantro', order: 1 },
+					{ name: 'olive oil', order: 2 },
+				],
+			},
+		},
+	})
+	const sharedRecipe = await prisma.recipe.create({
+		data: {
+			title: 'Avocado Salsa',
+			totalTime: 15,
+			toTry: true,
+			userId: user.id,
+			householdId: user.householdId,
+			metadataAssignments: {
+				create: [{ valueId: summerSeason.id }],
+			},
+			ingredients: {
+				create: [
+					{ name: 'coriander', order: 0 },
+					{ name: 'olive oil', order: 1 },
+					{ name: 'lime', order: 2 },
+				],
+			},
+		},
+	})
+	await prisma.recipe.create({
+		data: {
+			title: 'Slow Winter Stew',
+			totalTime: 120,
+			userId: user.id,
+			householdId: user.householdId,
+			metadataAssignments: {
+				create: [{ valueId: mainCourse.id }],
+			},
+			ingredients: {
+				create: [{ name: 'olive oil', order: 0 }],
+			},
+		},
+	})
+
+	const today = browserToday()
+	const weekStart = getWeekStart(today)
+	const prevWeekStart = addDaysUTC(weekStart, -7)
+	const prevMealPlan = await prisma.mealPlan.create({
+		data: { householdId: user.householdId, weekStart: prevWeekStart },
+	})
+	await prisma.meal.create({
+		data: {
+			mealPlanId: prevMealPlan.id,
+			date: addDaysUTC(prevWeekStart, 2),
+			order: 0,
+			recipeItems: {
+				create: {
+					order: 0,
+					recipeId: sharedRecipe.id,
+					recipeTitle: sharedRecipe.title,
+				},
+			},
+		},
+	})
+	const currentPlan = await prisma.mealPlan.create({
+		data: { householdId: user.householdId, weekStart },
+	})
+	await prisma.meal.create({
+		data: {
+			mealPlanId: currentPlan.id,
+			date: today,
+			order: 0,
+			recipeItems: {
+				create: {
+					order: 0,
+					recipeId: plannedRecipe.id,
+					recipeTitle: plannedRecipe.title,
+				},
+			},
+		},
+	})
+
+	await page.goto(`/plan?weekStart=${serializeDate(weekStart)}`)
+	const desktop = page.getByTestId('desktop-plan')
+	const addButton = desktop
+		.getByRole('button', { name: /^Add Meal to/ })
+		.first()
+	await hydrated(addButton)
+	await addButton.click()
+
+	const search = desktop.getByPlaceholder('Search Recipes and Menus…')
+	await expect(search).toBeVisible()
+	const picker = search.locator('xpath=ancestor::fieldset[1]')
+
+	// Factual cues: On this week's Plan, Last planned, and Shares (excluding Staple olive oil)
+	await expect(
+		picker.getByRole('button', { name: /Herb Taco Bowl/ }),
+	).toContainText('On this week’s Plan')
+	const salsaOption = picker.getByRole('button', { name: /Avocado Salsa/ })
+	await expect(salsaOption).toContainText('Last planned')
+	await expect(salsaOption).toContainText('Shares coriander')
+	await expect(salsaOption).not.toContainText('olive oil')
+	await expect(
+		picker.getByRole('button', { name: /Slow Winter Stew/ }),
+	).not.toContainText('olive oil')
+
+	// Filter by To try
+	const toTryChip = picker.getByRole('button', { name: 'To try', exact: true })
+	await toTryChip.click()
+	await expect(salsaOption).toBeVisible()
+	await expect(
+		picker.getByRole('button', { name: /Slow Winter Stew/ }),
+	).toHaveCount(0)
+	await toTryChip.click()
+
+	// Filter by ≤ 30 min
+	await picker.getByRole('button', { name: '≤ 30 min' }).click()
+	await expect(salsaOption).toBeVisible()
+	await expect(
+		picker.getByRole('button', { name: /Slow Winter Stew/ }),
+	).toHaveCount(0)
+	await picker.getByRole('button', { name: '≤ 30 min' }).click()
+
+	// Filter by Course
+	await picker.getByLabel('Filter by course').selectOption('main')
+	await expect(
+		picker.getByRole('button', { name: /Slow Winter Stew/ }),
+	).toBeVisible()
+	await expect(salsaOption).toHaveCount(0)
+	await picker.getByLabel('Filter by course').selectOption('')
+
+	// Filter by Season
+	await picker.getByLabel('Filter by season').selectOption('summer')
+	await expect(salsaOption).toBeVisible()
+	await expect(
+		picker.getByRole('button', { name: /Slow Winter Stew/ }),
+	).toHaveCount(0)
+	await picker.getByLabel('Filter by season').selectOption('')
+
+	// Ingredient search shows Matches cue and excludes heading names
+	await search.fill('lime')
+	await expect(salsaOption).toContainText('Matches lime')
+	await expect(
+		picker.getByRole('button', { name: /Herb Taco Bowl/ }),
+	).toHaveCount(0)
+})

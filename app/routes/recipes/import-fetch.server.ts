@@ -107,7 +107,7 @@ export function extractReadableTextFromHtml(html: string): string {
 /** The `fetch` intent: read the Recipe from a page's JSON-LD and save it. */
 export async function importFromUrl(
 	formData: FormData,
-	user: { userId: string; householdId: string },
+	user: { userId: string; householdId: string; toTry?: boolean },
 ) {
 	const submission = parseWithZod(formData, { schema: ImportUrlSchema })
 	if (submission.status !== 'success') {

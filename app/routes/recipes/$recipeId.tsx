@@ -29,6 +29,7 @@ import {
 	RecipeActionBar,
 	RecipeNavActions,
 	shareRecipePage,
+	toTryFetcherKey,
 	useEnhanceFetcher,
 } from '#app/components/recipe-action-bar.tsx'
 import { IngredientList } from '#app/components/recipe-ingredient-list.tsx'
@@ -174,6 +175,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 			yieldAmount: true,
 			yieldLabel: true,
 			isFavorite: true,
+			toTry: true,
 			sourceUrl: true,
 			rawText: true,
 			notes: true,
@@ -250,6 +252,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 			title: true,
 			householdId: true,
 			isFavorite: true,
+			toTry: true,
 			activeTime: true,
 			totalTime: true,
 		},
@@ -277,6 +280,22 @@ export async function action({ request, params }: Route.ActionArgs) {
 			where: { id: recipeId },
 			data: {
 				isFavorite: wanted === null ? !recipe.isFavorite : wanted === 'true',
+			},
+		})
+		return { success: true }
+	}
+
+	if (intent === 'toggleToTry') {
+		const wanted = formData.get('toTry')
+		invariantResponse(
+			wanted === null || wanted === 'true' || wanted === 'false',
+			'toTry must be true or false',
+			{ status: 400 },
+		)
+		await prisma.recipe.update({
+			where: { id: recipeId },
+			data: {
+				toTry: wanted === null ? !recipe.toTry : wanted === 'true',
 			},
 		})
 		return { success: true }
@@ -545,18 +564,29 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	// and they go when the page does (an error after load).
 	useNavBarActions(RecipeBarActions)
 	const favoriteFetcher = useFetcher({ key: favoriteFetcherKey(recipe.id) })
+	const toTryFetcher = useFetcher({ key: toTryFetcherKey(recipe.id) })
 	// Reset cooking checks shows in the bar's ⋯ while there are some. A layout
 	// effect, so it is there in the frame the first check is.
 	const hasCookingChecks = checkedIngredients.size + checkedSteps.size > 0
-	const latest = useRef({ reset, favoriteFetcher, enhanceFetcher })
+	const latest = useRef({
+		reset,
+		favoriteFetcher,
+		toTryFetcher,
+		enhanceFetcher,
+	})
 	useLayoutEffect(() => {
-		latest.current = { reset, favoriteFetcher, enhanceFetcher }
+		latest.current = { reset, favoriteFetcher, toTryFetcher, enhanceFetcher }
 	})
 	useLayoutEffect(() => {
 		shareRecipePage(recipe.id, {
 			toggleFavorite: (favorite) =>
 				void latest.current.favoriteFetcher.submit(
 					{ intent: 'toggleFavorite', isFavorite: String(favorite) },
+					{ method: 'POST', action: `/recipes/${recipe.id}` },
+				),
+			toggleToTry: (toTry) =>
+				void latest.current.toTryFetcher.submit(
+					{ intent: 'toggleToTry', toTry: String(toTry) },
 					{ method: 'POST', action: `/recipes/${recipe.id}` },
 				),
 			enhance: () =>

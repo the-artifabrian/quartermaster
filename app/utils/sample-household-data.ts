@@ -43,6 +43,7 @@ export type SampleRecipe = {
 	steps: string[]
 	notes?: string
 	isFavorite?: boolean
+	toTry?: boolean
 	/**
 	 * A file in the demo photo directory (see demo.server.ts). Only the demo
 	 * template uploads it; the dev seed's own sample Household has no photos.
@@ -256,6 +257,7 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 		},
 		{
 			title: 'Black bean tacos',
+			toTry: true,
 			photo: 'black-bean-tacos.webp',
 			photoAlt:
 				'Three soft tortillas filled with black beans, avocado, feta, soured cream, and coriander with lime wedges',

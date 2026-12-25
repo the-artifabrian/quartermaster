@@ -385,6 +385,7 @@ async function addRecipes(
 					yieldLabel: recipe.yieldLabel,
 					notes: recipe.notes ?? null,
 					isFavorite: recipe.isFavorite ?? false,
+					toTry: recipe.toTry ?? false,
 					userId,
 					householdId,
 					metadataAssignments: {

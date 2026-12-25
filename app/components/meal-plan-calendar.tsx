@@ -2,6 +2,7 @@ import {
 	type ReactNode,
 	useEffect,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from 'react'
@@ -264,6 +265,8 @@ function AddMealControl({
 							<PlanItemSelector
 								recipes={choices.state.recipes}
 								menus={choices.state.menus}
+								metadataOptions={choices.state.metadataOptions}
+								weekStart={choices.state.weekStart}
 								date={date}
 								onCancel={close}
 								onPick={submitChoice}
@@ -571,7 +574,23 @@ export function MealPlanCalendar({
 		// Mount only: a week's calendar is keyed by its week.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [])
-	const choices = usePlanChoices()
+	const weekStartStr = weekDays[0] ? serializeDate(weekDays[0]) : undefined
+	const weekSignature = useMemo(
+		() =>
+			[
+				...new Set(
+					meals.flatMap((meal) =>
+						meal.items.flatMap((item) =>
+							item.recipe?.id ? [item.recipe.id] : [],
+						),
+					),
+				),
+			]
+				.sort()
+				.join(','),
+		[meals],
+	)
+	const choices = usePlanChoices({ weekStart: weekStartStr, weekSignature })
 	const [searchParams, setSearchParams] = useSearchParams()
 	const targetMealId = searchParams.get('mealId')
 	const urlParams = {

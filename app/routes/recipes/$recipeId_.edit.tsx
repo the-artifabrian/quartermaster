@@ -128,6 +128,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 				totalTime: true,
 				yieldAmount: true,
 				yieldLabel: true,
+				toTry: true,
 				sourceUrl: true,
 				notes: true,
 				householdId: true,
@@ -274,6 +275,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 		totalTime,
 		yieldAmount,
 		yieldLabel,
+		toTry,
 		recipeMetadata,
 		sourceUrl,
 		notes,
@@ -303,6 +305,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 					totalTime: totalTime ?? null,
 					yieldAmount: yieldAmount ?? null,
 					yieldLabel: yieldLabel ?? null,
+					toTry: Boolean(toTry),
 					sourceUrl: sourceUrl || null,
 					notes: notes || null,
 					metadataAssignments: {

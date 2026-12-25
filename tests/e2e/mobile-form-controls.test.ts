@@ -142,11 +142,32 @@ async function seedHousehold({
 	await prisma.shoppingList.create({
 		data: { userId, householdId },
 	})
+	const longCourse = await prisma.recipeMetadataValue.create({
+		data: {
+			householdId,
+			dimension: 'course',
+			name: 'Holiday / Special Occasion Mains',
+			nameKey: 'holiday-special-occasion-mains',
+			sortOrder: 0,
+		},
+	})
+	const summerSeason = await prisma.recipeMetadataValue.create({
+		data: {
+			householdId,
+			dimension: 'season',
+			name: 'Late Autumn Harvest',
+			nameKey: 'late-autumn-harvest',
+			sortOrder: 0,
+		},
+	})
 	await prisma.recipe.create({
 		data: {
 			title: 'Mobile Test Recipe',
 			userId,
 			householdId,
+			metadataAssignments: {
+				create: [{ valueId: longCourse.id }, { valueId: summerSeason.id }],
+			},
 		},
 	})
 }
@@ -239,8 +260,14 @@ test('mobile auth, Recipes, Staples, Plan, and settings controls are zoom-safe',
 	await expectMobileEditableControlsToBeSafe(page)
 	await page
 		.getByRole('dialog', { name: 'Add Meal' })
-		.getByRole('button', { name: 'Toggle filters' })
+		.getByRole('button', { name: /^Toggle filters/ })
 		.click()
+	await expect(
+		page.getByRole('combobox', { name: 'Filter by course' }),
+	).toBeVisible()
+	await expect(
+		page.getByRole('combobox', { name: 'Filter by season' }),
+	).toBeVisible()
 	await expectMobileEditableControlsToBeSafe(page)
 })
 

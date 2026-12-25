@@ -279,10 +279,20 @@ function scrollerUnder(target: Element, panel: HTMLElement) {
 }
 
 /**
+ * Minimum difference (px) between `window.innerHeight` and the visual viewport
+ * bottom before treating it as an open soft keyboard rather than Safari
+ * address-bar / toolbar collapse jitter.
+ */
+export const KEYBOARD_INSET_THRESHOLD_PX = 150
+
+/**
  * Whether the soft keyboard is up: on iOS it shrinks the visual viewport and
  * leaves the layout viewport as it was.
  */
 function keyboardUp() {
 	const viewport = window.visualViewport
-	return !!viewport && window.innerHeight - viewport.height > 150
+	return (
+		!!viewport &&
+		window.innerHeight - viewport.height > KEYBOARD_INSET_THRESHOLD_PX
+	)
 }

@@ -202,7 +202,7 @@ export function ShoppingAddBar({
 	const showWarning = !warningDismissed && warningData != null
 	const canForce = showWarning && warningData.warningType !== 'move_to_section'
 
-	const hasBody = showWarning || added.length > 0
+	const hasBody = added.length > 0
 
 	// print:hidden guards browser-initiated Cmd+P. Print pages are narrower
 	// than the md breakpoint, so the pill would repeat on every page.
@@ -234,178 +234,162 @@ export function ShoppingAddBar({
 				title="Add to Shopping"
 				initialFocusRef={inputRef}
 				footer={
-					<fetcher.Form
-						method="POST"
-						onSubmit={(e) => {
-							if (!name.trim()) e.preventDefault()
-						}}
-					>
-						<HouseholdClientInput />
-						<input type="hidden" name="intent" value="add" />
-						<input type="hidden" name="horizon" value={NEXT_SHOP} />
-						{canForce && <input type="hidden" name="force" value="true" />}
-						<div className="flex items-center gap-2">
-							<input
-								ref={inputRef}
-								name="name"
-								value={name}
-								onChange={(e) => {
-									setName(e.target.value)
-									setWarningDismissed(false)
-								}}
-								placeholder="Add an item…"
-								enterKeyHint="go"
-								autoCapitalize="none"
-								// 16px, so iOS doesn't zoom the page into the field.
-								className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 focus:ring-primary/20 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-3 text-base outline-none focus:ring-1"
-							/>
-							<button
-								type="button"
-								onClick={isRecording ? stopRecording : startRecording}
-								disabled={isTranscribing}
-								className={cn(
-									'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
-									isRecording
-										? 'bg-destructive text-destructive-foreground animate-pulse'
-										: 'bg-muted text-muted-foreground',
-								)}
-								aria-label={
-									isRecording
-										? 'Stop recording'
-										: isTranscribing
-											? 'Transcribing…'
-											: 'Voice input'
-								}
-							>
-								{isTranscribing ? (
-									<Icon name="update" className="size-4 animate-spin" />
-								) : (
-									<Icon name="microphone" className="size-5" />
-								)}
-							</button>
-							<button
-								type="submit"
-								disabled={!name.trim() || fetcher.state !== 'idle'}
-								className="bg-primary-fill text-primary-foreground flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
-								aria-label={canForce ? 'Add anyway' : 'Add to Next shop'}
-							>
-								<Icon name="plus" className="size-5" />
-							</button>
-						</div>
-						{showQty ? (
-							<div className="mt-2 flex items-center gap-2">
-								<input
-									ref={qtyInputRef}
-									name="quantity"
-									value={quantity}
-									onChange={(e) => setQuantity(e.target.value)}
-									placeholder="Qty"
-									enterKeyHint="go"
-									className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 h-11 w-20 rounded-lg border bg-transparent px-2 text-base outline-none"
+					<>
+						{showWarning && (
+							<div className="mb-2">
+								<WarningBanner
+									actionData={warningData}
+									onDismiss={() => setWarningDismissed(true)}
+									onMoved={() => {
+										setName('')
+										setQuantity('')
+										setUnit('')
+									}}
 								/>
+							</div>
+						)}
+						<fetcher.Form
+							method="POST"
+							onSubmit={(e) => {
+								if (!name.trim()) e.preventDefault()
+							}}
+						>
+							<HouseholdClientInput />
+							<input type="hidden" name="intent" value="add" />
+							<input type="hidden" name="horizon" value={NEXT_SHOP} />
+							{canForce && <input type="hidden" name="force" value="true" />}
+							<div className="flex items-center gap-2">
 								<input
-									name="unit"
-									value={unit}
-									onChange={(e) => setUnit(e.target.value)}
-									placeholder="Unit"
+									ref={inputRef}
+									name="name"
+									value={name}
+									onChange={(e) => {
+										setName(e.target.value)
+										setWarningDismissed(false)
+									}}
+									placeholder="Add an item…"
 									enterKeyHint="go"
 									autoCapitalize="none"
-									autoCorrect="off"
-									className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-2 text-base outline-none"
+									// 16px, so iOS doesn't zoom the page into the field.
+									className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 focus:ring-primary/20 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-3 text-base outline-none focus:ring-1"
 								/>
 								<button
 									type="button"
-									onPointerDown={(e) => {
-										e.preventDefault()
-										setShowQty(false)
-										inputRef.current?.focus()
-									}}
-									className="text-muted-foreground hover:text-foreground -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm"
+									onClick={isRecording ? stopRecording : startRecording}
+									disabled={isTranscribing}
+									className={cn(
+										'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
+										isRecording
+											? 'bg-destructive text-destructive-foreground animate-pulse'
+											: 'bg-muted text-muted-foreground',
+									)}
+									aria-label={
+										isRecording
+											? 'Stop recording'
+											: isTranscribing
+												? 'Transcribing…'
+												: 'Voice input'
+									}
 								>
-									Hide
+									{isTranscribing ? (
+										<Icon name="update" className="size-4 animate-spin" />
+									) : (
+										<Icon name="microphone" className="size-5" />
+									)}
+								</button>
+								<button
+									type="submit"
+									disabled={!name.trim() || fetcher.state !== 'idle'}
+									className="bg-primary-fill text-primary-foreground flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
+									aria-label={canForce ? 'Add anyway' : 'Add to Next shop'}
+								>
+									<Icon name="plus" className="size-5" />
 								</button>
 							</div>
-						) : (
-							<button
-								type="button"
-								onPointerDown={(e) => {
-									e.preventDefault()
-									setShowQty(true)
-								}}
-								className="text-muted-foreground hover:text-foreground -mx-1 -mb-1 flex min-h-11 items-center px-1 text-sm"
-							>
-								+ Qty &amp; unit
-							</button>
-						)}
-					</fetcher.Form>
+							{showQty ? (
+								<div className="mt-2 flex items-center gap-2">
+									<input
+										ref={qtyInputRef}
+										name="quantity"
+										value={quantity}
+										onChange={(e) => setQuantity(e.target.value)}
+										placeholder="Qty"
+										enterKeyHint="go"
+										className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 h-11 w-20 rounded-lg border bg-transparent px-2 text-base outline-none"
+									/>
+									<input
+										name="unit"
+										value={unit}
+										onChange={(e) => setUnit(e.target.value)}
+										placeholder="Unit"
+										enterKeyHint="go"
+										autoCapitalize="none"
+										autoCorrect="off"
+										className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-2 text-base outline-none"
+									/>
+									<button
+										type="button"
+										onPointerDown={(e) => e.preventDefault()}
+										onClick={() => {
+											setShowQty(false)
+											inputRef.current?.focus()
+										}}
+										className="text-muted-foreground hover:text-foreground -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm"
+									>
+										Hide
+									</button>
+								</div>
+							) : (
+								<button
+									type="button"
+									onPointerDown={(e) => e.preventDefault()}
+									onClick={() => setShowQty(true)}
+									className="text-muted-foreground hover:text-foreground -mx-1 -mb-1 flex min-h-11 items-center px-1 text-sm"
+								>
+									+ Qty &amp; unit
+								</button>
+							)}
+						</fetcher.Form>
+					</>
 				}
 			>
 				{hasBody ? (
-					<>
-						{showWarning && (
-							<WarningBanner
-								actionData={warningData}
-								onDismiss={() => setWarningDismissed(true)}
-								onMoved={() => {
-									setName('')
-									setQuantity('')
-									setUnit('')
-								}}
-							/>
-						)}
-						{added.length > 0 && (
-							<ul
-								aria-label="Just added"
-								className={cn(
-									'divide-border/40 divide-y',
-									showWarning && 'mt-2',
-								)}
-							>
-								{added.map((line) => (
-									<li
-										key={line.id}
-										className="flex min-h-12 items-center gap-3"
-									>
-										<div className="min-w-0 flex-1 py-2">
-											<p className="break-words">
-												<span className="text-item-name font-medium">
-													{line.name}
-												</span>
-												{(line.quantity || line.unit) && (
-													<span className="text-muted-foreground ml-2 text-sm">
-														{[line.quantity, line.unit]
-															.filter(Boolean)
-															.join(' ')}
-													</span>
-												)}
-											</p>
-											{(line.undo === 'changed' || line.undo === 'failed') && (
-												<p
-													role="status"
-													className="text-muted-foreground text-sm"
-												>
-													{line.undo === 'changed'
-														? 'It changed since you added it, so it stays.'
-														: 'Couldn’t take it back. Try again.'}
-												</p>
-											)}
-										</div>
-										{line.undo !== 'changed' && (
-											<button
-												type="button"
-												onClick={() => void undoAdd(line)}
-												disabled={line.undo === 'sending'}
-												aria-label={`Undo adding ${line.name}`}
-												className="text-primary -mr-3 flex min-h-11 shrink-0 items-center px-3 text-sm font-semibold disabled:opacity-50"
-											>
-												Undo
-											</button>
+					<ul aria-label="Just added" className="divide-border/40 divide-y">
+						{added.map((line) => (
+							<li key={line.id} className="flex min-h-12 items-center gap-3">
+								<div className="min-w-0 flex-1 py-2">
+									<p className="break-words">
+										<span className="text-item-name font-medium">
+											{line.name}
+										</span>
+										{(line.quantity || line.unit) && (
+											<span className="text-muted-foreground ml-2 text-sm">
+												{[line.quantity, line.unit].filter(Boolean).join(' ')}
+											</span>
 										)}
-									</li>
-								))}
-							</ul>
-						)}
-					</>
+									</p>
+									{(line.undo === 'changed' || line.undo === 'failed') && (
+										<p role="status" className="text-muted-foreground text-sm">
+											{line.undo === 'changed'
+												? 'It changed since you added it, so it stays.'
+												: 'Couldn’t take it back. Try again.'}
+										</p>
+									)}
+								</div>
+								{line.undo !== 'changed' && (
+									<button
+										type="button"
+										onClick={() => void undoAdd(line)}
+										disabled={line.undo === 'sending'}
+										aria-label={`Undo adding ${line.name}`}
+										className="text-primary -mr-3 flex min-h-11 shrink-0 items-center px-3 text-sm font-semibold disabled:opacity-50"
+									>
+										Undo
+									</button>
+								)}
+							</li>
+						))}
+					</ul>
 				) : null}
 			</BottomSheet>
 		</div>

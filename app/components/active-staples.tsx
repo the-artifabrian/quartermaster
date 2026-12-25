@@ -110,16 +110,16 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 
 	useEffect(() => {
 		if (
+			addOpen &&
 			addFetcher.state === 'idle' &&
 			addFetcher.data?.status === 'success' &&
 			addFetcher.data.action === 'add-staple'
 		) {
-			setNewStaple('')
 			setSearch('')
 			setAddOpen(false)
 			setAddClosed((count) => count + 1)
 		}
-	}, [addFetcher.data, addFetcher.state])
+	}, [addFetcher.data, addFetcher.state, addOpen])
 
 	// On a phone the search row pins under the status bar. While it is pinned
 	// the title's + has scrolled away, so the row shows its own, and only one
@@ -179,7 +179,9 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 		addFetcher.reset()
 		const asSheet = opensAsSheet()
 		// Rendered and focused inside the tap, so iOS raises the keyboard.
+		// Clear any previous draft on open so closing sheets leave showing what they showed.
 		flushSync(() => {
+			setNewStaple('')
 			if (!asSheet) setSearch('')
 			setAddInSheet(asSheet)
 			setAddOpen(true)
@@ -194,8 +196,8 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 	}
 
 	function cancelAdd() {
+		if (addFetcher.state !== 'idle') return
 		addFetcher.reset()
-		setNewStaple('')
 		setAddOpen(false)
 		setAddClosed((count) => count + 1)
 	}

@@ -9,7 +9,10 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { closeUndoForSheet } from '#app/components/undo-delete.tsx'
-import { useSheetDrag } from '#app/hooks/use-sheet-drag.ts'
+import {
+	KEYBOARD_INSET_THRESHOLD_PX,
+	useSheetDrag,
+} from '#app/hooks/use-sheet-drag.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { Icon } from './icon.tsx'
 
@@ -37,22 +40,23 @@ export function opensAsSheet() {
 	return window.matchMedia(SHEET_QUERY).matches
 }
 
+export { KEYBOARD_INSET_THRESHOLD_PX }
+
 export type SheetViewportMetrics = {
 	keyboardInset: number
 	visibleHeight: number
 }
 
-/** Threshold below which viewport shrinks are ignored as Safari address-bar jitter. */
-const KEYBOARD_INSET_THRESHOLD_PX = 60
-
 /**
  * Computes how far the software keyboard pushes up a phone bottom sheet and
- * the visible viewport height it should fit inside. Small deltas (<= 60px) are
- * ignored to avoid Safari address-bar jitter.
+ * the visible viewport height it should fit inside. Small deltas (<= 150px) are
+ * ignored to avoid Safari address-bar / toolbar jitter, and pinch-zoomed
+ * viewports (`scale !== 1`) are ignored so zooming never lifts the sheet.
  */
 export function computeSheetKeyboardInset(
 	innerHeight: number,
-	viewport: { height: number; offsetTop: number } | null | undefined,
+	viewport:
+		{ height: number; offsetTop: number; scale?: number } | null | undefined,
 ): SheetViewportMetrics {
 	const safeInner =
 		Number.isFinite(innerHeight) && innerHeight > 0
@@ -65,6 +69,10 @@ export function computeSheetKeyboardInset(
 		viewport.height <= 0 ||
 		!Number.isFinite(viewport.offsetTop)
 	) {
+		return { keyboardInset: 0, visibleHeight: safeInner }
+	}
+	const scale = viewport.scale ?? 1
+	if (!Number.isFinite(scale) || Math.abs(scale - 1) > 0.01) {
 		return { keyboardInset: 0, visibleHeight: safeInner }
 	}
 	const safeOffsetTop = Math.max(0, viewport.offsetTop)
@@ -382,6 +390,8 @@ function SheetFrame({
 		viewportMetrics != null
 			? ({
 					bottom: keyboardInset > 0 ? `${keyboardInset}px` : undefined,
+					'--sheet-kb-inset':
+						keyboardInset > 0 ? `${keyboardInset}px` : undefined,
 					'--sheet-viewport-h': `${viewportMetrics.visibleHeight}px`,
 				} as CSSProperties)
 			: undefined
@@ -463,7 +473,7 @@ function SheetFrame({
 					<div
 						data-bottom-sheet-footer=""
 						className={cn(
-							'border-border/50 dialog:pb-4 shrink-0 border-t px-5 pt-3',
+							'border-border/50 dialog:pb-4 max-h-[60%] min-h-0 shrink-0 overflow-y-auto border-t px-5 pt-3',
 							keyboardInset > 0 ? 'pb-4' : 'pb-[calc(1rem+var(--safe-bottom))]',
 						)}
 					>

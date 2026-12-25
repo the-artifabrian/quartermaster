@@ -256,12 +256,17 @@ test('Add Meal as text saves from the sheet’s full-width Add', async ({
 	)
 	await expectBottomSheet(page, sheet)
 	await sheet.getByRole('button', { name: /^Add text instead/ }).tap()
-	await sheet.getByRole('textbox', { name: 'Meal text' }).fill('Leftovers')
+	const textInput = sheet.getByRole('textbox', { name: 'Meal text' })
+	await textInput.fill('Leftovers')
 	const add = sheet.getByRole('button', { name: 'Add', exact: true })
+	// In text mode, optional Label chips stay above the full-width Add button.
+	const lunchBox = (await sheet
+		.getByRole('button', { name: 'Lunch' })
+		.boundingBox())!
+	const addBox = (await add.boundingBox())!
+	expect(lunchBox.y + lunchBox.height).toBeLessThan(addBox.y)
 	// Full width inside the sheet's 20px side padding.
-	expect(Math.round((await add.boundingBox())!.width)).toBe(
-		(await sheetWidth(page)) - 40,
-	)
+	expect(Math.round(addBox.width)).toBe((await sheetWidth(page)) - 40)
 	await add.tap()
 	await expect(sheet).toBeHidden()
 	await expect(mobile.getByText('Leftovers', { exact: true })).toBeVisible()

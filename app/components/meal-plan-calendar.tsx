@@ -361,9 +361,10 @@ function AddMealControl({
 				</div>
 			)
 
-		// On a phone sheet, put search and Recipes/Menus first so more fit above
-		// the software keyboard, with optional Label chips tucked below.
-		return asSheet ? (
+		// On a phone sheet in item mode, put search and Recipes/Menus first so
+		// more fit above the software keyboard, with optional Label chips tucked
+		// below. Text mode keeps Label above the full-width Add button.
+		return asSheet && mode === 'item' ? (
 			<>
 				{entryControls}
 				<div className="border-border/50 mt-3 border-t pt-3 [&>fieldset]:mb-0">

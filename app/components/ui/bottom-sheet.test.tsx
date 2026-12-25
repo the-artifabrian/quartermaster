@@ -156,19 +156,46 @@ describe('computeSheetKeyboardInset', () => {
 		).toEqual({ keyboardInset: 0, visibleHeight: 844 })
 	})
 
-	test('ignores Safari address-bar jitter at or below 60px', () => {
+	test('ignores Safari address-bar / toolbar jitter at or below 150px', () => {
 		expect(
-			computeSheetKeyboardInset(844, { height: 800, offsetTop: 0 }),
-		).toEqual({ keyboardInset: 0, visibleHeight: 800 })
+			computeSheetKeyboardInset(844, { height: 780, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 780 })
 		expect(
-			computeSheetKeyboardInset(844, { height: 784, offsetTop: 0 }),
-		).toEqual({ keyboardInset: 0, visibleHeight: 784 })
+			computeSheetKeyboardInset(844, { height: 694, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 694 })
 	})
 
-	test('returns the inset once it exceeds 60px', () => {
+	test('returns the inset once it exceeds 150px', () => {
 		expect(
-			computeSheetKeyboardInset(844, { height: 783, offsetTop: 0 }),
-		).toEqual({ keyboardInset: 61, visibleHeight: 783 })
+			computeSheetKeyboardInset(844, { height: 693, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 151, visibleHeight: 693 })
+	})
+
+	test('ignores pinch-zoomed viewports when scale differs from 1', () => {
+		expect(
+			computeSheetKeyboardInset(844, { height: 422, offsetTop: 50, scale: 2 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 844 })
+		expect(
+			computeSheetKeyboardInset(844, { height: 500, offsetTop: 0, scale: 1.5 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 844 })
+		expect(
+			computeSheetKeyboardInset(844, { height: 500, offsetTop: 0, scale: 0.9 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 844 })
+		expect(
+			computeSheetKeyboardInset(844, {
+				height: 500,
+				offsetTop: 0,
+				scale: Number.NaN,
+			}),
+		).toEqual({ keyboardInset: 0, visibleHeight: 844 })
+		// Tiny floating-point drift near 1.0 still counts as unzoomed.
+		expect(
+			computeSheetKeyboardInset(844, {
+				height: 500,
+				offsetTop: 0,
+				scale: 1.005,
+			}),
+		).toEqual({ keyboardInset: 344, visibleHeight: 500 })
 	})
 
 	test('computes inset for an open iOS keyboard with offsetTop 0', () => {
@@ -281,6 +308,7 @@ test('tracks visualViewport on phone sheets, lifts panel above keyboard, and col
 	const mockViewport = {
 		height: 844,
 		offsetTop: 0,
+		scale: 1,
 		addEventListener(type: string, cb: () => void) {
 			if (!listeners.has(type)) listeners.set(type, new Set())
 			listeners.get(type)!.add(cb)
@@ -325,6 +353,7 @@ test('tracks visualViewport on phone sheets, lifts panel above keyboard, and col
 			emit('resize')
 		})
 		expect(panel.style.bottom).toBe('344px')
+		expect(panel.style.getPropertyValue('--sheet-kb-inset')).toBe('344px')
 		expect(panel.style.getPropertyValue('--sheet-viewport-h')).toBe('500px')
 		expect(footer.className).not.toContain('var(--safe-bottom)')
 
@@ -334,11 +363,71 @@ test('tracks visualViewport on phone sheets, lifts panel above keyboard, and col
 			emit('scroll')
 		})
 		expect(panel.style.bottom).toBe('300px')
+		expect(panel.style.getPropertyValue('--sheet-kb-inset')).toBe('300px')
 		expect(panel.style.getPropertyValue('--sheet-viewport-h')).toBe('500px')
+
+		// Pinch-zoom drops keyboard inset so zooming never lifts the sheet.
+		act(() => {
+			mockViewport.scale = 1.5
+			emit('resize')
+		})
+		expect(panel.style.bottom).toBe('')
+		expect(panel.style.getPropertyValue('--sheet-kb-inset')).toBe('')
+		expect(panel.style.getPropertyValue('--sheet-viewport-h')).toBe('844px')
+		expect(footer.className).toContain('pb-[calc(1rem+var(--safe-bottom))]')
 
 		unmount()
 		expect(listeners.get('resize')?.size ?? 0).toBe(0)
 		expect(listeners.get('scroll')?.size ?? 0).toBe(0)
+	} finally {
+		window.matchMedia = originalMatchMedia
+		Object.defineProperty(window, 'innerHeight', {
+			configurable: true,
+			value: originalInnerHeight,
+		})
+		Object.defineProperty(window, 'visualViewport', {
+			configurable: true,
+			value: originalVisualViewport,
+		})
+	}
+})
+
+test('does not set bottom, --sheet-kb-inset, or --sheet-viewport-h in centered dialog mode', () => {
+	const originalMatchMedia = window.matchMedia
+	const originalInnerHeight = window.innerHeight
+	const originalVisualViewport = window.visualViewport
+	const mockViewport = {
+		height: 500,
+		offsetTop: 0,
+		scale: 1,
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn(),
+	}
+
+	Object.defineProperty(window, 'innerHeight', {
+		configurable: true,
+		value: 844,
+	})
+	Object.defineProperty(window, 'visualViewport', {
+		configurable: true,
+		value: mockViewport,
+	})
+	window.matchMedia = vi.fn().mockReturnValue({ matches: false })
+
+	try {
+		render(
+			<BottomSheet
+				open
+				onClose={() => {}}
+				labelledBy="dialog-mode-title"
+				title="Dialog"
+				footer={<input aria-label="Name" />}
+			/>,
+		)
+		const panel = screen.getByRole('dialog', { name: 'Dialog' })
+		expect(panel.style.bottom).toBe('')
+		expect(panel.style.getPropertyValue('--sheet-kb-inset')).toBe('')
+		expect(panel.style.getPropertyValue('--sheet-viewport-h')).toBe('')
 	} finally {
 		window.matchMedia = originalMatchMedia
 		Object.defineProperty(window, 'innerHeight', {

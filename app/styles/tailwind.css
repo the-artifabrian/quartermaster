@@ -644,7 +644,7 @@ html {
 
 @starting-style {
 	[data-bottom-sheet-panel] {
-		transform: translateY(100%);
+		transform: translateY(calc(100% + var(--sheet-kb-inset, 0px)));
 	}
 
 	[data-bottom-sheet-backdrop] {
@@ -654,7 +654,7 @@ html {
 
 [data-bottom-sheet-panel][data-state='closed'] {
 	display: none;
-	transform: translateY(100%);
+	transform: translateY(calc(100% + var(--sheet-kb-inset, 0px)));
 	transition-duration: 200ms;
 	transition-timing-function: var(--ease-exit);
 }

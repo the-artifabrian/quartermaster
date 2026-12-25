@@ -158,6 +158,7 @@ export function useRecipeTimers({
 	// Only write back if an unnotified done timer had to be marked notified;
 	// never overwrite localStorage with stale or empty pre-restore state.
 	useEffect(() => {
+		pendingNativeTimersRef.current.clear()
 		const currentNow = Date.now()
 		const restored = loadTimers(userId, householdId, currentNow)
 		setNow(currentNow)
@@ -311,7 +312,9 @@ export function useRecipeTimers({
 			if (next === current) return
 			commit(next, { persist: true })
 			haptic('selection')
-			cancelShellTimer(id)
+			if (!hasNativeSystemTimers()) {
+				cancelShellTimer(id)
+			}
 		},
 		[readCurrent, commit],
 	)
@@ -326,7 +329,7 @@ export function useRecipeTimers({
 			commit(next, { persist: true })
 			haptic('selection')
 			const resumed = next.find((t) => t.id === id)
-			if (resumed && resumed.status === 'running') {
+			if (!hasNativeSystemTimers() && resumed && resumed.status === 'running') {
 				scheduleShellTimer({
 					id: resumed.id,
 					title: resumed.label,
@@ -347,7 +350,7 @@ export function useRecipeTimers({
 			commit(next, { persist: true })
 			haptic('selection')
 			const updated = next.find((t) => t.id === id)
-			if (updated && updated.status === 'running') {
+			if (!hasNativeSystemTimers() && updated && updated.status === 'running') {
 				scheduleShellTimer({
 					id: updated.id,
 					title: updated.label,
@@ -365,7 +368,9 @@ export function useRecipeTimers({
 			if (next === current) return
 			commit(next, { persist: true })
 			haptic('light')
-			cancelShellTimer(id)
+			if (!hasNativeSystemTimers()) {
+				cancelShellTimer(id)
+			}
 		},
 		[readCurrent, commit],
 	)
@@ -377,7 +382,9 @@ export function useRecipeTimers({
 			if (next === current) return
 			commit(next, { persist: true })
 			haptic('light')
-			cancelShellTimer(id)
+			if (!hasNativeSystemTimers()) {
+				cancelShellTimer(id)
+			}
 		},
 		[readCurrent, commit],
 	)

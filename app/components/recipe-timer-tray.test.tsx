@@ -347,11 +347,51 @@ describe('useRecipeTimers', () => {
 				durationSeconds: 480,
 				status: 'running',
 			})
-			// Must NOT re-post scheduleShellTimer on fallback.
+			// Must NOT re-post scheduleShellTimer on fallback, pause, resume, +1m, or cancel.
 			expect(env.timerMessages).toHaveLength(1)
 			expect(env.hapticMessages).toEqual(['selection'])
+
+			act(() => {
+				result.current.pause(sent.id)
+				result.current.extendMinute(sent.id)
+				result.current.resume(sent.id)
+				result.current.cancel(sent.id)
+			})
+			expect(env.timerMessages).toHaveLength(1)
 		},
 	)
+
+	test('switching user/household clears pending native timer results so they cannot leak across scopes', () => {
+		using env = setupEnv({ systemTimers: true })
+		const onNativeTimerScheduled = vi.fn()
+		const { result, rerender } = renderHook(
+			({ userId, householdId }) =>
+				useRecipeTimers({ userId, householdId, onNativeTimerScheduled }),
+			{ initialProps: { userId: 'u1', householdId: 'h1' } },
+		)
+
+		act(() => {
+			result.current.start({
+				recipeId: 'r1',
+				recipeTitle: 'Chili',
+				label: 'Chili · 20 min',
+				durationSeconds: 1200,
+			})
+		})
+		const sent = JSON.parse(env.timerMessages[0]!) as { id: string }
+
+		rerender({ userId: 'u1', householdId: 'h2' })
+
+		act(() => {
+			window.dispatchEvent(
+				new CustomEvent(TIMER_RESULT_EVENT, {
+					detail: { id: sent.id, status: 'denied' },
+				}),
+			)
+		})
+		expect(result.current.timers).toEqual([])
+		expect(localStorage.getItem(timerStorageKey('u1', 'h2'))).toBeNull()
+	})
 
 	test('previous TestFlight build (timer handler without __qmShellCapabilities) keeps web tray and posts schedule', () => {
 		using env = setupEnv()

@@ -251,6 +251,7 @@ final class AlarmKitTimerCoordinator {
     private let queue: DispatchQueue
     private let onResult: (String, TimerScheduleOutcome) -> Void
     private var versions: [String: UInt64] = [:]
+    private var cancelledIDs: Set<String> = []
     private var idMap: [String: UUID] = [:]
     private var authInFlight = false
     private var authWaiters: [(Bool) -> Void] = []
@@ -348,7 +349,15 @@ final class AlarmKitTimerCoordinator {
         backend.scheduleAlarm(uuid: alarmUUID, title: title, remainingSeconds: remaining) { [weak self] ok in
             guard let self else { return }
             self.queue.async { [weak self] in
-                guard let self, self.isCurrent(id: id, version: version) else { return }
+                guard let self else { return }
+                guard self.isCurrent(id: id, version: version) else {
+                    // If cancelled while AlarmKit's async schedule was in flight,
+                    // cancel the just-scheduled alarm so no orphan timer survives.
+                    if ok && self.cancelledIDs.contains(id) {
+                        self.backend.cancelAlarm(uuid: alarmUUID)
+                    }
+                    return
+                }
                 self.onResult(id, ok ? .scheduled : .failed)
             }
         }
@@ -356,6 +365,7 @@ final class AlarmKitTimerCoordinator {
 
     private func scheduleOnQueue(id: String, title: String, seconds: Int) {
         let fireAt = now().addingTimeInterval(TimeInterval(seconds))
+        cancelledIDs.remove(id)
         let version = bumpVersion(for: id)
 
         switch backend.currentAuthStatus() {
@@ -376,6 +386,7 @@ final class AlarmKitTimerCoordinator {
     }
 
     private func cancelOnQueue(id: String) {
+        cancelledIDs.insert(id)
         _ = bumpVersion(for: id)
         if let parsed = UUID(uuidString: id) {
             backend.cancelAlarm(uuid: parsed)

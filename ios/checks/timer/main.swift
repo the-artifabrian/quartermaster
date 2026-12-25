@@ -520,6 +520,31 @@ do {
     check(results.count == 1 && results[0].0 == "exp-1" && results[0].1 == .failed, "AlarmKit expired fireAt emits .failed")
 }
 
+// 9. Cancel arriving while async scheduleAlarm is in flight cleans up orphan alarm on completion
+do {
+    let backend = FakeAlarmKitBackend()
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { Date(timeIntervalSince1970: 1_000) },
+        onResult: { id, outcome in results.append((id, outcome)) }
+    )
+    let fixedUUID = UUID(uuidString: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")!
+    coord.handle(.schedule(id: fixedUUID.uuidString, title: "Sauce", seconds: 120))
+    drain(coord)
+    let inFlight = backend.popSchedule()
+    coord.handle(.cancel(id: fixedUUID.uuidString))
+    drain(coord)
+    let cancelsBeforeFinish = backend.cancelledUUIDs.count
+    inFlight?.completion(true)
+    drain(coord)
+    check(
+        backend.cancelledUUIDs.count == cancelsBeforeFinish + 1 && backend.cancelledUUIDs.last == fixedUUID,
+        "AlarmKit cancel during in-flight schedule cleans up orphan alarm when schedule completes"
+    )
+    check(results.isEmpty, "AlarmKit cancel during in-flight schedule emits no result")
+}
+
 if failures > 0 {
     print("\(failures) timer check(s) failed")
     exit(1)

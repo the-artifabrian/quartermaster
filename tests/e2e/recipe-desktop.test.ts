@@ -365,9 +365,7 @@ test.describe('a Recipe at a 1280px layout with a mouse', () => {
 				const token = getComputedStyle(probe).borderTopColor
 				probe.remove()
 				const steps = [
-					...document.querySelectorAll(
-						'#main-content ol > li[role="checkbox"]',
-					),
+					...document.querySelectorAll('#main-content ol > li[data-step-id]'),
 				]
 				return {
 					token,

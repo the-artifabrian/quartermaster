@@ -217,7 +217,9 @@ test('share a dinner, sign in, save, edit, cook and plan an independent Menu on 
 		await expect(
 			page.getByRole('checkbox', { name: 'chickpeas', exact: true }),
 		).toBeChecked()
-		await page.getByRole('checkbox', { name: /Warm the chickpeas/ }).click()
+		await page
+			.locator('[data-step-id]', { hasText: 'Warm the chickpeas' })
+			.click()
 		await page.goto(savedPath)
 		await page.getByRole('button', { name: 'Add to Plan', exact: true }).click()
 		// On a phone the form is a sheet over the Menu.

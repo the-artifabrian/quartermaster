@@ -85,9 +85,7 @@ test.describe('a printed Recipe', () => {
 			const at = await page.evaluate(() => {
 				const header = document.querySelector('[data-recipe-header]')!
 				const steps = [
-					...document.querySelectorAll(
-						'#main-content ol > li[role="checkbox"]',
-					),
+					...document.querySelectorAll('#main-content ol > li[data-step-id]'),
 				]
 				return {
 					header: getComputedStyle(header).display,

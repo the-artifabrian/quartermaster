@@ -210,6 +210,7 @@ function ItemSelector({
 	emptyMessage: string
 }) {
 	const [search, setSearch] = useState('')
+	const [filtersOpen, setFiltersOpen] = useState(false)
 	const [toTryOnly, setToTryOnly] = useState(false)
 	const [maxTime, setMaxTime] = useState<number | null>(null)
 	const [course, setCourse] = useState<string | null>(null)
@@ -225,8 +226,12 @@ function ItemSelector({
 		if (list) list.style.minHeight = `${list.offsetHeight}px`
 	}, [])
 
-	const hasActiveDiscoveryFilter =
-		toTryOnly || maxTime !== null || course !== null || season !== null
+	const activeFilterCount =
+		(toTryOnly ? 1 : 0) +
+		(maxTime !== null ? 1 : 0) +
+		(course !== null ? 1 : 0) +
+		(season !== null ? 1 : 0)
+	const hasActiveDiscoveryFilter = activeFilterCount > 0
 	const filteredMatches = filterPlanDiscoveryRecipes(
 		recipes,
 		{
@@ -295,6 +300,27 @@ function ItemSelector({
 					onChange={(e) => setSearch(e.target.value)}
 					autoFocus
 				/>
+				{enableDiscoveryFilters ? (
+					<button
+						type="button"
+						onClick={() => setFiltersOpen((open) => !open)}
+						aria-expanded={filtersOpen}
+						aria-label="Toggle filters"
+						className={cn(
+							'relative flex size-11 shrink-0 items-center justify-center rounded-md border transition-colors',
+							filtersOpen || activeFilterCount > 0
+								? 'border-primary/30 bg-primary-tint text-primary'
+								: 'border-input bg-background text-muted-foreground hover:text-foreground',
+						)}
+					>
+						<Icon name="mixer-horizontal" size="sm" />
+						{activeFilterCount > 0 ? (
+							<span className="bg-primary-fill text-primary-foreground absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-bold">
+								{activeFilterCount}
+							</span>
+						) : null}
+					</button>
+				) : null}
 				{showClose && (
 					<Button
 						variant="ghost"
@@ -306,7 +332,7 @@ function ItemSelector({
 					</Button>
 				)}
 			</div>
-			{enableDiscoveryFilters ? (
+			{enableDiscoveryFilters && filtersOpen ? (
 				<div
 					data-plan-discovery-filters=""
 					onFocus={(e) => {
@@ -371,6 +397,20 @@ function ItemSelector({
 								</option>
 							))}
 						</select>
+					) : null}
+					{activeFilterCount > 0 ? (
+						<button
+							type="button"
+							onClick={() => {
+								setToTryOnly(false)
+								setMaxTime(null)
+								setCourse(null)
+								setSeason(null)
+							}}
+							className="text-muted-foreground hover:text-foreground desktop:min-h-8 flex min-h-11 shrink-0 items-center px-2 text-xs font-medium underline-offset-2 hover:underline"
+						>
+							Clear
+						</button>
 					) : null}
 				</div>
 			) : null}

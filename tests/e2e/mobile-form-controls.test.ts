@@ -237,6 +237,11 @@ test('mobile auth, Recipes, Staples, Plan, and settings controls are zoom-safe',
 		.first()
 		.click()
 	await expectMobileEditableControlsToBeSafe(page)
+	await page
+		.getByRole('dialog', { name: 'Add Meal' })
+		.getByRole('button', { name: 'Toggle filters' })
+		.click()
+	await expectMobileEditableControlsToBeSafe(page)
 })
 
 test('the mobile size adjustment ends below md without restricting user zoom', async ({

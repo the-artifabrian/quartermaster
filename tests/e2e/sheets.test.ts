@@ -216,6 +216,14 @@ test('Add Meal is a sheet: picking a Recipe plans it and closes the sheet', asyn
 	await expect(sheet.getByRole('button', { name: 'Close picker' })).toHaveCount(
 		0,
 	)
+	// Search and Recipes come above optional Label chips on the phone sheet.
+	const searchBox = (await sheet
+		.getByPlaceholder('Search Recipes and Menus…')
+		.boundingBox())!
+	const lunchBox = (await sheet
+		.getByRole('button', { name: 'Lunch' })
+		.boundingBox())!
+	expect(searchBox.y + searchBox.height).toBeLessThan(lunchBox.y)
 
 	await sheet.getByRole('button', { name: 'Lunch' }).tap()
 	await sheet.getByRole('button', { name: /Miso Soup/ }).tap()
@@ -248,12 +256,17 @@ test('Add Meal as text saves from the sheet’s full-width Add', async ({
 	)
 	await expectBottomSheet(page, sheet)
 	await sheet.getByRole('button', { name: /^Add text instead/ }).tap()
-	await sheet.getByRole('textbox', { name: 'Meal text' }).fill('Leftovers')
+	const textInput = sheet.getByRole('textbox', { name: 'Meal text' })
+	await textInput.fill('Leftovers')
 	const add = sheet.getByRole('button', { name: 'Add', exact: true })
+	// In text mode, optional Label chips stay above the full-width Add button.
+	const lunchBox = (await sheet
+		.getByRole('button', { name: 'Lunch' })
+		.boundingBox())!
+	const addBox = (await add.boundingBox())!
+	expect(lunchBox.y + lunchBox.height).toBeLessThan(addBox.y)
 	// Full width inside the sheet's 20px side padding.
-	expect(Math.round((await add.boundingBox())!.width)).toBe(
-		(await sheetWidth(page)) - 40,
-	)
+	expect(Math.round(addBox.width)).toBe((await sheetWidth(page)) - 40)
 	await add.tap()
 	await expect(sheet).toBeHidden()
 	await expect(mobile.getByText('Leftovers', { exact: true })).toBeVisible()

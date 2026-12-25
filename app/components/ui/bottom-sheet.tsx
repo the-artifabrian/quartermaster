@@ -1,4 +1,5 @@
 import {
+	type CSSProperties,
 	type ReactNode,
 	type RefObject,
 	useEffect,
@@ -8,7 +9,10 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { closeUndoForSheet } from '#app/components/undo-delete.tsx'
-import { useSheetDrag } from '#app/hooks/use-sheet-drag.ts'
+import {
+	KEYBOARD_INSET_THRESHOLD_PX,
+	useSheetDrag,
+} from '#app/hooks/use-sheet-drag.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { Icon } from './icon.tsx'
 
@@ -34,6 +38,50 @@ const SHEET_QUERY = '(width < 40rem), (pointer: coarse) and (height <= 500px)'
 export function opensAsSheet() {
 	if (typeof window === 'undefined' || !window.matchMedia) return false
 	return window.matchMedia(SHEET_QUERY).matches
+}
+
+export { KEYBOARD_INSET_THRESHOLD_PX }
+
+export type SheetViewportMetrics = {
+	keyboardInset: number
+	visibleHeight: number
+}
+
+/**
+ * Computes how far the software keyboard pushes up a phone bottom sheet and
+ * the visible viewport height it should fit inside. Small deltas (<= 150px) are
+ * ignored to avoid Safari address-bar / toolbar jitter, and pinch-zoomed
+ * viewports (`scale !== 1`) are ignored so zooming never lifts the sheet.
+ */
+export function computeSheetKeyboardInset(
+	innerHeight: number,
+	viewport:
+		{ height: number; offsetTop: number; scale?: number } | null | undefined,
+): SheetViewportMetrics {
+	const safeInner =
+		Number.isFinite(innerHeight) && innerHeight > 0
+			? Math.round(innerHeight)
+			: 0
+	if (
+		safeInner === 0 ||
+		!viewport ||
+		!Number.isFinite(viewport.height) ||
+		viewport.height <= 0 ||
+		!Number.isFinite(viewport.offsetTop)
+	) {
+		return { keyboardInset: 0, visibleHeight: safeInner }
+	}
+	const scale = viewport.scale ?? 1
+	if (!Number.isFinite(scale) || Math.abs(scale - 1) > 0.01) {
+		return { keyboardInset: 0, visibleHeight: safeInner }
+	}
+	const safeOffsetTop = Math.max(0, viewport.offsetTop)
+	const rawInset = Math.round(safeInner - (viewport.height + safeOffsetTop))
+	const keyboardOpen = safeInner - viewport.height > KEYBOARD_INSET_THRESHOLD_PX
+	return {
+		keyboardInset: keyboardOpen ? Math.max(0, rawInset) : 0,
+		visibleHeight: Math.max(0, Math.round(viewport.height)),
+	}
 }
 
 /** The sheet that is open now. Opening another closes it first. */
@@ -76,7 +124,11 @@ type BottomSheetProps = {
 	className?: string
 	/** Classes for the part under the header, which scrolls. */
 	bodyClassName?: string
-	children: ReactNode
+	/** Optional non-scrolling bar pinned to the bottom of the panel. */
+	footer?: ReactNode
+	/** When false, blocks backdrop, Escape, Close, and pull-down dismiss. */
+	dismissible?: boolean
+	children?: ReactNode
 }
 
 /**
@@ -116,11 +168,15 @@ function SheetFrame({
 	returnFocusRef,
 	className,
 	bodyClassName,
+	footer,
+	dismissible = true,
 	children,
 }: BottomSheetProps & { onExited: () => void }) {
 	const rootRef = useRef<HTMLDivElement>(null)
 	const panelRef = useRef<HTMLDivElement>(null)
 	const backdropRef = useRef<HTMLDivElement>(null)
+	const [viewportMetrics, setViewportMetrics] =
+		useState<SheetViewportMetrics | null>(null)
 	// Read while the trigger still has focus, before this sheet takes it.
 	const previouslyFocusedRef = useRef<HTMLElement | null>(
 		typeof document !== 'undefined'
@@ -129,20 +185,59 @@ function SheetFrame({
 	)
 	const onCloseRef = useRef(onClose)
 	const onExitedRef = useRef(onExited)
+	const dismissibleRef = useRef(dismissible)
 	useEffect(() => {
 		onCloseRef.current = onClose
 		onExitedRef.current = onExited
+		dismissibleRef.current = dismissible
 	})
 	const [self] = useState(() => ({ close: () => onCloseRef.current() }))
+	const requestClose = () => {
+		if (!dismissibleRef.current) return false
+		onCloseRef.current()
+		return true
+	}
 
 	useSheetDrag({
 		open,
 		// A centered dialog has no edge to pull it toward.
-		enabled: () => window.matchMedia(SHEET_QUERY).matches,
+		enabled: () =>
+			dismissibleRef.current && window.matchMedia(SHEET_QUERY).matches,
 		panelRef,
 		backdropRef,
-		onDismiss: () => onCloseRef.current(),
+		onDismiss: requestClose,
 	})
+
+	// Track visualViewport while a phone sheet is open so it lifts above the
+	// software keyboard and shrinks max-height to stay under --safe-top.
+	useEffect(() => {
+		if (!open) return
+		const vv = window.visualViewport
+		if (!vv || !window.matchMedia) return
+		const read = () => {
+			if (!window.matchMedia(SHEET_QUERY).matches) {
+				setViewportMetrics(null)
+				return
+			}
+			const next = computeSheetKeyboardInset(window.innerHeight, vv)
+			setViewportMetrics((prev) =>
+				prev &&
+				prev.keyboardInset === next.keyboardInset &&
+				prev.visibleHeight === next.visibleHeight
+					? prev
+					: next,
+			)
+		}
+		read()
+		vv.addEventListener('resize', read)
+		vv.addEventListener('scroll', read)
+		window.addEventListener('resize', read)
+		return () => {
+			vv.removeEventListener('resize', read)
+			vv.removeEventListener('scroll', read)
+			window.removeEventListener('resize', read)
+		}
+	}, [open])
 
 	// A push from inside the sheet hid it as it left (dismissSheetForPush). A
 	// reopen during that exit keeps this frame: it shows again, before it
@@ -233,7 +328,7 @@ function SheetFrame({
 		if (!open) return
 		function handleKeyDown(event: KeyboardEvent) {
 			if (event.key === 'Escape') {
-				onCloseRef.current()
+				if (dismissibleRef.current) onCloseRef.current()
 				return
 			}
 			if (event.key !== 'Tab') return
@@ -302,6 +397,16 @@ function SheetFrame({
 
 	const state = open ? 'open' : 'closed'
 	const descriptionId = `${labelledBy}-description`
+	const keyboardInset = viewportMetrics?.keyboardInset ?? 0
+	const panelStyle =
+		viewportMetrics != null
+			? ({
+					'--sheet-kb-inset':
+						keyboardInset > 0 ? `${keyboardInset}px` : undefined,
+					'--sheet-viewport-h': `${viewportMetrics.visibleHeight}px`,
+				} as CSSProperties)
+			: undefined
+	const hasBody = children != null && children !== false
 
 	const frame = (
 		<div
@@ -315,7 +420,9 @@ function SheetFrame({
 				data-bottom-sheet-backdrop=""
 				data-state={state}
 				className="absolute inset-0 bg-black/40"
-				onClick={() => onCloseRef.current()}
+				onClick={() => {
+					if (dismissibleRef.current) onCloseRef.current()
+				}}
 			/>
 			<div
 				ref={panelRef}
@@ -327,9 +434,10 @@ function SheetFrame({
 				aria-describedby={description != null ? descriptionId : undefined}
 				data-bottom-sheet-panel=""
 				data-state={state}
+				style={panelStyle}
 				className={cn(
-					// Never taller than the screen under the status bar.
-					'bg-card shadow-warm-lg dialog:max-h-[85dvh] dialog:rounded-xl relative flex max-h-[calc(100dvh-var(--safe-top)-1rem)] w-full max-w-md flex-col rounded-t-2xl outline-none',
+					// Never taller than the visible viewport under the status bar.
+					'bg-card shadow-warm-lg dialog:max-h-[85dvh] dialog:rounded-xl relative flex max-h-[calc(var(--sheet-viewport-h,100dvh)-var(--safe-top)-1rem)] w-full max-w-md flex-col rounded-t-2xl outline-none',
 					className,
 				)}
 			>
@@ -355,18 +463,42 @@ function SheetFrame({
 							</p>
 						)}
 					</div>
-					<BottomSheetClose onClose={() => onCloseRef.current()} />
+					<BottomSheetClose
+						disabled={!dismissible}
+						onClose={() => {
+							if (dismissibleRef.current) onCloseRef.current()
+						}}
+					/>
 				</div>
-				<div
-					data-bottom-sheet-body=""
-					className={cn(
-						// Clears the home indicator on a phone.
-						'dialog:pb-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(1.25rem+var(--safe-bottom))]',
-						bodyClassName,
-					)}
-				>
-					{children}
-				</div>
+				{hasBody && (
+					<div
+						data-bottom-sheet-body=""
+						className={cn(
+							// Clears the home indicator on a phone when there is no footer.
+							'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5',
+							footer != null
+								? 'pb-3'
+								: keyboardInset > 0
+									? 'dialog:pb-5 pb-5'
+									: 'dialog:pb-5 pb-[calc(1.25rem+var(--safe-bottom))]',
+							bodyClassName,
+						)}
+					>
+						{children}
+					</div>
+				)}
+				{footer != null && (
+					<div
+						data-bottom-sheet-footer=""
+						className={cn(
+							'border-border/50 dialog:pb-4 min-h-0 shrink overflow-y-auto border-t px-5 pt-3',
+							hasBody && 'max-h-[60%]',
+							keyboardInset > 0 ? 'pb-4' : 'pb-[calc(1rem+var(--safe-bottom))]',
+						)}
+					>
+						{footer}
+					</div>
+				)}
 			</div>
 		</div>
 	)
@@ -425,13 +557,20 @@ function playExitCopy(root: HTMLElement) {
 	})
 }
 
-function BottomSheetClose({ onClose }: { onClose: () => void }) {
+function BottomSheetClose({
+	onClose,
+	disabled = false,
+}: {
+	onClose: () => void
+	disabled?: boolean
+}) {
 	return (
 		<button
 			type="button"
+			disabled={disabled}
 			onClick={onClose}
 			// A 44pt target around a smaller round button.
-			className="group/close -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full"
+			className="group/close -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
 			aria-label="Close"
 		>
 			<span className="bg-muted text-muted-foreground group-hover/close:text-foreground flex size-8 items-center justify-center rounded-full transition-colors group-active/close:scale-95">

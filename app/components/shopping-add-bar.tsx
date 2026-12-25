@@ -75,9 +75,9 @@ async function takeBack(row: AddedRow) {
 
 /**
  * Adding on a phone: an "Add an item" pill floating at the bottom right,
- * above the tab bar, opens the Add to Shopping sheet. The sheet is tall, with
- * its field at the top, so the keyboard has the bottom half; it stays open
- * between adds and lists what it added under the field, each with an Undo.
+ * above the tab bar, opens a compact Add to Shopping sheet anchored above the
+ * keyboard. It stays open between adds, keeping the composer in the thumb
+ * zone footer and scrolling what it added above it, each with an Undo.
  */
 export function ShoppingAddBar({
 	open,
@@ -91,6 +91,7 @@ export function ShoppingAddBar({
 	const [showQty, setShowQty] = useState(false)
 	const [added, setAdded] = useState<AddedLine[]>([])
 	const qtyInputRef = useRef<HTMLInputElement>(null)
+	const addedListRef = useRef<HTMLUListElement>(null)
 	const revalidator = useRevalidator()
 
 	const handleItemAdded = useCallback((data: Record<string, unknown>) => {
@@ -202,6 +203,15 @@ export function ShoppingAddBar({
 	const showWarning = !warningDismissed && warningData != null
 	const canForce = showWarning && warningData.warningType !== 'move_to_section'
 
+	const topAddedId = added[0]?.id
+	useEffect(() => {
+		if (!topAddedId) return
+		const scroller = addedListRef.current?.closest('[data-bottom-sheet-body]')
+		if (scroller) scroller.scrollTop = 0
+	}, [topAddedId])
+
+	const hasBody = added.length > 0
+
 	// print:hidden guards browser-initiated Cmd+P. Print pages are narrower
 	// than the md breakpoint, so the pill would repeat on every page.
 	return (
@@ -231,131 +241,129 @@ export function ShoppingAddBar({
 				labelledBy="shopping-add-sheet-title"
 				title="Add to Shopping"
 				initialFocusRef={inputRef}
-				// Tall, from just under the status bar, so the field sits high
-				// and the keyboard covers only the sheet's empty lower half.
-				className="h-[calc(100dvh-var(--safe-top)-2.5rem)]"
-			>
-				<fetcher.Form
-					method="POST"
-					onSubmit={(e) => {
-						if (!name.trim()) e.preventDefault()
-					}}
-				>
-					<HouseholdClientInput />
-					<input type="hidden" name="intent" value="add" />
-					<input type="hidden" name="horizon" value={NEXT_SHOP} />
-					{canForce && <input type="hidden" name="force" value="true" />}
-					<div className="flex items-center gap-2">
-						<input
-							ref={inputRef}
-							name="name"
-							value={name}
-							onChange={(e) => {
-								setName(e.target.value)
-								setWarningDismissed(false)
-							}}
-							placeholder="Add an item…"
-							enterKeyHint="go"
-							autoCapitalize="none"
-							// 16px, so iOS doesn't zoom the page into the field.
-							className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 focus:ring-primary/20 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-3 text-base outline-none focus:ring-1"
-						/>
-						<button
-							type="button"
-							onClick={isRecording ? stopRecording : startRecording}
-							disabled={isTranscribing}
-							className={cn(
-								'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
-								isRecording
-									? 'bg-destructive text-destructive-foreground animate-pulse'
-									: 'bg-muted text-muted-foreground',
-							)}
-							aria-label={
-								isRecording
-									? 'Stop recording'
-									: isTranscribing
-										? 'Transcribing…'
-										: 'Voice input'
-							}
-						>
-							{isTranscribing ? (
-								<Icon name="update" className="size-4 animate-spin" />
-							) : (
-								<Icon name="microphone" className="size-5" />
-							)}
-						</button>
-						<button
-							type="submit"
-							disabled={!name.trim() || fetcher.state !== 'idle'}
-							className="bg-primary-fill text-primary-foreground flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
-							aria-label={canForce ? 'Add anyway' : 'Add to Next shop'}
-						>
-							<Icon name="plus" className="size-5" />
-						</button>
-					</div>
-					{showQty ? (
-						<div className="mt-2 flex items-center gap-2">
-							<input
-								ref={qtyInputRef}
-								name="quantity"
-								value={quantity}
-								onChange={(e) => setQuantity(e.target.value)}
-								placeholder="Qty"
-								enterKeyHint="go"
-								className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 h-11 w-20 rounded-lg border bg-transparent px-2 text-base outline-none"
-							/>
-							<input
-								name="unit"
-								value={unit}
-								onChange={(e) => setUnit(e.target.value)}
-								placeholder="Unit"
-								enterKeyHint="go"
-								autoCapitalize="none"
-								autoCorrect="off"
-								className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-2 text-base outline-none"
-							/>
-							<button
-								type="button"
-								onPointerDown={(e) => {
-									e.preventDefault()
-									setShowQty(false)
-									inputRef.current?.focus()
+				footer={
+					<>
+						{showWarning && (
+							<WarningBanner
+								actionData={warningData}
+								onDismiss={() => setWarningDismissed(true)}
+								onMoved={() => {
+									setName('')
+									setQuantity('')
+									setUnit('')
 								}}
-								className="text-muted-foreground hover:text-foreground -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm"
-							>
-								Hide
-							</button>
-						</div>
-					) : (
-						<button
-							type="button"
-							onPointerDown={(e) => {
-								e.preventDefault()
-								setShowQty(true)
+							/>
+						)}
+						<fetcher.Form
+							method="POST"
+							onSubmit={(e) => {
+								if (!name.trim()) e.preventDefault()
 							}}
-							className="text-muted-foreground hover:text-foreground -mx-1 flex min-h-11 items-center px-1 text-sm"
 						>
-							+ Qty &amp; unit
-						</button>
-					)}
-				</fetcher.Form>
-				{showWarning && (
-					<div className="mt-2">
-						<WarningBanner
-							actionData={warningData}
-							onDismiss={() => setWarningDismissed(true)}
-							onMoved={() => {
-								setName('')
-								setQuantity('')
-								setUnit('')
-							}}
-						/>
-					</div>
-				)}
-				{added.length > 0 && (
+							<HouseholdClientInput />
+							<input type="hidden" name="intent" value="add" />
+							<input type="hidden" name="horizon" value={NEXT_SHOP} />
+							{canForce && <input type="hidden" name="force" value="true" />}
+							<div className="flex items-center gap-2">
+								<input
+									ref={inputRef}
+									name="name"
+									value={name}
+									onChange={(e) => {
+										setName(e.target.value)
+										setWarningDismissed(false)
+									}}
+									placeholder="Add an item…"
+									enterKeyHint="go"
+									autoCapitalize="none"
+									// 16px, so iOS doesn't zoom the page into the field.
+									className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 focus:ring-primary/20 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-3 text-base outline-none focus:ring-1"
+								/>
+								<button
+									type="button"
+									onClick={isRecording ? stopRecording : startRecording}
+									disabled={isTranscribing}
+									className={cn(
+										'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
+										isRecording
+											? 'bg-destructive text-destructive-foreground animate-pulse'
+											: 'bg-muted text-muted-foreground',
+									)}
+									aria-label={
+										isRecording
+											? 'Stop recording'
+											: isTranscribing
+												? 'Transcribing…'
+												: 'Voice input'
+									}
+								>
+									{isTranscribing ? (
+										<Icon name="update" className="size-4 animate-spin" />
+									) : (
+										<Icon name="microphone" className="size-5" />
+									)}
+								</button>
+								<button
+									type="submit"
+									disabled={!name.trim() || fetcher.state !== 'idle'}
+									className="bg-primary-fill text-primary-foreground flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
+									aria-label={canForce ? 'Add anyway' : 'Add to Next shop'}
+								>
+									<Icon name="plus" className="size-5" />
+								</button>
+							</div>
+							{showQty ? (
+								<div className="mt-2 flex items-center gap-2">
+									<input
+										ref={qtyInputRef}
+										name="quantity"
+										value={quantity}
+										onChange={(e) => setQuantity(e.target.value)}
+										placeholder="Qty"
+										enterKeyHint="go"
+										className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 h-11 w-20 rounded-lg border bg-transparent px-2 text-base outline-none"
+									/>
+									<input
+										name="unit"
+										value={unit}
+										onChange={(e) => setUnit(e.target.value)}
+										placeholder="Unit"
+										enterKeyHint="go"
+										autoCapitalize="none"
+										autoCorrect="off"
+										className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-2 text-base outline-none"
+									/>
+									<button
+										type="button"
+										onPointerDown={(e) => e.preventDefault()}
+										onClick={() => {
+											setShowQty(false)
+											inputRef.current?.focus()
+										}}
+										className="text-muted-foreground hover:text-foreground -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm"
+									>
+										Hide
+									</button>
+								</div>
+							) : (
+								<button
+									type="button"
+									onPointerDown={(e) => e.preventDefault()}
+									onClick={() => setShowQty(true)}
+									className="text-muted-foreground hover:text-foreground -mx-1 -mb-1 flex min-h-11 items-center px-1 text-sm"
+								>
+									+ Qty &amp; unit
+								</button>
+							)}
+						</fetcher.Form>
+					</>
+				}
+			>
+				{hasBody ? (
 					<ul
+						ref={addedListRef}
 						aria-label="Just added"
-						className="divide-border/40 mt-2 divide-y"
+						className="divide-border/40 divide-y"
 					>
 						{added.map((line) => (
 							<li key={line.id} className="flex min-h-12 items-center gap-3">
@@ -392,7 +400,7 @@ export function ShoppingAddBar({
 							</li>
 						))}
 					</ul>
-				)}
+				) : null}
 			</BottomSheet>
 		</div>
 	)

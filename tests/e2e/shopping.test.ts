@@ -878,21 +878,16 @@ test('Next shop and Later stay usable and search-revealable on phone and desktop
 		},
 	})
 
-	for (const [viewport, itemName, activeProgress, laterCount] of [
-		[{ width: 390, height: 844 }, 'Camping fuel — phone', '2 to buy', 14],
-		[{ width: 1280, height: 800 }, 'Camping fuel — desktop', '(1/3)', 13],
+	for (const [viewport, itemName, laterCount] of [
+		[{ width: 390, height: 844 }, 'Camping fuel — phone', 14],
+		[{ width: 1280, height: 800 }, 'Camping fuel — desktop', 13],
 	] as const) {
 		await page.setViewportSize(viewport)
 		await page.goto('/shopping')
 		const pageHeading = page.getByRole('heading', { level: 1 })
 		await expect(pageHeading).toContainText('Shopping')
-		if (viewport.width < 768) {
-			await expect(page.locator('[data-shopping-count]')).toContainText(
-				activeProgress,
-			)
-		} else {
-			await expect(pageHeading).toContainText(activeProgress)
-		}
+		await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
+		await expect(pageHeading).not.toContainText('to buy')
 		await expect(
 			page.getByRole('heading', { name: 'Next shop', exact: true }),
 		).toHaveCount(0)

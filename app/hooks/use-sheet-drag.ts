@@ -19,7 +19,7 @@ type Options = {
 	enabled: () => boolean
 	panelRef: RefObject<HTMLElement | null>
 	backdropRef: RefObject<HTMLElement | null>
-	onDismiss: () => void
+	onDismiss: () => boolean | void
 }
 
 /**
@@ -217,8 +217,9 @@ export function useSheetDrag({
 			const dismiss =
 				event.type === 'touchend' &&
 				settleDismiss({ offset: ended.offset, velocity, height: ended.height })
-			if (dismiss) optionsRef.current.onDismiss()
-			else settleBack()
+			if (dismiss) {
+				if (optionsRef.current.onDismiss() === false) settleBack()
+			} else settleBack()
 		}
 
 		function onClickCapture(event: MouseEvent) {
@@ -279,10 +280,20 @@ function scrollerUnder(target: Element, panel: HTMLElement) {
 }
 
 /**
+ * Minimum difference (px) between `window.innerHeight` and the visual viewport
+ * bottom before treating it as an open soft keyboard rather than Safari
+ * address-bar / toolbar collapse jitter.
+ */
+export const KEYBOARD_INSET_THRESHOLD_PX = 150
+
+/**
  * Whether the soft keyboard is up: on iOS it shrinks the visual viewport and
- * leaves the layout viewport as it was.
+ * leaves the layout viewport as it was. Ignores pinch-zoomed viewports.
  */
 function keyboardUp() {
 	const viewport = window.visualViewport
-	return !!viewport && window.innerHeight - viewport.height > 150
+	if (!viewport) return false
+	const scale = viewport.scale ?? 1
+	if (!Number.isFinite(scale) || Math.abs(scale - 1) > 0.01) return false
+	return window.innerHeight - viewport.height > KEYBOARD_INSET_THRESHOLD_PX
 }

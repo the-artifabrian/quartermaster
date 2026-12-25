@@ -10,7 +10,12 @@ async function waitForStaplesHydration(page: Page) {
 		if (!(await addInput.isVisible())) await addButton.click()
 		await expect(addInput).toBeVisible({ timeout: 1000 })
 	}).toPass({ timeout: 15_000 })
-	await page.getByRole('button', { name: 'Cancel' }).click()
+	const dialog = page.getByRole('dialog', { name: 'Add Staple' })
+	if (await dialog.isVisible()) {
+		await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+	} else {
+		await page.getByRole('button', { name: 'Cancel' }).click()
+	}
 	await expect(addInput).toBeHidden()
 }
 
@@ -367,11 +372,14 @@ test.describe('with a finger', () => {
 		}
 
 		await addButton.click()
-		await expect(search).toBeHidden()
+		const addSheet = page.getByRole('dialog', { name: 'Add Staple' })
+		await expect(addSheet).toBeVisible()
+		await expect(search).toBeVisible()
 		await expect(
-			page.getByRole('textbox', { name: 'Add a Staple' }),
+			addSheet.getByRole('textbox', { name: 'Add a Staple' }),
 		).toHaveAttribute('placeholder', 'Staple name')
-		await page.getByRole('button', { name: 'Cancel' }).click()
+		await addSheet.getByRole('button', { name: 'Close', exact: true }).click()
+		await expect(addSheet).toBeHidden()
 		await expect(search).toBeVisible()
 
 		await search.fill('rice')

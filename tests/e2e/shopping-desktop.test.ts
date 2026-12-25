@@ -77,7 +77,7 @@ for (const screen of SCREENS) {
 			await openShopping(page)
 			await page.evaluate(() => document.fonts.ready)
 
-			expect(await titleText(page)).toBe('Shopping 3 to buy')
+			expect(await titleText(page)).toBe('Shopping')
 
 			// The amount follows the name on its line, in a 56px row.
 			const bread = row(page, 'Bread')
@@ -109,8 +109,8 @@ for (const screen of SCREENS) {
 					row(page, item).getByRole('button', { name: `Check off ${item}` }),
 					screen.touch,
 				)
-			await expect.poll(() => titleText(page)).toBe('Shopping All checked')
 			await expect(page.getByText('Everything is checked')).toBeVisible()
+			await expect.poll(() => titleText(page)).toBe('Shopping')
 			await expect(
 				page.getByText(
 					'Clear the checked rows when you are home, or add what you forgot.',
@@ -253,8 +253,8 @@ for (const screen of SCREENS) {
 			await expect(
 				page.getByRole('group', { name: /shopping item$/ }),
 			).toHaveCount(3)
-			// A search narrows the list, not the count.
-			expect(await titleText(page)).toBe('Shopping 14 to buy')
+			// A search narrows the list, keeping the heading clean.
+			expect(await titleText(page)).toBe('Shopping')
 
 			await page.keyboard.press('Escape')
 			await expect(field).toBeHidden()

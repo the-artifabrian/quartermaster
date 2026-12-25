@@ -231,8 +231,8 @@ function AddMealControl({
 		close()
 	}
 
-	const renderFields = (asSheet: boolean) => (
-		<>
+	const renderFields = (asSheet: boolean) => {
+		const labelFieldset = (
 			<fieldset className="mb-3">
 				<legend className="text-muted-foreground text-label mb-1.5 font-semibold">
 					Label <span className="font-normal">(optional)</span>
@@ -250,8 +250,10 @@ function AddMealControl({
 					))}
 				</div>
 			</fieldset>
+		)
 
-			{mode === 'item' ? (
+		const entryControls =
+			mode === 'item' ? (
 				<>
 					<fieldset
 						disabled={pendingMenuSubmission}
@@ -279,7 +281,10 @@ function AddMealControl({
 					<button
 						type="button"
 						onClick={() => setMode('text')}
-						className="text-muted-foreground hover:text-foreground mt-0.5 -mb-3 flex min-h-11 items-center text-xs underline-offset-2 hover:underline"
+						className={cn(
+							'text-muted-foreground hover:text-foreground mt-0.5 flex min-h-11 items-center text-xs underline-offset-2 hover:underline',
+							!asSheet && '-mb-3',
+						)}
 					>
 						Add text instead (for example, Leftovers)
 					</button>
@@ -354,9 +359,25 @@ function AddMealControl({
 						</Button>
 					</div>
 				</div>
-			)}
-		</>
-	)
+			)
+
+		// On a phone sheet in item mode, put search and Recipes/Menus first so
+		// more fit above the software keyboard, with optional Label chips tucked
+		// below. Text mode keeps Label above the full-width Add button.
+		return asSheet && mode === 'item' ? (
+			<>
+				{entryControls}
+				<div className="border-border/50 mt-3 border-t pt-3 [&>fieldset]:mb-0">
+					{labelFieldset}
+				</div>
+			</>
+		) : (
+			<>
+				{labelFieldset}
+				{entryControls}
+			</>
+		)
+	}
 
 	const trigger =
 		presentation === 'title' ? (

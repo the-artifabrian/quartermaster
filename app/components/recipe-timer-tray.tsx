@@ -20,6 +20,8 @@ import {
 import {
 	cancelShellTimer,
 	haptic,
+	hasNativeSystemTimers,
+	listenForShellTimerResult,
 	scheduleShellTimer,
 } from '#app/utils/shell-bridge.ts'
 
@@ -88,12 +90,32 @@ type ScopedTimers = {
 	timers: RecipeTimer[]
 }
 
+export type StartRecipeTimerInput = {
+	recipeId: string
+	recipeTitle: string
+	label: string
+	durationSeconds: number
+	durationLabel?: string
+}
+
+function createNativeTimerId(): string {
+	if (
+		typeof crypto !== 'undefined' &&
+		typeof crypto.randomUUID === 'function'
+	) {
+		return crypto.randomUUID()
+	}
+	return `timer-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
 export function useRecipeTimers({
 	userId,
 	householdId,
+	onNativeTimerScheduled,
 }: {
 	userId: string
 	householdId: string
+	onNativeTimerScheduled?: (input: StartRecipeTimerInput) => void
 }) {
 	const scopeKey = `${userId}:${householdId}`
 	const [state, setState] = useState<ScopedTimers>(() => ({
@@ -104,6 +126,11 @@ export function useRecipeTimers({
 	const timersRef = useRef<ScopedTimers>({ scopeKey, timers: [] })
 	const scopeRef = useRef({ userId, householdId, scopeKey })
 	scopeRef.current = { userId, householdId, scopeKey }
+	const pendingNativeTimersRef = useRef<Map<string, StartRecipeTimerInput>>(
+		new Map(),
+	)
+	const onNativeTimerScheduledRef = useRef(onNativeTimerScheduled)
+	onNativeTimerScheduledRef.current = onNativeTimerScheduled
 
 	// Never expose timers from a previous user/household during render while
 	// the restore effect for the new scope has not run yet.
@@ -205,33 +232,74 @@ export function useRecipeTimers({
 		}
 	}, [resync])
 
-	const start = useCallback(
-		(input: {
-			recipeId: string
-			recipeTitle: string
-			label: string
-			durationSeconds: number
-		}) => {
+	const startWebTimer = useCallback(
+		(
+			input: StartRecipeTimerInput,
+			options: { id?: string; postToShell: boolean },
+		) => {
 			const currentNow = Date.now()
 			setNow(currentNow)
 			const {
 				timers: next,
 				timer,
 				evicted,
-			} = startTimer(readCurrent(), input, currentNow)
+			} = startTimer(
+				readCurrent(),
+				options.id ? { ...input, id: options.id } : input,
+				currentNow,
+			)
 			if (!timer) return
 			commit(next, { persist: true })
 			haptic('selection')
-			for (const dropped of evicted) {
-				cancelShellTimer(dropped.id)
+			if (options.postToShell) {
+				for (const dropped of evicted) {
+					cancelShellTimer(dropped.id)
+				}
+				scheduleShellTimer({
+					id: timer.id,
+					title: timer.label,
+					seconds: timer.durationSeconds,
+				})
 			}
-			scheduleShellTimer({
-				id: timer.id,
-				title: timer.label,
-				seconds: timer.durationSeconds,
-			})
 		},
 		[readCurrent, commit],
+	)
+
+	// Listen for native AlarmKit schedule outcomes on iOS 26+.
+	useEffect(() => {
+		return listenForShellTimerResult(({ id, status }) => {
+			const pending = pendingNativeTimersRef.current.get(id)
+			if (!pending) return
+			pendingNativeTimersRef.current.delete(id)
+			if (status === 'scheduled') {
+				haptic('success')
+				onNativeTimerScheduledRef.current?.(pending)
+			} else {
+				// Fall back to the in-app web timer without re-posting schedule.
+				startWebTimer(pending, { id, postToShell: false })
+			}
+		})
+	}, [startWebTimer])
+
+	const start = useCallback(
+		(input: StartRecipeTimerInput) => {
+			if (hasNativeSystemTimers()) {
+				const id = createNativeTimerId()
+				pendingNativeTimersRef.current.set(id, input)
+				const posted = scheduleShellTimer({
+					id,
+					title: input.label,
+					seconds: input.durationSeconds,
+				})
+				if (!posted) {
+					pendingNativeTimersRef.current.delete(id)
+					startWebTimer(input, { id, postToShell: false })
+				}
+				return
+			}
+			startWebTimer(input, { postToShell: true })
+		},
+		[startWebTimer],
 	)
 
 	const pause = useCallback(

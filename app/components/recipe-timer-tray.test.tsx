@@ -10,9 +10,10 @@ import {
 	startTimer,
 	timerStorageKey,
 } from '#app/utils/recipe-timers.ts'
+import { TIMER_RESULT_EVENT } from '#app/utils/shell-bridge.ts'
 import { useRecipeTimers } from './recipe-timer-tray.tsx'
 
-function setupEnv() {
+function setupEnv({ systemTimers }: { systemTimers?: boolean } = {}) {
 	localStorage.clear()
 	const timerMessages: string[] = []
 	const hapticMessages: string[] = []
@@ -22,6 +23,9 @@ function setupEnv() {
 			haptic: { postMessage: (msg: string) => hapticMessages.push(msg) },
 		},
 	}
+	if (systemTimers !== undefined) {
+		window.__qmShellCapabilities = { systemTimers }
+	}
 	return {
 		timerMessages,
 		hapticMessages,
@@ -30,6 +34,7 @@ function setupEnv() {
 			vi.unstubAllGlobals()
 			localStorage.clear()
 			delete window.webkit
+			delete window.__qmShellCapabilities
 		},
 	}
 }
@@ -228,5 +233,147 @@ describe('useRecipeTimers', () => {
 				seconds: 60,
 			}),
 		])
+	})
+
+	test('native system timer scheduled hides web tray, fires callback + success haptic, and ignores duplicates', () => {
+		using env = setupEnv({ systemTimers: true })
+		const onNativeTimerScheduled = vi.fn()
+		const { result } = renderHook(
+			() =>
+				useRecipeTimers({
+					userId: 'u1',
+					householdId: 'h1',
+					onNativeTimerScheduled,
+				}),
+			{ wrapper: strictWrapper },
+		)
+
+		act(() => {
+			result.current.start({
+				recipeId: 'r1',
+				recipeTitle: 'Herb Roast',
+				label: 'Herb Roast · Step 1 (12 min)',
+				durationLabel: '12 min',
+				durationSeconds: 720,
+			})
+		})
+
+		expect(result.current.timers).toEqual([])
+		expect(env.timerMessages).toHaveLength(1)
+		const sent = JSON.parse(env.timerMessages[0]!) as {
+			action: string
+			id: string
+			title: string
+			seconds: number
+		}
+		expect(sent).toMatchObject({
+			action: 'schedule',
+			title: 'Herb Roast · Step 1 (12 min)',
+			seconds: 720,
+		})
+
+		// Unknown id is ignored.
+		act(() => {
+			window.dispatchEvent(
+				new CustomEvent(TIMER_RESULT_EVENT, {
+					detail: { id: 'unknown-id', status: 'scheduled' },
+				}),
+			)
+		})
+		expect(onNativeTimerScheduled).not.toHaveBeenCalled()
+
+		// Matching result triggers callback and haptic once even if duplicated.
+		act(() => {
+			window.dispatchEvent(
+				new CustomEvent(TIMER_RESULT_EVENT, {
+					detail: { id: sent.id, status: 'scheduled' },
+				}),
+			)
+			window.dispatchEvent(
+				new CustomEvent(TIMER_RESULT_EVENT, {
+					detail: { id: sent.id, status: 'scheduled' },
+				}),
+			)
+		})
+		expect(result.current.timers).toEqual([])
+		expect(onNativeTimerScheduled).toHaveBeenCalledTimes(1)
+		expect(onNativeTimerScheduled).toHaveBeenCalledWith({
+			recipeId: 'r1',
+			recipeTitle: 'Herb Roast',
+			label: 'Herb Roast · Step 1 (12 min)',
+			durationLabel: '12 min',
+			durationSeconds: 720,
+		})
+		expect(env.hapticMessages).toEqual(['success'])
+	})
+
+	test.each(['denied', 'failed'] as const)(
+		'native system timer %s falls back to web tray without re-posting schedule',
+		(status) => {
+			using env = setupEnv({ systemTimers: true })
+			const onNativeTimerScheduled = vi.fn()
+			const { result } = renderHook(() =>
+				useRecipeTimers({
+					userId: 'u1',
+					householdId: 'h1',
+					onNativeTimerScheduled,
+				}),
+			)
+
+			act(() => {
+				result.current.start({
+					recipeId: 'r1',
+					recipeTitle: 'Pasta',
+					label: 'Pasta · Step 1 (8 min)',
+					durationLabel: '8 min',
+					durationSeconds: 480,
+				})
+			})
+			expect(env.timerMessages).toHaveLength(1)
+			const sent = JSON.parse(env.timerMessages[0]!) as { id: string }
+
+			act(() => {
+				window.dispatchEvent(
+					new CustomEvent(TIMER_RESULT_EVENT, {
+						detail: { id: sent.id, status },
+					}),
+				)
+			})
+			expect(onNativeTimerScheduled).not.toHaveBeenCalled()
+			expect(result.current.timers).toHaveLength(1)
+			expect(result.current.timers[0]).toMatchObject({
+				id: sent.id,
+				label: 'Pasta · Step 1 (8 min)',
+				durationSeconds: 480,
+				status: 'running',
+			})
+			// Must NOT re-post scheduleShellTimer on fallback.
+			expect(env.timerMessages).toHaveLength(1)
+			expect(env.hapticMessages).toEqual(['selection'])
+		},
+	)
+
+	test('previous TestFlight build (timer handler without __qmShellCapabilities) keeps web tray and posts schedule', () => {
+		using env = setupEnv()
+		const onNativeTimerScheduled = vi.fn()
+		const { result } = renderHook(() =>
+			useRecipeTimers({
+				userId: 'u1',
+				householdId: 'h1',
+				onNativeTimerScheduled,
+			}),
+		)
+
+		act(() => {
+			result.current.start({
+				recipeId: 'r1',
+				recipeTitle: 'Soup',
+				label: 'Soup · 10 min',
+				durationSeconds: 600,
+			})
+		})
+		expect(result.current.timers).toHaveLength(1)
+		expect(env.timerMessages).toHaveLength(1)
+		expect(onNativeTimerScheduled).not.toHaveBeenCalled()
 	})
 })

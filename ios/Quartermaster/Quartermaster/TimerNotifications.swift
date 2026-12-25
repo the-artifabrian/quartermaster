@@ -218,6 +218,173 @@ final class TimerScheduleCoordinator {
     }
 }
 
+/// Outcome reported back to the Web page after an `AlarmKit` `schedule`
+/// command settles. Superseded or cancelled commands emit no outcome.
+enum TimerScheduleOutcome: String, Equatable {
+    case scheduled
+    case denied
+    case failed
+}
+
+/// Platform-independent backend used by `AlarmKitTimerCoordinator` so UUID
+/// mapping, authorization coalescing, cancellation, supersede, backend error,
+/// and stale-`fireAt` handling can be verified deterministically in
+/// `ios/checks/`.
+protocol AlarmKitTimerBackend: AnyObject {
+    func currentAuthStatus() -> TimerAuthStatus
+    func requestAuthorization(completion: @escaping (Bool) -> Void)
+    func scheduleAlarm(
+        uuid: UUID,
+        title: String,
+        remainingSeconds: TimeInterval,
+        completion: @escaping (Bool) -> Void
+    )
+    func cancelAlarm(uuid: UUID)
+}
+
+/// Coordinates async `AlarmKit` `schedule`/`cancel` commands on a single serial
+/// queue, mapping Web string IDs stably to UUIDs and reporting the final
+/// `TimerScheduleOutcome` for each non-superseded schedule command.
+final class AlarmKitTimerCoordinator {
+    private let backend: AlarmKitTimerBackend
+    private let now: () -> Date
+    private let queue: DispatchQueue
+    private let onResult: (String, TimerScheduleOutcome) -> Void
+    private var versions: [String: UInt64] = [:]
+    private var idMap: [String: UUID] = [:]
+    private var authInFlight = false
+    private var authWaiters: [(Bool) -> Void] = []
+
+    init(
+        backend: AlarmKitTimerBackend,
+        now: @escaping () -> Date = Date.init,
+        queue: DispatchQueue = DispatchQueue(label: "app.useqm.ios.alarmkit-coordinator"),
+        onResult: @escaping (String, TimerScheduleOutcome) -> Void = { _, _ in }
+    ) {
+        self.backend = backend
+        self.now = now
+        self.queue = queue
+        self.onResult = onResult
+    }
+
+    func handle(_ command: TimerBridgeCommand) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.handleOnQueue(command)
+        }
+    }
+
+    /// Runs a barrier block on the coordinator's serial queue (useful in tests
+    /// to wait deterministically for queued commands to settle).
+    func sync(_ block: () -> Void) {
+        queue.sync(execute: block)
+    }
+
+    private func handleOnQueue(_ command: TimerBridgeCommand) {
+        switch command {
+        case .schedule(let id, let title, let seconds):
+            scheduleOnQueue(id: id, title: title, seconds: seconds)
+        case .cancel(let id):
+            cancelOnQueue(id: id)
+        }
+    }
+
+    private func uuid(for id: String) -> UUID {
+        if let parsed = UUID(uuidString: id) {
+            return parsed
+        }
+        if let existing = idMap[id] {
+            return existing
+        }
+        let generated = UUID()
+        idMap[id] = generated
+        return generated
+    }
+
+    private func bumpVersion(for id: String) -> UInt64 {
+        let next = (versions[id] ?? 0) &+ 1
+        versions[id] = next
+        return next
+    }
+
+    private func isCurrent(id: String, version: UInt64) -> Bool {
+        versions[id] == version
+    }
+
+    private func requestAuthorizationCoalesced(completion: @escaping (Bool) -> Void) {
+        authWaiters.append(completion)
+        if authInFlight {
+            return
+        }
+        authInFlight = true
+
+        backend.requestAuthorization { [weak self] granted in
+            guard let self else { return }
+            self.queue.async { [weak self] in
+                guard let self else { return }
+                let waiters = self.authWaiters
+                self.authWaiters = []
+                self.authInFlight = false
+                for waiter in waiters {
+                    waiter(granted)
+                }
+            }
+        }
+    }
+
+    private func commitIfValidOnQueue(
+        id: String,
+        version: UInt64,
+        title: String,
+        fireAt: Date
+    ) {
+        guard isCurrent(id: id, version: version) else { return }
+        let remaining = fireAt.timeIntervalSince(now())
+        guard remaining > 0 else {
+            onResult(id, .failed)
+            return
+        }
+        let alarmUUID = uuid(for: id)
+        backend.scheduleAlarm(uuid: alarmUUID, title: title, remainingSeconds: remaining) { [weak self] ok in
+            guard let self else { return }
+            self.queue.async { [weak self] in
+                guard let self, self.isCurrent(id: id, version: version) else { return }
+                self.onResult(id, ok ? .scheduled : .failed)
+            }
+        }
+    }
+
+    private func scheduleOnQueue(id: String, title: String, seconds: Int) {
+        let fireAt = now().addingTimeInterval(TimeInterval(seconds))
+        let version = bumpVersion(for: id)
+
+        switch backend.currentAuthStatus() {
+        case .authorized:
+            commitIfValidOnQueue(id: id, version: version, title: title, fireAt: fireAt)
+        case .notDetermined:
+            requestAuthorizationCoalesced { [weak self] granted in
+                guard let self, self.isCurrent(id: id, version: version) else { return }
+                if granted {
+                    self.commitIfValidOnQueue(id: id, version: version, title: title, fireAt: fireAt)
+                } else {
+                    self.onResult(id, .denied)
+                }
+            }
+        case .denied:
+            onResult(id, .denied)
+        }
+    }
+
+    private func cancelOnQueue(id: String) {
+        _ = bumpVersion(for: id)
+        if let parsed = UUID(uuidString: id) {
+            backend.cancelAlarm(uuid: parsed)
+        } else if let mapped = idMap.removeValue(forKey: id) {
+            backend.cancelAlarm(uuid: mapped)
+        }
+    }
+}
+
 #if canImport(UserNotifications)
 private final class SystemTimerNotificationBackend: TimerNotificationBackend {
     private let center: UNUserNotificationCenter

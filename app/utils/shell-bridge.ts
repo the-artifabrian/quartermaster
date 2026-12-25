@@ -22,6 +22,8 @@ declare global {
 		}
 		/** Epoch-ms stamps the shell injects at document start. */
 		__qmShell?: { initAt: number; loadAt: number }
+		/** Capability flags the shell injects at document start on every document. */
+		__qmShellCapabilities?: { systemTimers?: boolean }
 		/**
 		 * A link or screenshots shared through the iOS app's own Share
 		 * Extension, set by the shell on the import page it opened for them.
@@ -40,14 +42,16 @@ const HAPTIC_KINDS: ReadonlySet<string> = new Set<HapticKind>([
 	'error',
 ])
 
-function post(name: ShellHandlerName, message: string) {
-	if (typeof window === 'undefined') return
+function post(name: ShellHandlerName, message: string): boolean {
+	if (typeof window === 'undefined') return false
 	try {
 		const handler = window.webkit?.messageHandlers?.[name]
-		if (typeof handler?.postMessage !== 'function') return
+		if (typeof handler?.postMessage !== 'function') return false
 		handler.postMessage(message)
+		return true
 	} catch {
 		// Feedback for the shell must never break the action that caused it.
+		return false
 	}
 }
 
@@ -66,10 +70,55 @@ const MAX_TIMER_ID_LENGTH = 128
 const MAX_TIMER_TITLE_LENGTH = 200
 const MAX_TIMER_SECONDS = 86_400
 
+export const TIMER_RESULT_EVENT = 'qm:timer-result'
+
+export type ShellTimerResultStatus = 'scheduled' | 'denied' | 'failed'
+
+export type ShellTimerResult = {
+	id: string
+	status: ShellTimerResultStatus
+}
+
+const VALID_TIMER_RESULT_STATUSES: ReadonlySet<string> =
+	new Set<ShellTimerResultStatus>(['scheduled', 'denied', 'failed'])
+
 /**
- * Ask the iOS shell to schedule a local notification for a cooking timer.
- * Silently no-ops outside the shell or on older TestFlight builds without the
- * `timer` message handler.
+ * True when running inside an iOS shell that schedules true system-managed
+ * countdown timers (AlarmKit, iOS 26+) and reports results via
+ * `qm:timer-result`.
+ */
+export function hasNativeSystemTimers(): boolean {
+	if (typeof window === 'undefined') return false
+	return (
+		window.__qmShellCapabilities?.systemTimers === true &&
+		typeof window.webkit?.messageHandlers?.timer?.postMessage === 'function'
+	)
+}
+
+/** Listen for `qm:timer-result` events dispatched by the iOS shell. */
+export function listenForShellTimerResult(
+	listener: (result: ShellTimerResult) => void,
+) {
+	if (typeof window === 'undefined') return () => {}
+	const handleEvent = (event: Event) => {
+		const detail = (event as CustomEvent<unknown>).detail
+		if (typeof detail !== 'object' || detail === null) return
+		if (!('id' in detail) || !('status' in detail)) return
+		if (typeof detail.id !== 'string' || typeof detail.status !== 'string') {
+			return
+		}
+		const id = detail.id.trim()
+		if (!id || !VALID_TIMER_RESULT_STATUSES.has(detail.status)) return
+		listener({ id, status: detail.status as ShellTimerResultStatus })
+	}
+	window.addEventListener(TIMER_RESULT_EVENT, handleEvent)
+	return () => window.removeEventListener(TIMER_RESULT_EVENT, handleEvent)
+}
+
+/**
+ * Ask the iOS shell to schedule a system timer or local notification for a
+ * cooking timer. Returns `true` when the message was posted to the `timer`
+ * handler, `false` otherwise.
  */
 export function scheduleShellTimer({
 	id,
@@ -79,7 +128,7 @@ export function scheduleShellTimer({
 	id: string
 	title: string
 	seconds: number
-}) {
+}): boolean {
 	const trimmedId = id.trim()
 	const trimmedTitle = Array.from(title.trim())
 		.slice(0, MAX_TIMER_TITLE_LENGTH)
@@ -93,9 +142,9 @@ export function scheduleShellTimer({
 		roundedSeconds < 1 ||
 		roundedSeconds > MAX_TIMER_SECONDS
 	) {
-		return
+		return false
 	}
-	post(
+	return post(
 		'timer',
 		JSON.stringify({
 			action: 'schedule',

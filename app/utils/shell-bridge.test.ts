@@ -10,11 +10,15 @@ import {
 	getShellLaunchTiming,
 	haptic,
 	type HapticKind,
+	hasNativeSystemTimers,
 	listenForShellRefresh,
+	listenForShellTimerResult,
 	postTheme,
 	reportLaunchPainted,
 	scheduleShellTimer,
+	type ShellTimerResult,
 	takeShareImport,
+	TIMER_RESULT_EVENT,
 } from './shell-bridge.ts'
 import { MAX_RAW_TEXT_LENGTH } from './recipe-validation.ts'
 
@@ -40,6 +44,7 @@ function shellGlobals() {
 			vi.restoreAllMocks()
 			delete window.webkit
 			delete window.__qmShell
+			delete window.__qmShellCapabilities
 			delete window.__qmShareImport
 			vi.useRealTimers()
 		},
@@ -507,4 +512,100 @@ test('timer bridge calls swallow postMessage errors', () => {
 		scheduleShellTimer({ id: 't1', title: 'Soup', seconds: 60 }),
 	).not.toThrow()
 	expect(() => cancelShellTimer('t1')).not.toThrow()
+})
+
+test('hasNativeSystemTimers requires both __qmShellCapabilities.systemTimers and timer handler', () => {
+	using _globals = shellGlobals()
+	expect(hasNativeSystemTimers()).toBe(false)
+
+	// Previous TestFlight build: timer handler exists, no capabilities global.
+	installHandlers({ timer: recordingHandler().handler })
+	expect(hasNativeSystemTimers()).toBe(false)
+
+	// iOS 17-25 shell: explicitly false.
+	window.__qmShellCapabilities = { systemTimers: false }
+	expect(hasNativeSystemTimers()).toBe(false)
+
+	// Capabilities true but handler missing.
+	delete window.webkit
+	window.__qmShellCapabilities = { systemTimers: true }
+	expect(hasNativeSystemTimers()).toBe(false)
+
+	// Both present.
+	installHandlers({ timer: recordingHandler().handler })
+	expect(hasNativeSystemTimers()).toBe(true)
+})
+
+test('scheduleShellTimer returns whether the message was posted', () => {
+	using _globals = shellGlobals()
+	expect(scheduleShellTimer({ id: 't1', title: 'Soup', seconds: 60 })).toBe(
+		false,
+	)
+
+	installHandlers({ timer: recordingHandler().handler })
+	expect(scheduleShellTimer({ id: 't1', title: 'Soup', seconds: 0 })).toBe(
+		false,
+	)
+	expect(scheduleShellTimer({ id: 't1', title: 'Soup', seconds: 60 })).toBe(
+		true,
+	)
+
+	installHandlers({
+		timer: {
+			postMessage: () => {
+				throw new Error('bridge closed')
+			},
+		},
+	})
+	expect(scheduleShellTimer({ id: 't1', title: 'Soup', seconds: 60 })).toBe(
+		false,
+	)
+})
+
+test('listenForShellTimerResult validates event payloads and unsubscribes cleanly', () => {
+	using _globals = shellGlobals()
+	const received: ShellTimerResult[] = []
+	const unsubscribe = listenForShellTimerResult((result) => {
+		received.push(result)
+	})
+
+	window.dispatchEvent(new CustomEvent(TIMER_RESULT_EVENT))
+	window.dispatchEvent(
+		new CustomEvent(TIMER_RESULT_EVENT, {
+			detail: { id: '   ', status: 'scheduled' },
+		}),
+	)
+	window.dispatchEvent(
+		new CustomEvent(TIMER_RESULT_EVENT, {
+			detail: { id: 't1', status: 'unknown' },
+		}),
+	)
+	window.dispatchEvent(
+		new CustomEvent(TIMER_RESULT_EVENT, {
+			detail: { id: 't1', status: 'scheduled' },
+		}),
+	)
+	window.dispatchEvent(
+		new CustomEvent(TIMER_RESULT_EVENT, {
+			detail: { id: 't2', status: 'denied' },
+		}),
+	)
+	window.dispatchEvent(
+		new CustomEvent(TIMER_RESULT_EVENT, {
+			detail: { id: 't3', status: 'failed' },
+		}),
+	)
+
+	unsubscribe()
+	window.dispatchEvent(
+		new CustomEvent(TIMER_RESULT_EVENT, {
+			detail: { id: 't4', status: 'scheduled' },
+		}),
+	)
+
+	expect(received).toEqual([
+		{ id: 't1', status: 'scheduled' },
+		{ id: 't2', status: 'denied' },
+		{ id: 't3', status: 'failed' },
+	])
 })

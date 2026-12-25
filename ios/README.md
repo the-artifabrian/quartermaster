@@ -10,26 +10,30 @@ buildable folders: any file added there joins the app or the Share Extension
 target without touching the project file. Files in `Quartermaster/Shared/` join
 both.
 
-| File                                           | Role                                                                                         |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `QuartermasterApp.swift`                       | App entry, one SwiftUI scene, incoming links, page inbox                                     |
-| `ShellViewController.swift`                    | Web view, navigation and UI delegates, offline view hosting, appearance                      |
-| `ShellBridge.swift`                            | Page-to-shell messages, pull to refresh, launch timing (Shell bridge)                        |
-| `SafeArea.swift`                               | The screen's insets, handed to the page before its first paint                               |
-| `ShellConfig.swift`                            | Base URL, start path, user agent token, app-bound check, back swipe                          |
-| `LinkPolicy.swift`                             | Where a URL opens: web view, Safari sheet, or iOS; what is an app page                       |
-| `IncomingURL.swift`                            | Which page an incoming link opens                                                            |
-| `ShareIntent.swift`                            | A share waiting for its import page, and the scripts that hand it over                       |
-| `Shared/ShareStore.swift`                      | The App Group handoff from the Share Extension: nonces, single use, expiry, screenshot files |
-| `ResumeState.swift`                            | Which page a cold start reopens                                                              |
-| `QuickActions.swift`                           | Home Screen quick actions, app and scene delegates                                           |
-| `OfflineView.swift`                            | Native offline view with Retry                                                               |
-| `Info.plist`                                   | App-bound domains, base URL, URL scheme, quick actions, launch screen, permission strings    |
-| `QuartermasterShare/ShareViewController.swift` | Share Extension: picks the shared link, screenshots, or text, hands them to the app          |
-| `QuartermasterShare/SharedImageEncoder.swift`  | Share Extension: re-encodes shared images as the JPEG the import takes                       |
-| `QuartermasterShare/SharePick.swift`           | Share Extension: whether a share imports its link, its images, or its plain text             |
-| `QuartermasterShare/Info.plist`                | Share Extension activation rule                                                              |
-| `*.entitlements`                               | Associated Domains (app), and the `group.app.useqm.ios` App Group (both targets)             |
+| File                                           | Role                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `QuartermasterApp.swift`                       | App entry, one SwiftUI scene, incoming links, page inbox                                       |
+| `ShellViewController.swift`                    | Web view, navigation and UI delegates, offline view hosting, appearance                        |
+| `ShellBridge.swift`                            | Page-to-shell messages, pull to refresh, launch timing, shell capabilities (Shell bridge)      |
+| `TimerNotifications.swift`                     | Cooking timer message parsing, `UNUserNotificationCenter` and AlarmKit scheduling coordinators |
+| `AlarmKitTimers.swift`                         | iOS 26+ `AlarmKit` backend for system-managed countdown timers                                 |
+| `TimerShared/CookingTimerAlarm.swift`          | Shared `AlarmMetadata` and `LiveActivityIntent` actions (app and widget targets only)          |
+| `QuartermasterWidgets/`                        | Widget Extension target rendering the iOS 26+ AlarmKit countdown Live Activity                 |
+| `SafeArea.swift`                               | The screen's insets, handed to the page before its first paint                                 |
+| `ShellConfig.swift`                            | Base URL, start path, user agent token, app-bound check, back swipe                            |
+| `LinkPolicy.swift`                             | Where a URL opens: web view, Safari sheet, or iOS; what is an app page                         |
+| `IncomingURL.swift`                            | Which page an incoming link opens                                                              |
+| `ShareIntent.swift`                            | A share waiting for its import page, and the scripts that hand it over                         |
+| `Shared/ShareStore.swift`                      | The App Group handoff from the Share Extension: nonces, single use, expiry, screenshot files   |
+| `ResumeState.swift`                            | Which page a cold start reopens                                                                |
+| `QuickActions.swift`                           | Home Screen quick actions, app and scene delegates                                             |
+| `OfflineView.swift`                            | Native offline view with Retry                                                                 |
+| `Info.plist`                                   | App-bound domains, base URL, URL scheme, quick actions, launch screen, permission strings      |
+| `QuartermasterShare/ShareViewController.swift` | Share Extension: picks the shared link, screenshots, or text, hands them to the app            |
+| `QuartermasterShare/SharedImageEncoder.swift`  | Share Extension: re-encodes shared images as the JPEG the import takes                         |
+| `QuartermasterShare/SharePick.swift`           | Share Extension: whether a share imports its link, its images, or its plain text               |
+| `QuartermasterShare/Info.plist`                | Share Extension activation rule                                                                |
+| `*.entitlements`                               | Associated Domains (app), and the `group.app.useqm.ios` App Group (both targets)               |
 
 ## Open and run
 
@@ -119,34 +123,57 @@ was.
 
 ## Shell bridge
 
-The page and the shell talk through five `WKScriptMessageHandler`s, two
-CustomEvents and two injected scripts. `ShellBridge.swift` holds the shell's
+The page and the shell talk through five `WKScriptMessageHandler`s, three
+CustomEvents and three injected scripts. `ShellBridge.swift` holds the shell's
 side. The shell only listens to the main frame of the app's own host. Each
 message body is a string, and anything outside the values below is ignored.
 
-| Page to shell                                      | Body                                                           | Shell does                                                                      |
-| -------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `webkit.messageHandlers.haptic.postMessage(body)`  | `selection`, `light`, `medium`, `success`, `warning`, `error`  | Plays it: selection, light or medium impact, or a notification feedback         |
-| `webkit.messageHandlers.theme.postMessage(body)`   | `light`, `dark`                                                | Status bar for that theme; post on load and on every theme change               |
-| `webkit.messageHandlers.refresh.postMessage(body)` | `done`                                                         | Stops the pull-to-refresh spinner                                               |
-| `webkit.messageHandlers.launch.postMessage(body)`  | `painted`                                                      | Lifts the launch screen; post once a frame of the page is up                    |
-| `webkit.messageHandlers.timer.postMessage(body)`   | JSON string (`schedule` or `cancel`, see Cooking timers below) | Schedules or cancels a local notification (`qm.timer.<id>`) for a cooking timer |
+| Page to shell                                      | Body                                                           | Shell does                                                                                  |
+| -------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `webkit.messageHandlers.haptic.postMessage(body)`  | `selection`, `light`, `medium`, `success`, `warning`, `error`  | Plays it: selection, light or medium impact, or a notification feedback                     |
+| `webkit.messageHandlers.theme.postMessage(body)`   | `light`, `dark`                                                | Status bar for that theme; post on load and on every theme change                           |
+| `webkit.messageHandlers.refresh.postMessage(body)` | `done`                                                         | Stops the pull-to-refresh spinner                                                           |
+| `webkit.messageHandlers.launch.postMessage(body)`  | `painted`                                                      | Lifts the launch screen; post once a frame of the page is up                                |
+| `webkit.messageHandlers.timer.postMessage(body)`   | JSON string (`schedule` or `cancel`, see Cooking timers below) | Schedules or cancels a system timer (`AlarmKit`, iOS 26+) or local notification (iOS 17–25) |
 
 - **Cooking timers.** The page posts a JSON string to `timer`:
   - `{"action":"schedule","id":"<id>","title":"<label>","seconds":<int>}`
   - `{"action":"cancel","id":"<id>"}` `id` must be a non-empty string (at most
     128 characters). `title` must be a non-empty string (trimmed and truncated
-    to 200 characters). `seconds` must be an integer in `1...86400`. The shell
-    prefixes each notification request identifier with `qm.timer.`. Notification
-    authorization (`[.alert, .sound]`) is requested lazily on the first
-    `schedule` message — never on app launch. If authorization is denied or
-    unavailable, scheduling is a silent no-op. While the app is in the
-    foreground, `UNUserNotificationCenterDelegate` presents `qm.timer.*`
-    notifications with `[.banner, .sound]`. Previous TestFlight builds do not
-    register the `timer` handler, so the Web app checks for
-    `window.webkit?.messageHandlers?.timer` and falls back cleanly to its
-    in-page timer tray, Web Audio chime, and already-granted browser
-    `Notification` API.
+    to 200 characters). `seconds` must be an integer in `1...86400`.
+  - **iOS 26+ (`AlarmKit`).** On iOS 26 and later, `timer` is backed by
+    `AlarmKit` (`NSAlarmKitUsageDescription` + `NSSupportsLiveActivities` + the
+    `QuartermasterWidgets` Live Activity extension), so cooking timers run as
+    system-managed countdowns on the Lock Screen, Dynamic Island, StandBy, and
+    Apple Watch that break through Silent and Focus mode, with Pause, Resume,
+    Cancel, and Stop controls. Authorization is requested lazily on the first
+    `schedule` message — never on app launch. After each non-superseded
+    `schedule` finishes, the shell dispatches
+    `window.dispatchEvent(new CustomEvent('qm:timer-result', { detail: { id, status } }))`
+    in the main frame (only when `webView.url` is on the app host), passing `id`
+    and `status` (`'scheduled' | 'denied' | 'failed'`) via
+    `callAsyncJavaScript`.
+  - **Shell capabilities.** Every main-frame document receives a document-start
+    script setting `window.__qmShellCapabilities = { systemTimers: boolean }`
+    (`true` on iOS 26+ with `AlarmKit`, `false` on iOS 17–25). This script
+    persists across reloads and retries (unlike `__qmShell`, which is for launch
+    timing only).
+  - **iOS 17–25 & previous TestFlight builds.** On iOS 17–25, the shell falls
+    back to `UNUserNotificationCenter` local notifications prefixed with
+    `qm.timer.` (requesting `[.alert, .sound]` lazily on first `schedule`,
+    presenting `[.banner, .sound]` in the foreground, and silently no-oping if
+    denied or unavailable). Previous TestFlight builds either lack the `timer`
+    handler entirely or lack `window.__qmShellCapabilities`.
+  - **Web behavior.** When `window.__qmShellCapabilities?.systemTimers === true`
+    and `window.webkit?.messageHandlers?.timer` is present, tapping a duration
+    in a Recipe sends `schedule` and waits for `qm:timer-result`: on
+    `'scheduled'`, the page plays `haptic('success')` and shows a confirmation
+    toast without adding a duplicate floating pill to the in-page timer tray; on
+    `'denied'` or `'failed'`, it falls back cleanly to starting the in-page web
+    timer without re-posting `schedule`. Otherwise (browsers, iOS 17–25, and
+    previous TestFlight builds), the page keeps the in-page timer tray, Web
+    Audio chime, already-granted browser `Notification` API, and forwards to
+    `timer` if present.
 - **Pull to refresh.** Pulling the page down dispatches
   `window.dispatchEvent(new CustomEvent('qm:refresh'))`. The page revalidates
   its data and posts `done` to `refresh`; the spinner stops then, or after 5 s

@@ -1,4 +1,5 @@
 import {
+	type CSSProperties,
 	type ReactNode,
 	type RefObject,
 	useEffect,
@@ -34,6 +35,44 @@ const SHEET_QUERY = '(width < 40rem), (pointer: coarse) and (height <= 500px)'
 export function opensAsSheet() {
 	if (typeof window === 'undefined' || !window.matchMedia) return false
 	return window.matchMedia(SHEET_QUERY).matches
+}
+
+export type SheetViewportMetrics = {
+	keyboardInset: number
+	visibleHeight: number
+}
+
+/** Threshold below which viewport shrinks are ignored as Safari address-bar jitter. */
+const KEYBOARD_INSET_THRESHOLD_PX = 60
+
+/**
+ * Computes how far the software keyboard pushes up a phone bottom sheet and
+ * the visible viewport height it should fit inside. Small deltas (<= 60px) are
+ * ignored to avoid Safari address-bar jitter.
+ */
+export function computeSheetKeyboardInset(
+	innerHeight: number,
+	viewport: { height: number; offsetTop: number } | null | undefined,
+): SheetViewportMetrics {
+	const safeInner =
+		Number.isFinite(innerHeight) && innerHeight > 0
+			? Math.round(innerHeight)
+			: 0
+	if (
+		safeInner === 0 ||
+		!viewport ||
+		!Number.isFinite(viewport.height) ||
+		viewport.height <= 0 ||
+		!Number.isFinite(viewport.offsetTop)
+	) {
+		return { keyboardInset: 0, visibleHeight: safeInner }
+	}
+	const safeOffsetTop = Math.max(0, viewport.offsetTop)
+	const rawInset = Math.round(safeInner - (viewport.height + safeOffsetTop))
+	return {
+		keyboardInset: rawInset > KEYBOARD_INSET_THRESHOLD_PX ? rawInset : 0,
+		visibleHeight: Math.max(0, Math.round(viewport.height)),
+	}
 }
 
 /** The sheet that is open now. Opening another closes it first. */
@@ -76,7 +115,9 @@ type BottomSheetProps = {
 	className?: string
 	/** Classes for the part under the header, which scrolls. */
 	bodyClassName?: string
-	children: ReactNode
+	/** Optional non-scrolling bar pinned to the bottom of the panel. */
+	footer?: ReactNode
+	children?: ReactNode
 }
 
 /**
@@ -116,11 +157,14 @@ function SheetFrame({
 	returnFocusRef,
 	className,
 	bodyClassName,
+	footer,
 	children,
 }: BottomSheetProps & { onExited: () => void }) {
 	const rootRef = useRef<HTMLDivElement>(null)
 	const panelRef = useRef<HTMLDivElement>(null)
 	const backdropRef = useRef<HTMLDivElement>(null)
+	const [viewportMetrics, setViewportMetrics] =
+		useState<SheetViewportMetrics | null>(null)
 	// Read while the trigger still has focus, before this sheet takes it.
 	const previouslyFocusedRef = useRef<HTMLElement | null>(
 		typeof document !== 'undefined'
@@ -143,6 +187,37 @@ function SheetFrame({
 		backdropRef,
 		onDismiss: () => onCloseRef.current(),
 	})
+
+	// Track visualViewport while a phone sheet is open so it lifts above the
+	// software keyboard and shrinks max-height to stay under --safe-top.
+	useEffect(() => {
+		if (!open) return
+		const vv = window.visualViewport
+		if (!vv || !window.matchMedia) return
+		const read = () => {
+			if (!window.matchMedia(SHEET_QUERY).matches) {
+				setViewportMetrics(null)
+				return
+			}
+			const next = computeSheetKeyboardInset(window.innerHeight, vv)
+			setViewportMetrics((prev) =>
+				prev &&
+				prev.keyboardInset === next.keyboardInset &&
+				prev.visibleHeight === next.visibleHeight
+					? prev
+					: next,
+			)
+		}
+		read()
+		vv.addEventListener('resize', read)
+		vv.addEventListener('scroll', read)
+		window.addEventListener('resize', read)
+		return () => {
+			vv.removeEventListener('resize', read)
+			vv.removeEventListener('scroll', read)
+			window.removeEventListener('resize', read)
+		}
+	}, [open])
 
 	// A push from inside the sheet hid it as it left (dismissSheetForPush). A
 	// reopen during that exit keeps this frame: it shows again, before it
@@ -302,6 +377,15 @@ function SheetFrame({
 
 	const state = open ? 'open' : 'closed'
 	const descriptionId = `${labelledBy}-description`
+	const keyboardInset = viewportMetrics?.keyboardInset ?? 0
+	const panelStyle =
+		viewportMetrics != null
+			? ({
+					bottom: keyboardInset > 0 ? `${keyboardInset}px` : undefined,
+					'--sheet-viewport-h': `${viewportMetrics.visibleHeight}px`,
+				} as CSSProperties)
+			: undefined
+	const hasBody = children != null && children !== false
 
 	const frame = (
 		<div
@@ -327,9 +411,10 @@ function SheetFrame({
 				aria-describedby={description != null ? descriptionId : undefined}
 				data-bottom-sheet-panel=""
 				data-state={state}
+				style={panelStyle}
 				className={cn(
-					// Never taller than the screen under the status bar.
-					'bg-card shadow-warm-lg dialog:max-h-[85dvh] dialog:rounded-xl relative flex max-h-[calc(100dvh-var(--safe-top)-1rem)] w-full max-w-md flex-col rounded-t-2xl outline-none',
+					// Never taller than the visible viewport under the status bar.
+					'bg-card shadow-warm-lg dialog:max-h-[85dvh] dialog:rounded-xl relative flex max-h-[calc(var(--sheet-viewport-h,100dvh)-var(--safe-top)-1rem)] w-full max-w-md flex-col rounded-t-2xl outline-none',
 					className,
 				)}
 			>
@@ -357,16 +442,34 @@ function SheetFrame({
 					</div>
 					<BottomSheetClose onClose={() => onCloseRef.current()} />
 				</div>
-				<div
-					data-bottom-sheet-body=""
-					className={cn(
-						// Clears the home indicator on a phone.
-						'dialog:pb-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(1.25rem+var(--safe-bottom))]',
-						bodyClassName,
-					)}
-				>
-					{children}
-				</div>
+				{hasBody && (
+					<div
+						data-bottom-sheet-body=""
+						className={cn(
+							// Clears the home indicator on a phone when there is no footer.
+							'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5',
+							footer != null
+								? 'pb-3'
+								: keyboardInset > 0
+									? 'dialog:pb-5 pb-5'
+									: 'dialog:pb-5 pb-[calc(1.25rem+var(--safe-bottom))]',
+							bodyClassName,
+						)}
+					>
+						{children}
+					</div>
+				)}
+				{footer != null && (
+					<div
+						data-bottom-sheet-footer=""
+						className={cn(
+							'border-border/50 dialog:pb-4 shrink-0 border-t px-5 pt-3',
+							keyboardInset > 0 ? 'pb-4' : 'pb-[calc(1rem+var(--safe-bottom))]',
+						)}
+					>
+						{footer}
+					</div>
+				)}
 			</div>
 		</div>
 	)

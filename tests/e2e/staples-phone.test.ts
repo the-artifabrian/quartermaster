@@ -637,7 +637,7 @@ test.describe('the pinned +', () => {
 		expect(wide.x + wide.width).toBe((await contentEdges(page)).right)
 	})
 
-	test('opens the add form at the top of the page with its field focused inside the tap', async ({
+	test('opens a compact bottom sheet without scrolling away, with its field focused inside the tap', async ({
 		page,
 		login,
 	}) => {
@@ -655,17 +655,23 @@ test.describe('the pinned +', () => {
 			)
 		})
 		await pinnedRow(page).getByRole('button', { name: 'Add Staple' }).tap()
-		const field = page.getByRole('textbox', { name: 'Add a Staple' })
+		const sheet = page.getByRole('dialog', { name: 'Add Staple' })
+		await expect(sheet).toBeVisible()
+		const field = sheet.getByRole('textbox', { name: 'Add a Staple' })
 		await expect(field).toBeFocused()
 		expect(
 			await page.evaluate(
 				() => (window as unknown as { focusAtClick: string[] }).focusAtClick,
 			),
 		).toEqual(['new-staple'])
-		const fieldBox = await box(field)
-		expect(fieldBox.y).toBeGreaterThanOrEqual(0)
-		// Above where the keyboard comes up.
-		expect(fieldBox.y + fieldBox.height).toBeLessThan(844 / 2)
+		// Does not jump back to the top of the list.
+		expect(await scrollY(page)()).toBe(1500)
+		await sheet.evaluate((element) =>
+			Promise.all(element.getAnimations().map((a) => a.finished)),
+		)
+		const sheetBox = await box(sheet)
+		expect(Math.round(sheetBox.y + sheetBox.height)).toBe(844)
+		expect(sheetBox.height).toBeLessThan(844 * 0.4)
 	})
 
 	test('focus on it moves to the title’s + when the page goes back to the top', async ({
@@ -687,7 +693,7 @@ test.describe('the pinned +', () => {
 		await expect(pinnedPlus).toBeFocused()
 	})
 
-	test('Cancel and Escape give focus back to a + on the screen', async ({
+	test('Close, Escape and Add give focus back to a + on the screen', async ({
 		page,
 		login,
 	}) => {
@@ -695,37 +701,34 @@ test.describe('the pinned +', () => {
 		await seedStaples(user.householdId, many(40))
 		await page.goto('/staples')
 		await hydrated(searchField(page))
-		const field = page.getByRole('textbox', { name: 'Add a Staple' })
-		for (const how of ['Cancel', 'Escape'] as const) {
+		const sheet = page.getByRole('dialog', { name: 'Add Staple' })
+		const field = sheet.getByRole('textbox', { name: 'Add a Staple' })
+		for (const how of ['Close', 'Escape'] as const) {
 			await scrollTo(page, 1500)
 			await pinnedRow(page).getByRole('button', { name: 'Add Staple' }).tap()
 			await expect(field).toBeFocused()
-			if (how === 'Cancel')
-				await page.getByRole('button', { name: 'Cancel' }).tap()
+			if (how === 'Close')
+				await sheet.getByRole('button', { name: 'Close', exact: true }).tap()
 			else await page.keyboard.press('Escape')
-			await expect(field).toBeHidden()
+			await expect(sheet).toBeHidden()
 			await expectFocusOnAPlusOnScreen(page)
 		}
 
-		// Opened from the title's +, then scrolled far down with the field
-		// still focused: the search row comes back already pinned, and the
-		// title's + with it hidden.
-		for (const how of ['Cancel', 'Escape', 'Add'] as const) {
+		// Opened from the title's +, then scrolled far down with the sheet
+		// open: Close, Escape and Add return focus to the visible pinned +.
+		for (const how of ['Close', 'Escape', 'Add'] as const) {
 			await scrollTo(page, 0)
 			await page.locator('[data-title-add]').tap()
 			await expect(field).toBeFocused()
 			if (how === 'Add') await field.fill('Zz new Staple')
 			await scrollTo(page, 1500)
 			await expect(field).toBeFocused()
-			if (how === 'Cancel') {
-				// Off the screen up the page, so clicked where it is.
-				await page
-					.getByRole('button', { name: 'Cancel' })
-					.evaluate((element: HTMLElement) => element.click())
+			if (how === 'Close') {
+				await sheet.getByRole('button', { name: 'Close', exact: true }).tap()
 			} else {
 				await page.keyboard.press(how === 'Add' ? 'Enter' : 'Escape')
 			}
-			await expect(field).toBeHidden()
+			await expect(sheet).toBeHidden()
 			await expectFocusOnAPlusOnScreen(page)
 		}
 		await expect(stapleRow(page, 'Zz new Staple')).toHaveCount(1)

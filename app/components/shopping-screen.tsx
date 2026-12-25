@@ -146,10 +146,8 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const clearableNext = clearable(NEXT_SHOP)
 	const clearableLater = clearable(LATER)
 	const checkedLaterItems = clearableLater.length
-	// The counts follow the circles: a row counts as checked the moment it
-	// is tapped, on screen and in the spoken form alike.
+	// Follows the circles: a row counts as checked the moment it is tapped.
 	const toBuy = nextItems.filter((item) => !item.checked).length
-	const checkedNextItems = nextItems.length - toBuy
 
 	const doneIds = new Set(
 		[...next.done, ...later.done].map((row) => row.item.id),
@@ -212,26 +210,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 
 	const pickerTrigger =
 		'max-md:bg-muted max-md:hover:bg-muted whitespace-nowrap max-md:border-transparent max-md:px-3'
-	const nextShopStatus =
-		nextItems.length > 0 ? (
-			<>
-				<span
-					aria-hidden="true"
-					className="text-muted-foreground inline-block font-sans text-base font-normal whitespace-nowrap tabular-nums print:md:hidden"
-				>
-					{toBuy > 0 ? `${toBuy} to buy` : 'All checked'}
-				</span>
-				<span
-					aria-hidden="true"
-					className="text-muted-foreground hidden font-sans text-lg font-normal tabular-nums print:md:inline"
-				>
-					({checkedNextItems}/{nextItems.length})
-				</span>
-				<span className="sr-only">
-					, {checkedNextItems} of {nextItems.length} items for this shop checked
-				</span>
-			</>
-		) : null
 
 	return (
 		// On a phone the list ends clear of the add pill: the pill's 48px with
@@ -253,20 +231,13 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 				<div className="container-narrow md:container-form pt-4 pb-2 md:py-4">
 					<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
 						{/* On a phone the title row is the full width, with Shopping |
-						    Staples side by side, and the count + From Plan sit under it.
-						    On a wider screen the count stays in the title and From Plan
-						    ends the title row above ShoppingSwitch. */}
+						    Staples side by side, and From Plan sits under it when a Plan
+						    exists. On a wider screen From Plan ends the title row above
+						    ShoppingSwitch. */}
 						<div className="wide:flex-1 flex min-w-0 items-center gap-3 max-md:w-full">
 							<ShoppingTitle active="shopping" className="md:hidden" />
 							<TabTitle className="min-w-0 flex-1 max-md:hidden">
 								Shopping
-								{nextShopStatus && (
-									<>
-										{/* A space, not a margin: when the count wraps under the
-										    title it starts on the title's edge. */}{' '}
-										{nextShopStatus}
-									</>
-								)}
 							</TabTitle>
 							{totalItems >= 15 && (
 								<button
@@ -286,24 +257,14 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								</button>
 							)}
 						</div>
-						<div
-							className={cn(
-								'wide:ml-auto flex flex-wrap items-center gap-x-3 gap-y-2 max-md:min-h-6 max-md:w-full',
-								!hasMealPlan && 'md:hidden',
-							)}
-						>
-							{nextShopStatus && (
-								<p data-shopping-count="" className="leading-6 md:hidden">
-									{nextShopStatus}
-								</p>
-							)}
-							{hasMealPlan && (
+						{hasMealPlan && (
+							<div className="wide:ml-auto flex flex-wrap items-center gap-x-3 gap-y-2 max-md:w-full">
 								<ShoppingPlanPicker
 									weeks={weeksWithPlans}
 									triggerClassName={pickerTrigger}
 								/>
-							)}
-						</div>
+							</div>
+						)}
 					</div>
 					<ShoppingSwitch
 						active="shopping"

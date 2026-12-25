@@ -1,5 +1,6 @@
 import {
 	addDaysUTC,
+	formatShortDay,
 	getWeekStart,
 	parseDate,
 	serializeDate,
@@ -542,7 +543,10 @@ test('Shopping shows contributing Meal provenance inside item menu and edit shee
 	const list = await prisma.shoppingList.create({
 		data: { userId: user.id, householdId: user.householdId },
 	})
-	const planDate = parseDate('2026-12-24')
+	const planDate = addDaysUTC(browserToday(), 2)
+	const secondDate = addDaysUTC(browserToday(), 3)
+	const firstDayLabel = formatShortDay(planDate)
+	const secondDayLabel = formatShortDay(secondDate)
 	const plan = await prisma.mealPlan.create({
 		data: {
 			householdId: user.householdId,
@@ -568,7 +572,7 @@ test('Shopping shows contributing Meal provenance inside item menu and edit shee
 	const mealFromRecipe = await prisma.meal.create({
 		data: {
 			mealPlanId: plan.id,
-			date: addDaysUTC(planDate, 1),
+			date: secondDate,
 			order: 0,
 			label: 'lunch',
 			recipeItems: {
@@ -626,14 +630,18 @@ test('Shopping shows contributing Meal provenance inside item menu and edit shee
 	const provenance = page.getByTestId('shopping-item-provenance')
 	await expect(provenance).toBeVisible()
 	await expect(
-		provenance.getByText(/Thu 24 Dinner · Holiday Spread/),
+		provenance.getByText(`${firstDayLabel} Dinner · Holiday Spread`),
 	).toBeVisible()
-	await expect(provenance.getByText(/Fri 25 Lunch · Tomato Soup/)).toBeVisible()
+	await expect(
+		provenance.getByText(`${secondDayLabel} Lunch · Tomato Soup`),
+	).toBeVisible()
 	await expect(provenance.locator('li')).toHaveCount(2)
 
 	// Edit sheet also shows the provenance.
 	await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
 	const sheet = page.getByRole('dialog', { name: 'Edit item' })
 	await expect(sheet.getByTestId('shopping-item-provenance')).toBeVisible()
-	await expect(sheet.getByText(/Thu 24 Dinner · Holiday Spread/)).toBeVisible()
+	await expect(
+		sheet.getByText(`${firstDayLabel} Dinner · Holiday Spread`),
+	).toBeVisible()
 })

@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { useFetcher } from 'react-router'
 import { getHouseholdClientId } from '#app/utils/household-client.tsx'
 import { cn } from '#app/utils/misc.tsx'
+import { BottomSheet, opensAsSheet } from './ui/bottom-sheet.tsx'
 import { Button } from './ui/button.tsx'
 import { Icon } from './ui/icon.tsx'
 import { Input } from './ui/input.tsx'
@@ -71,12 +72,14 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 	const [search, setSearch] = useState('')
 	const [newStaple, setNewStaple] = useState('')
 	const [addOpen, setAddOpen] = useState(false)
+	const [addInSheet, setAddInSheet] = useState(false)
 	const [announcement, setAnnouncement] = useState('')
 	// Counts the add form's closes, so focus goes back to a + once each one
 	// has rendered.
 	const [addClosed, setAddClosed] = useState(0)
 	const addButtonRef = useRef<HTMLButtonElement>(null)
 	const pinnedAddRef = useRef<HTMLButtonElement>(null)
+	const newStapleInputRef = useRef<HTMLInputElement>(null)
 	const searchRef = useRef<HTMLInputElement>(null)
 	const pageRef = useRef<HTMLDivElement>(null)
 	const toolsRef = useRef<HTMLDivElement>(null)
@@ -89,7 +92,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 	const [searchKept, setSearchKept] = useState(staples.length >= SEARCH_FROM)
 	if (staples.length >= SEARCH_FROM && !searchKept) setSearchKept(true)
 	const showSearch = searchKept && staples.length > 0
-	const toolsShown = showSearch && !addOpen
+	const toolsShown = showSearch && (!addOpen || addInSheet)
 	usePinnedHeaderOffset(toolsRef, toolsShown)
 	const heldNames = staples.map((staple) => staple.displayName)
 
@@ -168,18 +171,26 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 	function openAdd(from: 'title' | 'pinned') {
 		// Already open: the + takes you back to the field.
 		if (addOpen) {
-			document.getElementById('new-staple')?.focus()
+			;(
+				newStapleInputRef.current ?? document.getElementById('new-staple')
+			)?.focus()
 			return
 		}
 		addFetcher.reset()
+		const asSheet = opensAsSheet()
 		// Rendered and focused inside the tap, so iOS raises the keyboard.
 		flushSync(() => {
-			setSearch('')
+			if (!asSheet) setSearch('')
+			setAddInSheet(asSheet)
 			setAddOpen(true)
 		})
-		document.getElementById('new-staple')?.focus({ preventScroll: true })
-		// From the pinned row the form is far up the page, under the title.
-		if (from === 'pinned') window.scrollTo({ top: 0, behavior: 'instant' })
+		;(
+			newStapleInputRef.current ?? document.getElementById('new-staple')
+		)?.focus({ preventScroll: true })
+		// From the pinned row the inline form is far up the page, under the title.
+		if (from === 'pinned' && !asSheet) {
+			window.scrollTo({ top: 0, behavior: 'instant' })
+		}
 	}
 
 	function cancelAdd() {
@@ -221,7 +232,9 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 						data-title-add=""
 						aria-label="Add Staple"
 						aria-expanded={addOpen}
-						aria-controls={addOpen ? 'add-staple-form' : undefined}
+						aria-controls={
+							addOpen && !addInSheet ? 'add-staple-form' : undefined
+						}
 						onClick={() => openAdd('title')}
 						// Scrolled away while the search row is pinned, where the
 						// row's own + takes its place.
@@ -236,7 +249,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 					Things you usually have.
 				</p>
 
-				{addOpen ? (
+				{addOpen && !addInSheet ? (
 					<addFetcher.Form
 						id="add-staple-form"
 						method="post"
@@ -254,6 +267,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 								Add a Staple
 							</label>
 							<Input
+								ref={newStapleInputRef}
 								id="new-staple"
 								name="displayName"
 								value={newStaple}
@@ -411,6 +425,53 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 					lead="Tap to add."
 				/>
 			) : null}
+			{addInSheet && (
+				<BottomSheet
+					open={addOpen}
+					onClose={cancelAdd}
+					labelledBy="add-staple-sheet-title"
+					title="Add Staple"
+					initialFocusRef={newStapleInputRef}
+					footer={
+						<addFetcher.Form id="add-staple-form" method="post">
+							<input type="hidden" name="intent" value="add-staple" />
+							{addFetcher.data?.status === 'error' && (
+								<p
+									className="text-foreground-destructive mb-2 text-sm"
+									role="alert"
+								>
+									{addFetcher.data.message ?? 'Could not add Staple'}
+								</p>
+							)}
+							<div className="flex items-center gap-2">
+								<label htmlFor="new-staple" className="sr-only">
+									Add a Staple
+								</label>
+								<Input
+									ref={newStapleInputRef}
+									id="new-staple"
+									name="displayName"
+									value={newStaple}
+									onChange={(event) => setNewStaple(event.currentTarget.value)}
+									placeholder="Staple name"
+									enterKeyHint="done"
+									autoCapitalize="none"
+									maxLength={200}
+									disabled={addFetcher.state !== 'idle'}
+									className="min-w-0 flex-1"
+								/>
+								<Button
+									type="submit"
+									className="shrink-0"
+									disabled={!newStaple.trim() || addFetcher.state !== 'idle'}
+								>
+									{addFetcher.state === 'idle' ? 'Add' : 'Adding…'}
+								</Button>
+							</div>
+						</addFetcher.Form>
+					}
+				/>
+			)}
 		</div>
 	)
 }

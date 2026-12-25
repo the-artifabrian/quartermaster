@@ -696,7 +696,7 @@ export function ShoppingPhone({
 			scale={scale}
 			decorative={decorative}
 			className={className}
-			label="Shopping on a phone: 7 to buy, and 2 of 9 checked, with Clear checked"
+			label="Shopping on a phone: 7 items in Next shop, and 2 of 9 checked, with Clear checked"
 		>
 			<div className={cn('pt-4 pb-2', page)}>
 				<div className="flex min-w-0 items-center gap-4">
@@ -718,9 +718,6 @@ export function ShoppingPhone({
 					</span>
 				</div>
 				<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-					<span className="text-muted-foreground inline-block font-sans text-base font-normal whitespace-nowrap tabular-nums">
-						{toBuy.length} to buy
-					</span>
 					<ShoppingSourceButton icon="calendar">From Plan</ShoppingSourceButton>
 				</div>
 			</div>

@@ -4,8 +4,8 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { expect, test, vi } from 'vitest'
-import { BottomSheet } from './bottom-sheet.tsx'
+import { describe, expect, test, vi } from 'vitest'
+import { BottomSheet, computeSheetKeyboardInset } from './bottom-sheet.tsx'
 
 // jsdom runs no CSS transitions. A sheet that is closing waits for its
 // animations, so the tests hand it one that finishes when they say so.
@@ -136,4 +136,218 @@ test('Escape closes only the open sheet, not one that is still leaving', async (
 	expect(onCloseFirst).toHaveBeenCalledTimes(1)
 	expect(onCloseSecond).toHaveBeenCalledTimes(1)
 	expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+describe('computeSheetKeyboardInset', () => {
+	test('returns 0 inset and innerHeight when visualViewport is null or undefined', () => {
+		expect(computeSheetKeyboardInset(844, null)).toEqual({
+			keyboardInset: 0,
+			visibleHeight: 844,
+		})
+		expect(computeSheetKeyboardInset(844, undefined)).toEqual({
+			keyboardInset: 0,
+			visibleHeight: 844,
+		})
+	})
+
+	test('returns 0 inset when the keyboard is closed', () => {
+		expect(
+			computeSheetKeyboardInset(844, { height: 844, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 844 })
+	})
+
+	test('ignores Safari address-bar jitter at or below 60px', () => {
+		expect(
+			computeSheetKeyboardInset(844, { height: 800, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 800 })
+		expect(
+			computeSheetKeyboardInset(844, { height: 784, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 784 })
+	})
+
+	test('returns the inset once it exceeds 60px', () => {
+		expect(
+			computeSheetKeyboardInset(844, { height: 783, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 61, visibleHeight: 783 })
+	})
+
+	test('computes inset for an open iOS keyboard with offsetTop 0', () => {
+		expect(
+			computeSheetKeyboardInset(844, { height: 500, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 344, visibleHeight: 500 })
+	})
+
+	test('accounts for a positive visualViewport offsetTop when scrolled', () => {
+		expect(
+			computeSheetKeyboardInset(844, { height: 420, offsetTop: 100 }),
+		).toEqual({ keyboardInset: 324, visibleHeight: 420 })
+	})
+
+	test('rounds fractional pixel measurements to integers', () => {
+		expect(
+			computeSheetKeyboardInset(844, { height: 500.4, offsetTop: 10.2 }),
+		).toEqual({ keyboardInset: 333, visibleHeight: 500 })
+	})
+
+	test('clamps negative rawInset to 0 when visualViewport exceeds innerHeight', () => {
+		expect(
+			computeSheetKeyboardInset(844, { height: 900, offsetTop: 20 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 900 })
+	})
+
+	test('does not fabricate a keyboard inset from a negative offsetTop', () => {
+		expect(
+			computeSheetKeyboardInset(844, { height: 844, offsetTop: -120 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 844 })
+	})
+
+	test('handles NaN, Infinity, and non-positive values safely', () => {
+		expect(
+			computeSheetKeyboardInset(Number.NaN, { height: 500, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 0 })
+		expect(
+			computeSheetKeyboardInset(844, { height: Number.NaN, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 844 })
+		expect(
+			computeSheetKeyboardInset(844, {
+				height: 500,
+				offsetTop: Number.POSITIVE_INFINITY,
+			}),
+		).toEqual({ keyboardInset: 0, visibleHeight: 844 })
+		expect(
+			computeSheetKeyboardInset(844, { height: -10, offsetTop: 0 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 844 })
+	})
+})
+
+test('footer renders as a pinned bar outside the scroll body and keeps the focus trap intact', async () => {
+	const user = userEvent.setup()
+	render(
+		<BottomSheet
+			open
+			onClose={() => {}}
+			labelledBy="footer-sheet-title"
+			title="Add"
+			footer={
+				<form>
+					<input aria-label="Item name" />
+					<button type="submit">Add item</button>
+				</form>
+			}
+		>
+			<p>Scrollable content</p>
+		</BottomSheet>,
+	)
+	const dialog = screen.getByRole('dialog', { name: 'Add' })
+	const body = dialog.querySelector('[data-bottom-sheet-body]')!
+	const footer = dialog.querySelector('[data-bottom-sheet-footer]')!
+	expect(body).toContainElement(screen.getByText('Scrollable content'))
+	expect(footer).toContainElement(
+		screen.getByRole('textbox', { name: 'Item name' }),
+	)
+	expect(body).not.toContainElement(
+		screen.getByRole('textbox', { name: 'Item name' }),
+	)
+
+	const close = within(dialog).getByRole('button', { name: 'Close' })
+	const submit = within(dialog).getByRole('button', { name: 'Add item' })
+	expect(close).toHaveFocus()
+	await user.keyboard('{Shift>}{Tab}{/Shift}')
+	expect(submit).toHaveFocus()
+	await user.keyboard('{Tab}')
+	expect(close).toHaveFocus()
+})
+
+test('omits the scroll body element when only a footer is provided', () => {
+	render(
+		<BottomSheet
+			open
+			onClose={() => {}}
+			labelledBy="compact-footer-title"
+			title="Add Staple"
+			footer={<input aria-label="Staple name" />}
+		/>,
+	)
+	const dialog = screen.getByRole('dialog', { name: 'Add Staple' })
+	expect(dialog.querySelector('[data-bottom-sheet-body]')).toBeNull()
+	expect(dialog.querySelector('[data-bottom-sheet-footer]')).not.toBeNull()
+})
+
+test('tracks visualViewport on phone sheets, lifts panel above keyboard, and collapses footer safe-bottom padding', () => {
+	const originalMatchMedia = window.matchMedia
+	const originalInnerHeight = window.innerHeight
+	const originalVisualViewport = window.visualViewport
+	const listeners = new Map<string, Set<() => void>>()
+	const mockViewport = {
+		height: 844,
+		offsetTop: 0,
+		addEventListener(type: string, cb: () => void) {
+			if (!listeners.has(type)) listeners.set(type, new Set())
+			listeners.get(type)!.add(cb)
+		},
+		removeEventListener(type: string, cb: () => void) {
+			listeners.get(type)?.delete(cb)
+		},
+	}
+	const emit = (type: string) => {
+		for (const cb of listeners.get(type) ?? []) cb()
+	}
+
+	Object.defineProperty(window, 'innerHeight', {
+		configurable: true,
+		value: 844,
+	})
+	Object.defineProperty(window, 'visualViewport', {
+		configurable: true,
+		value: mockViewport,
+	})
+	window.matchMedia = vi.fn().mockReturnValue({ matches: true })
+
+	try {
+		const { unmount } = render(
+			<BottomSheet
+				open
+				onClose={() => {}}
+				labelledBy="kb-sheet-title"
+				title="Add"
+				footer={<input aria-label="Name" />}
+			/>,
+		)
+		const panel = screen.getByRole('dialog', { name: 'Add' })
+		const footer = panel.querySelector('[data-bottom-sheet-footer]')!
+		expect(panel.style.bottom).toBe('')
+		expect(panel.style.getPropertyValue('--sheet-viewport-h')).toBe('844px')
+		expect(footer.className).toContain('pb-[calc(1rem+var(--safe-bottom))]')
+
+		// Keyboard opens (shrinks visualViewport height to 500px).
+		act(() => {
+			mockViewport.height = 500
+			emit('resize')
+		})
+		expect(panel.style.bottom).toBe('344px')
+		expect(panel.style.getPropertyValue('--sheet-viewport-h')).toBe('500px')
+		expect(footer.className).not.toContain('var(--safe-bottom)')
+
+		// Scroll updates visualViewport offsetTop.
+		act(() => {
+			mockViewport.offsetTop = 44
+			emit('scroll')
+		})
+		expect(panel.style.bottom).toBe('300px')
+		expect(panel.style.getPropertyValue('--sheet-viewport-h')).toBe('500px')
+
+		unmount()
+		expect(listeners.get('resize')?.size ?? 0).toBe(0)
+		expect(listeners.get('scroll')?.size ?? 0).toBe(0)
+	} finally {
+		window.matchMedia = originalMatchMedia
+		Object.defineProperty(window, 'innerHeight', {
+			configurable: true,
+			value: originalInnerHeight,
+		})
+		Object.defineProperty(window, 'visualViewport', {
+			configurable: true,
+			value: originalVisualViewport,
+		})
+	}
 })

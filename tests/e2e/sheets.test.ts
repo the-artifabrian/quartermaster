@@ -216,6 +216,14 @@ test('Add Meal is a sheet: picking a Recipe plans it and closes the sheet', asyn
 	await expect(sheet.getByRole('button', { name: 'Close picker' })).toHaveCount(
 		0,
 	)
+	// Search and Recipes come above optional Label chips on the phone sheet.
+	const searchBox = (await sheet
+		.getByPlaceholder('Search Recipes and Menus…')
+		.boundingBox())!
+	const lunchBox = (await sheet
+		.getByRole('button', { name: 'Lunch' })
+		.boundingBox())!
+	expect(searchBox.y + searchBox.height).toBeLessThan(lunchBox.y)
 
 	await sheet.getByRole('button', { name: 'Lunch' }).tap()
 	await sheet.getByRole('button', { name: /Miso Soup/ }).tap()

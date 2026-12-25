@@ -335,7 +335,7 @@ test.describe('a row checked off on a phone', () => {
 		).toBeVisible()
 	})
 
-	test('the count and its spoken form follow the tap while the check is out', async ({
+	test('the Checked count follows the tap while the check is out', async ({
 		page,
 		login,
 	}) => {
@@ -352,13 +352,13 @@ test.describe('a row checked off on a phone', () => {
 			await route.continue()
 		})
 		await openShopping(page)
-		const count = page.locator('[data-shopping-count]')
+		const checkedHeading = page.locator('[data-shopping-checked-heading]')
 		await row(page, 'Rice')
 			.getByRole('button', { name: 'Check off Rice' })
 			.click()
 		await expect.poll(() => release !== null).toBe(true)
-		await expect(count).toContainText('1 to buy')
-		await expect(count).toContainText(', 2 of 3 items for this shop checked')
+		await expect(checkedHeading).toContainText('2 of 3')
+		await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
 		release!()
 	})
 
@@ -671,10 +671,11 @@ test('with nothing checked yet, the first item sits right under the Shopping hea
 	await seed(user, [{ name: 'Milk' }, { name: 'Bread' }])
 	await openShopping(page)
 	await waitForHydration(page)
-	const count = page.locator('[data-shopping-count]')
+	const header = page.getByRole('navigation', { name: 'Shopping' })
 	const first = row(page, 'Bread')
 	await expect(first).toBeVisible()
-	const above = (await count.boundingBox())!
+	await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
+	const above = (await header.boundingBox())!
 	const below = (await first.boundingBox())!
 	expect(below.y - (above.y + above.height)).toBeLessThan(32)
 })
@@ -744,8 +745,7 @@ test('the Checked group counts, clears and leaves "Everything is checked"; Later
 		{ name: 'Tent pegs', horizon: 'later', checked: true },
 	])
 	await openShopping(page)
-	const count = page.locator('[data-shopping-count]')
-	await expect(count).toContainText('2 to buy')
+	await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
 	await expect(
 		page.getByRole('heading', { name: 'Checked', exact: true }),
 	).toHaveCount(0)
@@ -753,8 +753,6 @@ test('the Checked group counts, clears and leaves "Everything is checked"; Later
 	await row(page, 'Milk')
 		.getByRole('button', { name: 'Check off Milk' })
 		.click()
-	// The count follows the circle at once.
-	await expect(count).toContainText('1 to buy')
 	const checkedHeading = page.getByRole('heading', {
 		name: 'Checked',
 		exact: true,
@@ -766,7 +764,6 @@ test('the Checked group counts, clears and leaves "Everything is checked"; Later
 	await row(page, 'Bread')
 		.getByRole('button', { name: 'Check off Bread' })
 		.click()
-	await expect(count).toContainText('All checked')
 	await expect(page.getByText('Everything is checked')).toBeVisible()
 	await expect(
 		page.getByText(
@@ -862,15 +859,14 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 		15,
 	)
 
-	// A search narrows the list, not the count.
+	// A search narrows the list without reintroducing a header count.
 	await magnifier.click()
-	const count = page.locator('[data-shopping-count]')
-	await expect(count).toContainText('14 to buy', { useInnerText: true })
+	await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
 	await field.fill('lime')
 	await expect(page.getByRole('group', { name: /shopping item$/ })).toHaveCount(
 		3,
 	)
-	await expect(count).toContainText('14 to buy', { useInnerText: true })
+	await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
 
 	// The other phone deletes a row, leaving 14: the field goes, and so does
 	// its query, rather than narrowing a list with no field to clear it.
@@ -896,7 +892,7 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 	)
 })
 
-test('the floating Add an item pill opens a tall sheet with focus in the tap; it lists each add with an Undo', async ({
+test('the floating Add an item pill opens a compact bottom sheet with focus in the tap; it lists each add with an Undo', async ({
 	page,
 	login,
 }) => {
@@ -934,9 +930,12 @@ test('the floating Add an item pill opens a tall sheet with focus in the tap; it
 	await sheet.evaluate((element) =>
 		Promise.all(element.getAnimations().map((a) => a.finished)),
 	)
-	// Tall, with the field high up, clear of where the keyboard comes.
-	expect((await sheet.boundingBox())!.height).toBeGreaterThan(844 * 0.8)
-	expect((await name.boundingBox())!.y).toBeLessThan(200)
+	// Compact bottom-anchored sheet with the composer in the thumb zone.
+	const sheetBox = (await sheet.boundingBox())!
+	const nameBox = (await name.boundingBox())!
+	expect(Math.round(sheetBox.y + sheetBox.height)).toBe(844)
+	expect(sheetBox.height).toBeLessThan(844 * 0.5)
+	expect(nameBox.y).toBeGreaterThan(844 * 0.5)
 
 	const added = sheet.getByRole('list', { name: 'Just added' })
 	await name.fill('2 lemons')
@@ -946,6 +945,10 @@ test('the floating Add an item pill opens a tall sheet with focus in the tap; it
 	await name.fill('Butter')
 	await sheet.getByRole('button', { name: 'Add to Next shop' }).click()
 	await expect(added.getByRole('listitem')).toHaveText([/^Butter/, /lemons/])
+	// Just added scrolls above the bottom-anchored composer.
+	const addedBox = (await added.boundingBox())!
+	const nameBoxAfterAdd = (await name.boundingBox())!
+	expect(addedBox.y + addedBox.height).toBeLessThanOrEqual(nameBoxAfterAdd.y)
 	await expect
 		.poll(() => savedChecks(user.householdId))
 		.toEqual({ Butter: false, Milk: false, lemons: false })

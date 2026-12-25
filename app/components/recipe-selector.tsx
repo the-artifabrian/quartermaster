@@ -317,7 +317,7 @@ function ItemSelector({
 							})
 						}
 					}}
-					className="-mx-1 flex scroll-px-1 [scrollbar-width:none] flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain px-1 py-1 [&::-webkit-scrollbar]:hidden"
+					className="-mx-1.5 -my-0.5 flex scroll-px-1.5 [scrollbar-width:none] flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain px-1.5 py-1.5 [&::-webkit-scrollbar]:hidden"
 				>
 					<Chip
 						pressed={toTryOnly}

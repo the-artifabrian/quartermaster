@@ -219,7 +219,6 @@ function ToTryButton({ recipe }: { recipe: { id: string; toTry: boolean } }) {
 						variant="ghost"
 						size="icon"
 						aria-label={label}
-						aria-pressed={toTry}
 						className={cn(toTry && 'text-primary hover:text-primary/80')}
 					>
 						<Icon name={toTry ? 'bookmark-filled' : 'bookmark'} size="md" />

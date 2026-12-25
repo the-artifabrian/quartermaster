@@ -140,6 +140,7 @@ export function RecipeCard({
 								<Icon
 									name="bookmark-filled"
 									size="xs"
+									aria-hidden="true"
 									className="text-primary"
 								/>
 								To try
@@ -172,7 +173,12 @@ export function RecipeCard({
 							data-to-try=""
 							className="text-muted-foreground text-label flex items-center gap-1"
 						>
-							<Icon name="bookmark-filled" size="xs" className="text-primary" />
+							<Icon
+								name="bookmark-filled"
+								size="xs"
+								aria-hidden="true"
+								className="text-primary"
+							/>
 							To try
 						</span>
 					)}

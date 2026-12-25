@@ -827,3 +827,60 @@ test('New stops at the row whose linked Recipe was deleted while the form was op
 		await prisma.recipe.count({ where: { householdId: session.householdId } }),
 	).toBe(0)
 })
+
+test('editing a Recipe preserves toTry when neither toTryField nor toTry is posted, and clears it when toTryField=1 omits toTry', async () => {
+	const session = await setupUser()
+	const recipe = await prisma.recipe.create({
+		data: {
+			title: 'Saved To Try',
+			toTry: true,
+			userId: session.userId,
+			householdId: session.householdId,
+			ingredients: { create: { name: 'tomato', order: 0 } },
+			instructions: { create: { content: 'Slice tomato.', order: 0 } },
+		},
+		include: { ingredients: true, instructions: true },
+	})
+	const path = `/recipes/${recipe.id}/edit`
+
+	// Pre-deploy cached tab omits both toTryField and toTry → preserves true
+	await editAction({
+		request: await post(session, path, [
+			['title', 'Saved To Try'],
+			...rowFields(
+				[{ id: recipe.ingredients[0]!.id, name: 'tomato' }],
+				[{ id: recipe.instructions[0]!.id, content: 'Slice tomato.' }],
+			),
+		]),
+		...routeArgs('/recipes/:recipeId/edit', { recipeId: recipe.id }),
+	})
+	expect(
+		(
+			await prisma.recipe.findUniqueOrThrow({
+				where: { id: recipe.id },
+				select: { toTry: true },
+			})
+		).toTry,
+	).toBe(true)
+
+	// Current form with checkbox unchecked posts toTryField=1 without toTry → sets false
+	await editAction({
+		request: await post(session, path, [
+			['title', 'Saved To Try'],
+			['toTryField', '1'],
+			...rowFields(
+				[{ id: recipe.ingredients[0]!.id, name: 'tomato' }],
+				[{ id: recipe.instructions[0]!.id, content: 'Slice tomato.' }],
+			),
+		]),
+		...routeArgs('/recipes/:recipeId/edit', { recipeId: recipe.id }),
+	})
+	expect(
+		(
+			await prisma.recipe.findUniqueOrThrow({
+				where: { id: recipe.id },
+				select: { toTry: true },
+			})
+		).toTry,
+	).toBe(false)
+})

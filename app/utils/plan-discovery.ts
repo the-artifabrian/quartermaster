@@ -201,7 +201,8 @@ export function computeRecipePlanMetadata(
 	return result
 }
 
-const SALT_STAPLE_VARIANTS = new Set(['sea salt', 'kosher salt', 'table salt'])
+const SALT_STAPLE_VARIANT_RE =
+	/^(?:(?:sea|kosher|table|flaky|fine|coarse)\s+)+salt$/i
 
 function isExcludedStapleName(
 	rawName: string,
@@ -227,7 +228,8 @@ function isExcludedStapleName(
 		}
 		if (
 			excludedStaples.has('salt') &&
-			(SALT_STAPLE_VARIANTS.has(exact) || SALT_STAPLE_VARIANTS.has(canonical))
+			(SALT_STAPLE_VARIANT_RE.test(exact) ||
+				SALT_STAPLE_VARIANT_RE.test(canonical))
 		) {
 			return true
 		}

@@ -42,7 +42,7 @@ test('marking a Recipe To try works from detail, filters Recipes, and clears whe
 	await toTryButton.click()
 	await expect(
 		page.getByRole('button', { name: 'Remove from To try' }),
-	).toHaveAttribute('aria-pressed', 'true')
+	).toBeVisible()
 	await expect
 		.poll(
 			async () =>

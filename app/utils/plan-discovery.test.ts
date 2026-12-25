@@ -371,11 +371,21 @@ describe('computeSharedIngredients', () => {
 			[
 				{
 					id: 'planned',
-					ingredientNames: ['sea salt', 'salt and black pepper', 'garlic'],
+					ingredientNames: [
+						'sea salt',
+						'flaky sea salt',
+						'salt and black pepper',
+						'garlic',
+					],
 				},
 				{
 					id: 'candidate',
-					ingredientNames: ['kosher salt', 'salt & black pepper', 'garlic'],
+					ingredientNames: [
+						'kosher salt',
+						'coarse kosher salt',
+						'salt & black pepper',
+						'garlic',
+					],
 				},
 			],
 			new Set(['planned']),

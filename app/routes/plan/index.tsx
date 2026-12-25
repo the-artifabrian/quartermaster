@@ -187,6 +187,17 @@ export async function clientAction({
 	try {
 		return await serverAction()
 	} catch (error) {
+		if (intent === 'setItemCooked') {
+			const status =
+				isRouteErrorResponse(error) || error instanceof Response
+					? error.status
+					: null
+			// Let redirects and auth/permission responses propagate.
+			if (status !== null && status < 500 && status !== 404) {
+				throw error
+			}
+			return { status: 'error' as const, offline: isNetworkFailure(error) }
+		}
 		if (
 			intent === 'updateMealDetails' &&
 			((isRouteErrorResponse(error) && error.status === 404) ||

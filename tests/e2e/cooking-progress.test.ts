@@ -80,8 +80,9 @@ for (const width of [390, 1280]) {
 			exact: true,
 		})
 		const step = page
-			.getByRole('checkbox')
+			.locator('[data-step-id]')
 			.filter({ hasText: 'Boil for 10 minutes' })
+			.getByRole('checkbox')
 		const more = page.getByRole('button', { name: 'More actions' })
 		const reset = page.getByRole('menuitem', { name: 'Reset cooking checks' })
 		await more.click()
@@ -165,8 +166,9 @@ test('cooking checks isolate accounts and household changes in the same browser'
 		})
 		const ingredient = page.getByRole('checkbox', { name: 'rice', exact: true })
 		const step = page
-			.getByRole('checkbox')
+			.locator('[data-step-id]')
 			.filter({ hasText: 'Boil the rice.' })
+			.getByRole('checkbox')
 		await page.goto(`/recipes/${recipe.id}`)
 		await ingredient.click()
 		await page.context().clearCookies()
@@ -218,8 +220,9 @@ test('edited cooking content cannot inherit checks after reload', async ({
 	await page.goto(`/recipes/${recipe.id}`)
 	await page.getByRole('checkbox', { name: 'carrot' }).click()
 	await page
-		.getByRole('checkbox')
+		.locator('[data-step-id]')
 		.filter({ hasText: 'Boil for 10 minutes.' })
+		.getByRole('checkbox')
 		.click()
 	await prisma.instruction.update({
 		where: { id: recipe.instructions[0]!.id },
@@ -228,7 +231,10 @@ test('edited cooking content cannot inherit checks after reload', async ({
 	await page.reload()
 	await expect(page.getByRole('checkbox', { name: 'carrot' })).toBeChecked()
 	await expect(
-		page.getByRole('checkbox').filter({ hasText: 'Roast for 30 minutes.' }),
+		page
+			.locator('[data-step-id]')
+			.filter({ hasText: 'Roast for 30 minutes.' })
+			.getByRole('checkbox'),
 	).not.toBeChecked()
 	await prisma.ingredient.update({
 		where: { id: recipe.ingredients[0]!.id },
@@ -271,7 +277,10 @@ test('editing a step mid-cook keeps the other checks, every row id, and a row ad
 	const ingredient = (name: string) =>
 		page.getByRole('checkbox', { name, exact: true })
 	const step = (text: string) =>
-		page.getByRole('checkbox').filter({ hasText: text })
+		page
+			.locator('[data-step-id]')
+			.filter({ hasText: text })
+			.getByRole('checkbox')
 
 	await page.goto(`/recipes/${recipe.id}`)
 	await hydrated(ingredient('spaghetti'))

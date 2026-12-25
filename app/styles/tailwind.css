@@ -698,7 +698,8 @@ html {
    (Add to Plan), and the page behind a sheet still scrolls. It steps aside
    while any sheet is open. */
 :root:has([data-bottom-sheet-panel][data-state='open'])
-	[data-floating-ingredients] {
+	[data-floating-ingredients],
+:root:has([data-bottom-sheet-panel][data-state='open']) [data-floating-timers] {
 	display: none;
 }
 

@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import {
 	InstructionWithCookingCues,
 	selectNonOverlappingCookingCues,
@@ -48,6 +48,77 @@ describe('InstructionWithCookingCues', () => {
 		expect(fireEvent.keyDown(cue, { key: ' ' })).toBe(false)
 		expect(tooltip).toHaveAttribute('aria-hidden', 'false')
 		expect(visibleInstructionText(container)).toBe('Roast at 400°F.')
+	})
+
+	test('renders passive duration span when onStartTimer is omitted', () => {
+		render(<InstructionWithCookingCues content="Simmer for 10 minutes." />)
+		const cue = screen.getByTestId('cooking-duration-cue')
+		expect(cue.tagName).toBe('SPAN')
+		expect(cue).toHaveTextContent('for 10 minutes')
+	})
+
+	test('renders durations over 24 hours as passive text while keeping 24h lower-bound ranges interactive', () => {
+		const onStartTimer = vi.fn()
+		const { rerender } = render(
+			<InstructionWithCookingCues
+				content="Marinate for 48 hours."
+				onStartTimer={onStartTimer}
+			/>,
+		)
+		const passiveCue = screen.getByTestId('cooking-duration-cue')
+		expect(passiveCue.tagName).toBe('SPAN')
+		expect(
+			screen.queryByRole('button', { name: /timer/i }),
+		).not.toBeInTheDocument()
+
+		rerender(
+			<InstructionWithCookingCues
+				content="Cold ferment for 24 to 48 hours."
+				onStartTimer={onStartTimer}
+			/>,
+		)
+		const activeCue = screen.getByRole('button', { name: 'Start 24 hrs timer' })
+		expect(activeCue.tagName).toBe('BUTTON')
+		expect(activeCue).toHaveTextContent('for 24 to 48 hours')
+	})
+
+	test('renders interactive timer button that stops click and Enter/Space propagation to parent checkbox', () => {
+		const onStartTimer = vi.fn()
+		const onParentClick = vi.fn()
+		const onParentKeyDown = vi.fn()
+		render(
+			<div onClick={onParentClick} onKeyDown={onParentKeyDown}>
+				<InstructionWithCookingCues
+					content="Bake for 12 to 15 minutes."
+					onStartTimer={onStartTimer}
+				/>
+			</div>,
+		)
+		const cue = screen.getByRole('button', { name: 'Start 12 min timer' })
+		expect(cue.tagName).toBe('BUTTON')
+		expect(cue).toHaveAttribute('type', 'button')
+		expect(cue).toHaveTextContent('for 12 to 15 minutes')
+
+		fireEvent.click(cue)
+		expect(onStartTimer).toHaveBeenCalledTimes(1)
+		expect(onStartTimer).toHaveBeenCalledWith(
+			expect.objectContaining({ durationSeconds: 720, label: '12 min' }),
+		)
+		expect(onParentClick).not.toHaveBeenCalled()
+
+		// Keydown stops propagation to parent checkbox without directly invoking
+		// onStartTimer (native <button> fires click on activation), and prevents
+		// held Enter repeat from spawning duplicate timers.
+		expect(fireEvent.keyDown(cue, { key: 'Enter' })).toBe(true)
+		expect(onStartTimer).toHaveBeenCalledTimes(1)
+		expect(onParentKeyDown).not.toHaveBeenCalled()
+
+		expect(fireEvent.keyDown(cue, { key: 'Enter', repeat: true })).toBe(false)
+		expect(onParentKeyDown).not.toHaveBeenCalled()
+
+		expect(fireEvent.keyDown(cue, { key: ' ' })).toBe(true)
+		expect(onStartTimer).toHaveBeenCalledTimes(1)
+		expect(onParentKeyDown).not.toHaveBeenCalled()
 	})
 })
 

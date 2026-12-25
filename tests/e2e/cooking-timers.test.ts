@@ -1,0 +1,348 @@
+import { parseDate, serializeDate } from '#app/utils/date.ts'
+import { prisma } from '#app/utils/db.server.ts'
+import { expect, hydrated, test } from '#tests/playwright-utils.ts'
+
+test.use({ viewport: { width: 390, height: 844 } })
+
+test('In-place step timers start without checking the step, support pause/resume/+1m/cancel, and reach Done', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const recipe = await prisma.recipe.create({
+		data: {
+			title: 'Herb Roast',
+			userId: user.id,
+			householdId: user.householdId,
+			instructions: {
+				create: [
+					{ content: 'Roast for 12 to 15 minutes until golden.', order: 0 },
+					{ content: 'Baste quickly for 1 second.', order: 1 },
+				],
+			},
+		},
+	})
+
+	await page.goto(`/recipes/${recipe.id}`)
+	const step1 = page
+		.locator('[data-step-id]')
+		.filter({ hasText: 'Roast for 12 to 15 minutes until golden.' })
+	const rangeCue = step1.getByRole('button', { name: 'Start 12 min timer' })
+	await hydrated(rangeCue)
+
+	// Ranged duration defaults to lower bound (12 min) and does NOT check the step.
+	await rangeCue.click()
+	await expect(step1.getByRole('checkbox')).toHaveAttribute(
+		'aria-checked',
+		'false',
+	)
+
+	const tray = page.getByTestId('recipe-timer-tray')
+	await expect(tray).toBeVisible()
+	const firstPill = tray.getByTestId('recipe-timer-pill').first()
+	await expect(firstPill).toHaveAttribute('data-timer-status', 'running')
+	await expect(firstPill.getByTestId('recipe-timer-countdown')).toHaveText(
+		/^(12:00|11:59)$/,
+	)
+	await expect(firstPill).toContainText('Herb Roast · Step 1 (12 min)')
+
+	// Pause freezes the timer.
+	await firstPill.getByRole('button', { name: /Pause/ }).click()
+	await expect(firstPill).toHaveAttribute('data-timer-status', 'paused')
+	await expect(firstPill).toContainText('Paused')
+
+	// +1m extends paused timer from ~12:00 to ~13:00.
+	await firstPill.getByRole('button', { name: /Add 1 minute/ }).click()
+	await expect(firstPill.getByTestId('recipe-timer-countdown')).toHaveText(
+		/^(13:00|12:59)$/,
+	)
+
+	// Resume transitions back to running.
+	await firstPill.getByRole('button', { name: /Resume/ }).click()
+	await expect(firstPill).toHaveAttribute('data-timer-status', 'running')
+
+	// Cancel removes it and hides the empty tray.
+	await firstPill.getByRole('button', { name: /Cancel/ }).click()
+	await expect(tray).toBeHidden()
+
+	// Keyboard Enter on a duration cue starts a timer without checking the step.
+	const step2 = page
+		.locator('[data-step-id]')
+		.filter({ hasText: 'Baste quickly for 1 second.' })
+	const shortCue = step2.getByRole('button', { name: 'Start 1 sec timer' })
+	await shortCue.focus()
+	await shortCue.press('Enter')
+	await expect(step2.getByRole('checkbox')).toHaveAttribute(
+		'aria-checked',
+		'false',
+	)
+
+	// Timer reaches 00:00 / Done state.
+	const shortPill = tray.getByTestId('recipe-timer-pill').first()
+	await expect(shortPill).toHaveAttribute('data-timer-status', 'done', {
+		timeout: 5_000,
+	})
+	await expect(shortPill.getByTestId('recipe-timer-countdown')).toHaveText(
+		'00:00',
+	)
+	await expect(shortPill).toContainText('Done')
+
+	// Dismiss clears the Done timer.
+	await shortPill.getByRole('button', { name: /Dismiss/ }).click()
+	await expect(tray).toBeHidden()
+})
+
+test('Multi-dish Meal switcher switches siblings via replace, keeps scale/checks/timers, and marks cooked', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const monday = parseDate('2026-11-16')
+	const mondayStr = serializeDate(monday)
+
+	const main = await prisma.recipe.create({
+		data: {
+			title: 'Roast Chicken',
+			userId: user.id,
+			householdId: user.householdId,
+			ingredients: {
+				create: { name: 'chicken thighs', amount: '4', unit: null, order: 0 },
+			},
+			instructions: {
+				create: { content: 'Bake for 25 minutes.', order: 0 },
+			},
+		},
+	})
+	const side = await prisma.recipe.create({
+		data: {
+			title: 'Lemon Potatoes',
+			userId: user.id,
+			householdId: user.householdId,
+			ingredients: {
+				create: { name: 'potatoes', amount: '500', unit: 'g', order: 0 },
+			},
+			instructions: {
+				create: { content: 'Toss and roast for 15 minutes.', order: 0 },
+			},
+		},
+	})
+	const plan = await prisma.mealPlan.create({
+		data: { householdId: user.householdId, weekStart: monday },
+	})
+	const meal = await prisma.meal.create({
+		data: {
+			mealPlanId: plan.id,
+			date: monday,
+			order: 0,
+			label: 'dinner',
+			recipeItems: {
+				create: [
+					{
+						recipeId: main.id,
+						recipeTitle: main.title,
+						scaleMultiplier: 2,
+						cooked: false,
+						order: 0,
+					},
+					{
+						recipeId: side.id,
+						recipeTitle: side.title,
+						scaleMultiplier: 1,
+						cooked: false,
+						order: 1,
+					},
+				],
+			},
+		},
+		include: { recipeItems: { orderBy: { order: 'asc' } } },
+	})
+	const mainItem = meal.recipeItems[0]!
+
+	// Open the first dish from Plan.
+	await page.goto(`/plan?weekStart=${mondayStr}&day=${mondayStr}`)
+	const mobilePlan = page.getByTestId('mobile-plan')
+	const mainLink = mobilePlan.getByRole('link', { name: 'Roast Chicken' })
+	await hydrated(mainLink)
+	await mainLink.click()
+
+	await expect(page).toHaveURL(
+		new RegExp(
+			`/recipes/${main.id}\\?.*scale=2.*mealId=${meal.id}&mealItemId=${mainItem.id}`,
+		),
+	)
+	const switcher = page.getByTestId('meal-dish-switcher')
+	await expect(switcher).toBeVisible()
+	await expect(
+		switcher.getByRole('link', { name: /Roast Chicken/ }),
+	).toHaveAttribute('aria-current', 'page')
+	await expect(
+		switcher.getByRole('link', { name: /Lemon Potatoes/ }),
+	).toBeVisible()
+
+	// Check off an ingredient and start a timer on Roast Chicken.
+	const chickenRow = page
+		.locator('#ingredients-list [role="checkbox"]')
+		.filter({ hasText: 'chicken thighs' })
+	await hydrated(chickenRow)
+	await chickenRow.click()
+	await expect(chickenRow).toHaveAttribute('aria-checked', 'true')
+	await page.getByRole('button', { name: 'Start 25 min timer' }).click()
+	await expect(page.getByTestId('recipe-timer-tray')).toBeVisible()
+
+	// Switch to Lemon Potatoes via switcher (replace: true).
+	await switcher.getByRole('link', { name: /Lemon Potatoes/ }).click()
+	await expect(page).toHaveURL(
+		new RegExp(`/recipes/${side.id}\\?mealId=${meal.id}&mealItemId=`),
+	)
+	await expect(
+		switcher.getByRole('link', { name: /Lemon Potatoes/ }),
+	).toHaveAttribute('aria-current', 'page')
+	// Active timer survives switching sibling dishes.
+	await expect(page.getByTestId('recipe-timer-tray')).toContainText(
+		'Roast Chicken · Step 1 (25 min)',
+	)
+	// Potatoes has its own unchecked progress.
+	const potatoesRow = page
+		.locator('#ingredients-list [role="checkbox"]')
+		.filter({ hasText: 'potatoes' })
+	await expect(potatoesRow).toHaveAttribute('aria-checked', 'false')
+
+	// Switch back to Roast Chicken: scale=2 and checked ingredient are preserved.
+	await switcher.getByRole('link', { name: /Roast Chicken/ }).click()
+	await expect(page).toHaveURL(
+		new RegExp(
+			`/recipes/${main.id}\\?scale=2&mealId=${meal.id}&mealItemId=${mainItem.id}`,
+		),
+	)
+	await expect(
+		page
+			.locator('#ingredients-list [role="checkbox"]')
+			.filter({ hasText: 'chicken thighs' }),
+	).toHaveAttribute('aria-checked', 'true')
+
+	// Mark Roast Chicken cooked from the switcher.
+	const markCooked = switcher.getByRole('button', {
+		name: 'Mark Roast Chicken cooked',
+	})
+	await markCooked.click()
+	await expect(
+		switcher.getByRole('button', { name: 'Mark Roast Chicken not cooked' }),
+	).toHaveAttribute('aria-pressed', 'true')
+	await expect
+		.poll(() =>
+			prisma.mealRecipeItem
+				.findUniqueOrThrow({ where: { id: mainItem.id } })
+				.then((item) => item.cooked),
+		)
+		.toBe(true)
+
+	// Because switching used replace: true, nav bar Back returns straight to /plan.
+	await page
+		.locator('[data-nav-bar]')
+		.getByRole('link', { name: 'Back to Plan' })
+		.click()
+	await expect(page).toHaveURL(/\/plan/)
+})
+
+test('MealDishSwitcher disambiguates duplicate recipeId entries [A 1x, A 2x, B] and toasts on cooked error', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const monday = parseDate('2026-11-23')
+	const recipeA = await prisma.recipe.create({
+		data: {
+			title: 'Herb Rice',
+			userId: user.id,
+			householdId: user.householdId,
+		},
+	})
+	const recipeB = await prisma.recipe.create({
+		data: {
+			title: 'Green Beans',
+			userId: user.id,
+			householdId: user.householdId,
+		},
+	})
+	const plan = await prisma.mealPlan.create({
+		data: { householdId: user.householdId, weekStart: monday },
+	})
+	const meal = await prisma.meal.create({
+		data: {
+			mealPlanId: plan.id,
+			date: monday,
+			order: 0,
+			label: 'dinner',
+			recipeItems: {
+				create: [
+					{
+						recipeId: recipeA.id,
+						recipeTitle: recipeA.title,
+						scaleMultiplier: 1,
+						cooked: false,
+						order: 0,
+					},
+					{
+						recipeId: recipeA.id,
+						recipeTitle: recipeA.title,
+						scaleMultiplier: 2,
+						cooked: false,
+						order: 1,
+					},
+					{
+						recipeId: recipeB.id,
+						recipeTitle: recipeB.title,
+						scaleMultiplier: 1,
+						cooked: false,
+						order: 2,
+					},
+				],
+			},
+		},
+		include: { recipeItems: { orderBy: { order: 'asc' } } },
+	})
+	const [firstA, secondA] = meal.recipeItems
+
+	// Open the second Herb Rice (2x) directly via mealItemId.
+	await page.goto(
+		`/recipes/${recipeA.id}?scale=2&mealId=${meal.id}&mealItemId=${secondA!.id}`,
+	)
+	const switcher = page.getByTestId('meal-dish-switcher')
+	const activeLinks = switcher.locator('a[aria-current="page"]')
+	await expect(activeLinks).toHaveCount(1)
+	await expect(activeLinks).toContainText('2×')
+
+	// Marking cooked updates ONLY the targeted second Herb Rice item.
+	await hydrated(
+		switcher.getByRole('button', { name: 'Mark Herb Rice cooked' }),
+	)
+	await switcher.getByRole('button', { name: 'Mark Herb Rice cooked' }).click()
+	await expect
+		.poll(async () => ({
+			first: (
+				await prisma.mealRecipeItem.findUniqueOrThrow({
+					where: { id: firstA!.id },
+				})
+			).cooked,
+			second: (
+				await prisma.mealRecipeItem.findUniqueOrThrow({
+					where: { id: secondA!.id },
+				})
+			).cooked,
+		}))
+		.toEqual({ first: false, second: true })
+
+	// Force a /plan action error and confirm toast feedback is shown.
+	await page.route('**/plan.data*', (route) => {
+		if (route.request().method() === 'POST') {
+			return route.fulfill({ status: 500, body: 'Server error' })
+		}
+		return route.continue()
+	})
+	await switcher
+		.getByRole('button', { name: 'Mark Herb Rice not cooked' })
+		.click()
+	await expect(
+		page.getByText('Couldn’t update cooked status. Try again.'),
+	).toBeVisible()
+})

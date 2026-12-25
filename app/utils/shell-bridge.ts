@@ -2,8 +2,8 @@ import { MAX_RAW_TEXT_LENGTH } from './recipe-validation.ts'
 
 /**
  * The Web app's side of the iOS shell bridge. The shell registers
- * `WKScriptMessageHandler`s named `haptic`, `theme`, `refresh` and `launch`;
- * every call here checks that its handler exists, so outside the shell
+ * `WKScriptMessageHandler`s named `haptic`, `theme`, `refresh`, `launch` and
+ * `timer`; every call here checks that its handler exists, so outside the shell
  * (Safari, the Home Screen install, an older shell build) each one does
  * nothing.
  */
@@ -11,7 +11,7 @@ import { MAX_RAW_TEXT_LENGTH } from './recipe-validation.ts'
 export type HapticKind =
 	'selection' | 'light' | 'medium' | 'success' | 'warning' | 'error'
 
-type ShellHandlerName = 'haptic' | 'theme' | 'refresh' | 'launch'
+type ShellHandlerName = 'haptic' | 'theme' | 'refresh' | 'launch' | 'timer'
 
 declare global {
 	interface Window {
@@ -60,6 +60,57 @@ export function haptic(kind: HapticKind) {
 export function postTheme(theme: 'light' | 'dark') {
 	if (theme !== 'light' && theme !== 'dark') return
 	post('theme', theme)
+}
+
+const MAX_TIMER_ID_LENGTH = 128
+const MAX_TIMER_TITLE_LENGTH = 200
+const MAX_TIMER_SECONDS = 86_400
+
+/**
+ * Ask the iOS shell to schedule a local notification for a cooking timer.
+ * Silently no-ops outside the shell or on older TestFlight builds without the
+ * `timer` message handler.
+ */
+export function scheduleShellTimer({
+	id,
+	title,
+	seconds,
+}: {
+	id: string
+	title: string
+	seconds: number
+}) {
+	const trimmedId = id.trim()
+	const trimmedTitle = Array.from(title.trim())
+		.slice(0, MAX_TIMER_TITLE_LENGTH)
+		.join('')
+	const roundedSeconds = Math.round(seconds)
+	if (
+		!trimmedId ||
+		trimmedId.length > MAX_TIMER_ID_LENGTH ||
+		!trimmedTitle ||
+		!Number.isFinite(seconds) ||
+		roundedSeconds < 1 ||
+		roundedSeconds > MAX_TIMER_SECONDS
+	) {
+		return
+	}
+	post(
+		'timer',
+		JSON.stringify({
+			action: 'schedule',
+			id: trimmedId,
+			title: trimmedTitle,
+			seconds: roundedSeconds,
+		}),
+	)
+}
+
+/** Cancel a previously scheduled iOS shell cooking timer notification. */
+export function cancelShellTimer(id: string) {
+	const trimmedId = id.trim()
+	if (!trimmedId || trimmedId.length > MAX_TIMER_ID_LENGTH) return
+	post('timer', JSON.stringify({ action: 'cancel', id: trimmedId }))
 }
 
 type ShellRevalidator = {

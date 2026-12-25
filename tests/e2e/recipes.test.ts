@@ -724,7 +724,7 @@ test('phone Recipes restore Ingredients after its heading passes', async ({
 		.scrollIntoViewIfNeeded()
 	await expect(floatingIngredients).toBeVisible()
 	const finalInstruction = page
-		.getByRole('checkbox')
+		.locator('[data-step-id]')
 		.filter({ hasText: 'Complete cooking step 12.' })
 	await page.evaluate(() => {
 		window.scrollTo(0, document.documentElement.scrollHeight)
@@ -881,7 +881,7 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 	await page.goto(`/recipes/${recipe.id}`)
 
 	const step = page
-		.getByRole('checkbox')
+		.locator('[data-step-id]')
 		.filter({ hasText: 'bake for 12 minutes, then rest 5 min.' })
 	const durationCues = step.getByTestId('cooking-duration-cue')
 	const temperatureCue = step.getByRole('button', {
@@ -889,8 +889,11 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 	})
 	await expect(durationCues).toHaveText(['for 12 minutes', '5 min'])
 	await expect(durationCues.first()).toHaveCSS('font-weight', '600')
-	await expect(durationCues.first()).toHaveCSS('text-decoration-line', 'none')
-	await expect(durationCues.first()).toHaveCSS('color', 'rgb(26, 25, 21)')
+	await expect(durationCues.first()).toHaveCSS(
+		'text-decoration-line',
+		'underline',
+	)
+	await expect(durationCues.first()).toHaveCSS('color', 'rgb(31, 90, 61)')
 	await expect(temperatureCue).toHaveAttribute('role', 'button')
 	await expect(temperatureCue).toHaveAttribute(
 		'aria-label',
@@ -898,7 +901,7 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 	)
 	await expect(temperatureCue).toHaveCSS('font-weight', '600')
 	await expect(temperatureCue).toHaveCSS('text-decoration-line', 'underline')
-	await expect(step.getByRole('button', { name: /timer/i })).toHaveCount(0)
+	await expect(step.getByRole('button', { name: /timer/i })).toHaveCount(2)
 
 	const renderedInstruction = await step.evaluate((row) => {
 		const paragraph = row.querySelector('p')
@@ -921,7 +924,10 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 	await temperatureCue.press('Escape')
 
 	await step.click({ position: { x: 8, y: 8 } })
-	await expect(step).toHaveAttribute('aria-checked', 'true')
+	await expect(step.getByRole('checkbox')).toHaveAttribute(
+		'aria-checked',
+		'true',
+	)
 	// On a phone a finished step fades, cues and all, without a strike.
 	for (const cue of [durationCues.first(), temperatureCue]) {
 		await expect(cue).toHaveCSS('text-decoration-line', 'none')
@@ -929,10 +935,10 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 	}
 
 	const ordinaryStep = page
-		.getByRole('checkbox')
+		.locator('[data-step-id]')
 		.filter({ hasText: 'Cook until done, then serve.' })
 	await expect(ordinaryStep.getByTestId('cooking-duration-cue')).toHaveCount(0)
-	await expect(ordinaryStep.getByRole('button')).toHaveCount(0)
+	await expect(ordinaryStep.locator('[data-step-text] button')).toHaveCount(0)
 	await expect(page.getByRole('button', { name: /^Timer:/i })).toHaveCount(0)
 	expect(
 		await page.evaluate(() => localStorage.getItem('qm-test-alarm')),
@@ -991,7 +997,11 @@ test('Recipe detail copies clean scaled text and reports clipboard results', asy
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
 	await page.goto(`/recipes/${recipe.id}?scale=1.5`)
 	await page.getByRole('checkbox', { name: 'tomatoes' }).click()
-	await page.getByRole('checkbox').filter({ hasText: 'Simmer gently.' }).click()
+	await page
+		.locator('[data-step-id]')
+		.filter({ hasText: 'Simmer gently.' })
+		.getByRole('checkbox')
+		.click()
 	await page.getByRole('button', { name: 'Copy Recipe' }).click()
 
 	const announcements = page.getByRole('region', { name: /Notifications/ })
@@ -1152,7 +1162,7 @@ test.describe('on a phone', () => {
 			(await box(ingredient.locator('[data-ingredient-check]'))).left,
 			left,
 		)
-		const step = page.getByRole('checkbox').filter({ hasText: 'Marinate' })
+		const step = page.locator('[data-step-id]').filter({ hasText: 'Marinate' })
 		expectNear((await box(step.locator('[data-step-number]'))).left, left)
 
 		// The bar's last glyph ends on the content edge, as the cart's does.

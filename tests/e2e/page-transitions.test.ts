@@ -899,13 +899,14 @@ test.describe('in the iOS app', () => {
 			await expect(lentils).toHaveAttribute('aria-checked', 'false')
 
 			const step = page.locator(`[data-step-id="${soup.instructions[0]!.id}"]`)
+			const stepCheckbox = step.getByRole('checkbox')
 			expect(await ui.hapticsOf(() => step.tap())).toEqual(['selection'])
-			await expect(step).toHaveAttribute('aria-checked', 'true')
+			await expect(stepCheckbox).toHaveAttribute('aria-checked', 'true')
 
 			// The checks come back with the page, without a tick.
 			await page.reload()
-			await expect(step).toHaveAttribute('aria-checked', 'true')
-			await hydrated(step)
+			await expect(stepCheckbox).toHaveAttribute('aria-checked', 'true')
+			await hydrated(stepCheckbox)
 			await ui.settled()
 			expect(await ui.haptics()).toEqual([])
 		})

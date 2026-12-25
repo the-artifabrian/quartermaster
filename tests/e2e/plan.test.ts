@@ -1428,7 +1428,9 @@ test.describe('in the iOS app on a phone', () => {
 		const misoLink = links.nth(0)
 		const text = (await misoLink.locator('span').boundingBox())!
 		await page.touchscreen.tap(text.x + 4, text.y - 8)
-		await expect(page).toHaveURL(new RegExp(`/recipes/${miso!.id}$`))
+		await expect(page).toHaveURL(
+			new RegExp(`/recipes/${miso!.id}\\?mealId=[^&]+&mealItemId=[^&]+$`),
+		)
 	})
 
 	test('a long Recipe word wraps inside a Plan row, and a tap in the scale field edits it', async ({

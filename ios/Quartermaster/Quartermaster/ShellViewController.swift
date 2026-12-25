@@ -63,6 +63,8 @@ final class ShellViewController: UIViewController {
     private lazy var downloads = ShellDownloadManager(presenter: self) { [weak self] in
         self?.canPresent ?? false
     }
+    /// Local notifications for cooking timers (permission requested lazily on first schedule).
+    private let timerNotifications = TimerNotificationScheduler()
     private var themeObservation: AnyCancellable?
     /// The last main-frame URL the web view tried to load, for Retry.
     private var lastRequestedURL: URL?
@@ -103,7 +105,8 @@ final class ShellViewController: UIViewController {
         let bridge = ShellBridge(
             links: links, theme: theme,
             refreshDone: { [weak self] in self?.refresh.finish() },
-            launchPainted: { [weak self] in self?.launchOverlay.dismiss(animated: true, reason: "painted") })
+            launchPainted: { [weak self] in self?.launchOverlay.dismiss(animated: true, reason: "painted") },
+            timerCommand: { [weak self] command in self?.timerNotifications.handle(command) })
         bridge.install(in: contentController)
         configuration.userContentController = contentController
 

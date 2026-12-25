@@ -255,6 +255,9 @@ export function MealCard({
 	const visibleItemCount = meal.items.filter(
 		(item) => !hidden.has(item.id),
 	).length
+	const distinctLinkedRecipeCount = new Set(
+		meal.items.flatMap((item) => item.recipe?.id ?? []),
+	).size
 	// The toast names the Meal as a person would: its text, its one Recipe or
 	// its label; anything else is "the Meal".
 	const mealToastName = isText
@@ -899,6 +902,9 @@ export function MealCard({
 										item={row.item}
 										layout={layout}
 										withPhoto={photo != null}
+										mealId={
+											distinctLinkedRecipeCount >= 2 ? meal.id : undefined
+										}
 										// The last Recipe goes with its Meal: Delete in its menu.
 										showRemove={
 											visibleItemCount > 1 || meal.noteItems.length > 0

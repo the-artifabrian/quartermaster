@@ -194,7 +194,10 @@ function FavoriteButton({
 						variant="ghost"
 						size="icon"
 						aria-label={label}
-						className={cn(isFavorite && 'text-primary hover:text-primary/80')}
+						className={cn(
+							'desktop:w-9',
+							isFavorite && 'text-primary hover:text-primary/80',
+						)}
 					>
 						<Icon name={isFavorite ? 'heart-filled' : 'heart'} size="md" />
 					</Button>
@@ -219,7 +222,10 @@ function ToTryButton({ recipe }: { recipe: { id: string; toTry: boolean } }) {
 						variant="ghost"
 						size="icon"
 						aria-label={label}
-						className={cn(toTry && 'text-primary hover:text-primary/80')}
+						className={cn(
+							'desktop:w-9',
+							toTry && 'text-primary hover:text-primary/80',
+						)}
 					>
 						<Icon name={toTry ? 'bookmark-filled' : 'bookmark'} size="md" />
 					</Button>
@@ -375,11 +381,12 @@ export function RecipeActionBar({
 }) {
 	const { share, copy, enhance, enhancing } = useRecipeActions(recipe)
 	return (
-		// One line at lg+; wraps gracefully if a narrow md tablet sits beside a photo.
+		// One line at every width with a mouse (`desktop:w-9` keeps all 6 icon
+		// buttons at 44px height beside Add to Plan inside 390px at 768px next to a photo).
 		<div className="mt-5 flex flex-wrap items-center max-md:hidden lg:flex-nowrap lg:gap-1 print:hidden">
 			<Button
 				onClick={onAddToPlan}
-				className="mr-1.5 pr-3.5 pl-3 font-semibold lg:mr-2 lg:pr-4.5 lg:pl-3.5"
+				className="mr-1 pr-3.5 pl-3 font-semibold lg:mr-2 lg:pr-4.5 lg:pl-3.5"
 			>
 				<Icon name="calendar" size="md" />
 				Add to Plan
@@ -391,7 +398,13 @@ export function RecipeActionBar({
 
 			<Tooltip>
 				<TooltipTrigger asChild>
-					<Button asChild variant="ghost" size="icon" aria-label="Edit Recipe">
+					<Button
+						asChild
+						variant="ghost"
+						size="icon"
+						aria-label="Edit Recipe"
+						className="desktop:w-9"
+					>
 						<PushLink to={`/recipes/${recipe.id}/edit`}>
 							<Icon name="pencil-1" size="md" />
 						</PushLink>
@@ -407,6 +420,7 @@ export function RecipeActionBar({
 						variant="ghost"
 						size="icon"
 						aria-label="Copy Recipe"
+						className="desktop:w-9"
 						onClick={copy}
 					>
 						<Icon name="copy" size="md" />
@@ -421,6 +435,7 @@ export function RecipeActionBar({
 						variant="ghost"
 						size="icon"
 						aria-label="Share"
+						className="desktop:w-9"
 						onClick={share}
 					>
 						<Icon name="share" size="md" />
@@ -432,7 +447,12 @@ export function RecipeActionBar({
 			{/* Overflow: contextual reset, print, enhance */}
 			<RecipeMoreActions
 				trigger={
-					<Button variant="ghost" size="icon" aria-label="More actions">
+					<Button
+						variant="ghost"
+						size="icon"
+						aria-label="More actions"
+						className="desktop:w-9"
+					>
 						<Icon name="dots-horizontal" size="md" />
 					</Button>
 				}

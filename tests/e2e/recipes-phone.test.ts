@@ -518,7 +518,7 @@ test.describe('the filters', () => {
 				Math.round(element.getBoundingClientRect().top),
 			),
 		)
-		expect(tops.length).toBe(6)
+		expect(tops.length).toBe(7)
 		expect(new Set(tops).size).toBe(1)
 		// The row scrolls rather than squeezing a chip.
 		for (const chip of await chips.all()) await expectThumbSized(chip)
@@ -563,7 +563,7 @@ test.describe('the filters', () => {
 		await page.evaluate(() => window.scrollTo(0, 900))
 		await expect.poll(scrollY).toBe(900)
 		const chips = await row.locator(':scope > *').all()
-		expect(chips).toHaveLength(6)
+		expect(chips).toHaveLength(7)
 		const fullyInRow = (chip: Locator) =>
 			chip.evaluate((element) => {
 				const chip = element.getBoundingClientRect()

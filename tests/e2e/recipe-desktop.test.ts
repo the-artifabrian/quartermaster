@@ -173,7 +173,7 @@ test.describe('a Recipe at a 1280px layout with a mouse', () => {
 		// Add to Plan comes first, on screen and to the keyboard.
 		await page.getByRole('heading', { level: 1 }).click()
 		const order: Array<string | null> = []
-		for (let i = 0; i < 6; i++) {
+		for (let i = 0; i < 7; i++) {
 			await page.keyboard.press('Tab')
 			order.push(
 				await page.evaluate(
@@ -187,6 +187,7 @@ test.describe('a Recipe at a 1280px layout with a mouse', () => {
 		expect(order).toEqual([
 			'Add to Plan',
 			'Add to favorites',
+			'Add to To try',
 			'Edit Recipe',
 			'Copy Recipe',
 			'Share',
@@ -199,6 +200,7 @@ test.describe('a Recipe at a 1280px layout with a mouse', () => {
 		expect([...new Set(rows.map((row) => row.height))]).toEqual([48])
 
 		// It opens under itself and plans the Recipe.
+		await page.keyboard.press('Shift+Tab')
 		await page.keyboard.press('Shift+Tab')
 		await page.keyboard.press('Shift+Tab')
 		await page.keyboard.press('Shift+Tab')

@@ -187,9 +187,9 @@ export function RecipeSelector({
 }
 
 const discoveryChipClass =
-	'shrink-0 desktop:min-h-8 desktop:gap-1 desktop:px-2.5'
+	'shrink-0 px-2.5 desktop:min-h-8 desktop:gap-1 desktop:px-2.5'
 const discoverySelectClass =
-	'h-11 shrink-0 desktop:h-8 desktop:min-h-8 desktop:px-2.5'
+	'h-11 shrink-0 px-2.5 text-base desktop:h-8 desktop:min-h-8 desktop:px-2.5 desktop:text-sm'
 
 function ItemSelector({
 	recipes,
@@ -317,7 +317,7 @@ function ItemSelector({
 							})
 						}
 					}}
-					className="-mx-1.5 -my-0.5 flex scroll-px-1.5 [scrollbar-width:none] flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain px-1.5 py-1.5 [&::-webkit-scrollbar]:hidden"
+					className="flex flex-wrap items-center gap-1.5 py-0.5"
 				>
 					<Chip
 						pressed={toTryOnly}

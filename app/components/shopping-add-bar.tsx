@@ -91,6 +91,7 @@ export function ShoppingAddBar({
 	const [showQty, setShowQty] = useState(false)
 	const [added, setAdded] = useState<AddedLine[]>([])
 	const qtyInputRef = useRef<HTMLInputElement>(null)
+	const addedListRef = useRef<HTMLUListElement>(null)
 	const revalidator = useRevalidator()
 
 	const handleItemAdded = useCallback((data: Record<string, unknown>) => {
@@ -202,6 +203,13 @@ export function ShoppingAddBar({
 	const showWarning = !warningDismissed && warningData != null
 	const canForce = showWarning && warningData.warningType !== 'move_to_section'
 
+	const topAddedId = added[0]?.id
+	useEffect(() => {
+		if (!topAddedId) return
+		const scroller = addedListRef.current?.closest('[data-bottom-sheet-body]')
+		if (scroller) scroller.scrollTop = 0
+	}, [topAddedId])
+
 	const hasBody = added.length > 0
 
 	// print:hidden guards browser-initiated Cmd+P. Print pages are narrower
@@ -236,17 +244,15 @@ export function ShoppingAddBar({
 				footer={
 					<>
 						{showWarning && (
-							<div className="mb-2">
-								<WarningBanner
-									actionData={warningData}
-									onDismiss={() => setWarningDismissed(true)}
-									onMoved={() => {
-										setName('')
-										setQuantity('')
-										setUnit('')
-									}}
-								/>
-							</div>
+							<WarningBanner
+								actionData={warningData}
+								onDismiss={() => setWarningDismissed(true)}
+								onMoved={() => {
+									setName('')
+									setQuantity('')
+									setUnit('')
+								}}
+							/>
 						)}
 						<fetcher.Form
 							method="POST"
@@ -354,7 +360,11 @@ export function ShoppingAddBar({
 				}
 			>
 				{hasBody ? (
-					<ul aria-label="Just added" className="divide-border/40 divide-y">
+					<ul
+						ref={addedListRef}
+						aria-label="Just added"
+						className="divide-border/40 divide-y"
+					>
 						{added.map((line) => (
 							<li key={line.id} className="flex min-h-12 items-center gap-3">
 								<div className="min-w-0 flex-1 py-2">

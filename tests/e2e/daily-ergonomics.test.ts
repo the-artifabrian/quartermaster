@@ -543,8 +543,8 @@ test('Shopping shows contributing Meal provenance inside item menu and edit shee
 	const list = await prisma.shoppingList.create({
 		data: { userId: user.id, householdId: user.householdId },
 	})
-	const planDate = addDaysUTC(browserToday(), 2)
-	const secondDate = addDaysUTC(browserToday(), 3)
+	const planDate = getWeekStart(addDaysUTC(browserToday(), 7))
+	const secondDate = addDaysUTC(planDate, 1)
 	const firstDayLabel = formatShortDay(planDate)
 	const secondDayLabel = formatShortDay(secondDate)
 	const plan = await prisma.mealPlan.create({

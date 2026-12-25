@@ -627,6 +627,7 @@ html {
 }
 
 [data-bottom-sheet-panel] {
+	bottom: var(--sheet-kb-inset, 0px);
 	transform: translateY(0);
 	transition-behavior: allow-discrete;
 	transition-property: transform, display;
@@ -670,6 +671,7 @@ html {
    query the same as the `dialog` variant above. */
 @media (width >= 40rem) and (not ((pointer: coarse) and (height <= 500px))) {
 	[data-bottom-sheet] [data-bottom-sheet-panel] {
+		bottom: auto;
 		opacity: 1;
 		transform: scale(1);
 		transition-property: opacity, transform, display;

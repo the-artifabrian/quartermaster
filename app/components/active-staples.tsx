@@ -197,7 +197,6 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 
 	function cancelAdd() {
 		if (addFetcher.state !== 'idle') return
-		addFetcher.reset()
 		setAddOpen(false)
 		setAddClosed((count) => count + 1)
 	}
@@ -430,6 +429,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 			{addInSheet && (
 				<BottomSheet
 					open={addOpen}
+					dismissible={addFetcher.state === 'idle'}
 					onClose={cancelAdd}
 					labelledBy="add-staple-sheet-title"
 					title="Add Staple"

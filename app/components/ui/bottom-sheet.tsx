@@ -77,8 +77,9 @@ export function computeSheetKeyboardInset(
 	}
 	const safeOffsetTop = Math.max(0, viewport.offsetTop)
 	const rawInset = Math.round(safeInner - (viewport.height + safeOffsetTop))
+	const keyboardOpen = safeInner - viewport.height > KEYBOARD_INSET_THRESHOLD_PX
 	return {
-		keyboardInset: rawInset > KEYBOARD_INSET_THRESHOLD_PX ? rawInset : 0,
+		keyboardInset: keyboardOpen ? Math.max(0, rawInset) : 0,
 		visibleHeight: Math.max(0, Math.round(viewport.height)),
 	}
 }
@@ -125,6 +126,8 @@ type BottomSheetProps = {
 	bodyClassName?: string
 	/** Optional non-scrolling bar pinned to the bottom of the panel. */
 	footer?: ReactNode
+	/** When false, blocks backdrop, Escape, Close, and pull-down dismiss. */
+	dismissible?: boolean
 	children?: ReactNode
 }
 
@@ -166,6 +169,7 @@ function SheetFrame({
 	className,
 	bodyClassName,
 	footer,
+	dismissible = true,
 	children,
 }: BottomSheetProps & { onExited: () => void }) {
 	const rootRef = useRef<HTMLDivElement>(null)
@@ -181,19 +185,27 @@ function SheetFrame({
 	)
 	const onCloseRef = useRef(onClose)
 	const onExitedRef = useRef(onExited)
+	const dismissibleRef = useRef(dismissible)
 	useEffect(() => {
 		onCloseRef.current = onClose
 		onExitedRef.current = onExited
+		dismissibleRef.current = dismissible
 	})
 	const [self] = useState(() => ({ close: () => onCloseRef.current() }))
+	const requestClose = () => {
+		if (!dismissibleRef.current) return false
+		onCloseRef.current()
+		return true
+	}
 
 	useSheetDrag({
 		open,
 		// A centered dialog has no edge to pull it toward.
-		enabled: () => window.matchMedia(SHEET_QUERY).matches,
+		enabled: () =>
+			dismissibleRef.current && window.matchMedia(SHEET_QUERY).matches,
 		panelRef,
 		backdropRef,
-		onDismiss: () => onCloseRef.current(),
+		onDismiss: requestClose,
 	})
 
 	// Track visualViewport while a phone sheet is open so it lifts above the
@@ -316,7 +328,7 @@ function SheetFrame({
 		if (!open) return
 		function handleKeyDown(event: KeyboardEvent) {
 			if (event.key === 'Escape') {
-				onCloseRef.current()
+				if (dismissibleRef.current) onCloseRef.current()
 				return
 			}
 			if (event.key !== 'Tab') return
@@ -389,7 +401,6 @@ function SheetFrame({
 	const panelStyle =
 		viewportMetrics != null
 			? ({
-					bottom: keyboardInset > 0 ? `${keyboardInset}px` : undefined,
 					'--sheet-kb-inset':
 						keyboardInset > 0 ? `${keyboardInset}px` : undefined,
 					'--sheet-viewport-h': `${viewportMetrics.visibleHeight}px`,
@@ -409,7 +420,9 @@ function SheetFrame({
 				data-bottom-sheet-backdrop=""
 				data-state={state}
 				className="absolute inset-0 bg-black/40"
-				onClick={() => onCloseRef.current()}
+				onClick={() => {
+					if (dismissibleRef.current) onCloseRef.current()
+				}}
 			/>
 			<div
 				ref={panelRef}
@@ -450,7 +463,12 @@ function SheetFrame({
 							</p>
 						)}
 					</div>
-					<BottomSheetClose onClose={() => onCloseRef.current()} />
+					<BottomSheetClose
+						disabled={!dismissible}
+						onClose={() => {
+							if (dismissibleRef.current) onCloseRef.current()
+						}}
+					/>
 				</div>
 				{hasBody && (
 					<div
@@ -473,7 +491,8 @@ function SheetFrame({
 					<div
 						data-bottom-sheet-footer=""
 						className={cn(
-							'border-border/50 dialog:pb-4 max-h-[60%] min-h-0 shrink-0 overflow-y-auto border-t px-5 pt-3',
+							'border-border/50 dialog:pb-4 min-h-0 shrink overflow-y-auto border-t px-5 pt-3',
+							hasBody && 'max-h-[60%]',
 							keyboardInset > 0 ? 'pb-4' : 'pb-[calc(1rem+var(--safe-bottom))]',
 						)}
 					>
@@ -538,13 +557,20 @@ function playExitCopy(root: HTMLElement) {
 	})
 }
 
-function BottomSheetClose({ onClose }: { onClose: () => void }) {
+function BottomSheetClose({
+	onClose,
+	disabled = false,
+}: {
+	onClose: () => void
+	disabled?: boolean
+}) {
 	return (
 		<button
 			type="button"
+			disabled={disabled}
 			onClick={onClose}
 			// A 44pt target around a smaller round button.
-			className="group/close -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full"
+			className="group/close -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
 			aria-label="Close"
 		>
 			<span className="bg-muted text-muted-foreground group-hover/close:text-foreground flex size-8 items-center justify-center rounded-full transition-colors group-active/close:scale-95">

@@ -210,6 +210,21 @@ describe('computeSheetKeyboardInset', () => {
 		).toEqual({ keyboardInset: 324, visibleHeight: 420 })
 	})
 
+	test('keeps keyboard open when positive offsetTop pushes rawInset below threshold', () => {
+		// Portrait: innerHeight - height = 344 (> 150), rawInset = 124 (<= 150).
+		expect(
+			computeSheetKeyboardInset(844, { height: 500, offsetTop: 220 }),
+		).toEqual({ keyboardInset: 124, visibleHeight: 500 })
+		// Landscape: innerHeight - height = 210 (> 150), rawInset = 130 (<= 150).
+		expect(
+			computeSheetKeyboardInset(390, { height: 180, offsetTop: 80 }),
+		).toEqual({ keyboardInset: 130, visibleHeight: 180 })
+		// Overscrolled past remaining height clamps inset to 0 without losing visibleHeight.
+		expect(
+			computeSheetKeyboardInset(844, { height: 500, offsetTop: 360 }),
+		).toEqual({ keyboardInset: 0, visibleHeight: 500 })
+	})
+
 	test('rounds fractional pixel measurements to integers', () => {
 		expect(
 			computeSheetKeyboardInset(844, { height: 500.4, offsetTop: 10.2 }),
@@ -297,7 +312,34 @@ test('omits the scroll body element when only a footer is provided', () => {
 	)
 	const dialog = screen.getByRole('dialog', { name: 'Add Staple' })
 	expect(dialog.querySelector('[data-bottom-sheet-body]')).toBeNull()
-	expect(dialog.querySelector('[data-bottom-sheet-footer]')).not.toBeNull()
+	const footer = dialog.querySelector('[data-bottom-sheet-footer]')!
+	expect(footer).not.toBeNull()
+	expect(footer.className).not.toContain('max-h-[60%]')
+})
+
+test('dismissible={false} blocks Escape, backdrop click, and Close', async () => {
+	const user = userEvent.setup()
+	const onClose = vi.fn()
+	render(
+		<BottomSheet
+			open
+			dismissible={false}
+			onClose={onClose}
+			labelledBy="locked-sheet-title"
+			title="Saving"
+		>
+			<p>Working…</p>
+		</BottomSheet>,
+	)
+	const dialog = screen.getByRole('dialog', { name: 'Saving' })
+	const close = within(dialog).getByRole('button', { name: 'Close' })
+	const backdrop = document.querySelector('[data-bottom-sheet-backdrop]')!
+
+	expect(close).toBeDisabled()
+	await user.keyboard('{Escape}')
+	await user.click(backdrop)
+	await user.click(close)
+	expect(onClose).not.toHaveBeenCalled()
 })
 
 test('tracks visualViewport on phone sheets, lifts panel above keyboard, and collapses footer safe-bottom padding', () => {
@@ -348,11 +390,12 @@ test('tracks visualViewport on phone sheets, lifts panel above keyboard, and col
 		expect(footer.className).toContain('pb-[calc(1rem+var(--safe-bottom))]')
 
 		// Keyboard opens (shrinks visualViewport height to 500px).
+		// Positioning uses CSS custom property --sheet-kb-inset rather than inline style.bottom.
 		act(() => {
 			mockViewport.height = 500
 			emit('resize')
 		})
-		expect(panel.style.bottom).toBe('344px')
+		expect(panel.style.bottom).toBe('')
 		expect(panel.style.getPropertyValue('--sheet-kb-inset')).toBe('344px')
 		expect(panel.style.getPropertyValue('--sheet-viewport-h')).toBe('500px')
 		expect(footer.className).not.toContain('var(--safe-bottom)')
@@ -362,7 +405,7 @@ test('tracks visualViewport on phone sheets, lifts panel above keyboard, and col
 			mockViewport.offsetTop = 44
 			emit('scroll')
 		})
-		expect(panel.style.bottom).toBe('300px')
+		expect(panel.style.bottom).toBe('')
 		expect(panel.style.getPropertyValue('--sheet-kb-inset')).toBe('300px')
 		expect(panel.style.getPropertyValue('--sheet-viewport-h')).toBe('500px')
 

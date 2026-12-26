@@ -63,8 +63,10 @@ final class ShellViewController: UIViewController {
     private lazy var downloads = ShellDownloadManager(presenter: self) { [weak self] in
         self?.canPresent ?? false
     }
-    /// Local notifications for cooking timers (permission requested lazily on first schedule).
+    /// Local notifications for cooking timers (iOS 17-25 fallback; permission requested lazily).
     private let timerNotifications = TimerNotificationScheduler()
+    /// System-managed cooking timers via AlarmKit on iOS 26+ (stored type-erased for iOS 17 target).
+    private var alarmKitTimersStorage: AnyObject?
     private var themeObservation: AnyCancellable?
     /// The last main-frame URL the web view tried to load, for Retry.
     private var lastRequestedURL: URL?
@@ -106,7 +108,7 @@ final class ShellViewController: UIViewController {
             links: links, theme: theme,
             refreshDone: { [weak self] in self?.refresh.finish() },
             launchPainted: { [weak self] in self?.launchOverlay.dismiss(animated: true, reason: "painted") },
-            timerCommand: { [weak self] command in self?.timerNotifications.handle(command) })
+            timerCommand: { [weak self] command in self?.handleTimerCommand(command) })
         bridge.install(in: contentController)
         configuration.userContentController = contentController
 
@@ -172,18 +174,56 @@ final class ShellViewController: UIViewController {
         load(page)
     }
 
-    /// The shell's user scripts: the insets, for every document, and the
-    /// launch timing while the first document should still see it. The
+    /// The shell's user scripts: capabilities and insets for every document,
+    /// and launch timing while the first document should still see it. The
     /// controller can only drop all of its scripts, so a change reinstalls
     /// the set.
     private func installUserScripts() {
         contentController.removeAllUserScripts()
+        contentController.addUserScript(
+            ShellCapabilities.script(systemTimers: ShellCapabilities.supportsSystemTimers)
+        )
         if let safeArea {
             contentController.addUserScript(ShellSafeArea.script(safeArea))
         }
         if let launchTimingScript {
             contentController.addUserScript(launchTimingScript)
         }
+    }
+
+    private func handleTimerCommand(_ command: TimerBridgeCommand) {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            let scheduler: AlarmKitTimerScheduler
+            if let existing = alarmKitTimersStorage as? AlarmKitTimerScheduler {
+                scheduler = existing
+            } else {
+                let created = AlarmKitTimerScheduler { [weak self] id, outcome in
+                    self?.dispatchTimerResult(id: id, outcome: outcome)
+                }
+                alarmKitTimersStorage = created
+                scheduler = created
+            }
+            scheduler.handle(command)
+            return
+        }
+        #endif
+        timerNotifications.handle(command)
+    }
+
+    @MainActor
+    private func dispatchTimerResult(id: String, outcome: TimerScheduleOutcome) {
+        guard
+            let host = webView.url?.host,
+            links.isAppHost(host)
+        else { return }
+        webView.callAsyncJavaScript(
+            ShellCapabilities.timerResultScript,
+            arguments: ["id": id, "status": outcome.rawValue],
+            in: nil,
+            in: .page,
+            completionHandler: nil
+        )
     }
 
     /// Once the first document has loaded, or the first load has failed:

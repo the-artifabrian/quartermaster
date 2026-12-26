@@ -346,3 +346,90 @@ test('MealDishSwitcher disambiguates duplicate recipeId entries [A 1x, A 2x, B] 
 		page.getByText('Couldn’t update cooked status. Try again.'),
 	).toBeVisible()
 })
+
+test('iOS 26+ native system timer shows toast on scheduled and falls back to web tray on denied', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const recipe = await prisma.recipe.create({
+		data: {
+			title: 'Lemon Orzo',
+			userId: user.id,
+			householdId: user.householdId,
+			instructions: {
+				create: [
+					{ content: 'Simmer for 12 to 15 minutes until tender.', order: 0 },
+					{ content: 'Rest for 2 minutes before serving.', order: 1 },
+				],
+			},
+		},
+	})
+
+	await page.addInitScript(() => {
+		const w = window as unknown as {
+			__qmShellCapabilities?: { systemTimers: boolean }
+			__nextTimerStatus?: 'scheduled' | 'denied' | 'failed'
+			__timerPosts?: Array<{ action: string; id: string; seconds?: number }>
+			webkit?: {
+				messageHandlers?: {
+					timer?: { postMessage: (msg: string) => void }
+				}
+			}
+		}
+		w.__qmShellCapabilities = { systemTimers: true }
+		w.__nextTimerStatus = 'scheduled'
+		w.__timerPosts = []
+		w.webkit = {
+			messageHandlers: {
+				timer: {
+					postMessage(raw: string) {
+						const parsed = JSON.parse(raw) as {
+							action: string
+							id: string
+							seconds?: number
+						}
+						w.__timerPosts!.push(parsed)
+						if (parsed.action === 'schedule') {
+							const status = w.__nextTimerStatus ?? 'scheduled'
+							window.setTimeout(() => {
+								window.dispatchEvent(
+									new CustomEvent('qm:timer-result', {
+										detail: { id: parsed.id, status },
+									}),
+								)
+							}, 0)
+						}
+					},
+				},
+			},
+		}
+	})
+
+	await page.goto(`/recipes/${recipe.id}`)
+	const rangeCue = page.getByRole('button', { name: 'Start 12 min timer' })
+	await hydrated(rangeCue)
+	await rangeCue.click()
+
+	// Scheduled natively: confirmation toast appears and in-app web tray stays hidden.
+	await expect(page.getByText('Timer set for 12 min')).toBeVisible()
+	await expect(page.getByTestId('recipe-timer-tray')).toBeHidden()
+
+	// Denied natively: falls back seamlessly to the in-app web tray without re-posting schedule.
+	await page.evaluate(() => {
+		const w = window as unknown as {
+			__nextTimerStatus?: string
+			__timerPosts?: unknown[]
+		}
+		w.__nextTimerStatus = 'denied'
+		w.__timerPosts = []
+	})
+	await page.getByRole('button', { name: 'Start 2 min timer' }).click()
+	const tray = page.getByTestId('recipe-timer-tray')
+	await expect(tray).toBeVisible()
+	await expect(tray).toContainText('Lemon Orzo · Step 2 (2 min)')
+	const posts = await page.evaluate(
+		() => (window as unknown as { __timerPosts?: unknown[] }).__timerPosts,
+	)
+	expect(posts).toHaveLength(1)
+})

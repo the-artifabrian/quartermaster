@@ -39,11 +39,7 @@ import {
 } from '#app/components/meal-dish-switcher.tsx'
 import { RecipeIngredientsSheet } from '#app/components/recipe-ingredients-sheet.tsx'
 import { RecipeInstructionsList } from '#app/components/recipe-instructions-list.tsx'
-import {
-	RecipeTimerTray,
-	useRecipeTimers,
-} from '#app/components/recipe-timer-tray.tsx'
-import { formatCountdown } from '#app/utils/recipe-timers.ts'
+import { useRecipeTimersContext } from '#app/components/recipe-timer-tray.tsx'
 import {
 	RecipeFacts,
 	RecipeMetadataCard,
@@ -615,16 +611,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 		ingredients: recipe.ingredients,
 		instructions: recipe.instructions,
 	})
-	const recipeTimers = useRecipeTimers({
-		userId: loaderData.userId,
-		householdId: loaderData.householdId,
-		onNativeTimerScheduled: (input) => {
-			toast.success(
-				`Timer set for ${input.durationLabel ?? formatCountdown(input.durationSeconds)}`,
-				{ description: input.recipeTitle, duration: 3000 },
-			)
-		},
-	})
+	const recipeTimers = useRecipeTimersContext()
 	const enhanceFetcher = useEnhanceFetcher()
 	// The nav bar's buttons send through the page, so an error answers here,
 	// and they go when the page does (an error after load).
@@ -1075,18 +1062,6 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						/>
 					</div>
 				</div>
-
-				{/* Floating cooking timer pill tray, kept clear of the Ingredients pill. */}
-				<RecipeTimerTray
-					timers={recipeTimers.timers}
-					now={recipeTimers.now}
-					ingredientsPillVisible={ingredientsPassed && !allStepsChecked}
-					onPause={recipeTimers.pause}
-					onResume={recipeTimers.resume}
-					onAddMinute={recipeTimers.extendMinute}
-					onCancel={recipeTimers.cancel}
-					onDismissDone={recipeTimers.dismissDone}
-				/>
 
 				{/* Ingredients at hand while deep in the steps (mobile only).
 				    Hidden once every step is checked, since the cook is done. */}

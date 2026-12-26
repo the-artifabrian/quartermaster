@@ -123,24 +123,30 @@ was.
 
 ## Shell bridge
 
-The page and the shell talk through five `WKScriptMessageHandler`s, three
+The page and the shell talk through five `WKScriptMessageHandler`s, four
 CustomEvents and three injected scripts. `ShellBridge.swift` holds the shell's
 side. The shell only listens to the main frame of the app's own host. Each
 message body is a string, and anything outside the values below is ignored.
 
-| Page to shell                                      | Body                                                           | Shell does                                                                                  |
-| -------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `webkit.messageHandlers.haptic.postMessage(body)`  | `selection`, `light`, `medium`, `success`, `warning`, `error`  | Plays it: selection, light or medium impact, or a notification feedback                     |
-| `webkit.messageHandlers.theme.postMessage(body)`   | `light`, `dark`                                                | Status bar for that theme; post on load and on every theme change                           |
-| `webkit.messageHandlers.refresh.postMessage(body)` | `done`                                                         | Stops the pull-to-refresh spinner                                                           |
-| `webkit.messageHandlers.launch.postMessage(body)`  | `painted`                                                      | Lifts the launch screen; post once a frame of the page is up                                |
-| `webkit.messageHandlers.timer.postMessage(body)`   | JSON string (`schedule` or `cancel`, see Cooking timers below) | Schedules or cancels a system timer (`AlarmKit`, iOS 26+) or local notification (iOS 17–25) |
+| Page to shell                                      | Body                                                          | Shell does                                                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `webkit.messageHandlers.haptic.postMessage(body)`  | `selection`, `light`, `medium`, `success`, `warning`, `error` | Plays it: selection, light or medium impact, or a notification feedback                           |
+| `webkit.messageHandlers.theme.postMessage(body)`   | `light`, `dark`                                               | Status bar for that theme; post on load and on every theme change                                 |
+| `webkit.messageHandlers.refresh.postMessage(body)` | `done`                                                        | Stops the pull-to-refresh spinner                                                                 |
+| `webkit.messageHandlers.launch.postMessage(body)`  | `painted`                                                     | Lifts the launch screen; post once a frame of the page is up                                      |
+| `webkit.messageHandlers.timer.postMessage(body)`   | JSON string (`schedule`, `cancel`, `pause`, `resume`, `stop`) | Schedules, cancels, pauses, resumes, or stops a system timer (`AlarmKit`, iOS 26+) or local alert |
 
 - **Cooking timers.** The page posts a JSON string to `timer`:
   - `{"action":"schedule","id":"<id>","title":"<label>","seconds":<int>}`
-  - `{"action":"cancel","id":"<id>"}` `id` must be a non-empty string (at most
-    128 characters). `title` must be a non-empty string (trimmed and truncated
-    to 200 characters). `seconds` must be an integer in `1...86400`.
+  - `{"action":"cancel","id":"<id>"}`
+  - `{"action":"pause","id":"<id>"}` (iOS 26+ `AlarmKit`; ignored on iOS 17–25)
+  - `{"action":"resume","id":"<id>"}` (iOS 26+ `AlarmKit`; ignored on iOS 17–25)
+  - `{"action":"stop","id":"<id>"}` (iOS 26+ `AlarmKit`; stops an alerting
+    alarm, falling back to `cancel` if not alerting; on iOS 17–25 cancels
+    pending/delivered notifications)
+  - `id` must be a non-empty string (at most 128 characters). `title` must be a
+    non-empty string (trimmed and truncated to 200 characters). `seconds` must
+    be an integer in `1...86400`.
   - **iOS 26+ (`AlarmKit`).** On iOS 26 and later, `timer` is backed by
     `AlarmKit` (`NSAlarmKitUsageDescription` + `NSSupportsLiveActivities` + the
     `QuartermasterWidgets` Live Activity extension), so cooking timers run as
@@ -153,27 +159,49 @@ message body is a string, and anything outside the values below is ignored.
     in the main frame (only when `webView.url` is on the app host), passing `id`
     and `status` (`'scheduled' | 'denied' | 'failed'`) via
     `callAsyncJavaScript`.
+  - **System timer sync.** On iOS 26+ when `AlarmKit` authorization is already
+    `.authorized`, the shell observes `AlarmManager.shared.alarmUpdates` (and
+    syncs on page `didFinish` and `UIApplication.didBecomeActiveNotification`),
+    setting `window.__qmShellTimers` and dispatching
+    `window.dispatchEvent(new CustomEvent('qm:timer-sync', { detail: { timers } }))`
+    in the main frame (only when `webView.url` is on the app host) via
+    `callAsyncJavaScript`. Each entry holds
+    `{ id, state: 'running' | 'paused' | 'alerting', title?, endsAt?, remainingSeconds?, durationSeconds? }`
+    (`endsAt` in epoch ms).
   - **Shell capabilities.** Every main-frame document receives a document-start
-    script setting `window.__qmShellCapabilities = { systemTimers: boolean }`
-    (`true` on iOS 26+ with `AlarmKit`, `false` on iOS 17–25). This script
-    persists across reloads and retries (unlike `__qmShell`, which is for launch
-    timing only).
+    script setting
+    `window.__qmShellCapabilities = { systemTimers: boolean, systemTimerSync: boolean }`
+    (`true, true` on iOS 26+ with `AlarmKit`, `false, false` on iOS 17–25). This
+    script persists across reloads and retries (unlike `__qmShell`, which is for
+    launch timing only). Previous TestFlight build `01ccf748` sets
+    `{ systemTimers: true }` without `systemTimerSync` and supports `schedule`
+    and `cancel`.
   - **iOS 17–25 & previous TestFlight builds.** On iOS 17–25, the shell falls
     back to `UNUserNotificationCenter` local notifications prefixed with
     `qm.timer.` (requesting `[.alert, .sound]` lazily on first `schedule`,
     presenting `[.banner, .sound]` in the foreground, and silently no-oping if
     denied or unavailable). Previous TestFlight builds either lack the `timer`
-    handler entirely or lack `window.__qmShellCapabilities`.
-  - **Web behavior.** When `window.__qmShellCapabilities?.systemTimers === true`
-    and `window.webkit?.messageHandlers?.timer` is present, tapping a duration
-    in a Recipe sends `schedule` and waits for `qm:timer-result`: on
-    `'scheduled'`, the page plays `haptic('success')` and shows a confirmation
-    toast without adding a duplicate floating pill to the in-page timer tray; on
-    `'denied'` or `'failed'`, it falls back cleanly to starting the in-page web
-    timer without re-posting `schedule`. Otherwise (browsers, iOS 17–25, and
-    previous TestFlight builds), the page keeps the in-page timer tray, Web
-    Audio chime, already-granted browser `Notification` API, and forwards to
-    `timer` if present.
+    handler entirely, lack `window.__qmShellCapabilities`, or lack
+    `systemTimerSync`.
+  - **Web behavior.** The Web app always renders `RecipeTimerTray` app-wide
+    (across all signed-in tabs/routes) so tapping the Dynamic Island always
+    lands on visible Pause, +1m, Cancel, and Stop controls. When
+    `window.__qmShellCapabilities?.systemTimers === true` and
+    `window.webkit?.messageHandlers?.timer` is present, tapping a duration in a
+    Recipe sends `schedule` and waits for `qm:timer-result`: on `'scheduled'`,
+    the page tracks the timer with `nativeBacked: true` in the in-app tray and
+    plays `haptic('success')`, while skipping the Web Audio chime and browser
+    `Notification` (AlarmKit owns the alert sound) and showing an explicit
+    **Stop** button when done/alerting; on `'denied'` or `'failed'`, it falls
+    back cleanly to starting an in-page web timer without re-posting `schedule`.
+    When `systemTimerSync === true`, Pause, Resume, Stop, and Cancel post native
+    actions and reconcile against `qm:timer-sync`. On TestFlight build
+    `01ccf748` (`systemTimers: true` without `systemTimerSync`), Pause posts
+    `cancel`, Resume posts `schedule` with remaining seconds, `+1m` posts
+    `schedule` with extended seconds, and Cancel/Stop posts `cancel`. Otherwise
+    (browsers, iOS 17–25, and older TestFlight builds), the page keeps the
+    in-page timer tray, Web Audio chime, already-granted browser `Notification`
+    API, and forwards to `timer` if present.
 - **Pull to refresh.** Pulling the page down dispatches
   `window.dispatchEvent(new CustomEvent('qm:refresh'))`. The page revalidates
   its data and posts `done` to `refresh`; the spinner stops then, or after 5 s

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+	createContext,
+	type ReactNode,
+	useCallback,
+	useContext,
+	useEffect,
+	useRef,
+	useState,
+} from 'react'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { cn } from '#app/utils/misc.tsx'
 import {
@@ -11,6 +19,7 @@ import {
 	markTimersNotified,
 	pauseTimer,
 	type RecipeTimer,
+	reconcileNativeTimers,
 	resumeTimer,
 	saveTimers,
 	startTimer,
@@ -21,8 +30,14 @@ import {
 	cancelShellTimer,
 	haptic,
 	hasNativeSystemTimers,
+	hasNativeSystemTimerSync,
 	listenForShellTimerResult,
+	listenForShellTimerSync,
+	pauseShellTimer,
+	readShellTimers,
+	resumeShellTimer,
 	scheduleShellTimer,
+	stopShellTimer,
 } from '#app/utils/shell-bridge.ts'
 
 function playTimerChime() {
@@ -77,10 +92,12 @@ function notifyBrowserIfGranted(timer: RecipeTimer) {
 }
 
 function announceDoneTimers(done: RecipeTimer[]) {
-	if (done.length === 0) return
+	// AlarmKit owns the alert sound and vibration for nativeBacked timers.
+	const webDone = done.filter((t) => !t.nativeBacked)
+	if (webDone.length === 0) return
 	playTimerChime()
 	haptic('success')
-	for (const timer of done) {
+	for (const timer of webDone) {
 		notifyBrowserIfGranted(timer)
 	}
 }
@@ -108,14 +125,17 @@ function createNativeTimerId(): string {
 	return `timer-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
+type PendingNativeTimer = {
+	input: StartRecipeTimerInput
+	startedAt: number
+}
+
 export function useRecipeTimers({
 	userId,
 	householdId,
-	onNativeTimerScheduled,
 }: {
 	userId: string
 	householdId: string
-	onNativeTimerScheduled?: (input: StartRecipeTimerInput) => void
 }) {
 	const scopeKey = `${userId}:${householdId}`
 	const [state, setState] = useState<ScopedTimers>(() => ({
@@ -126,11 +146,10 @@ export function useRecipeTimers({
 	const timersRef = useRef<ScopedTimers>({ scopeKey, timers: [] })
 	const scopeRef = useRef({ userId, householdId, scopeKey })
 	scopeRef.current = { userId, householdId, scopeKey }
-	const pendingNativeTimersRef = useRef<Map<string, StartRecipeTimerInput>>(
+	const pendingNativeTimersRef = useRef<Map<string, PendingNativeTimer>>(
 		new Map(),
 	)
-	const onNativeTimerScheduledRef = useRef(onNativeTimerScheduled)
-	onNativeTimerScheduledRef.current = onNativeTimerScheduled
+	const pendingNativeReschedulesRef = useRef<Set<string>>(new Set())
 
 	// Never expose timers from a previous user/household during render while
 	// the restore effect for the new scope has not run yet.
@@ -140,6 +159,14 @@ export function useRecipeTimers({
 		return timersRef.current.scopeKey === scopeRef.current.scopeKey
 			? timersRef.current.timers
 			: []
+	}, [])
+
+	const getPendingNativeIds = useCallback(() => {
+		const ids = new Set<string>(pendingNativeTimersRef.current.keys())
+		for (const id of pendingNativeReschedulesRef.current) {
+			ids.add(id)
+		}
+		return ids
 	}, [])
 
 	const commit = useCallback(
@@ -154,13 +181,29 @@ export function useRecipeTimers({
 		[],
 	)
 
-	// Restore and resync against wall-clock time on mount / scope change.
-	// Only write back if an unnotified done timer had to be marked notified;
-	// never overwrite localStorage with stale or empty pre-restore state.
+	// Restore and resync against wall-clock time (and native AlarmKit state, if
+	// available) on mount / scope change. Only write back when reconciliation
+	// changed state or an unnotified done timer had to be marked notified.
 	useEffect(() => {
 		pendingNativeTimersRef.current.clear()
+		pendingNativeReschedulesRef.current.clear()
 		const currentNow = Date.now()
-		const restored = loadTimers(userId, householdId, currentNow)
+		let restored = loadTimers(userId, householdId, currentNow)
+		let changed = false
+		if (hasNativeSystemTimerSync()) {
+			const initialNative = readShellTimers()
+			if (initialNative !== null) {
+				const reconciled = reconcileNativeTimers(
+					restored,
+					initialNative,
+					currentNow,
+				)
+				if (reconciled !== restored) {
+					restored = reconciled
+					changed = true
+				}
+			}
+		}
 		setNow(currentNow)
 		const unnotified = restored.filter(
 			(t) => t.status === 'done' && !t.notified,
@@ -177,6 +220,9 @@ export function useRecipeTimers({
 		} else {
 			timersRef.current = { scopeKey, timers: restored }
 			setState({ scopeKey, timers: restored })
+			if (changed) {
+				saveTimers(userId, householdId, restored)
+			}
 		}
 	}, [userId, householdId, scopeKey])
 
@@ -195,6 +241,25 @@ export function useRecipeTimers({
 		window.addEventListener('storage', handleStorage)
 		return () => window.removeEventListener('storage', handleStorage)
 	}, [userId, householdId, scopeKey])
+
+	// Reconcile against authoritative iOS 26+ AlarmKit snapshots.
+	useEffect(() => {
+		return listenForShellTimerSync((snapshots) => {
+			if (!hasNativeSystemTimerSync()) return
+			const currentNow = Date.now()
+			setNow(currentNow)
+			const current = readCurrent()
+			const reconciled = reconcileNativeTimers(
+				current,
+				snapshots,
+				currentNow,
+				getPendingNativeIds(),
+			)
+			if (reconciled !== current) {
+				commit(reconciled, { persist: true })
+			}
+		})
+	}, [readCurrent, commit, getPendingNativeIds])
 
 	const resync = useCallback(() => {
 		const currentNow = Date.now()
@@ -269,24 +334,65 @@ export function useRecipeTimers({
 	// Listen for native AlarmKit schedule outcomes on iOS 26+.
 	useEffect(() => {
 		return listenForShellTimerResult(({ id, status }) => {
+			if (pendingNativeReschedulesRef.current.has(id)) {
+				pendingNativeReschedulesRef.current.delete(id)
+				if (status !== 'scheduled') {
+					// Reschedule failed or permission was revoked: clear nativeBacked
+					// so the Web chime and browser Notification still fire locally.
+					const current = readCurrent()
+					const next = current.map((timer) => {
+						if (timer.id !== id || !timer.nativeBacked) return timer
+						const { nativeBacked: _, ...webTimer } = timer
+						return webTimer
+					})
+					if (next.some((t, i) => t !== current[i])) {
+						commit(next, { persist: true })
+					}
+				}
+				return
+			}
 			const pending = pendingNativeTimersRef.current.get(id)
 			if (!pending) return
 			pendingNativeTimersRef.current.delete(id)
 			if (status === 'scheduled') {
+				const currentNow = Date.now()
+				setNow(currentNow)
+				const {
+					timers: started,
+					timer,
+					evicted,
+				} = startTimer(
+					readCurrent(),
+					{ ...pending.input, id, nativeBacked: true },
+					pending.startedAt,
+				)
+				if (!timer) return
+				const { timers: ticked, newlyDone } = tickTimers(started, currentNow)
+				const finalTimers =
+					newlyDone.length > 0
+						? markTimersNotified(
+								ticked,
+								newlyDone.map((t) => t.id),
+							)
+						: ticked
+				commit(finalTimers, { persist: true })
+				for (const dropped of evicted) {
+					pendingNativeReschedulesRef.current.delete(dropped.id)
+					cancelShellTimer(dropped.id)
+				}
 				haptic('success')
-				onNativeTimerScheduledRef.current?.(pending)
 			} else {
 				// Fall back to the in-app web timer without re-posting schedule.
-				startWebTimer(pending, { id, postToShell: false })
+				startWebTimer(pending.input, { id, postToShell: false })
 			}
 		})
-	}, [startWebTimer])
+	}, [readCurrent, commit, startWebTimer])
 
 	const start = useCallback(
 		(input: StartRecipeTimerInput) => {
 			if (hasNativeSystemTimers()) {
 				const id = createNativeTimerId()
-				pendingNativeTimersRef.current.set(id, input)
+				pendingNativeTimersRef.current.set(id, { input, startedAt: Date.now() })
 				const posted = scheduleShellTimer({
 					id,
 					title: input.label,
@@ -312,7 +418,15 @@ export function useRecipeTimers({
 			if (next === current) return
 			commit(next, { persist: true })
 			haptic('selection')
-			if (!hasNativeSystemTimers()) {
+			const updated = next.find((t) => t.id === id)
+			if (updated?.nativeBacked && updated.status === 'paused') {
+				if (hasNativeSystemTimerSync()) {
+					pauseShellTimer(id)
+				} else {
+					pendingNativeReschedulesRef.current.delete(id)
+					cancelShellTimer(id)
+				}
+			} else if (!hasNativeSystemTimers()) {
 				cancelShellTimer(id)
 			}
 		},
@@ -329,7 +443,23 @@ export function useRecipeTimers({
 			commit(next, { persist: true })
 			haptic('selection')
 			const resumed = next.find((t) => t.id === id)
-			if (!hasNativeSystemTimers() && resumed && resumed.status === 'running') {
+			if (resumed?.nativeBacked && resumed.status === 'running') {
+				if (hasNativeSystemTimerSync()) {
+					resumeShellTimer(id)
+				} else {
+					pendingNativeReschedulesRef.current.add(id)
+					const posted = scheduleShellTimer({
+						id: resumed.id,
+						title: resumed.label,
+						seconds: getRemainingSeconds(resumed, currentNow),
+					})
+					if (!posted) pendingNativeReschedulesRef.current.delete(id)
+				}
+			} else if (
+				!hasNativeSystemTimers() &&
+				resumed &&
+				resumed.status === 'running'
+			) {
 				scheduleShellTimer({
 					id: resumed.id,
 					title: resumed.label,
@@ -350,7 +480,19 @@ export function useRecipeTimers({
 			commit(next, { persist: true })
 			haptic('selection')
 			const updated = next.find((t) => t.id === id)
-			if (!hasNativeSystemTimers() && updated && updated.status === 'running') {
+			if (updated?.nativeBacked && updated.status === 'running') {
+				pendingNativeReschedulesRef.current.add(id)
+				const posted = scheduleShellTimer({
+					id: updated.id,
+					title: updated.label,
+					seconds: getRemainingSeconds(updated, currentNow),
+				})
+				if (!posted) pendingNativeReschedulesRef.current.delete(id)
+			} else if (
+				!hasNativeSystemTimers() &&
+				updated &&
+				updated.status === 'running'
+			) {
 				scheduleShellTimer({
 					id: updated.id,
 					title: updated.label,
@@ -364,11 +506,13 @@ export function useRecipeTimers({
 	const cancel = useCallback(
 		(id: string) => {
 			const current = readCurrent()
+			const removed = current.find((t) => t.id === id)
 			const next = cancelTimer(current, id)
 			if (next === current) return
+			pendingNativeReschedulesRef.current.delete(id)
 			commit(next, { persist: true })
 			haptic('light')
-			if (!hasNativeSystemTimers()) {
+			if (removed?.nativeBacked || !hasNativeSystemTimers()) {
 				cancelShellTimer(id)
 			}
 		},
@@ -378,11 +522,19 @@ export function useRecipeTimers({
 	const dismissDone = useCallback(
 		(id: string) => {
 			const current = readCurrent()
+			const removed = current.find((t) => t.id === id)
 			const next = dismissDoneTimer(current, id)
 			if (next === current) return
+			pendingNativeReschedulesRef.current.delete(id)
 			commit(next, { persist: true })
 			haptic('light')
-			if (!hasNativeSystemTimers()) {
+			if (removed?.nativeBacked) {
+				if (hasNativeSystemTimerSync()) {
+					stopShellTimer(id)
+				} else {
+					cancelShellTimer(id)
+				}
+			} else if (!hasNativeSystemTimers()) {
 				cancelShellTimer(id)
 			}
 		},
@@ -401,10 +553,73 @@ export function useRecipeTimers({
 	}
 }
 
+type RecipeTimersValue = ReturnType<typeof useRecipeTimers>
+
+const RecipeTimersContext = createContext<RecipeTimersValue | null>(null)
+
+function ActiveRecipeTimersProvider({
+	userId,
+	householdId,
+	children,
+}: {
+	userId: string
+	householdId: string
+	children: ReactNode
+}) {
+	const recipeTimers = useRecipeTimers({ userId, householdId })
+	return (
+		<RecipeTimersContext value={recipeTimers}>
+			{children}
+			<RecipeTimerTray
+				timers={recipeTimers.timers}
+				now={recipeTimers.now}
+				onPause={recipeTimers.pause}
+				onResume={recipeTimers.resume}
+				onAddMinute={recipeTimers.extendMinute}
+				onCancel={recipeTimers.cancel}
+				onDismissDone={recipeTimers.dismissDone}
+			/>
+		</RecipeTimersContext>
+	)
+}
+
+/**
+ * Provides cooking timer state app-wide and renders `RecipeTimerTray` across
+ * all signed-in routes so tapping the Dynamic Island always lands on visible
+ * Pause / +1m / Cancel / Stop controls.
+ */
+export function RecipeTimersProvider({
+	userId,
+	householdId,
+	children,
+}: {
+	userId: string | null
+	householdId: string | null
+	children: ReactNode
+}) {
+	if (!userId || !householdId) {
+		return <>{children}</>
+	}
+	return (
+		<ActiveRecipeTimersProvider userId={userId} householdId={householdId}>
+			{children}
+		</ActiveRecipeTimersProvider>
+	)
+}
+
+export function useRecipeTimersContext(): RecipeTimersValue {
+	const value = useContext(RecipeTimersContext)
+	if (!value) {
+		throw new Error(
+			'useRecipeTimersContext must be used within a RecipeTimersProvider',
+		)
+	}
+	return value
+}
+
 export function RecipeTimerTray({
 	timers,
 	now,
-	ingredientsPillVisible = false,
 	onPause,
 	onResume,
 	onAddMinute,
@@ -413,7 +628,6 @@ export function RecipeTimerTray({
 }: {
 	timers: RecipeTimer[]
 	now: number
-	ingredientsPillVisible?: boolean
 	onPause: (id: string) => void
 	onResume: (id: string) => void
 	onAddMinute: (id: string) => void
@@ -446,12 +660,7 @@ export function RecipeTimerTray({
 			data-testid="recipe-timer-tray"
 			role="region"
 			aria-label="Cooking timers"
-			className={cn(
-				'fixed inset-x-3 z-40 flex max-h-[45dvh] flex-col gap-2 overflow-y-auto p-1 md:inset-x-auto md:right-3 md:bottom-3 md:w-full md:max-w-sm print:hidden',
-				ingredientsPillVisible
-					? 'bottom-[calc(var(--bottom-nav-h)+1.5rem+3.25rem+var(--bottom-nav-inset))]'
-					: 'bottom-[calc(var(--bottom-nav-h)+1.5rem+var(--bottom-nav-inset))]',
-			)}
+			className="fixed inset-x-3 bottom-(--floating-timers-bottom) z-40 flex max-h-[45dvh] flex-col gap-2 overflow-y-auto p-1 md:inset-x-auto md:right-3 md:bottom-3 md:w-full md:max-w-sm print:hidden"
 		>
 			<div role="status" aria-live="polite" className="sr-only">
 				{liveAnnouncement}
@@ -525,26 +734,39 @@ export function RecipeTimerTray({
 									</button>
 								)
 							) : null}
-							<button
-								type="button"
-								onClick={() => onAddMinute(timer.id)}
-								aria-label={`Add 1 minute to ${timer.label}`}
-								className="text-foreground hover:bg-muted desktop:min-h-8 desktop:min-w-8 desktop:px-2 flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm font-medium tabular-nums transition-colors"
-							>
-								+1m
-							</button>
-							<button
-								type="button"
-								onClick={() =>
-									isDone ? onDismissDone(timer.id) : onCancel(timer.id)
-								}
-								aria-label={
-									isDone ? `Dismiss ${timer.label}` : `Cancel ${timer.label}`
-								}
-								className="text-muted-foreground hover:text-foreground hover:bg-muted desktop:size-8 flex size-11 items-center justify-center rounded-full transition-colors"
-							>
-								<Icon name="cross-1" className="size-4" />
-							</button>
+							{!(isPaused && timer.nativeBacked) ? (
+								<button
+									type="button"
+									onClick={() => onAddMinute(timer.id)}
+									aria-label={`Add 1 minute to ${timer.label}`}
+									className="text-foreground hover:bg-muted desktop:min-h-8 desktop:min-w-8 desktop:px-2 flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm font-medium tabular-nums transition-colors"
+								>
+									+1m
+								</button>
+							) : null}
+							{isDone && timer.nativeBacked ? (
+								<button
+									type="button"
+									onClick={() => onDismissDone(timer.id)}
+									aria-label={`Stop ${timer.label}`}
+									className="bg-primary text-primary-foreground hover:bg-primary/90 desktop:min-h-8 desktop:px-3 flex min-h-11 items-center justify-center rounded-full px-3.5 text-sm font-semibold transition-colors"
+								>
+									Stop
+								</button>
+							) : (
+								<button
+									type="button"
+									onClick={() =>
+										isDone ? onDismissDone(timer.id) : onCancel(timer.id)
+									}
+									aria-label={
+										isDone ? `Dismiss ${timer.label}` : `Cancel ${timer.label}`
+									}
+									className="text-muted-foreground hover:text-foreground hover:bg-muted desktop:size-8 flex size-11 items-center justify-center rounded-full transition-colors"
+								>
+									<Icon name="cross-1" className="size-4" />
+								</button>
+							)}
 						</div>
 					</div>
 				)

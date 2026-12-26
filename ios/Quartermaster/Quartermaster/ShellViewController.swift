@@ -141,6 +141,14 @@ final class ShellViewController: UIViewController {
         NotificationCenter.default.addObserver(
             self, selector: #selector(saveResumePage),
             name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(syncNativeTimers),
+            name: UIApplication.didBecomeActiveNotification, object: nil)
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *), AlarmKitTimerScheduler.isAuthorized {
+            _ = ensureAlarmKitScheduler()
+        }
+        #endif
         installDebugSession { [weak self] in self?.loadFirstPage() }
     }
 
@@ -181,7 +189,10 @@ final class ShellViewController: UIViewController {
     private func installUserScripts() {
         contentController.removeAllUserScripts()
         contentController.addUserScript(
-            ShellCapabilities.script(systemTimers: ShellCapabilities.supportsSystemTimers)
+            ShellCapabilities.script(
+                systemTimers: ShellCapabilities.supportsSystemTimers,
+                systemTimerSync: ShellCapabilities.supportsSystemTimers
+            )
         )
         if let safeArea {
             contentController.addUserScript(ShellSafeArea.script(safeArea))
@@ -191,20 +202,37 @@ final class ShellViewController: UIViewController {
         }
     }
 
+    #if canImport(AlarmKit)
+    @available(iOS 26.0, *)
+    private func ensureAlarmKitScheduler() -> AlarmKitTimerScheduler {
+        if let existing = alarmKitTimersStorage as? AlarmKitTimerScheduler {
+            return existing
+        }
+        let created = AlarmKitTimerScheduler(
+            onResult: { [weak self] id, outcome in
+                self?.dispatchTimerResult(id: id, outcome: outcome)
+            },
+            onSync: { [weak self] timers in
+                self?.dispatchTimerSync(timers)
+            }
+        )
+        alarmKitTimersStorage = created
+        return created
+    }
+    #endif
+
+    @objc private func syncNativeTimers() {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *), AlarmKitTimerScheduler.isAuthorized {
+            ensureAlarmKitScheduler().syncNow()
+        }
+        #endif
+    }
+
     private func handleTimerCommand(_ command: TimerBridgeCommand) {
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
-            let scheduler: AlarmKitTimerScheduler
-            if let existing = alarmKitTimersStorage as? AlarmKitTimerScheduler {
-                scheduler = existing
-            } else {
-                let created = AlarmKitTimerScheduler { [weak self] id, outcome in
-                    self?.dispatchTimerResult(id: id, outcome: outcome)
-                }
-                alarmKitTimersStorage = created
-                scheduler = created
-            }
-            scheduler.handle(command)
+            ensureAlarmKitScheduler().handle(command)
             return
         }
         #endif
@@ -220,6 +248,21 @@ final class ShellViewController: UIViewController {
         webView.callAsyncJavaScript(
             ShellCapabilities.timerResultScript,
             arguments: ["id": id, "status": outcome.rawValue],
+            in: nil,
+            in: .page,
+            completionHandler: nil
+        )
+    }
+
+    @MainActor
+    private func dispatchTimerSync(_ timers: [[String: Any]]) {
+        guard
+            let host = webView.url?.host,
+            links.isAppHost(host)
+        else { return }
+        webView.callAsyncJavaScript(
+            ShellCapabilities.timerSyncScript,
+            arguments: ["timers": timers],
             in: nil,
             in: .page,
             completionHandler: nil
@@ -497,6 +540,7 @@ extension ShellViewController: WKNavigationDelegate {
             webView.evaluateJavaScript(ShellSafeArea.source(safeArea)) { _, _ in }
         }
         shareDelivery.deliver(in: webView, links: links, baseURL: config.baseURL)
+        syncNativeTimers()
         // A page that does not report its frame (an older Web build) has
         // painted by the time it has loaded.
         launchOverlay.schedulePostLoadDismiss()

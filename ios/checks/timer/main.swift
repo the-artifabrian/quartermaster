@@ -49,6 +49,12 @@ if case .schedule(_, let title, _) = clamped {
 check(TimerNotificationRules.parse(#"{"action":"schedule","id":"t1","title":"   ","seconds":60}"#) == nil, "blank title rejected")
 check(TimerNotificationRules.parse(#"{"action":"schedule","id":"t1","seconds":60}"#) == nil, "missing title rejected")
 check(TimerNotificationRules.parse(#"{"action":"cancel","id":"abc-123"}"#) == .cancel(id: "abc-123"), "valid cancel command")
+check(TimerNotificationRules.parse(#"{"action":"pause","id":"abc-123"}"#) == .pause(id: "abc-123"), "valid pause command")
+check(TimerNotificationRules.parse(#"{"action":"resume","id":"abc-123"}"#) == .resume(id: "abc-123"), "valid resume command")
+check(TimerNotificationRules.parse(#"{"action":"stop","id":"abc-123"}"#) == .stop(id: "abc-123"), "valid stop command")
+check(TimerNotificationRules.parse(#"{"action":"pause","id":"  "}"#) == nil, "blank pause id rejected")
+check(TimerNotificationRules.parse(#"{"action":"resume","id":"\#(String(repeating: "a", count: 129))"}"#) == nil, "oversized resume id rejected")
+check(TimerNotificationRules.parse(#"{"action":"stop","id":""}"#) == nil, "empty stop id rejected")
 check(TimerNotificationRules.parse(#"{"action":"cancel","id":"  "}"#) == nil, "blank id rejected")
 let longID = String(repeating: "a", count: 129)
 check(TimerNotificationRules.parse(#"{"action":"cancel","id":"\#(longID)"}"#) == nil, "oversized id rejected")
@@ -265,6 +271,23 @@ do {
     )
 }
 
+// 8. Stop cancels notifications while pause/resume are no-ops on iOS 17-25
+do {
+    let clock = Date(timeIntervalSince1970: 1_000)
+    let backend = FakeBackend()
+    let coord = TimerScheduleCoordinator(backend: backend, now: { clock })
+    coord.handle(.pause(id: "t1"))
+    coord.handle(.resume(id: "t1"))
+    drain(coord)
+    check(backend.events.isEmpty, "pause/resume are no-ops on UNUserNotificationCenter coordinator")
+    coord.handle(.stop(id: "t1"))
+    drain(coord)
+    check(
+        backend.events == ["removePending:qm.timer.t1", "removeDelivered:qm.timer.t1"],
+        "stop removes pending and delivered notifications on iOS 17-25"
+    )
+}
+
 // --- AlarmKitTimerCoordinator -----------------------------------------------
 
 final class FakeAlarmKitBackend: AlarmKitTimerBackend {
@@ -273,6 +296,10 @@ final class FakeAlarmKitBackend: AlarmKitTimerBackend {
     private var _authCallbacks: [(Bool) -> Void] = []
     private var _scheduleCallbacks: [(uuid: UUID, title: String, remaining: TimeInterval, completion: (Bool) -> Void)] = []
     private var _cancelledUUIDs: [UUID] = []
+    private var _pausedUUIDs: [UUID] = []
+    private var _resumedUUIDs: [UUID] = []
+    private var _stoppedUUIDs: [UUID] = []
+    private var _activeSnapshots: [AlarmKitTimerSnapshot] = []
     private var _authRequestCount = 0
 
     var authStatus: TimerAuthStatus {
@@ -282,6 +309,13 @@ final class FakeAlarmKitBackend: AlarmKitTimerBackend {
     var authRequestCount: Int { lock.lock(); defer { lock.unlock() }; return _authRequestCount }
     var scheduledCount: Int { lock.lock(); defer { lock.unlock() }; return _scheduleCallbacks.count }
     var cancelledUUIDs: [UUID] { lock.lock(); defer { lock.unlock() }; return _cancelledUUIDs }
+    var pausedUUIDs: [UUID] { lock.lock(); defer { lock.unlock() }; return _pausedUUIDs }
+    var resumedUUIDs: [UUID] { lock.lock(); defer { lock.unlock() }; return _resumedUUIDs }
+    var stoppedUUIDs: [UUID] { lock.lock(); defer { lock.unlock() }; return _stoppedUUIDs }
+    var activeSnapshots: [AlarmKitTimerSnapshot] {
+        get { lock.lock(); defer { lock.unlock() }; return _activeSnapshots }
+        set { lock.lock(); _activeSnapshots = newValue; lock.unlock() }
+    }
 
     func popAuthCallback() -> ((Bool) -> Void)? {
         lock.lock()
@@ -323,6 +357,30 @@ final class FakeAlarmKitBackend: AlarmKitTimerBackend {
         lock.lock()
         _cancelledUUIDs.append(uuid)
         lock.unlock()
+    }
+
+    func pauseAlarm(uuid: UUID) {
+        lock.lock()
+        _pausedUUIDs.append(uuid)
+        lock.unlock()
+    }
+
+    func resumeAlarm(uuid: UUID) {
+        lock.lock()
+        _resumedUUIDs.append(uuid)
+        lock.unlock()
+    }
+
+    func stopAlarm(uuid: UUID) {
+        lock.lock()
+        _stoppedUUIDs.append(uuid)
+        lock.unlock()
+    }
+
+    func activeAlarms() -> [AlarmKitTimerSnapshot] {
+        lock.lock()
+        defer { lock.unlock() }
+        return _activeSnapshots
     }
 }
 
@@ -543,6 +601,170 @@ do {
         "AlarmKit cancel during in-flight schedule cleans up orphan alarm when schedule completes"
     )
     check(results.isEmpty, "AlarmKit cancel during in-flight schedule emits no result")
+}
+
+// 10. Pause, resume, stop, reverse ID mapping, lowercase UUID fallback, and title fallback in sync snapshots
+do {
+    let backend = FakeAlarmKitBackend()
+    var syncs: [[WebTimerSnapshot]] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { Date(timeIntervalSince1970: 1_000) },
+        onSync: { syncs.append($0) }
+    )
+    // Lowercase UUID string from crypto.randomUUID() must round-trip in lowercase.
+    let lowerID = "12345678-1234-4321-8234-1234567890ab"
+    let lowerUUID = UUID(uuidString: lowerID)!
+    coord.handle(.schedule(id: lowerID, title: "Pasta", seconds: 300))
+    drain(coord)
+    backend.activeSnapshots = [
+        AlarmKitTimerSnapshot(
+            uuid: lowerUUID,
+            state: .running,
+            title: nil,
+            endsAtMs: 1_300_000,
+            remainingSeconds: 300,
+            durationSeconds: 300
+        )
+    ]
+    backend.popSchedule()?.completion(true)
+    drain(coord)
+    check(
+        syncs.last == [
+            WebTimerSnapshot(
+                id: lowerID,
+                state: "running",
+                title: "Pasta",
+                endsAt: 1_300_000,
+                remainingSeconds: 300,
+                durationSeconds: 300
+            )
+        ],
+        "AlarmKit sync preserves lowercase UUID id and falls back to scheduled title"
+    )
+
+    // Non-UUID id maps back via reverseIdMap on pause/resume/sync.
+    coord.handle(.schedule(id: "web-42", title: "Tea", seconds: 180))
+    drain(coord)
+    let req = backend.popSchedule()!
+    let mappedUUID = req.uuid
+    req.completion(true)
+    drain(coord)
+
+    coord.handle(.pause(id: "web-42"))
+    coord.handle(.resume(id: "web-42"))
+    drain(coord)
+    check(backend.pausedUUIDs == [mappedUUID], "AlarmKit pause uses mapped UUID")
+    check(backend.resumedUUIDs == [mappedUUID], "AlarmKit resume uses mapped UUID")
+
+    backend.activeSnapshots = [
+        AlarmKitTimerSnapshot(
+            uuid: mappedUUID,
+            state: .alerting,
+            title: "Herbal Tea",
+            endsAtMs: nil,
+            remainingSeconds: 0,
+            durationSeconds: 180
+        )
+    ]
+    coord.syncNow()
+    drain(coord)
+    check(
+        syncs.last == [
+            WebTimerSnapshot(
+                id: "web-42",
+                state: "alerting",
+                title: "Herbal Tea",
+                endsAt: nil,
+                remainingSeconds: 0,
+                durationSeconds: 180
+            )
+        ],
+        "AlarmKit sync maps non-UUID alarm back to Web ID and keeps activity title"
+    )
+
+    // Unknown alarm after cold start emits lowercase UUID string.
+    let coldUUID = UUID(uuidString: "ABCDEF01-2345-4678-9ABC-DEF012345678")!
+    backend.activeSnapshots = [
+        AlarmKitTimerSnapshot(
+            uuid: coldUUID,
+            state: .paused,
+            title: "Dough",
+            endsAtMs: nil,
+            remainingSeconds: 90,
+            durationSeconds: 600
+        )
+    ]
+    coord.syncNow()
+    drain(coord)
+    check(
+        syncs.last?.first?.id == coldUUID.uuidString.lowercased(),
+        "AlarmKit sync emits lowercase UUID for cold-started unknown alarm"
+    )
+
+    // Stop during in-flight schedule calls stop and cleans up orphan on completion.
+    let orphanUUID = UUID(uuidString: "99999999-8888-4777-8666-555555555555")!
+    coord.handle(.schedule(id: orphanUUID.uuidString.lowercased(), title: "Glaze", seconds: 120))
+    drain(coord)
+    let inFlight = backend.popSchedule()
+    coord.handle(.stop(id: orphanUUID.uuidString.lowercased()))
+    drain(coord)
+    check(backend.stoppedUUIDs == [orphanUUID], "AlarmKit stop invokes backend.stopAlarm")
+    let cancelsBefore = backend.cancelledUUIDs.count
+    inFlight?.completion(true)
+    drain(coord)
+    check(
+        backend.cancelledUUIDs.count == cancelsBefore + 1 && backend.cancelledUUIDs.last == orphanUUID,
+        "AlarmKit stop during in-flight schedule cleans up orphan alarm on completion"
+    )
+}
+
+// 11. Propagation delay guards: no premature schedule drop, no cancel/stop resurrection, pause during in-flight schedule
+do {
+    let backend = FakeAlarmKitBackend()
+    var syncs: [[WebTimerSnapshot]] = []
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { Date(timeIntervalSince1970: 1_000) },
+        onResult: { id, outcome in results.append((id, outcome)) },
+        onSync: { syncs.append($0) }
+    )
+    let id = "11111111-2222-4333-8444-555555555555"
+    let uuid = UUID(uuidString: id)!
+
+    // Schedule completes before AlarmKit reports it in activeAlarms(): must NOT emit empty sync.
+    coord.handle(.schedule(id: id, title: "Rice", seconds: 600))
+    drain(coord)
+    backend.activeSnapshots = []
+    backend.popSchedule()?.completion(true)
+    drain(coord)
+    check(results.last?.0 == id && results.last?.1 == .scheduled, "AlarmKit schedule emits .scheduled even before activeAlarms propagates")
+    check(syncs.isEmpty, "AlarmKit schedule skips premature sync when new alarm is not yet in activeAlarms")
+
+    // Cancel while backend.activeAlarms still holds stale alarm: must suppress resurrection.
+    backend.activeSnapshots = [
+        AlarmKitTimerSnapshot(uuid: uuid, state: .running, title: "Rice", endsAtMs: 1_600_000, remainingSeconds: 600, durationSeconds: 600)
+    ]
+    coord.handle(.cancel(id: id))
+    drain(coord)
+    check(syncs.last == [], "AlarmKit cancel suppresses stale alarm from activeAlarms")
+
+    // Once activeAlarms drops it, suppression clears so re-scheduling the same UUID works.
+    backend.activeSnapshots = []
+    coord.syncNow()
+    drain(coord)
+    let pauseID = "22222222-3333-4444-8555-666666666666"
+    let pauseUUID = UUID(uuidString: pauseID)!
+    coord.handle(.schedule(id: pauseID, title: "Soup", seconds: 300))
+    drain(coord)
+    let inFlight = backend.popSchedule()
+    coord.handle(.pause(id: pauseID))
+    drain(coord)
+    check(backend.pausedUUIDs.isEmpty, "AlarmKit defers pause while schedule is in flight")
+    inFlight?.completion(true)
+    drain(coord)
+    check(backend.pausedUUIDs == [pauseUUID], "AlarmKit applies deferred pause immediately after in-flight schedule finishes")
 }
 
 if failures > 0 {

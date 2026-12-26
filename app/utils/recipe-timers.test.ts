@@ -13,6 +13,7 @@ import {
 	MAX_TIMER_SECONDS,
 	MAX_TIMERS,
 	pauseTimer,
+	reconcileNativeTimers,
 	resumeTimer,
 	saveTimers,
 	startTimer,
@@ -353,5 +354,386 @@ describe('recipe-timers', () => {
 		)
 		expect(loadTimers('u1', 'h1', now)).toEqual([])
 		expect(localStorage.getItem(timerStorageKey('u1', 'h1'))).toBeNull()
+	})
+
+	test('nativeBacked persists through saveTimers/loadTimers and legacy timers without it still parse', () => {
+		using _storage = cleanStorage()
+		const now = 1_700_000_000_000
+		const { timers } = startTimer(
+			[],
+			{
+				id: 'native-1',
+				recipeId: 'r1',
+				recipeTitle: 'Roast',
+				label: 'Roast · 10 min',
+				durationSeconds: 600,
+				nativeBacked: true,
+			},
+			now,
+		)
+		expect(timers[0]!.nativeBacked).toBe(true)
+		saveTimers('u1', 'h1', timers)
+		const loaded = loadTimers('u1', 'h1', now)
+		expect(loaded[0]!.nativeBacked).toBe(true)
+
+		// Legacy stored timer without nativeBacked still loads cleanly.
+		localStorage.setItem(
+			timerStorageKey('u1', 'h1'),
+			JSON.stringify([
+				{
+					id: 'legacy-1',
+					recipeId: 'r1',
+					recipeTitle: 'Soup',
+					label: 'Soup · 5 min',
+					durationSeconds: 300,
+					status: 'running',
+					endsAt: now + 300_000,
+					remainingSeconds: 300,
+					createdAt: now,
+				},
+			]),
+		)
+		const legacy = loadTimers('u1', 'h1', now)
+		expect(legacy).toHaveLength(1)
+		expect(legacy[0]!.id).toBe('legacy-1')
+		expect(legacy[0]!.nativeBacked).toBeUndefined()
+	})
+
+	test('empty recipeId is valid for orphaned native timers reconstructed from qm:timer-sync', () => {
+		using _storage = cleanStorage()
+		const now = 1_700_000_000_000
+		const { timers } = startTimer(
+			[],
+			{
+				id: 'orphan-1',
+				recipeId: '',
+				recipeTitle: '',
+				label: 'Pasta',
+				durationSeconds: 480,
+				nativeBacked: true,
+			},
+			now,
+		)
+		saveTimers('u1', 'h1', timers)
+		const loaded = loadTimers('u1', 'h1', now)
+		expect(loaded).toHaveLength(1)
+		expect(loaded[0]!.recipeId).toBe('')
+		expect(loaded[0]!.nativeBacked).toBe(true)
+	})
+
+	test('reconcileNativeTimers removes missing nativeBacked timers, preserves web timers and pendingNativeIds', () => {
+		const now = 100_000
+		const webTimer = startTimer(
+			[],
+			{
+				id: 'web-1',
+				recipeId: 'r1',
+				recipeTitle: 'Tea',
+				label: 'Tea · 3 min',
+				durationSeconds: 180,
+			},
+			now,
+		).timer!
+		const cancelledNative = startTimer(
+			[],
+			{
+				id: 'nat-gone',
+				recipeId: 'r1',
+				recipeTitle: 'Soup',
+				label: 'Soup · 10 min',
+				durationSeconds: 600,
+				nativeBacked: true,
+			},
+			now,
+		).timer!
+		const pendingNative = startTimer(
+			[],
+			{
+				id: 'nat-pending',
+				recipeId: 'r1',
+				recipeTitle: 'Sauce',
+				label: 'Sauce · 5 min',
+				durationSeconds: 300,
+				nativeBacked: true,
+			},
+			now,
+		).timer!
+
+		const next = reconcileNativeTimers(
+			[webTimer, cancelledNative, pendingNative],
+			[],
+			now,
+			new Set(['nat-pending']),
+		)
+		expect(next.map((t) => t.id)).toEqual(['web-1', 'nat-pending'])
+	})
+
+	test('reconcileNativeTimers transitions running -> paused with snapshot remainingSeconds or fallback', () => {
+		const now = 100_000
+		const base = startTimer(
+			[],
+			{
+				id: 'n1',
+				recipeId: 'r1',
+				recipeTitle: 'Roast',
+				label: 'Roast · 10 min',
+				durationSeconds: 600,
+				nativeBacked: true,
+			},
+			now,
+		).timers
+
+		const pausedWithSnapshot = reconcileNativeTimers(
+			base,
+			[{ id: 'n1', state: 'paused', remainingSeconds: 412 }],
+			now + 50_000,
+		)
+		expect(pausedWithSnapshot[0]).toMatchObject({
+			status: 'paused',
+			endsAt: null,
+			remainingSeconds: 412,
+		})
+
+		const pausedWithFallback = reconcileNativeTimers(
+			base,
+			[{ id: 'n1', state: 'paused' }],
+			now + 125_000,
+		)
+		expect(pausedWithFallback[0]).toMatchObject({
+			status: 'paused',
+			endsAt: null,
+			remainingSeconds: 475,
+		})
+	})
+
+	test('reconcileNativeTimers transitions paused -> running using endsAt, remainingSeconds, or existing remaining', () => {
+		const now = 200_000
+		const paused = pauseTimer(
+			startTimer(
+				[],
+				{
+					id: 'n1',
+					recipeId: 'r1',
+					recipeTitle: 'Bread',
+					label: 'Bread · 10 min',
+					durationSeconds: 600,
+					nativeBacked: true,
+				},
+				100_000,
+			).timers,
+			'n1',
+			150_000,
+		)
+
+		const withEndsAt = reconcileNativeTimers(
+			paused,
+			[{ id: 'n1', state: 'running', endsAt: now + 321_000 }],
+			now,
+		)
+		expect(withEndsAt[0]).toMatchObject({
+			status: 'running',
+			endsAt: now + 321_000,
+			remainingSeconds: 321,
+		})
+
+		const withRemaining = reconcileNativeTimers(
+			paused,
+			[{ id: 'n1', state: 'running', remainingSeconds: 250 }],
+			now,
+		)
+		expect(withRemaining[0]).toMatchObject({
+			status: 'running',
+			endsAt: now + 250_000,
+			remainingSeconds: 250,
+		})
+
+		const withExisting = reconcileNativeTimers(
+			paused,
+			[{ id: 'n1', state: 'running' }],
+			now,
+		)
+		expect(withExisting[0]).toMatchObject({
+			status: 'running',
+			endsAt: now + 550_000,
+			remainingSeconds: 550,
+		})
+	})
+
+	test('reconcileNativeTimers transitions running/paused -> alerting as done and notified', () => {
+		const now = 100_000
+		const running = startTimer(
+			[],
+			{
+				id: 'n1',
+				recipeId: 'r1',
+				recipeTitle: 'Eggs',
+				label: 'Eggs · 3 min',
+				durationSeconds: 180,
+				nativeBacked: true,
+			},
+			now,
+		).timers
+
+		const alertingFromRunning = reconcileNativeTimers(
+			running,
+			[{ id: 'n1', state: 'alerting' }],
+			now + 180_000,
+		)
+		expect(alertingFromRunning[0]).toMatchObject({
+			status: 'done',
+			endsAt: null,
+			remainingSeconds: 0,
+			notified: true,
+		})
+
+		const paused = pauseTimer(running, 'n1', now + 60_000)
+		const alertingFromPaused = reconcileNativeTimers(
+			paused,
+			[{ id: 'n1', state: 'alerting' }],
+			now + 180_000,
+		)
+		expect(alertingFromPaused[0]).toMatchObject({
+			status: 'done',
+			endsAt: null,
+			remainingSeconds: 0,
+			notified: true,
+		})
+	})
+
+	test('reconcileNativeTimers reconstructs unknown active AlarmKit timers across all states', () => {
+		const now = 100_000
+		const reconstructed = reconcileNativeTimers(
+			[],
+			[
+				{
+					id: 'unk-run',
+					state: 'running',
+					title: 'Simmer sauce',
+					endsAt: now + 300_000,
+					durationSeconds: 600,
+				},
+				{
+					id: 'unk-pause',
+					state: 'paused',
+					title: '  ',
+					remainingSeconds: 120,
+				},
+				{
+					id: 'unk-alert',
+					state: 'alerting',
+					title: 'Oven done',
+					durationSeconds: 900,
+				},
+			],
+			now,
+		)
+		expect(reconstructed).toHaveLength(3)
+		expect(reconstructed[0]).toMatchObject({
+			id: 'unk-run',
+			nativeBacked: true,
+			recipeId: '',
+			recipeTitle: '',
+			label: 'Simmer sauce',
+			status: 'running',
+			endsAt: now + 300_000,
+			remainingSeconds: 300,
+			durationSeconds: 600,
+			notified: false,
+		})
+		expect(reconstructed[1]).toMatchObject({
+			id: 'unk-pause',
+			nativeBacked: true,
+			recipeId: '',
+			recipeTitle: '',
+			label: 'Timer',
+			status: 'paused',
+			endsAt: null,
+			remainingSeconds: 120,
+			durationSeconds: 120,
+			notified: false,
+		})
+		expect(reconstructed[2]).toMatchObject({
+			id: 'unk-alert',
+			nativeBacked: true,
+			recipeId: '',
+			recipeTitle: '',
+			label: 'Oven done',
+			status: 'done',
+			endsAt: null,
+			remainingSeconds: 0,
+			durationSeconds: 900,
+			notified: true,
+		})
+	})
+
+	test('reconcileNativeTimers returns exact same array reference when nothing changed', () => {
+		const now = 100_000
+		const running = startTimer(
+			[],
+			{
+				id: 'n1',
+				recipeId: 'r1',
+				recipeTitle: 'Stew',
+				label: 'Stew · 10 min',
+				durationSeconds: 600,
+				nativeBacked: true,
+			},
+			now,
+		).timers
+		const same = reconcileNativeTimers(
+			running,
+			[{ id: 'n1', state: 'running', endsAt: now + 600_000 }],
+			now,
+		)
+		expect(same).toBe(running)
+	})
+
+	test('reconcileNativeTimers keeps locally-done timer as done when stale running snapshot has endsAt <= now', () => {
+		const now = 200_000
+		const doneTimer = {
+			...startTimer(
+				[],
+				{
+					id: 'n1',
+					recipeId: 'r1',
+					recipeTitle: 'Eggs',
+					label: 'Eggs · 1 min',
+					durationSeconds: 60,
+					nativeBacked: true,
+				},
+				140_000,
+			).timer!,
+			status: 'done' as const,
+			endsAt: null,
+			remainingSeconds: 0,
+			notified: true,
+		}
+		const same = reconcileNativeTimers(
+			[doneTimer],
+			[{ id: 'n1', state: 'running', endsAt: now - 500 }],
+			now,
+		)
+		expect(same[0]!.status).toBe('done')
+	})
+
+	test('reconcileNativeTimers falls back to durationSeconds for paused orphan without remainingSeconds', () => {
+		const now = 100_000
+		const reconstructed = reconcileNativeTimers(
+			[],
+			[
+				{
+					id: 'p-orphan',
+					state: 'paused',
+					title: 'Rest',
+					durationSeconds: 180,
+				},
+			],
+			now,
+		)
+		expect(reconstructed[0]).toMatchObject({
+			status: 'paused',
+			remainingSeconds: 180,
+			durationSeconds: 180,
+		})
 	})
 })

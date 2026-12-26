@@ -2,6 +2,17 @@ import { z } from 'zod'
 
 export type RecipeTimerStatus = 'running' | 'paused' | 'done'
 
+export type NativeTimerState = 'running' | 'paused' | 'alerting'
+
+export type NativeTimerSnapshot = {
+	id: string
+	state: NativeTimerState
+	title?: string
+	endsAt?: number
+	remainingSeconds?: number
+	durationSeconds?: number
+}
+
 export type RecipeTimer = {
 	id: string
 	recipeId: string
@@ -15,6 +26,8 @@ export type RecipeTimer = {
 	remainingSeconds: number
 	createdAt: number
 	notified?: boolean
+	/** True when owned by iOS 26+ AlarmKit (system owns the alert sound). */
+	nativeBacked?: boolean
 }
 
 export const MAX_TIMER_SECONDS = 86_400
@@ -22,7 +35,7 @@ export const MAX_TIMER_SECONDS = 86_400
 const TimerSchema = z
 	.object({
 		id: z.string().min(1).max(128),
-		recipeId: z.string().min(1),
+		recipeId: z.string(),
 		recipeTitle: z.string(),
 		label: z.string(),
 		durationSeconds: z.number().int().positive().max(MAX_TIMER_SECONDS),
@@ -31,6 +44,7 @@ const TimerSchema = z
 		remainingSeconds: z.number().finite().nonnegative().max(MAX_TIMER_SECONDS),
 		createdAt: z.number().finite(),
 		notified: z.boolean().optional(),
+		nativeBacked: z.boolean().optional(),
 	})
 	.refine((t) => t.status !== 'running' || t.endsAt !== null, {
 		message: 'Running timer requires endsAt',
@@ -84,6 +98,7 @@ export function startTimer(
 		recipeTitle: string
 		label: string
 		durationSeconds: number
+		nativeBacked?: boolean
 	},
 	now: number,
 ): {
@@ -110,6 +125,7 @@ export function startTimer(
 		remainingSeconds: seconds,
 		createdAt: now,
 		notified: false,
+		...(input.nativeBacked ? { nativeBacked: true } : {}),
 	}
 	const filtered = timers.filter((t) => t.id !== id)
 	const overflow = filtered.length - (MAX_TIMERS - 1)
@@ -280,6 +296,209 @@ export function markTimersNotified(
 		changed = true
 		return { ...timer, notified: true }
 	})
+	return changed ? next : timers
+}
+
+function clampSeconds(value: number): number {
+	return Math.min(MAX_TIMER_SECONDS, Math.max(0, Math.ceil(value)))
+}
+
+function clampPositiveDuration(value: number | undefined, fallback: number) {
+	if (value !== undefined && Number.isFinite(value) && value > 0) {
+		return Math.min(MAX_TIMER_SECONDS, Math.max(1, Math.round(value)))
+	}
+	return Math.min(MAX_TIMER_SECONDS, Math.max(1, Math.round(fallback)))
+}
+
+/**
+ * Reconciles persisted timers against the authoritative list of active iOS 26+
+ * AlarmKit timers reported by `qm:timer-sync`. Non-native web timers and any
+ * IDs in `pendingNativeIds` (in-flight schedule/reschedule calls) are left
+ * untouched. Returns the exact same array reference when nothing changed.
+ */
+export function reconcileNativeTimers(
+	timers: RecipeTimer[],
+	nativeTimers: readonly NativeTimerSnapshot[],
+	now: number,
+	pendingNativeIds?: ReadonlySet<string>,
+): RecipeTimer[] {
+	const nativeById = new Map<string, NativeTimerSnapshot>()
+	for (const snapshot of nativeTimers) {
+		nativeById.set(snapshot.id, snapshot)
+	}
+
+	let changed = false
+	const next: RecipeTimer[] = []
+	const seenIds = new Set<string>()
+
+	for (const timer of timers) {
+		seenIds.add(timer.id)
+		const snapshot = nativeById.get(timer.id)
+
+		if (!snapshot) {
+			if (timer.nativeBacked && !pendingNativeIds?.has(timer.id)) {
+				changed = true
+				continue
+			}
+			next.push(timer)
+			continue
+		}
+
+		// Protect in-flight reschedules (+1m / resume) from being rolled back by
+		// a stale snapshot emitted before AlarmKit finished committing.
+		if (pendingNativeIds?.has(timer.id)) {
+			next.push(timer)
+			continue
+		}
+
+		let updated = timer
+		if (snapshot.state === 'paused') {
+			const remainingSeconds =
+				snapshot.remainingSeconds !== undefined
+					? clampSeconds(snapshot.remainingSeconds)
+					: getRemainingSeconds(timer, now)
+			if (
+				!timer.nativeBacked ||
+				timer.status !== 'paused' ||
+				timer.endsAt !== null ||
+				timer.remainingSeconds !== remainingSeconds
+			) {
+				updated = {
+					...timer,
+					nativeBacked: true,
+					status: 'paused',
+					endsAt: null,
+					remainingSeconds,
+				}
+			}
+		} else if (snapshot.state === 'running') {
+			const endsAt =
+				snapshot.endsAt !== undefined
+					? snapshot.endsAt
+					: snapshot.remainingSeconds !== undefined
+						? now + clampSeconds(snapshot.remainingSeconds) * 1000
+						: timer.status === 'running' && timer.endsAt !== null
+							? timer.endsAt
+							: now + Math.max(0, Math.ceil(timer.remainingSeconds)) * 1000
+			// Avoid flickering a locally-expired Done timer back to running
+			// while AlarmKit finishes flipping alarm.state to .alerting.
+			if (timer.status === 'done' && endsAt <= now) {
+				next.push(timer)
+				continue
+			}
+			const remainingSeconds = clampSeconds((endsAt - now) / 1000)
+			if (
+				!timer.nativeBacked ||
+				timer.status !== 'running' ||
+				timer.endsAt !== endsAt
+			) {
+				updated = {
+					...timer,
+					nativeBacked: true,
+					status: 'running',
+					endsAt,
+					remainingSeconds,
+				}
+			}
+		} else if (snapshot.state === 'alerting') {
+			if (
+				!timer.nativeBacked ||
+				timer.status !== 'done' ||
+				timer.endsAt !== null ||
+				timer.remainingSeconds !== 0 ||
+				!timer.notified
+			) {
+				updated = {
+					...timer,
+					nativeBacked: true,
+					status: 'done',
+					endsAt: null,
+					remainingSeconds: 0,
+					notified: true,
+				}
+			}
+		}
+
+		if (updated !== timer) changed = true
+		next.push(updated)
+	}
+
+	// Reconstruct active AlarmKit timers that aren't in localStorage (e.g.
+	// launched from Lock Screen or after web storage was cleared).
+	for (const snapshot of nativeTimers) {
+		if (seenIds.has(snapshot.id)) continue
+		changed = true
+		const label = snapshot.title?.trim() || 'Timer'
+		if (snapshot.state === 'paused') {
+			const remainingSeconds =
+				snapshot.remainingSeconds !== undefined
+					? clampSeconds(snapshot.remainingSeconds)
+					: snapshot.durationSeconds !== undefined
+						? clampPositiveDuration(snapshot.durationSeconds, 60)
+						: 0
+			const durationSeconds = clampPositiveDuration(
+				snapshot.durationSeconds,
+				remainingSeconds || 60,
+			)
+			next.push({
+				id: snapshot.id,
+				recipeId: '',
+				recipeTitle: '',
+				label,
+				durationSeconds,
+				status: 'paused',
+				endsAt: null,
+				remainingSeconds,
+				createdAt: now,
+				notified: false,
+				nativeBacked: true,
+			})
+		} else if (snapshot.state === 'running') {
+			const endsAt =
+				snapshot.endsAt !== undefined
+					? snapshot.endsAt
+					: snapshot.remainingSeconds !== undefined
+						? now + clampSeconds(snapshot.remainingSeconds) * 1000
+						: now + clampPositiveDuration(snapshot.durationSeconds, 60) * 1000
+			const remainingSeconds = clampSeconds((endsAt - now) / 1000)
+			const durationSeconds = clampPositiveDuration(
+				snapshot.durationSeconds,
+				remainingSeconds || 60,
+			)
+			next.push({
+				id: snapshot.id,
+				recipeId: '',
+				recipeTitle: '',
+				label,
+				durationSeconds,
+				status: 'running',
+				endsAt,
+				remainingSeconds,
+				createdAt: now,
+				notified: false,
+				nativeBacked: true,
+			})
+		} else {
+			const durationSeconds = clampPositiveDuration(
+				snapshot.durationSeconds,
+				60,
+			)
+			next.push({
+				id: snapshot.id,
+				recipeId: '',
+				recipeTitle: '',
+				label,
+				durationSeconds,
+				status: 'done',
+				endsAt: null,
+				remainingSeconds: 0,
+				createdAt: now,
+				notified: true,
+				nativeBacked: true,
+			})
+		}
+	}
+
 	return changed ? next : timers
 }
 

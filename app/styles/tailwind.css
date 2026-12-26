@@ -712,9 +712,35 @@ html {
 		var(--bottom-nav-h) + var(--bottom-nav-inset) + 1px + 0.75rem
 	);
 	--undo-toast-right: 16px;
+	--floating-timers-bottom: calc(
+		var(--bottom-nav-h) + var(--bottom-nav-inset) + 1.5rem
+	);
 }
 
 @media (width < 48rem) {
+	:root:has([data-site-header][data-edit-screen]) {
+		--floating-timers-bottom: calc(var(--safe-bottom) + 1rem);
+	}
+
+	:root:has([data-floating-ingredients]),
+	:root:has([data-shopping-add-bar]) {
+		--floating-timers-bottom: calc(
+			var(--bottom-nav-h) + var(--bottom-nav-inset) + 4.75rem
+		);
+	}
+
+	:root:has(.undo-toaster [data-sonner-toast]) {
+		--floating-timers-bottom: calc(
+			var(--bottom-nav-h) + var(--bottom-nav-inset) + 5rem
+		);
+	}
+
+	:root:has([data-shopping-add-bar]):has(.undo-toaster [data-sonner-toast]) {
+		--floating-timers-bottom: calc(
+			var(--bottom-nav-h) + var(--bottom-nav-inset) + 8.75rem
+		);
+	}
+
 	:root:has([data-shopping-add-bar]) {
 		--undo-toast-bottom: calc(
 			var(--bottom-nav-h) + var(--bottom-nav-inset) + 1px + 4.5rem
@@ -723,6 +749,12 @@ html {
 		scroll-padding-bottom: calc(
 			var(--bottom-nav-h) + var(--bottom-nav-inset) + 1px + 4.5rem
 		);
+	}
+}
+
+@media (48rem <= width < 72rem) {
+	:root:has(.undo-toaster [data-sonner-toast]) [data-floating-timers] {
+		bottom: 5.5rem;
 	}
 }
 

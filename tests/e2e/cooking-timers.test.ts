@@ -347,7 +347,7 @@ test('MealDishSwitcher disambiguates duplicate recipeId entries [A 1x, A 2x, B] 
 	).toBeVisible()
 })
 
-test('iOS 26+ native system timer shows toast on scheduled and falls back to web tray on denied', async ({
+test('iOS 26+ native system timer stays visible app-wide, syncs AlarmKit actions, and falls back on denied', async ({
 	page,
 	login,
 }) => {
@@ -368,7 +368,10 @@ test('iOS 26+ native system timer shows toast on scheduled and falls back to web
 
 	await page.addInitScript(() => {
 		const w = window as unknown as {
-			__qmShellCapabilities?: { systemTimers: boolean }
+			__qmShellCapabilities?: {
+				systemTimers: boolean
+				systemTimerSync: boolean
+			}
 			__nextTimerStatus?: 'scheduled' | 'denied' | 'failed'
 			__timerPosts?: Array<{ action: string; id: string; seconds?: number }>
 			webkit?: {
@@ -377,7 +380,7 @@ test('iOS 26+ native system timer shows toast on scheduled and falls back to web
 				}
 			}
 		}
-		w.__qmShellCapabilities = { systemTimers: true }
+		w.__qmShellCapabilities = { systemTimers: true, systemTimerSync: true }
 		w.__nextTimerStatus = 'scheduled'
 		w.__timerPosts = []
 		w.webkit = {
@@ -411,9 +414,96 @@ test('iOS 26+ native system timer shows toast on scheduled and falls back to web
 	await hydrated(rangeCue)
 	await rangeCue.click()
 
-	// Scheduled natively: confirmation toast appears and in-app web tray stays hidden.
-	await expect(page.getByText('Timer set for 12 min')).toBeVisible()
-	await expect(page.getByTestId('recipe-timer-tray')).toBeHidden()
+	// Scheduled natively: tray stays visible with countdown pill.
+	const tray = page.getByTestId('recipe-timer-tray')
+	await expect(tray).toBeVisible()
+	const pill = tray.getByTestId('recipe-timer-pill').first()
+	await expect(pill).toContainText('Lemon Orzo · Step 1 (12 min)')
+	await expect(pill.getByTestId('recipe-timer-countdown')).toHaveText(
+		/^(12:00|11:59)$/,
+	)
+
+	// Navigating to /shopping keeps the timer tray visible.
+	await page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('link', { name: 'Shopping' })
+		.click()
+	await expect(page).toHaveURL(/\/shopping/)
+	await expect(tray).toBeVisible()
+	await expect(pill).toContainText('Lemon Orzo · Step 1 (12 min)')
+
+	// Pause posts `pause`, Resume posts `resume`, +1m posts `schedule` with extended seconds.
+	await page.evaluate(() => {
+		;(window as unknown as { __timerPosts?: unknown[] }).__timerPosts = []
+	})
+	await pill.getByRole('button', { name: /Pause/ }).click()
+	await expect(pill).toHaveAttribute('data-timer-status', 'paused')
+	await pill.getByRole('button', { name: /Resume/ }).click()
+	await expect(pill).toHaveAttribute('data-timer-status', 'running')
+	await pill.getByRole('button', { name: /Add 1 minute/ }).click()
+	await expect(pill.getByTestId('recipe-timer-countdown')).toHaveText(
+		/^(13:00|12:59)$/,
+	)
+	const actionPosts = await page.evaluate(
+		() =>
+			(
+				window as unknown as {
+					__timerPosts?: Array<{
+						action: string
+						id: string
+						seconds?: number
+					}>
+				}
+			).__timerPosts!,
+	)
+	expect(actionPosts.map((p) => p.action)).toEqual([
+		'pause',
+		'resume',
+		'schedule',
+	])
+	expect(actionPosts[2]!.seconds).toBeGreaterThanOrEqual(779)
+	expect(actionPosts[2]!.seconds).toBeLessThanOrEqual(780)
+	const activeId = actionPosts[0]!.id
+
+	// Settle the +1m reschedule result, then simulate alerting via qm:timer-sync.
+	await page.evaluate((id) => {
+		window.dispatchEvent(
+			new CustomEvent('qm:timer-result', {
+				detail: { id, status: 'scheduled' },
+			}),
+		)
+		;(window as unknown as { __timerPosts?: unknown[] }).__timerPosts = []
+		window.dispatchEvent(
+			new CustomEvent('qm:timer-sync', {
+				detail: { timers: [{ id, state: 'alerting' }] },
+			}),
+		)
+	}, activeId)
+	await expect(pill).toHaveAttribute('data-timer-status', 'done')
+	await expect(pill).toContainText('Done')
+	await pill.getByRole('button', { name: /^Stop / }).click()
+	await expect(tray).toBeHidden()
+	const stopPosts = await page.evaluate(
+		() =>
+			(
+				window as unknown as {
+					__timerPosts?: Array<{ action: string; id: string }>
+				}
+			).__timerPosts!,
+	)
+	expect(stopPosts).toEqual([{ action: 'stop', id: activeId }])
+
+	// Lock Screen cancel via qm:timer-sync [] clears a running native timer.
+	await page.goto(`/recipes/${recipe.id}`)
+	await hydrated(page.getByRole('button', { name: 'Start 12 min timer' }))
+	await page.getByRole('button', { name: 'Start 12 min timer' }).click()
+	await expect(tray).toBeVisible()
+	await page.evaluate(() => {
+		window.dispatchEvent(
+			new CustomEvent('qm:timer-sync', { detail: { timers: [] } }),
+		)
+	})
+	await expect(tray).toBeHidden()
 
 	// Denied natively: falls back seamlessly to the in-app web tray without re-posting schedule.
 	await page.evaluate(() => {
@@ -425,11 +515,94 @@ test('iOS 26+ native system timer shows toast on scheduled and falls back to web
 		w.__timerPosts = []
 	})
 	await page.getByRole('button', { name: 'Start 2 min timer' }).click()
-	const tray = page.getByTestId('recipe-timer-tray')
 	await expect(tray).toBeVisible()
 	await expect(tray).toContainText('Lemon Orzo · Step 2 (2 min)')
 	const posts = await page.evaluate(
 		() => (window as unknown as { __timerPosts?: unknown[] }).__timerPosts,
 	)
 	expect(posts).toHaveLength(1)
+})
+
+test('TestFlight 01ccf748 backward compat keeps tray visible and maps pause/resume/cancel', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const recipe = await prisma.recipe.create({
+		data: {
+			title: 'Herb Pasta',
+			userId: user.id,
+			householdId: user.householdId,
+			instructions: {
+				create: [{ content: 'Boil for 8 minutes.', order: 0 }],
+			},
+		},
+	})
+
+	await page.addInitScript(() => {
+		const w = window as unknown as {
+			__qmShellCapabilities?: { systemTimers: boolean }
+			__timerPosts?: Array<{ action: string; id: string; seconds?: number }>
+			webkit?: {
+				messageHandlers?: {
+					timer?: { postMessage: (msg: string) => void }
+				}
+			}
+		}
+		// Omit systemTimerSync to emulate TestFlight 01ccf748.
+		w.__qmShellCapabilities = { systemTimers: true }
+		w.__timerPosts = []
+		w.webkit = {
+			messageHandlers: {
+				timer: {
+					postMessage(raw: string) {
+						const parsed = JSON.parse(raw) as {
+							action: string
+							id: string
+							seconds?: number
+						}
+						w.__timerPosts!.push(parsed)
+						if (parsed.action === 'schedule') {
+							window.setTimeout(() => {
+								window.dispatchEvent(
+									new CustomEvent('qm:timer-result', {
+										detail: { id: parsed.id, status: 'scheduled' },
+									}),
+								)
+							}, 0)
+						}
+					},
+				},
+			},
+		}
+	})
+
+	await page.goto(`/recipes/${recipe.id}`)
+	const cue = page.getByRole('button', { name: 'Start 8 min timer' })
+	await hydrated(cue)
+	await cue.click()
+
+	const tray = page.getByTestId('recipe-timer-tray')
+	const pill = tray.getByTestId('recipe-timer-pill').first()
+	await expect(pill).toBeVisible()
+
+	await page.evaluate(() => {
+		;(window as unknown as { __timerPosts?: unknown[] }).__timerPosts = []
+	})
+	await pill.getByRole('button', { name: /Pause/ }).click()
+	await expect(pill).toHaveAttribute('data-timer-status', 'paused')
+	await pill.getByRole('button', { name: /Resume/ }).click()
+	await expect(pill).toHaveAttribute('data-timer-status', 'running')
+	await pill.getByRole('button', { name: /Cancel/ }).click()
+	await expect(tray).toBeHidden()
+
+	const posts = await page.evaluate(
+		() =>
+			(
+				window as unknown as {
+					__timerPosts?: Array<{ action: string; id: string }>
+				}
+			).__timerPosts!,
+	)
+	expect(posts.map((p) => p.action)).toEqual(['cancel', 'schedule', 'cancel'])
 })

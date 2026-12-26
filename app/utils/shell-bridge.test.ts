@@ -11,14 +11,21 @@ import {
 	haptic,
 	type HapticKind,
 	hasNativeSystemTimers,
+	hasNativeSystemTimerSync,
 	listenForShellRefresh,
 	listenForShellTimerResult,
+	listenForShellTimerSync,
+	pauseShellTimer,
 	postTheme,
+	readShellTimers,
 	reportLaunchPainted,
+	resumeShellTimer,
 	scheduleShellTimer,
 	type ShellTimerResult,
+	stopShellTimer,
 	takeShareImport,
 	TIMER_RESULT_EVENT,
+	TIMER_SYNC_EVENT,
 } from './shell-bridge.ts'
 import { MAX_RAW_TEXT_LENGTH } from './recipe-validation.ts'
 
@@ -607,5 +614,151 @@ test('listenForShellTimerResult validates event payloads and unsubscribes cleanl
 		{ id: 't1', status: 'scheduled' },
 		{ id: 't2', status: 'denied' },
 		{ id: 't3', status: 'failed' },
+	])
+})
+
+test('hasNativeSystemTimerSync requires systemTimers, systemTimerSync, and timer handler', () => {
+	using _globals = shellGlobals()
+	expect(hasNativeSystemTimerSync()).toBe(false)
+
+	// TestFlight 01ccf748: systemTimers true, systemTimerSync missing.
+	installHandlers({ timer: recordingHandler().handler })
+	window.__qmShellCapabilities = { systemTimers: true }
+	expect(hasNativeSystemTimerSync()).toBe(false)
+
+	// Explicitly false.
+	window.__qmShellCapabilities = { systemTimers: true, systemTimerSync: false }
+	expect(hasNativeSystemTimerSync()).toBe(false)
+
+	// systemTimerSync true without systemTimers.
+	window.__qmShellCapabilities = { systemTimers: false, systemTimerSync: true }
+	expect(hasNativeSystemTimerSync()).toBe(false)
+
+	// Capabilities true but handler missing.
+	delete window.webkit
+	window.__qmShellCapabilities = { systemTimers: true, systemTimerSync: true }
+	expect(hasNativeSystemTimerSync()).toBe(false)
+
+	// All present.
+	installHandlers({ timer: recordingHandler().handler })
+	expect(hasNativeSystemTimerSync()).toBe(true)
+})
+
+test('pauseShellTimer, resumeShellTimer, and stopShellTimer validate ids and swallow bridge errors', () => {
+	using _globals = shellGlobals()
+	const rec = recordingHandler()
+	installHandlers({ timer: rec.handler })
+
+	pauseShellTimer('   ')
+	resumeShellTimer('a'.repeat(129))
+	stopShellTimer('')
+	expect(rec.messages).toEqual([])
+
+	pauseShellTimer(' t1 ')
+	resumeShellTimer('t2')
+	stopShellTimer('t3')
+	expect(rec.messages).toEqual([
+		JSON.stringify({ action: 'pause', id: 't1' }),
+		JSON.stringify({ action: 'resume', id: 't2' }),
+		JSON.stringify({ action: 'stop', id: 't3' }),
+	])
+
+	installHandlers({
+		timer: {
+			postMessage: () => {
+				throw new Error('bridge closed')
+			},
+		},
+	})
+	expect(() => pauseShellTimer('t1')).not.toThrow()
+	expect(() => resumeShellTimer('t1')).not.toThrow()
+	expect(() => stopShellTimer('t1')).not.toThrow()
+})
+
+test('readShellTimers and listenForShellTimerSync validate snapshots and unsubscribe cleanly', () => {
+	using _globals = shellGlobals()
+	expect(readShellTimers()).toBeNull()
+
+	window.__qmShellTimers = 'not-an-array'
+	expect(readShellTimers()).toBeNull()
+
+	window.__qmShellTimers = []
+	expect(readShellTimers()).toEqual([])
+
+	window.__qmShellTimers = [
+		null,
+		{ id: '   ', state: 'running' },
+		{ id: 'bad-state', state: 'scheduled' },
+		{ id: 'a'.repeat(129), state: 'paused' },
+		{
+			id: 't1',
+			state: 'running',
+			title: 'Simmer',
+			endsAt: 1_700_000_000_000,
+			remainingSeconds: 120,
+			durationSeconds: 600,
+		},
+		{
+			id: 't2',
+			state: 'paused',
+			endsAt: Number.NaN,
+			remainingSeconds: -1,
+			durationSeconds: 0,
+		},
+		{
+			id: 't3',
+			state: 'alerting',
+		},
+	]
+	expect(readShellTimers()).toEqual([
+		{
+			id: 't1',
+			state: 'running',
+			title: 'Simmer',
+			endsAt: 1_700_000_000_000,
+			remainingSeconds: 120,
+			durationSeconds: 600,
+		},
+		{
+			id: 't2',
+			state: 'paused',
+		},
+		{
+			id: 't3',
+			state: 'alerting',
+		},
+	])
+
+	const received: unknown[] = []
+	const unsubscribe = listenForShellTimerSync((timers) => {
+		received.push(timers)
+	})
+
+	window.dispatchEvent(new CustomEvent(TIMER_SYNC_EVENT))
+	window.dispatchEvent(
+		new CustomEvent(TIMER_SYNC_EVENT, { detail: { timers: 'bad' } }),
+	)
+	window.dispatchEvent(
+		new CustomEvent(TIMER_SYNC_EVENT, { detail: { timers: [] } }),
+	)
+	window.dispatchEvent(
+		new CustomEvent(TIMER_SYNC_EVENT, {
+			detail: {
+				timers: [
+					{ id: 'bad', state: 'nope' },
+					{ id: 'ok', state: 'alerting', title: 'Done' },
+				],
+			},
+		}),
+	)
+
+	unsubscribe()
+	window.dispatchEvent(
+		new CustomEvent(TIMER_SYNC_EVENT, { detail: { timers: [] } }),
+	)
+
+	expect(received).toEqual([
+		[],
+		[{ id: 'ok', state: 'alerting', title: 'Done' }],
 	])
 })

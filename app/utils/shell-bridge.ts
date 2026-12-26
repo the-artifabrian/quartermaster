@@ -1,4 +1,7 @@
 import { MAX_RAW_TEXT_LENGTH } from './recipe-validation.ts'
+import type { NativeTimerSnapshot, NativeTimerState } from './recipe-timers.ts'
+
+export type { NativeTimerSnapshot, NativeTimerState }
 
 /**
  * The Web app's side of the iOS shell bridge. The shell registers
@@ -23,7 +26,12 @@ declare global {
 		/** Epoch-ms stamps the shell injects at document start. */
 		__qmShell?: { initAt: number; loadAt: number }
 		/** Capability flags the shell injects at document start on every document. */
-		__qmShellCapabilities?: { systemTimers?: boolean }
+		__qmShellCapabilities?: {
+			systemTimers?: boolean
+			systemTimerSync?: boolean
+		}
+		/** Latest authoritative snapshot of active AlarmKit timers injected by the shell. */
+		__qmShellTimers?: unknown
 		/**
 		 * A link or screenshots shared through the iOS app's own Share
 		 * Extension, set by the shell on the import page it opened for them.
@@ -71,6 +79,7 @@ const MAX_TIMER_TITLE_LENGTH = 200
 const MAX_TIMER_SECONDS = 86_400
 
 export const TIMER_RESULT_EVENT = 'qm:timer-result'
+export const TIMER_SYNC_EVENT = 'qm:timer-sync'
 
 export type ShellTimerResultStatus = 'scheduled' | 'denied' | 'failed'
 
@@ -81,6 +90,9 @@ export type ShellTimerResult = {
 
 const VALID_TIMER_RESULT_STATUSES: ReadonlySet<string> =
 	new Set<ShellTimerResultStatus>(['scheduled', 'denied', 'failed'])
+
+const VALID_NATIVE_TIMER_STATES: ReadonlySet<string> =
+	new Set<NativeTimerState>(['running', 'paused', 'alerting'])
 
 /**
  * True when running inside an iOS shell that schedules true system-managed
@@ -93,6 +105,102 @@ export function hasNativeSystemTimers(): boolean {
 		window.__qmShellCapabilities?.systemTimers === true &&
 		typeof window.webkit?.messageHandlers?.timer?.postMessage === 'function'
 	)
+}
+
+/**
+ * True when running inside an iOS shell that supports 2-way AlarmKit sync
+ * (`qm:timer-sync`) and native `pause`/`resume`/`stop` actions. Older
+ * TestFlight builds (`01ccf748`) set `systemTimers: true` without this flag.
+ */
+export function hasNativeSystemTimerSync(): boolean {
+	if (typeof window === 'undefined') return false
+	return (
+		hasNativeSystemTimers() &&
+		window.__qmShellCapabilities?.systemTimerSync === true
+	)
+}
+
+function parseNativeTimerSnapshot(value: unknown): NativeTimerSnapshot | null {
+	if (typeof value !== 'object' || value === null) return null
+	const record = value as Record<string, unknown>
+	if (typeof record.id !== 'string' || typeof record.state !== 'string') {
+		return null
+	}
+	const id = record.id.trim()
+	if (!id || id.length > MAX_TIMER_ID_LENGTH) return null
+	if (!VALID_NATIVE_TIMER_STATES.has(record.state)) return null
+
+	const snapshot: NativeTimerSnapshot = {
+		id,
+		state: record.state as NativeTimerState,
+	}
+	if (typeof record.title === 'string') {
+		const title = Array.from(record.title.trim())
+			.slice(0, MAX_TIMER_TITLE_LENGTH)
+			.join('')
+		if (title) snapshot.title = title
+	}
+	if (typeof record.endsAt === 'number' && Number.isFinite(record.endsAt)) {
+		snapshot.endsAt = record.endsAt
+	}
+	if (
+		typeof record.remainingSeconds === 'number' &&
+		Number.isFinite(record.remainingSeconds) &&
+		record.remainingSeconds >= 0 &&
+		record.remainingSeconds <= MAX_TIMER_SECONDS
+	) {
+		snapshot.remainingSeconds = record.remainingSeconds
+	}
+	if (
+		typeof record.durationSeconds === 'number' &&
+		Number.isFinite(record.durationSeconds) &&
+		record.durationSeconds > 0 &&
+		record.durationSeconds <= MAX_TIMER_SECONDS
+	) {
+		snapshot.durationSeconds = record.durationSeconds
+	}
+	return snapshot
+}
+
+function parseNativeTimerSnapshots(
+	value: unknown,
+): NativeTimerSnapshot[] | null {
+	if (!Array.isArray(value)) return null
+	const out: NativeTimerSnapshot[] = []
+	for (const entry of value) {
+		const parsed = parseNativeTimerSnapshot(entry)
+		if (parsed) out.push(parsed)
+	}
+	return out
+}
+
+/** Read the latest native AlarmKit timer snapshot array, or null if absent/invalid. */
+export function readShellTimers(): NativeTimerSnapshot[] | null {
+	if (typeof window === 'undefined' || !('__qmShellTimers' in window)) {
+		return null
+	}
+	return parseNativeTimerSnapshots(window.__qmShellTimers)
+}
+
+/** Listen for `qm:timer-sync` events dispatched by the iOS shell. */
+export function listenForShellTimerSync(
+	listener: (timers: NativeTimerSnapshot[]) => void,
+) {
+	if (typeof window === 'undefined') return () => {}
+	const handleEvent = (event: Event) => {
+		const detail = (event as CustomEvent<unknown>).detail
+		if (
+			typeof detail !== 'object' ||
+			detail === null ||
+			!('timers' in detail)
+		) {
+			return
+		}
+		const parsed = parseNativeTimerSnapshots(detail.timers)
+		if (parsed !== null) listener(parsed)
+	}
+	window.addEventListener(TIMER_SYNC_EVENT, handleEvent)
+	return () => window.removeEventListener(TIMER_SYNC_EVENT, handleEvent)
 }
 
 /** Listen for `qm:timer-result` events dispatched by the iOS shell. */
@@ -155,11 +263,33 @@ export function scheduleShellTimer({
 	)
 }
 
-/** Cancel a previously scheduled iOS shell cooking timer notification. */
-export function cancelShellTimer(id: string) {
+function postTimerAction(
+	action: 'cancel' | 'pause' | 'resume' | 'stop',
+	id: string,
+) {
 	const trimmedId = id.trim()
 	if (!trimmedId || trimmedId.length > MAX_TIMER_ID_LENGTH) return
-	post('timer', JSON.stringify({ action: 'cancel', id: trimmedId }))
+	post('timer', JSON.stringify({ action, id: trimmedId }))
+}
+
+/** Cancel a previously scheduled iOS shell cooking timer notification. */
+export function cancelShellTimer(id: string) {
+	postTimerAction('cancel', id)
+}
+
+/** Pause an active iOS 26+ AlarmKit cooking timer. */
+export function pauseShellTimer(id: string) {
+	postTimerAction('pause', id)
+}
+
+/** Resume a paused iOS 26+ AlarmKit cooking timer. */
+export function resumeShellTimer(id: string) {
+	postTimerAction('resume', id)
+}
+
+/** Stop an alerting (or cancel a non-alerting) iOS 26+ AlarmKit cooking timer. */
+export function stopShellTimer(id: string) {
+	postTimerAction('stop', id)
 }
 
 type ShellRevalidator = {

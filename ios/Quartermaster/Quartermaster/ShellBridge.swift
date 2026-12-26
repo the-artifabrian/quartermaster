@@ -172,8 +172,8 @@ enum ShellCapabilities {
     }
 
     /// Main-frame, document-start script defining `window.__qmShellCapabilities`.
-    static func script(systemTimers: Bool) -> WKUserScript {
-        let source = "window.__qmShellCapabilities = { systemTimers: \(systemTimers ? "true" : "false") };"
+    static func script(systemTimers: Bool, systemTimerSync: Bool = false) -> WKUserScript {
+        let source = "window.__qmShellCapabilities = { systemTimers: \(systemTimers ? "true" : "false"), systemTimerSync: \(systemTimerSync ? "true" : "false") };"
         return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
     }
 
@@ -181,6 +181,13 @@ enum ShellCapabilities {
     /// arguments `{ id, status }` (never interpolated into source).
     static let timerResultScript = """
     window.dispatchEvent(new CustomEvent('qm:timer-result', { detail: { id, status } }));
+    """
+
+    /// JS body for `callAsyncJavaScript` publishing `window.__qmShellTimers`
+    /// and dispatching `qm:timer-sync` with arguments `{ timers }`.
+    static let timerSyncScript = """
+    window.__qmShellTimers = timers;
+    window.dispatchEvent(new CustomEvent('qm:timer-sync', { detail: { timers } }));
     """
 }
 

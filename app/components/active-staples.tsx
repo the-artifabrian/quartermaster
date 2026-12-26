@@ -82,6 +82,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 	const newStapleInputRef = useRef<HTMLInputElement>(null)
 	const searchRef = useRef<HTMLInputElement>(null)
 	const pageRef = useRef<HTMLDivElement>(null)
+	const titleRowRef = useRef<HTMLDivElement>(null)
 	const toolsRef = useRef<HTMLDivElement>(null)
 	// A household with no Staples gets suggestions; they stay for the visit so
 	// several can be added in a row, and are gone on a later visit.
@@ -93,7 +94,9 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 	if (staples.length >= SEARCH_FROM && !searchKept) setSearchKept(true)
 	const showSearch = searchKept && staples.length > 0
 	const toolsShown = showSearch && (!addOpen || addInSheet)
-	usePinnedHeaderOffset(toolsRef, toolsShown)
+	// When the search row is absent (< 12 staples), measure the phone title row
+	// so top toasts (including "You're offline") still clear Shopping | Staples.
+	usePinnedHeaderOffset(toolsShown ? toolsRef : titleRowRef)
 	const heldNames = staples.map((staple) => staple.displayName)
 
 	const filteredStaples = useMemo(() => {
@@ -225,7 +228,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 			className="group/staples container-content w-full min-w-0 py-4 pb-[calc(var(--bottom-nav-h)+2rem+var(--bottom-nav-inset))] md:py-6 md:pb-8"
 		>
 			<header>
-				<TitleRow>
+				<TitleRow ref={titleRowRef}>
 					<ShoppingTitle active="staples" className="md:hidden" />
 					<TabTitle className="max-md:hidden">Staples</TabTitle>
 					<TitleAddButton

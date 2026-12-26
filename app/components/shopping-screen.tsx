@@ -22,6 +22,7 @@ import { Input } from '#app/components/ui/input.tsx'
 import { TabTitle } from '#app/components/ui/title-add-button.tsx'
 import { useCheckMoves } from '#app/hooks/use-check-moves.ts'
 import { usePendingShoppingItems } from '#app/hooks/use-pending-shopping-items.ts'
+import { usePinnedHeaderOffset } from '#app/hooks/use-pinned-header-offset.ts'
 import { useShoppingChecks } from '#app/hooks/use-shopping-checks.tsx'
 import { useShoppingQuickAdd } from '#app/hooks/use-shopping-quick-add.ts'
 import { HouseholdClientInput } from '#app/utils/household-client.tsx'
@@ -47,6 +48,8 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const [searchOpen, setSearchOpen] = useState(false)
 	const searchRef = useRef<HTMLInputElement>(null)
 	const magnifierRef = useRef<HTMLButtonElement>(null)
+	const titleRowRef = useRef<HTMLDivElement>(null)
+	usePinnedHeaderOffset(titleRowRef)
 	const [laterExpanded, setLaterExpanded] = useState(false)
 	const [quickAddOpen, setQuickAddOpen] = useState(false)
 	const [addSheetOpen, setAddSheetOpen] = useState(false)
@@ -234,7 +237,10 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 						    Staples side by side, and From Plan sits under it when a Plan
 						    exists. On a wider screen From Plan ends the title row above
 						    ShoppingSwitch. */}
-						<div className="wide:flex-1 flex min-w-0 items-center gap-3 max-md:w-full">
+						<div
+							ref={titleRowRef}
+							className="wide:flex-1 flex min-w-0 items-center gap-3 max-md:w-full"
+						>
 							<ShoppingTitle active="shopping" className="md:hidden" />
 							<TabTitle className="min-w-0 flex-1 max-md:hidden">
 								Shopping

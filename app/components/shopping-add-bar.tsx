@@ -11,15 +11,18 @@ import {
 } from '#app/utils/household-client.tsx'
 import { loaderCache } from '#app/utils/loader-cache.ts'
 import { cn } from '#app/utils/misc.tsx'
+import { parseTypedItem } from '#app/utils/parse-speech-item.ts'
 import { NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
+import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 
-/** A row this sheet added since it opened, as the server saved it. */
+/** A row this sheet added since it opened, as the server saved or queued it. */
 type AddedRow = {
 	id: string
 	name: string
 	quantity: string | null
 	unit: string | null
 	checkVersion: number
+	queuedKey?: string
 }
 
 type AddedLine = AddedRow & {
@@ -29,7 +32,8 @@ type AddedLine = AddedRow & {
 
 function addedRow(data: unknown): AddedRow | null {
 	if (!data || typeof data !== 'object' || !('item' in data)) return null
-	const item = (data as { item?: Partial<AddedRow> }).item
+	const record = data as { item?: Partial<AddedRow>; queuedKey?: unknown }
+	const item = record.item
 	return item &&
 		typeof item.id === 'string' &&
 		typeof item.name === 'string' &&
@@ -40,6 +44,9 @@ function addedRow(data: unknown): AddedRow | null {
 				quantity: item.quantity ?? null,
 				unit: item.unit ?? null,
 				checkVersion: item.checkVersion,
+				...(typeof record.queuedKey === 'string'
+					? { queuedKey: record.queuedKey }
+					: {}),
 			}
 		: null
 }
@@ -80,10 +87,12 @@ async function takeBack(row: AddedRow) {
  * zone footer and scrolling what it added above it, each with an Undo.
  */
 export function ShoppingAddBar({
+	listId,
 	open,
 	onOpenChange,
 	onVoiceItemsAdded,
 }: {
+	listId?: string
 	open: boolean
 	onOpenChange: (open: boolean) => void
 	onVoiceItemsAdded?: (names: string[]) => void
@@ -162,6 +171,28 @@ export function ShoppingAddBar({
 		}
 	}, [showQty])
 
+	// When a queued offline add finishes flushing while this sheet stays open,
+	// swap its queuedKey for the saved server row so Undo works seamlessly.
+	useEffect(() => {
+		return shoppingOutboxManager.onAddFlushed(({ key, item }) => {
+			if (!item) return
+			setAdded((lines) =>
+				lines.map((line) =>
+					line.queuedKey === key
+						? {
+								id: item.id,
+								name: item.name,
+								quantity: item.quantity,
+								unit: item.unit,
+								checkVersion: item.checkVersion,
+								undo: 'ready',
+							}
+						: line,
+				),
+			)
+		})
+	}, [])
+
 	const setUndo = (id: string, undo: AddedLine['undo']) =>
 		setAdded((lines) =>
 			lines.map((line) => (line.id === id ? { ...line, undo } : line)),
@@ -174,6 +205,17 @@ export function ShoppingAddBar({
 	 */
 	async function undoAdd(line: AddedLine) {
 		inputRef.current?.focus({ preventScroll: true })
+		if (line.queuedKey) {
+			const removed = await shoppingOutboxManager.takeBackQueuedAdd(
+				line.queuedKey,
+			)
+			if (removed) {
+				setAdded((lines) => lines.filter((other) => other.id !== line.id))
+			} else {
+				setUndo(line.id, 'failed')
+			}
+			return
+		}
 		setUndo(line.id, 'sending')
 		let answer: Awaited<ReturnType<typeof takeBack>>
 		try {
@@ -257,7 +299,56 @@ export function ShoppingAddBar({
 						<fetcher.Form
 							method="POST"
 							onSubmit={(e) => {
-								if (!name.trim()) e.preventDefault()
+								const trimmed = name.trim()
+								if (!trimmed) {
+									e.preventDefault()
+									return
+								}
+								if (
+									typeof navigator !== 'undefined' &&
+									navigator.onLine === false &&
+									shoppingOutboxManager.getScope()
+								) {
+									e.preventDefault()
+									let parsedName = trimmed
+									let parsedQty = quantity.trim() || null
+									let parsedUnit = unit.trim() || null
+									if (!parsedQty) {
+										const parsed = parseTypedItem(trimmed)
+										if (parsed?.name) {
+											parsedName = parsed.name
+											parsedQty = parsed.quantity || null
+											parsedUnit = parsed.unit || parsedUnit
+										}
+									}
+									resetForm()
+									inputRef.current?.focus()
+									void shoppingOutboxManager
+										.enqueueAdd({
+											listId: listId ?? '',
+											name: parsedName,
+											quantity: parsedQty,
+											unit: parsedUnit,
+											horizon: NEXT_SHOP,
+										})
+										.then((entry) => {
+											setAdded((lines) => [
+												{
+													id: `queued:${entry.key}`,
+													queuedKey: entry.key,
+													name: entry.name,
+													quantity: entry.quantity,
+													unit: entry.unit,
+													checkVersion: 0,
+													undo: 'ready',
+												},
+												...lines.filter(
+													(other) => other.queuedKey !== entry.key,
+												),
+											])
+										})
+										.catch(() => {})
+								}
 							}}
 						>
 							<HouseholdClientInput />

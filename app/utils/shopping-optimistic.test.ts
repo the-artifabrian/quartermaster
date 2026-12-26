@@ -76,4 +76,34 @@ describe('mergeOptimisticShoppingItems', () => {
 		]
 		expect(mergeOptimisticShoppingItems([], pending)).toHaveLength(1)
 	})
+
+	test('keeps optimistic Next shop add when existing match is checked or in Later', () => {
+		const real = [
+			{ ...realItem('Milk', true) },
+			{ ...realItem('Oats', false), horizon: 'later' as const },
+		]
+		const pending = [
+			makeOptimisticShoppingItem({
+				name: 'Milk',
+				listId: 'list1',
+				horizon: 'next',
+			}),
+			makeOptimisticShoppingItem({
+				name: 'Oats',
+				listId: 'list1',
+				horizon: 'next',
+			}),
+			makeOptimisticShoppingItem({
+				name: 'Oats',
+				listId: 'list1',
+				horizon: 'later',
+			}),
+		]
+		const merged = mergeOptimisticShoppingItems(real, pending)
+		expect(
+			merged
+				.filter((i) => i.id.startsWith('optimistic:'))
+				.map((i) => `${i.horizon}:${i.name}`),
+		).toEqual(['next:Milk', 'next:Oats'])
+	})
 })

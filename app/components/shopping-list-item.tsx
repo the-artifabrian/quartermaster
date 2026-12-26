@@ -193,6 +193,7 @@ export function ShoppingListItemCard({
 		enabled:
 			!isEditing &&
 			!item.id.startsWith('optimistic:') &&
+			!item.id.startsWith('queued:') &&
 			!checkState &&
 			!moving,
 		width: swipeWidth,
@@ -424,7 +425,9 @@ export function ShoppingListItemCard({
 						ref={checkButtonRef}
 						type="button"
 						onClick={() => checks.toggle({ ...item, display })}
-						disabled={item.id.startsWith('optimistic:')}
+						disabled={
+							item.id.startsWith('optimistic:') || item.id.startsWith('queued:')
+						}
 						aria-pressed={optimisticChecked}
 						aria-busy={isChecking || undefined}
 						aria-describedby={
@@ -596,9 +599,11 @@ export function ShoppingListItemCard({
 					>
 						{checkState === 'failed'
 							? 'Couldn’t confirm this check. Your change is still here.'
-							: checkState === 'reconciling'
-								? 'Checking saved state…'
-								: 'Saving check…'}
+							: checkState === 'queued'
+								? 'Saved offline. Will sync when online.'
+								: checkState === 'reconciling'
+									? 'Checking saved state…'
+									: 'Saving check…'}
 						{checkState === 'failed' && (
 							<button
 								type="button"

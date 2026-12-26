@@ -1,23 +1,40 @@
-// Rows from adds still in flight, shown before the server answers.
+// Rows from adds still in flight or queued offline, shown before the server answers.
+import { useSyncExternalStore } from 'react'
 import { useFetchers } from 'react-router'
 import { parseShoppingHorizon } from '#app/utils/shopping-horizon.ts'
 import {
 	type DisplayShoppingItem,
 	makeOptimisticShoppingItem,
 } from '#app/utils/shopping-optimistic.ts'
+import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 
 /**
- * Optimistically render items from in-flight `add` / `bulk-add` submissions so a
- * newly added item appears instantly instead of waiting for the server round-trip
- * + revalidation. Reads every shopping fetcher via useFetchers, so it captures all
- * add entry points at once (desktop quick-add, the phone's add sheet, voice bulk-add). Items
- * show only while the fetcher is non-idle; by the time it returns to idle the
- * fetcher's own revalidation has landed the real row, and the merge dedups by name
- * to avoid a duplicate during any overlap (e.g. a concurrent SSE revalidation).
+ * Optimistically render items from in-flight `add` / `bulk-add` submissions and
+ * durable queued offline quick-adds so newly added items appear instantly and
+ * survive tab switches until synced.
  */
 export function usePendingShoppingItems(listId: string): DisplayShoppingItem[] {
+	useSyncExternalStore(
+		shoppingOutboxManager.subscribe,
+		shoppingOutboxManager.getVersion,
+		shoppingOutboxManager.getVersion,
+	)
+
 	const fetchers = useFetchers()
 	const pending: DisplayShoppingItem[] = []
+
+	for (const queued of shoppingOutboxManager.getQueuedAdds(listId)) {
+		pending.push(
+			makeOptimisticShoppingItem({
+				name: queued.name,
+				quantity: queued.quantity,
+				unit: queued.unit,
+				listId,
+				horizon: queued.horizon,
+			}),
+		)
+	}
+
 	for (const fetcher of fetchers) {
 		if (fetcher.state === 'idle' || !fetcher.formData) continue
 		const intent = fetcher.formData.get('intent')

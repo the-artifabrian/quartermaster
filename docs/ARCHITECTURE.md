@@ -472,11 +472,15 @@ its Meal contributions changes, so a check can't cover an amount added after the
 shopper looked. The row keeps only the id of its latest check
 (`lastCheckMutationId`), so a check whose answer was lost can be sent again
 safely. Before sending a check again, the open page reads the row from the
-server, and Clear checked skips a row whose check is still unconfirmed. Nothing
-is queued offline. A JSON restore keeps whether each row was checked and starts
-its version and check id afresh. Row Edit and Remove generated amount also send
-the version the person saw; the server checks it inside the write transaction
-and answers 409 with the row's current state when it moved.
+server, and Clear checked skips a row whose check is still unconfirmed. Pending
+checks and offline quick-adds are persisted in a scoped IndexedDB outbox
+(`qm-shopping-outbox`), survive tab switches and backgrounding, auto-flush on
+`online` and `visibilitychange` (reconciling version conflicts against live
+updates), and are cleared on logout. A JSON restore keeps whether each row was
+checked and starts its version and check id afresh. Row Edit and Remove
+generated amount also send the version the person saw; the server checks it
+inside the write transaction and answers 409 with the row's current state when
+it moved.
 
 ## Staples
 

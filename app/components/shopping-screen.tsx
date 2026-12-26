@@ -27,12 +27,14 @@ import { useShoppingChecks } from '#app/hooks/use-shopping-checks.tsx'
 import { useShoppingQuickAdd } from '#app/hooks/use-shopping-quick-add.ts'
 import { HouseholdClientInput } from '#app/utils/household-client.tsx'
 import { cn } from '#app/utils/misc.tsx'
+import { parseTypedItem } from '#app/utils/parse-speech-item.ts'
 import {
 	clearableRows,
 	placeShoppingRows,
 } from '#app/utils/shopping-check-order.ts'
 import { LATER, NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
 import { mergeOptimisticShoppingItems } from '#app/utils/shopping-optimistic.ts'
+import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from '../routes/+types/shopping.ts'
 
@@ -300,7 +302,43 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 					<quickAddFetcher.Form
 						method="POST"
 						onSubmit={(e) => {
-							if (!qaName.trim()) e.preventDefault()
+							const trimmed = qaName.trim()
+							if (!trimmed) {
+								e.preventDefault()
+								return
+							}
+							if (
+								typeof navigator !== 'undefined' &&
+								navigator.onLine === false &&
+								shoppingOutboxManager.getScope()
+							) {
+								e.preventDefault()
+								let parsedName = trimmed
+								let parsedQty = qaQuantity.trim() || null
+								let parsedUnit = qaUnit.trim() || null
+								if (!parsedQty) {
+									const parsed = parseTypedItem(trimmed)
+									if (parsed?.name) {
+										parsedName = parsed.name
+										parsedQty = parsed.quantity || null
+										parsedUnit = parsed.unit || parsedUnit
+									}
+								}
+								setQaName('')
+								setQaQuantity('')
+								setQaUnit('')
+								setWarningDismissed(false)
+								qaInputRef.current?.focus()
+								void shoppingOutboxManager
+									.enqueueAdd({
+										listId: shoppingList.id,
+										name: parsedName,
+										quantity: parsedQty,
+										unit: parsedUnit,
+										horizon: NEXT_SHOP,
+									})
+									.catch(() => {})
+							}
 						}}
 					>
 						<HouseholdClientInput />
@@ -587,7 +625,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 					</button>
 					{showLaterContents && (
 						<div id="later-shopping-items" data-shopping-horizon={LATER}>
-							{!search && <LaterQuickAdd />}
+							{!search && <LaterQuickAdd listId={shoppingList.id} />}
 							{filteredLaterItems.length > 0 ? (
 								// Later keeps its checked rows in its own list.
 								<ShoppingItems
@@ -612,6 +650,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			</div>
 
 			<ShoppingAddBar
+				listId={shoppingList.id}
 				open={addSheetOpen}
 				onOpenChange={setAddSheetOpen}
 				onVoiceItemsAdded={handleVoiceItemsAdded}

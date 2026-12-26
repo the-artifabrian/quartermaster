@@ -38,6 +38,7 @@ import { OfflineIndicator } from './components/offline-indicator.tsx'
 import { RecipeTimersProvider } from './components/recipe-timer-tray.tsx'
 import { ServiceWorkerDataSync } from './components/service-worker-data-sync.tsx'
 import { ServiceWorkerUpdate } from './components/service-worker-update.tsx'
+import { ShoppingOutboxSync } from './components/shopping-outbox-sync.tsx'
 import { useToast } from './components/toaster.tsx'
 import { UndoToaster } from './components/undo-delete.tsx'
 import { Button } from './components/ui/button.tsx'
@@ -452,6 +453,10 @@ function App() {
 				<PostHogPageview />
 				<PostHogPwaLifecycle />
 				<ServiceWorkerDataSync
+					userId={user?.id ?? null}
+					householdId={data.householdId}
+				/>
+				<ShoppingOutboxSync
 					userId={user?.id ?? null}
 					householdId={data.householdId}
 				/>

@@ -46,9 +46,9 @@ export function useShoppingQuickAdd({
 		setWarningDismissed(false)
 	}, [])
 
-	// Reset quick-add on success, preserve values on warning
+	// Reset quick-add on success or offline queue, preserve values on warning
 	useFetcherSettled(addFetcher, (data) => {
-		if (data?.status === 'success') {
+		if (data?.status === 'success' || data?.status === 'queued') {
 			resetForm()
 			onItemAdded?.(data)
 			inputRef.current?.focus()

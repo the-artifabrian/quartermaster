@@ -113,7 +113,7 @@ test('a failed check yields to changed household data on background refresh', as
 	await expect(page.getByRole('alert')).toContainText('This item changed')
 })
 
-test('failed checks survive refresh and Clear checked; navigation warns only with unsynced intent', async ({
+test('failed checks survive refresh, Clear checked, and tab switches without discarding', async ({
 	page,
 	login,
 }) => {
@@ -142,15 +142,25 @@ test('failed checks survive refresh and Clear checked; navigation warns only wit
 		page.getByRole('group', { name: 'Bread shopping item' }),
 	).toBeHidden()
 	await expect(riceRow(page).getByRole('alert')).toBeVisible()
+
+	// Leaving Shopping succeeds on the first tap with no discard warning.
 	await page
 		.getByRole('link', { name: 'Recipes', exact: true })
 		.filter({ visible: true })
 		.click()
+	await expect(page).toHaveURL('/recipes')
 	await expect(
 		page.getByText(/aren’t confirmed. Tap again to leave/),
-	).toBeVisible()
-	await expect(page).toHaveURL('/shopping')
+	).toBeHidden()
+
+	// Returning to Shopping keeps the unconfirmed check and Retry button.
 	await page.unroute('**/resources/shopping-check?*')
+	await page
+		.getByRole('link', { name: 'Shopping', exact: true })
+		.filter({ visible: true })
+		.click()
+	await expect(page).toHaveURL('/shopping')
+	await expect(riceRow(page).getByRole('alert')).toBeVisible()
 	await riceRow(page)
 		.getByRole('button', { name: 'Retry', exact: true })
 		.click()
@@ -163,14 +173,9 @@ test('failed checks survive refresh and Clear checked; navigation warns only wit
 			}),
 		)
 		.toEqual({ checked: true })
-	await page
-		.getByRole('link', { name: 'Recipes', exact: true })
-		.filter({ visible: true })
-		.click()
-	await expect(page).toHaveURL('/recipes')
 })
 
-test('leaving with an unconfirmed check takes a second tap to the same tab', async ({
+test('leaving Shopping with unconfirmed checks succeeds on first tap and keeps them on return', async ({
 	page,
 	login,
 }) => {
@@ -185,26 +190,21 @@ test('leaving with an unconfirmed check takes a second tap to the same tab', asy
 
 	const tab = (name: string) =>
 		page.getByRole('link', { name, exact: true }).filter({ visible: true })
-	const warning = page.getByText(/aren’t confirmed. Tap again to leave/)
 
-	// A tap to a different tab warns again instead of leaving.
-	await tab('Plan').click()
-	await expect(warning).toBeVisible()
-	await tab('Recipes').click()
-	await expect(page).toHaveURL('/shopping')
-
-	// A new pending check gets its own warning.
-	await page
-		.getByRole('group', { name: 'Bread shopping item' })
-		.getByRole('button', { name: /^Uncheck / })
-		.click()
-	await tab('Recipes').click()
-	await expect(page).toHaveURL('/shopping')
-
-	// The second tap to the same tab leaves and takes the warning with it.
+	// First tap leaves immediately with no warning.
 	await tab('Recipes').click()
 	await expect(page).toHaveURL('/recipes')
-	await expect(warning).toBeHidden()
+	await expect(
+		page.getByText(/aren’t confirmed. Tap again to leave/),
+	).toBeHidden()
+
+	// Returning while still failing keeps the pending check and Retry button.
+	await tab('Shopping').click()
+	await expect(page).toHaveURL('/shopping')
+	await expect(riceRow(page).getByRole('alert')).toBeVisible()
+	await expect(
+		riceRow(page).getByRole('button', { name: 'Retry', exact: true }),
+	).toBeVisible()
 })
 
 for (const laterChange of [false, true]) {
@@ -686,4 +686,233 @@ test('an edit saved after the row changed is refused, then saves once the new am
 			},
 		}),
 	).toEqual({ quantity: '250', _count: { mealContributions: 1 } })
+})
+
+async function takeWorkerControl(page: Page) {
+	await page.evaluate(() => navigator.serviceWorker.ready)
+	if (
+		!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+	) {
+		await page.reload()
+	}
+	await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+	const source = await (await page.request.get('/sw.js')).text()
+	const list = source.match(/const CURRENT_ASSET_PATHS = new Set\((\[.*?\])\)/s)
+	expect(list, 'sw.js lists the current build assets').not.toBeNull()
+	const scripts = (JSON.parse(list![1]!) as string[]).filter((path) =>
+		path.endsWith('.js'),
+	)
+	await expect
+		.poll(
+			() =>
+				page.evaluate(async (paths) => {
+					const name = (await caches.keys()).find((key) =>
+						key.startsWith('qm-static-'),
+					)
+					if (!name) return paths.length
+					const cache = await caches.open(name)
+					let missing = 0
+					for (const path of paths) if (!(await cache.match(path))) missing++
+					return missing
+				}, scripts),
+			{ timeout: 30_000 },
+		)
+		.toBe(0)
+}
+
+async function waitForCachedRouteData(page: Page, pathname: string) {
+	await expect
+		.poll(() =>
+			page.evaluate(async (path) => {
+				for (const name of await caches.keys()) {
+					if (!name.startsWith('qm-data-')) continue
+					const keys = await (await caches.open(name)).keys()
+					if (keys.some((key) => new URL(key.url).pathname === path)) {
+						return true
+					}
+				}
+				return false
+			}, pathname),
+		)
+		.toBe(true)
+}
+
+async function countOutboxRecords(page: Page) {
+	return page.evaluate(
+		() =>
+			new Promise<number>((resolve) => {
+				const request = indexedDB.open('qm-shopping-outbox', 1)
+				request.onupgradeneeded = () => {
+					const db = request.result
+					if (!db.objectStoreNames.contains('mutations')) {
+						const store = db.createObjectStore('mutations', { keyPath: 'key' })
+						store.createIndex('byScope', 'scopeKey', { unique: false })
+					}
+				}
+				request.onerror = () => resolve(0)
+				request.onsuccess = () => {
+					const db = request.result
+					if (!db.objectStoreNames.contains('mutations')) {
+						db.close()
+						resolve(0)
+						return
+					}
+					const tx = db.transaction('mutations', 'readonly')
+					const count = tx.objectStore('mutations').count()
+					count.onsuccess = () => {
+						db.close()
+						resolve(count.result)
+					}
+					count.onerror = () => {
+						db.close()
+						resolve(0)
+					}
+				}
+			}),
+	)
+}
+
+test('offline checks and quick-adds survive tab switches and auto-flush on reconnect', async ({
+	page,
+	context,
+	login,
+}) => {
+	test.setTimeout(60_000)
+	const user = await login()
+	const { rice } = await setup(user)
+	await page.setViewportSize({ width: 390, height: 844 })
+	await openShopping(page)
+	await takeWorkerControl(page)
+
+	// Warm both Recipes and Shopping .data caches for offline tab switching.
+	const tab = (name: string) =>
+		page.getByRole('link', { name, exact: true }).filter({ visible: true })
+	await tab('Recipes').click()
+	await expect(page).toHaveURL('/recipes')
+	await waitForCachedRouteData(page, '/recipes.data')
+	await tab('Shopping').click()
+	await expect(page).toHaveURL('/shopping')
+	await expect(riceRow(page)).toBeVisible()
+
+	await context.setOffline(true)
+	await expect(page.getByText("You're offline")).toBeVisible()
+	await page.getByRole('button', { name: 'Close toast' }).click()
+	await expect(page.getByText("You're offline")).toBeHidden()
+
+	// Check off Rice and quick-add Apples while offline.
+	await riceRow(page)
+		.getByRole('button', { name: /^Check off / })
+		.click()
+	await expect(
+		riceRow(page).getByRole('button', { name: /^Uncheck / }),
+	).toHaveAttribute('aria-pressed', 'true')
+
+	await page.getByRole('button', { name: 'Add an item' }).click()
+	const sheet = page.getByRole('dialog', { name: 'Add to Shopping' })
+	await sheet.getByPlaceholder('Add an item…').fill('Apples')
+	await sheet.getByRole('button', { name: 'Add to Next shop' }).click()
+	await expect(
+		page.getByRole('group', { name: 'Apples shopping item' }),
+	).toBeVisible()
+	await sheet.getByRole('button', { name: 'Close' }).click()
+
+	// Switch tabs away and back offline: no discard warning, both changes remain.
+	await tab('Recipes').click()
+	await expect(page).toHaveURL('/recipes')
+	await expect(
+		page.getByText(/aren’t confirmed. Tap again to leave/),
+	).toBeHidden()
+	await tab('Shopping').click()
+	await expect(page).toHaveURL('/shopping')
+	await expect(
+		riceRow(page).getByRole('button', { name: /^Uncheck / }),
+	).toHaveAttribute('aria-pressed', 'true')
+	await expect(
+		page.getByRole('group', { name: 'Apples shopping item' }),
+	).toBeVisible()
+	await expect.poll(() => countOutboxRecords(page)).toBe(2)
+
+	// Reconnect: both auto-flush and persist to SQLite without manual retries.
+	await context.setOffline(false)
+	await expect
+		.poll(() =>
+			prisma.shoppingListItem.findUnique({
+				where: { id: rice.id },
+				select: { checked: true },
+			}),
+		)
+		.toEqual({ checked: true })
+	await expect
+		.poll(() =>
+			prisma.shoppingListItem.count({
+				where: { name: 'Apples', list: { householdId: user.householdId } },
+			}),
+		)
+		.toBe(1)
+	await expect.poll(() => countOutboxRecords(page)).toBe(0)
+})
+
+test('offline check protects against version conflict when another member edits the row', async ({
+	page,
+	context,
+	login,
+}) => {
+	const user = await login()
+	const { rice } = await setup(user)
+	await page.setViewportSize({ width: 390, height: 844 })
+	await openShopping(page)
+
+	await context.setOffline(true)
+	await expect(page.getByText("You're offline")).toBeVisible()
+	await page.getByRole('button', { name: 'Close toast' }).click()
+	await expect(page.getByText("You're offline")).toBeHidden()
+	await riceRow(page)
+		.getByRole('button', { name: /^Check off / })
+		.click()
+	await expect.poll(() => countOutboxRecords(page)).toBe(1)
+
+	// Another Household member edits Rice's amount while this phone is offline.
+	await prisma.shoppingListItem.update({
+		where: { id: rice.id },
+		data: { quantity: '750', checked: false },
+	})
+
+	await context.setOffline(false)
+	await expect(page.getByRole('alert')).toContainText('This item changed')
+	await expect(riceRow(page)).toContainText('750 g')
+	expect(
+		await prisma.shoppingListItem.findUniqueOrThrow({
+			where: { id: rice.id },
+			select: { checked: true, quantity: true },
+		}),
+	).toEqual({ checked: false, quantity: '750' })
+	await expect.poll(() => countOutboxRecords(page)).toBe(0)
+})
+
+test('logout clears the IndexedDB Shopping outbox', async ({
+	page,
+	context,
+	login,
+}) => {
+	await setup(await login())
+	await page.setViewportSize({ width: 390, height: 844 })
+	await openShopping(page)
+
+	await context.setOffline(true)
+	await expect(page.getByText("You're offline")).toBeVisible()
+	await page.getByRole('button', { name: 'Close toast' }).click()
+	await expect(page.getByText("You're offline")).toBeHidden()
+	await riceRow(page)
+		.getByRole('button', { name: /^Check off / })
+		.click()
+	await expect.poll(() => countOutboxRecords(page)).toBe(1)
+
+	// Keep the check from flushing before logout so logout actually clears a record.
+	await page.route('**/resources/shopping-check?*', (route) => route.abort())
+	await context.setOffline(false)
+	await page.goto('/settings/profile')
+	await expect.poll(() => countOutboxRecords(page)).toBe(1)
+	await page.getByRole('button', { name: /Log out/i }).click()
+	await expect(page).toHaveURL('/')
+	await expect.poll(() => countOutboxRecords(page)).toBe(0)
 })

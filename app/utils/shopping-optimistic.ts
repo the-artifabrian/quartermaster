@@ -78,11 +78,17 @@ export function mergeOptimisticShoppingItems<T extends ShoppingListItem>(
 ): T[] {
 	if (pendingItems.length === 0) return realItems
 
-	const realNames = new Set(realItems.map((i) => normalizeName(i.name)))
+	const itemKey = (horizon: string, name: string) =>
+		`${horizon}:${normalizeName(name)}`
+	const realNames = new Set(
+		realItems.filter((i) => !i.checked).map((i) => itemKey(i.horizon, i.name)),
+	)
 	const seen = new Set<string>()
 	const optimistic = pendingItems.filter((p) => {
-		const key = normalizeName(p.name)
-		if (!key || realNames.has(key) || seen.has(key)) return false
+		const normalized = normalizeName(p.name)
+		if (!normalized) return false
+		const key = itemKey(p.horizon, normalized)
+		if (realNames.has(key) || seen.has(key)) return false
 		seen.add(key)
 		return true
 	})

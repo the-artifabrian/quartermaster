@@ -47,6 +47,7 @@ export const DEMO_ALLOWED_ROUTES = {
 	inventory:
 		'Runs the Staples action for pages still on the build before Staples moved.',
 	'resources/shopping-check': 'Checks Shopping rows.',
+	'resources/shopping-add': 'Flushes queued Shopping quick-adds.',
 	'resources/undo-delete': 'Deletes and restores Meals, Shopping and Staples.',
 	'resources/enhance-recipe': 'AI, under the demo caps.',
 	'resources/transcribe': 'AI, under the demo caps.',

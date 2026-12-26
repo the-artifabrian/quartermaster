@@ -18,16 +18,18 @@ import { HouseholdClientInput } from '#app/utils/household-client.tsx'
 import { LATER, type ShoppingHorizon } from '#app/utils/shopping-horizon.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { type PlacedRow } from '#app/utils/shopping-check-order.ts'
+import { parseTypedItem } from '#app/utils/parse-speech-item.ts'
 import { type DisplayShoppingItem } from '#app/utils/shopping-optimistic.ts'
+import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 
-export function LaterQuickAdd() {
+export function LaterQuickAdd({ listId }: { listId?: string }) {
 	const fetcher = useFetcher<Record<string, unknown>>()
 	const [name, setName] = useState('')
 	const [warningDismissed, setWarningDismissed] = useState(false)
 	const inputRef = useRef<HTMLInputElement>(null)
 
 	useFetcherSettled(fetcher, (data) => {
-		if (data?.status === 'success') {
+		if (data?.status === 'success' || data?.status === 'queued') {
 			setName('')
 			setWarningDismissed(false)
 			inputRef.current?.focus()
@@ -55,7 +57,34 @@ export function LaterQuickAdd() {
 			<fetcher.Form
 				method="POST"
 				onSubmit={(event) => {
-					if (!name.trim()) event.preventDefault()
+					const trimmed = name.trim()
+					if (!trimmed) {
+						event.preventDefault()
+						return
+					}
+					if (
+						typeof navigator !== 'undefined' &&
+						navigator.onLine === false &&
+						shoppingOutboxManager.getScope()
+					) {
+						event.preventDefault()
+						const parsed = parseTypedItem(trimmed)
+						const parsedName = parsed?.name ? parsed.name : trimmed
+						const parsedQty = parsed?.name ? parsed.quantity || null : null
+						const parsedUnit = parsed?.name ? parsed.unit || null : null
+						setName('')
+						setWarningDismissed(false)
+						inputRef.current?.focus()
+						void shoppingOutboxManager
+							.enqueueAdd({
+								listId: listId ?? '',
+								name: parsedName,
+								quantity: parsedQty,
+								unit: parsedUnit,
+								horizon: LATER,
+							})
+							.catch(() => {})
+					}
 				}}
 				className="flex items-center gap-2"
 			>

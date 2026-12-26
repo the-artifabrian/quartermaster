@@ -16,6 +16,9 @@ import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
 import { getRequestToday } from '#app/utils/today.server.ts'
 import { staleWhileRevalidate } from '#app/utils/loader-cache.ts'
+import { isNetworkFailure } from '#app/utils/network-failure.ts'
+import { parseShoppingHorizon } from '#app/utils/shopping-horizon.ts'
+import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import { type Route } from './+types/shopping.ts'
 import { shoppingActions } from './shopping-action.server.ts'
 
@@ -166,5 +169,44 @@ export async function clientLoader(args: Route.ClientLoaderArgs) {
 	return staleWhileRevalidate(args)
 }
 clientLoader.hydrate = false as const
+
+export async function clientAction({
+	request,
+	serverAction,
+}: Route.ClientActionArgs) {
+	const copy = request.clone()
+	try {
+		return await serverAction()
+	} catch (error) {
+		if (!isNetworkFailure(error)) throw error
+		const formData = await copy.formData()
+		if (formData.get('intent') !== 'add') throw error
+		if (!shoppingOutboxManager.getScope()) throw error
+		const name = String(formData.get('name') ?? '').trim()
+		if (!name) throw error
+		const quantity = String(formData.get('quantity') ?? '').trim() || null
+		const unit = String(formData.get('unit') ?? '').trim() || null
+		const horizon = parseShoppingHorizon(formData.get('horizon'))
+		const entry = await shoppingOutboxManager.enqueueAdd({
+			listId: '',
+			name,
+			quantity,
+			unit,
+			horizon,
+			flushImmediately: false,
+		})
+		return {
+			status: 'queued' as const,
+			queuedKey: entry.key,
+			item: {
+				id: `queued:${entry.key}`,
+				name: entry.name,
+				quantity: entry.quantity,
+				unit: entry.unit,
+				checkVersion: 0,
+			},
+		}
+	}
+}
 
 export default ShoppingListRoute

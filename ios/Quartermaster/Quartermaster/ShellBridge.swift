@@ -158,6 +158,32 @@ final class PageRefresh: NSObject {
     }
 }
 
+/// Capabilities the shell advertises to every main-frame document before its
+/// first script runs, so the Web app can choose native system integrations
+/// while remaining backward-compatible with older TestFlight builds.
+enum ShellCapabilities {
+    static var supportsSystemTimers: Bool {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            return true
+        }
+        #endif
+        return false
+    }
+
+    /// Main-frame, document-start script defining `window.__qmShellCapabilities`.
+    static func script(systemTimers: Bool) -> WKUserScript {
+        let source = "window.__qmShellCapabilities = { systemTimers: \(systemTimers ? "true" : "false") };"
+        return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }
+
+    /// JS body for `callAsyncJavaScript` dispatching `qm:timer-result` with
+    /// arguments `{ id, status }` (never interpolated into source).
+    static let timerResultScript = """
+    window.dispatchEvent(new CustomEvent('qm:timer-result', { detail: { id, status } }));
+    """
+}
+
 /// When the shell started and when it started the first load, for the page
 /// to measure the shell's share of a cold start. The page reads
 /// them from `window.__qmShell`.

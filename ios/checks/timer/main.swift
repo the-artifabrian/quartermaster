@@ -265,6 +265,286 @@ do {
     )
 }
 
+// --- AlarmKitTimerCoordinator -----------------------------------------------
+
+final class FakeAlarmKitBackend: AlarmKitTimerBackend {
+    private let lock = NSLock()
+    private var _authStatus: TimerAuthStatus = .authorized
+    private var _authCallbacks: [(Bool) -> Void] = []
+    private var _scheduleCallbacks: [(uuid: UUID, title: String, remaining: TimeInterval, completion: (Bool) -> Void)] = []
+    private var _cancelledUUIDs: [UUID] = []
+    private var _authRequestCount = 0
+
+    var authStatus: TimerAuthStatus {
+        get { lock.lock(); defer { lock.unlock() }; return _authStatus }
+        set { lock.lock(); _authStatus = newValue; lock.unlock() }
+    }
+    var authRequestCount: Int { lock.lock(); defer { lock.unlock() }; return _authRequestCount }
+    var scheduledCount: Int { lock.lock(); defer { lock.unlock() }; return _scheduleCallbacks.count }
+    var cancelledUUIDs: [UUID] { lock.lock(); defer { lock.unlock() }; return _cancelledUUIDs }
+
+    func popAuthCallback() -> ((Bool) -> Void)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return _authCallbacks.isEmpty ? nil : _authCallbacks.removeFirst()
+    }
+
+    func popSchedule() -> (uuid: UUID, title: String, remaining: TimeInterval, completion: (Bool) -> Void)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return _scheduleCallbacks.isEmpty ? nil : _scheduleCallbacks.removeFirst()
+    }
+
+    func currentAuthStatus() -> TimerAuthStatus {
+        lock.lock()
+        defer { lock.unlock() }
+        return _authStatus
+    }
+
+    func requestAuthorization(completion: @escaping (Bool) -> Void) {
+        lock.lock()
+        _authRequestCount += 1
+        _authCallbacks.append(completion)
+        lock.unlock()
+    }
+
+    func scheduleAlarm(
+        uuid: UUID,
+        title: String,
+        remainingSeconds: TimeInterval,
+        completion: @escaping (Bool) -> Void
+    ) {
+        lock.lock()
+        _scheduleCallbacks.append((uuid: uuid, title: title, remaining: remainingSeconds, completion: completion))
+        lock.unlock()
+    }
+
+    func cancelAlarm(uuid: UUID) {
+        lock.lock()
+        _cancelledUUIDs.append(uuid)
+        lock.unlock()
+    }
+}
+
+func drain(_ coord: AlarmKitTimerCoordinator) {
+    coord.sync {}
+}
+
+// 1. Valid UUID string ID preserved verbatim; non-UUID string ID mapped consistently across schedule + cancel
+do {
+    let backend = FakeAlarmKitBackend()
+    let coord = AlarmKitTimerCoordinator(backend: backend, now: { Date(timeIntervalSince1970: 1_000) })
+    let fixedUUID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+    coord.handle(.schedule(id: fixedUUID.uuidString, title: "Pasta", seconds: 480))
+    drain(coord)
+    let first = backend.popSchedule()
+    check(first?.uuid == fixedUUID, "AlarmKit preserves valid UUID id verbatim")
+    first?.completion(true)
+    drain(coord)
+
+    coord.handle(.schedule(id: "web-timer-abc", title: "Tea", seconds: 180))
+    drain(coord)
+    let nonUUID = backend.popSchedule()
+    check(nonUUID != nil, "AlarmKit maps non-UUID string id to a UUID")
+    nonUUID?.completion(true)
+    drain(coord)
+
+    coord.handle(.cancel(id: "web-timer-abc"))
+    drain(coord)
+    check(backend.cancelledUUIDs == [nonUUID!.uuid], "AlarmKit cancel uses the same mapped UUID")
+}
+
+// 2. Authorized schedule succeeds -> emits .scheduled
+do {
+    let backend = FakeAlarmKitBackend()
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { Date(timeIntervalSince1970: 1_000) },
+        onResult: { id, outcome in results.append((id, outcome)) }
+    )
+    coord.handle(.schedule(id: "ok-1", title: "Roast", seconds: 900))
+    drain(coord)
+    let req = backend.popSchedule()
+    req?.completion(true)
+    drain(coord)
+    check(results.count == 1 && results[0].0 == "ok-1" && results[0].1 == .scheduled, "AlarmKit authorized schedule emits .scheduled")
+}
+
+// 3. .denied auth status -> emits .denied, never calls schedule
+do {
+    let backend = FakeAlarmKitBackend()
+    backend.authStatus = .denied
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { Date(timeIntervalSince1970: 1_000) },
+        onResult: { id, outcome in results.append((id, outcome)) }
+    )
+    coord.handle(.schedule(id: "denied-1", title: "Eggs", seconds: 300))
+    drain(coord)
+    check(backend.scheduledCount == 0, "AlarmKit denied auth never calls scheduleAlarm")
+    check(results.count == 1 && results[0].0 == "denied-1" && results[0].1 == .denied, "AlarmKit denied auth emits .denied")
+}
+
+// 4. .notDetermined coalesces concurrent schedules into 1 auth prompt (decline -> .denied; grant -> adjusted remaining + .scheduled)
+do {
+    let backend = FakeAlarmKitBackend()
+    backend.authStatus = .notDetermined
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { Date(timeIntervalSince1970: 1_000) },
+        onResult: { id, outcome in results.append((id, outcome)) }
+    )
+    coord.handle(.schedule(id: "d1", title: "Soup", seconds: 600))
+    coord.handle(.schedule(id: "d2", title: "Rice", seconds: 900))
+    drain(coord)
+    check(backend.authRequestCount == 1, "AlarmKit coalesces concurrent auth prompts (decline case)")
+    backend.popAuthCallback()?(false)
+    drain(coord)
+    check(backend.scheduledCount == 0, "AlarmKit declined auth does not schedule")
+    check(
+        results.count == 2 && results.allSatisfy { $0.1 == .denied },
+        "AlarmKit declined auth emits .denied for all waiters"
+    )
+}
+
+do {
+    var clock = Date(timeIntervalSince1970: 1_000)
+    let backend = FakeAlarmKitBackend()
+    backend.authStatus = .notDetermined
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { clock },
+        onResult: { id, outcome in results.append((id, outcome)) }
+    )
+    coord.handle(.schedule(id: "g1", title: "Chicken", seconds: 600))
+    coord.handle(.schedule(id: "g2", title: "Potatoes", seconds: 900))
+    drain(coord)
+    check(backend.authRequestCount == 1, "AlarmKit coalesces concurrent auth prompts (grant case)")
+    clock = clock.addingTimeInterval(15)
+    backend.popAuthCallback()?(true)
+    drain(coord)
+    let first = backend.popSchedule()
+    let second = backend.popSchedule()
+    check(
+        first != nil && second != nil && Int(first!.remaining.rounded()) == 585 && Int(second!.remaining.rounded()) == 885,
+        "AlarmKit grant adjusts remaining seconds for auth delay"
+    )
+    first?.completion(true)
+    second?.completion(true)
+    drain(coord)
+    check(
+        results.count == 2 && results.allSatisfy { $0.1 == .scheduled },
+        "AlarmKit grant emits .scheduled after backend succeeds"
+    )
+}
+
+// 5. Backend failure (e.g. maximumLimitReached) -> emits .failed
+do {
+    let backend = FakeAlarmKitBackend()
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { Date(timeIntervalSince1970: 1_000) },
+        onResult: { id, outcome in results.append((id, outcome)) }
+    )
+    coord.handle(.schedule(id: "fail-1", title: "Stew", seconds: 600))
+    drain(coord)
+    backend.popSchedule()?.completion(false)
+    drain(coord)
+    check(results.count == 1 && results[0].0 == "fail-1" && results[0].1 == .failed, "AlarmKit backend failure emits .failed")
+}
+
+// 6. Cancel during auth drops commit and does not emit .scheduled
+do {
+    let backend = FakeAlarmKitBackend()
+    backend.authStatus = .notDetermined
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { Date(timeIntervalSince1970: 1_000) },
+        onResult: { id, outcome in results.append((id, outcome)) }
+    )
+    coord.handle(.schedule(id: "cancel-auth", title: "Broth", seconds: 300))
+    drain(coord)
+    coord.handle(.cancel(id: "cancel-auth"))
+    drain(coord)
+    backend.popAuthCallback()?(true)
+    drain(coord)
+    check(backend.scheduledCount == 0 && results.isEmpty, "AlarmKit cancel during auth drops commit and result")
+}
+
+// 7. Supersede during auth drops old version and only commits/emits latest
+do {
+    let backend = FakeAlarmKitBackend()
+    backend.authStatus = .notDetermined
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { Date(timeIntervalSince1970: 1_000) },
+        onResult: { id, outcome in results.append((id, outcome)) }
+    )
+    coord.handle(.schedule(id: "sup-1", title: "Old", seconds: 60))
+    drain(coord)
+    coord.handle(.schedule(id: "sup-1", title: "New", seconds: 120))
+    drain(coord)
+    backend.popAuthCallback()?(true)
+    drain(coord)
+    let req = backend.popSchedule()
+    check(backend.scheduledCount == 0 && req?.title == "New", "AlarmKit supersede during auth schedules only latest version")
+    req?.completion(true)
+    drain(coord)
+    check(results.count == 1 && results[0].0 == "sup-1" && results[0].1 == .scheduled, "AlarmKit supersede emits only latest result")
+}
+
+// 8. Elapsed fireAt skips schedule and emits .failed
+do {
+    var clock = Date(timeIntervalSince1970: 1_000)
+    let backend = FakeAlarmKitBackend()
+    backend.authStatus = .notDetermined
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { clock },
+        onResult: { id, outcome in results.append((id, outcome)) }
+    )
+    coord.handle(.schedule(id: "exp-1", title: "Quick", seconds: 5))
+    drain(coord)
+    clock = clock.addingTimeInterval(6)
+    backend.popAuthCallback()?(true)
+    drain(coord)
+    check(backend.scheduledCount == 0, "AlarmKit expired fireAt skips backend schedule")
+    check(results.count == 1 && results[0].0 == "exp-1" && results[0].1 == .failed, "AlarmKit expired fireAt emits .failed")
+}
+
+// 9. Cancel arriving while async scheduleAlarm is in flight cleans up orphan alarm on completion
+do {
+    let backend = FakeAlarmKitBackend()
+    var results: [(String, TimerScheduleOutcome)] = []
+    let coord = AlarmKitTimerCoordinator(
+        backend: backend,
+        now: { Date(timeIntervalSince1970: 1_000) },
+        onResult: { id, outcome in results.append((id, outcome)) }
+    )
+    let fixedUUID = UUID(uuidString: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")!
+    coord.handle(.schedule(id: fixedUUID.uuidString, title: "Sauce", seconds: 120))
+    drain(coord)
+    let inFlight = backend.popSchedule()
+    coord.handle(.cancel(id: fixedUUID.uuidString))
+    drain(coord)
+    let cancelsBeforeFinish = backend.cancelledUUIDs.count
+    inFlight?.completion(true)
+    drain(coord)
+    check(
+        backend.cancelledUUIDs.count == cancelsBeforeFinish + 1 && backend.cancelledUUIDs.last == fixedUUID,
+        "AlarmKit cancel during in-flight schedule cleans up orphan alarm when schedule completes"
+    )
+    check(results.isEmpty, "AlarmKit cancel during in-flight schedule emits no result")
+}
+
 if failures > 0 {
     print("\(failures) timer check(s) failed")
     exit(1)

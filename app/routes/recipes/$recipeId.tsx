@@ -43,6 +43,7 @@ import {
 	RecipeTimerTray,
 	useRecipeTimers,
 } from '#app/components/recipe-timer-tray.tsx'
+import { formatCountdown } from '#app/utils/recipe-timers.ts'
 import {
 	RecipeFacts,
 	RecipeMetadataCard,
@@ -617,6 +618,12 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	const recipeTimers = useRecipeTimers({
 		userId: loaderData.userId,
 		householdId: loaderData.householdId,
+		onNativeTimerScheduled: (input) => {
+			toast.success(
+				`Timer set for ${input.durationLabel ?? formatCountdown(input.durationSeconds)}`,
+				{ description: input.recipeTitle, duration: 3000 },
+			)
+		},
 	})
 	const enhanceFetcher = useEnhanceFetcher()
 	// The nav bar's buttons send through the page, so an error answers here,
@@ -1061,6 +1068,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 									recipeId: recipe.id,
 									recipeTitle: recipe.title,
 									label: `${recipe.title} · Step ${stepIndex + 1} (${match.label})`,
+									durationLabel: match.label,
 									durationSeconds: match.durationSeconds,
 								})
 							}}

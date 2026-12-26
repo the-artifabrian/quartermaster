@@ -61,5 +61,9 @@
 	<string>Quartermaster uses the camera when you choose to take a photo for a Recipe, or a photo of a printed Recipe to import.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Quartermaster opens your photo library when you choose a picture to add to a Recipe, or a photo of a Recipe to import.</string>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Quartermaster sets system cooking timers when you tap a duration in a Recipe, so they count down on your Lock Screen and alert you when time is up.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 </dict>
 </plist>

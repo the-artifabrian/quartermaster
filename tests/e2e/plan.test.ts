@@ -1626,6 +1626,7 @@ test.describe('on a phone', () => {
 			.getByRole('dialog', { name: 'Add Meal' })
 			.getByRole('group', { name: 'Label (optional)' })
 		await tapUntil(addMeal, () => expect(label).toBeVisible({ timeout: 2000 }))
+		await animationsFinished(page)
 		const lunch = label.getByRole('button', { name: 'Lunch' })
 		await expectThumbTall(lunch)
 		await lunch.tap()

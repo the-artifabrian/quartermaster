@@ -250,6 +250,18 @@ test('a restarted worker serves the page its own cached data offline', async ({
 	await cdp.send('ServiceWorker.stopAllWorkers')
 	await stopped
 
+	const notice = page
+		.locator('[data-sonner-toast]')
+		.filter({ hasText: "You're offline" })
+	await expect(notice).toBeVisible()
+	await animationsFinished(page)
+	const shoppingNav = page.getByRole('navigation', { name: 'Shopping' })
+	const shoppingNavBox = await shoppingNav.boundingBox()
+	const shoppingNoticeBox = await notice.boundingBox()
+	expect(shoppingNoticeBox!.y).toBeGreaterThanOrEqual(
+		shoppingNavBox!.y + shoppingNavBox!.height,
+	)
+
 	const dataResponse = page.waitForResponse(
 		(response) => new URL(response.url()).pathname === '/staples.data',
 	)
@@ -261,6 +273,16 @@ test('a restarted worker serves the page its own cached data offline', async ({
 	await expect(page.getByText('Almond milk')).toHaveCount(0)
 	await expect(page.getByText(NOT_LOADED_YET)).toHaveCount(0)
 	await expect(bottomNav(page)).toBeVisible()
+
+	// On /staples with < 12 staples (no pinned search row), the toast still
+	// clears Shopping | Staples so the user can switch back to Shopping.
+	await expect(notice).toBeVisible()
+	await animationsFinished(page)
+	const staplesNavBox = await shoppingNav.boundingBox()
+	const staplesNoticeBox = await notice.boundingBox()
+	expect(staplesNoticeBox!.y).toBeGreaterThanOrEqual(
+		staplesNavBox!.y + staplesNavBox!.height,
+	)
 })
 
 test('the Retry button loads the tab once the network is really back', async ({

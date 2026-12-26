@@ -189,7 +189,7 @@ export function RecipeSelector({
 const discoveryChipClass =
 	'shrink-0 px-2.5 desktop:min-h-8 desktop:gap-1 desktop:px-2.5'
 const discoverySelectClass =
-	'h-11 shrink-0 px-2.5 text-base desktop:h-8 desktop:min-h-8 desktop:px-2.5 desktop:text-sm'
+	'h-11 max-w-full min-w-0 shrink-0 px-2.5 text-base desktop:h-8 desktop:min-h-8 desktop:px-2.5 desktop:text-sm'
 
 function ItemSelector({
 	recipes,
@@ -210,11 +210,13 @@ function ItemSelector({
 	emptyMessage: string
 }) {
 	const [search, setSearch] = useState('')
+	const [filtersOpen, setFiltersOpen] = useState(false)
 	const [toTryOnly, setToTryOnly] = useState(false)
 	const [maxTime, setMaxTime] = useState<number | null>(null)
 	const [course, setCourse] = useState<string | null>(null)
 	const [season, setSeason] = useState<string | null>(null)
 	const listRef = useRef<HTMLDivElement>(null)
+	const filterToggleRef = useRef<HTMLButtonElement>(null)
 
 	// Keep the list at the height it opened with. A narrowing search would
 	// otherwise shrink the page under an open phone keyboard, and iOS Safari
@@ -225,8 +227,12 @@ function ItemSelector({
 		if (list) list.style.minHeight = `${list.offsetHeight}px`
 	}, [])
 
-	const hasActiveDiscoveryFilter =
-		toTryOnly || maxTime !== null || course !== null || season !== null
+	const activeFilterCount =
+		(toTryOnly ? 1 : 0) +
+		(maxTime !== null ? 1 : 0) +
+		(course !== null ? 1 : 0) +
+		(season !== null ? 1 : 0)
+	const hasActiveDiscoveryFilter = activeFilterCount > 0
 	const filteredMatches = filterPlanDiscoveryRecipes(
 		recipes,
 		{
@@ -281,6 +287,25 @@ function ItemSelector({
 
 	const courseOptions = metadataOptions?.course ?? []
 	const seasonOptions = metadataOptions?.season ?? []
+	const activeFilterSummary = [
+		toTryOnly ? 'To try' : null,
+		maxTime === 30 ? '≤ 30 min' : null,
+		course
+			? (courseOptions.find((option) => option.nameKey === course)?.name ??
+				course)
+			: null,
+		season
+			? (seasonOptions.find((option) => option.nameKey === season)?.name ??
+				season)
+			: null,
+	].filter((label): label is string => label !== null)
+	const clearFilters = () => {
+		setToTryOnly(false)
+		setMaxTime(null)
+		setCourse(null)
+		setSeason(null)
+		filterToggleRef.current?.focus()
+	}
 	const referenceDate = weekStart ?? date.toISOString().slice(0, 10)
 
 	return (
@@ -295,6 +320,35 @@ function ItemSelector({
 					onChange={(e) => setSearch(e.target.value)}
 					autoFocus
 				/>
+				{enableDiscoveryFilters ? (
+					<button
+						ref={filterToggleRef}
+						type="button"
+						onClick={() => setFiltersOpen((open) => !open)}
+						aria-expanded={filtersOpen}
+						aria-label={
+							activeFilterCount > 0
+								? `Toggle filters (${activeFilterCount} active)`
+								: 'Toggle filters'
+						}
+						className={cn(
+							'focus-visible:border-primary focus-visible:ring-ring/20 relative flex size-11 shrink-0 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden',
+							filtersOpen || activeFilterCount > 0
+								? 'border-primary/30 bg-primary-tint text-primary'
+								: 'border-input bg-background text-muted-foreground hover:text-foreground',
+						)}
+					>
+						<Icon name="mixer-horizontal" size="sm" />
+						{activeFilterCount > 0 ? (
+							<span
+								aria-hidden="true"
+								className="bg-primary-fill text-primary-foreground absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-bold"
+							>
+								{activeFilterCount}
+							</span>
+						) : null}
+					</button>
+				) : null}
 				{showClose && (
 					<Button
 						variant="ghost"
@@ -306,7 +360,7 @@ function ItemSelector({
 					</Button>
 				)}
 			</div>
-			{enableDiscoveryFilters ? (
+			{enableDiscoveryFilters && filtersOpen ? (
 				<div
 					data-plan-discovery-filters=""
 					onFocus={(e) => {
@@ -372,6 +426,33 @@ function ItemSelector({
 							))}
 						</select>
 					) : null}
+					{activeFilterCount > 0 ? (
+						<button
+							type="button"
+							onClick={clearFilters}
+							className="text-muted-foreground hover:text-foreground desktop:min-h-8 flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm font-medium underline-offset-2 hover:underline"
+						>
+							Clear
+						</button>
+					) : null}
+				</div>
+			) : enableDiscoveryFilters && activeFilterSummary.length > 0 ? (
+				<div
+					data-plan-discovery-summary=""
+					role="group"
+					aria-label="Active filters"
+					className="text-muted-foreground flex items-center justify-between gap-2 text-xs"
+				>
+					<span className="min-w-0 truncate">
+						{activeFilterSummary.join(' · ')}
+					</span>
+					<button
+						type="button"
+						onClick={clearFilters}
+						className="text-foreground desktop:min-h-8 flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm font-medium underline-offset-2 hover:underline"
+					>
+						Clear
+					</button>
 				</div>
 			) : null}
 			<div

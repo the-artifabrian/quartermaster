@@ -370,6 +370,16 @@ test('Plan Add Meal supports To try, time, course, season, ingredient search, an
 		picker.getByRole('button', { name: /Slow Winter Stew/ }),
 	).not.toContainText('olive oil')
 
+	// Discovery filters start collapsed behind the inline Toggle filters button.
+	await expect(
+		picker.getByRole('button', { name: 'To try', exact: true }),
+	).toHaveCount(0)
+	const toggleFilters = picker.getByRole('button', { name: /^Toggle filters/ })
+	await expect(toggleFilters).toHaveAttribute('aria-expanded', 'false')
+	await expect(toggleFilters).toHaveAccessibleName('Toggle filters')
+	await toggleFilters.click()
+	await expect(toggleFilters).toHaveAttribute('aria-expanded', 'true')
+
 	// Filter by To try
 	const toTryChip = picker.getByRole('button', { name: 'To try', exact: true })
 	await toTryChip.click()
@@ -377,15 +387,28 @@ test('Plan Add Meal supports To try, time, course, season, ingredient search, an
 	await expect(
 		picker.getByRole('button', { name: /Slow Winter Stew/ }),
 	).toHaveCount(0)
-	await toTryChip.click()
+	await expect(toggleFilters).toHaveText('1')
+	await expect(toggleFilters).toHaveAccessibleName('Toggle filters (1 active)')
 
-	// Filter by ≤ 30 min
+	// Filter by ≤ 30 min alongside To try, verify badge + summary persist when collapsed, and Clear resets both + restores focus.
 	await picker.getByRole('button', { name: '≤ 30 min' }).click()
-	await expect(salsaOption).toBeVisible()
+	await expect(toggleFilters).toHaveText('2')
+	await expect(toggleFilters).toHaveAccessibleName('Toggle filters (2 active)')
+	await toggleFilters.click()
+	await expect(toggleFilters).toHaveAttribute('aria-expanded', 'false')
+	await expect(toggleFilters).toHaveText('2')
+	await expect(picker.getByText('To try · ≤ 30 min')).toBeVisible()
 	await expect(
 		picker.getByRole('button', { name: /Slow Winter Stew/ }),
 	).toHaveCount(0)
-	await picker.getByRole('button', { name: '≤ 30 min' }).click()
+	await toggleFilters.click()
+	await picker.getByRole('button', { name: 'Clear', exact: true }).click()
+	await expect(toggleFilters).toBeFocused()
+	await expect(toggleFilters).toHaveText('')
+	await expect(toggleFilters).toHaveAccessibleName('Toggle filters')
+	await expect(
+		picker.getByRole('button', { name: /Slow Winter Stew/ }),
+	).toBeVisible()
 
 	// Filter by Course
 	await picker.getByLabel('Filter by course').selectOption('main')
@@ -462,13 +485,39 @@ test('on a phone, To try toggles from the Recipe menu and filters work inside th
 		sheet.getByRole('button', { name: /Sunday Roast/ }),
 	).toBeVisible()
 
+	// Discovery filters start collapsed so more Recipes fit above the keyboard.
+	await expect(
+		sheet.getByRole('button', { name: 'To try', exact: true }),
+	).toHaveCount(0)
+	const toggleFilters = sheet.getByRole('button', { name: /^Toggle filters/ })
+	await expect(toggleFilters).toHaveAttribute('aria-expanded', 'false')
+	await toggleFilters.click()
+	await expect(toggleFilters).toHaveAttribute('aria-expanded', 'true')
+
 	await sheet.getByRole('button', { name: 'To try', exact: true }).click()
+	await expect(toggleFilters).toHaveText('1')
+	await expect(toggleFilters).toHaveAccessibleName('Toggle filters (1 active)')
 	await expect(
 		sheet.getByRole('button', { name: /Weeknight Ramen/ }),
 	).toBeVisible()
 	await expect(sheet.getByRole('button', { name: /Sunday Roast/ })).toHaveCount(
 		0,
 	)
+
+	// Collapsing keeps the active filter, badge, summary, and Clear button visible.
+	await toggleFilters.click()
+	await expect(toggleFilters).toHaveAttribute('aria-expanded', 'false')
+	await expect(toggleFilters).toHaveText('1')
+	const summary = sheet.getByRole('group', { name: 'Active filters' })
+	await expect(summary).toContainText('To try')
+	await expect(sheet.getByRole('button', { name: /Sunday Roast/ })).toHaveCount(
+		0,
+	)
+	await summary.getByRole('button', { name: 'Clear', exact: true }).click()
+	await expect(toggleFilters).toBeFocused()
+	await expect(
+		sheet.getByRole('button', { name: /Sunday Roast/ }),
+	).toBeVisible()
 
 	// Toggle back off via the phone ⋯ menu
 	await page.goto(`/recipes/${target.id}`)

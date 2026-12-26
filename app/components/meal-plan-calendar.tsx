@@ -235,10 +235,15 @@ function AddMealControl({
 	const renderFields = (asSheet: boolean) => {
 		const labelFieldset = (
 			<fieldset className="mb-3">
-				<legend className="text-muted-foreground text-label mb-1.5 font-semibold">
+				<legend
+					className={cn(
+						'text-muted-foreground text-label font-semibold',
+						asSheet ? 'mb-1' : 'mb-1.5',
+					)}
+				>
 					Label <span className="font-normal">(optional)</span>
 				</legend>
-				<div className="flex flex-wrap gap-2">
+				<div className={cn('flex flex-wrap', asSheet ? 'gap-1.5' : 'gap-2')}>
 					{MEAL_TYPES.map((type) => (
 						<Chip
 							key={type}
@@ -289,7 +294,7 @@ function AddMealControl({
 							!asSheet && '-mb-3',
 						)}
 					>
-						Add text instead (for example, Leftovers)
+						Add text instead
 					</button>
 					{pendingMenuSubmission ? (
 						<p role="status" className="text-muted-foreground mt-2 text-xs">
@@ -370,7 +375,7 @@ function AddMealControl({
 		return asSheet && mode === 'item' ? (
 			<>
 				{entryControls}
-				<div className="border-border/50 mt-3 border-t pt-3 [&>fieldset]:mb-0">
+				<div className="border-border/50 mt-2 border-t pt-2.5 [&>fieldset]:mb-0">
 					{labelFieldset}
 				</div>
 			</>

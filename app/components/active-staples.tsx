@@ -99,11 +99,27 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 			.map((entry) => entry.name.trim().toLowerCase()),
 	)
 
+	const pendingAddRevalidateRef = useRef(false)
+	const revalidatorRef = useRef(revalidator)
+
+	useEffect(() => {
+		revalidatorRef.current = revalidator
+		if (pendingAddRevalidateRef.current && revalidator.state === 'idle') {
+			pendingAddRevalidateRef.current = false
+			void revalidator.revalidate()
+		}
+	}, [revalidator])
+
 	useEffect(() => {
 		return shoppingOutboxManager.onAddFlushed(() => {
-			if (revalidator.state === 'idle') void revalidator.revalidate()
+			if (revalidatorRef.current.state === 'idle') {
+				pendingAddRevalidateRef.current = false
+				void revalidatorRef.current.revalidate()
+			} else {
+				pendingAddRevalidateRef.current = true
+			}
 		})
-	}, [revalidator])
+	}, [])
 	// Counts the add form's closes, so focus goes back to a + once each one
 	// has rendered.
 	const [addClosed, setAddClosed] = useState(0)
@@ -568,11 +584,17 @@ function StapleRow({
 	const deleteWithUndo = useDeleteWithUndo()
 	const hidden = useHiddenRows()
 	const entering = useEnteringRows()
+	const [offlineError, setOfflineError] = useState<string | null>(null)
 	const isAdding = shopFetcher.state !== 'idle'
 	// The loader is revalidated by the time the fetcher is idle, so this only
 	// covers the request itself (or an offline add still waiting in the outbox).
 	const onShoppingList = staple.onShoppingList || isAdding || queuedOnline
-	const shopFailed = !isAdding && shopFetcher.data?.status === 'error'
+	const shopErrorMessage =
+		offlineError ??
+		(!isAdding && shopFetcher.data?.status === 'error'
+			? (shopFetcher.data?.message ??
+				`Could not add ${staple.displayName} to Next shop`)
+			: null)
 	// Focus on Delete opened the row, so focus leaving it shuts it. A swipe
 	// since then hands the row back to the finger.
 	const openedByFocus = useRef(false)
@@ -643,11 +665,17 @@ function StapleRow({
 						aria-label={`${onShoppingList ? 'On list' : 'Need'}, ${staple.displayName}`}
 						aria-busy={isAdding || undefined}
 						onClick={() => {
+							setOfflineError(null)
 							if (
 								typeof navigator !== 'undefined' &&
-								navigator.onLine === false &&
-								shoppingOutboxManager.getScope()
+								navigator.onLine === false
 							) {
+								if (!shoppingOutboxManager.getScope()) {
+									setOfflineError(
+										`You’re offline — couldn’t add ${staple.displayName}.`,
+									)
+									return
+								}
 								void shoppingOutboxManager
 									.enqueueAdd({
 										listId: '',
@@ -655,13 +683,18 @@ function StapleRow({
 										quantity: null,
 										unit: null,
 										horizon: NEXT_SHOP,
+										literalName: true,
 									})
 									.then(() => {
 										onAnnounce(
 											`${staple.displayName} saved offline. Will add to Next shop when you reconnect.`,
 										)
 									})
-									.catch(() => {})
+									.catch(() => {
+										setOfflineError(
+											`Couldn’t save ${staple.displayName} offline. Try again.`,
+										)
+									})
 								return
 							}
 							void shopFetcher.submit(
@@ -726,13 +759,12 @@ function StapleRow({
 					Delete
 				</button>
 			</div>
-			{shopFailed && (
+			{shopErrorMessage && (
 				<p
 					className="text-foreground-destructive -mt-1 pb-2 text-sm"
 					role="alert"
 				>
-					{shopFetcher.data?.message ??
-						`Could not add ${staple.displayName} to Next shop`}
+					{shopErrorMessage}
 				</p>
 			)}
 		</RowCollapse>

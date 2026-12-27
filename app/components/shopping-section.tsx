@@ -46,7 +46,6 @@ export function LaterQuickAdd({ listId }: { listId?: string }) {
 			? fetcher.data
 			: null
 	const showWarning = !warningDismissed && warningData != null
-	const canForce = showWarning && warningData.warningType !== 'move_to_section'
 
 	return (
 		<div className="border-border/40 border-b py-2">
@@ -55,7 +54,9 @@ export function LaterQuickAdd({ listId }: { listId?: string }) {
 					actionData={warningData}
 					onDismiss={() => setWarningDismissed(true)}
 					onMoved={() => setName('')}
+					addAnywayDisabled={fetcher.state !== 'idle'}
 					onAddAnyway={() => {
+						if (fetcher.state !== 'idle') return
 						const fd = new FormData()
 						fd.set('originClientId', getHouseholdClientId())
 						fd.set('intent', 'add')
@@ -103,7 +104,6 @@ export function LaterQuickAdd({ listId }: { listId?: string }) {
 				<HouseholdClientInput />
 				<input type="hidden" name="intent" value="add" />
 				<input type="hidden" name="horizon" value={LATER} />
-				{canForce && <input type="hidden" name="force" value="true" />}
 				<Input
 					ref={inputRef}
 					name="name"
@@ -177,12 +177,12 @@ export function ShoppingItems({
 				<RowCollapse
 					key={item.id}
 					data-shopping-group={group}
+					data-checked-collapsed={
+						checkedCollapsed && group === 'checked' ? '' : undefined
+					}
 					hidden={hidden.has(item.id) || folding}
 					entering={entering.has(item.id) || arriving}
 					instant={(hidden.get(item.id) ?? entering.get(item.id)) === 'instant'}
-					className={cn(
-						checkedCollapsed && group === 'checked' && 'hidden print:md:block',
-					)}
 				>
 					<ShoppingListItemCard
 						checks={checks}

@@ -47,13 +47,30 @@ export function usePinnedHeaderOffset(
 		const rootStyle = document.documentElement.style
 		const media = window.matchMedia(PHONE_QUERY)
 		const siteHeader = document.querySelector('[data-site-header]')
+		let lastHeight: number | null = null
+		let lastBottom: number | null = null
 
 		function clear() {
+			lastHeight = null
+			lastBottom = null
 			rootStyle.removeProperty(HEIGHT_VAR)
 			rootStyle.removeProperty(BOTTOM_VAR)
 		}
 
+		function setHeight(value: number) {
+			if (lastHeight === value) return
+			lastHeight = value
+			rootStyle.setProperty(HEIGHT_VAR, `${value}px`)
+		}
+
+		function setBottom(value: number) {
+			if (lastBottom === value) return
+			lastBottom = value
+			rootStyle.setProperty(BOTTOM_VAR, `${value}px`)
+		}
+
 		function measureDesktop() {
+			lastHeight = null
 			rootStyle.removeProperty(HEIGHT_VAR)
 			const header = document.querySelector('[data-site-header]')
 			if (header) {
@@ -61,8 +78,9 @@ export function usePinnedHeaderOffset(
 					0,
 					Math.ceil(header.getBoundingClientRect().bottom),
 				)
-				rootStyle.setProperty(BOTTOM_VAR, `${bottom}px`)
+				setBottom(bottom)
 			} else {
+				lastBottom = null
 				rootStyle.removeProperty(BOTTOM_VAR)
 			}
 		}
@@ -73,7 +91,7 @@ export function usePinnedHeaderOffset(
 				return
 			}
 			const rect = el!.getBoundingClientRect()
-			const height = rect.height
+			const height = Math.ceil(rect.height)
 			let bottom: number
 			if (!sticky) {
 				bottom = Math.max(0, rect.bottom)
@@ -86,8 +104,8 @@ export function usePinnedHeaderOffset(
 			} else {
 				bottom = rect.bottom
 			}
-			rootStyle.setProperty(HEIGHT_VAR, `${Math.ceil(height)}px`)
-			rootStyle.setProperty(BOTTOM_VAR, `${Math.ceil(bottom)}px`)
+			setHeight(height)
+			setBottom(Math.ceil(bottom))
 		}
 
 		measure()

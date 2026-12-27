@@ -4,9 +4,22 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { createRoutesStub, useLoaderData } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import { ActiveStaples } from './active-staples.tsx'
+
+function setupOfflineEnv() {
+	return {
+		async [Symbol.asyncDispose]() {
+			await shoppingOutboxManager.clearOnLogout()
+			vi.restoreAllMocks()
+			Object.defineProperty(navigator, 'onLine', {
+				configurable: true,
+				get: () => true,
+			})
+		},
+	}
+}
 
 const largeStapleList = [
 	{ id: 'rice', displayName: 'Brown rice', onShoppingList: false },
@@ -214,21 +227,8 @@ test('an empty list explains what a Staple is for', () => {
 	expect(screen.getByRole('button', { name: 'Add Staple' })).toBeVisible()
 })
 
-afterEach(async () => {
-	await shoppingOutboxManager.clearOnLogout()
-	vi.restoreAllMocks()
-	Object.defineProperty(navigator, 'onLine', {
-		configurable: true,
-		get: () => true,
-	})
-})
-
-test('drops "Things you usually have." subtitle once Staples is populated', () => {
-	renderStaples()
-	expect(screen.queryByText('Things you usually have.')).toBeNull()
-})
-
-test('tapping Need offline queues into outbox, deduplicates, preserves verbatim name, and shows optimistic On list', async () => {
+test('tapping Need offline queues into outbox with literalName, deduplicates, preserves verbatim name, and shows optimistic On list', async () => {
+	await using _env = setupOfflineEnv()
 	await shoppingOutboxManager.setScope({ userId: 'u1', householdId: 'h1' })
 	Object.defineProperty(navigator, 'onLine', {
 		configurable: true,
@@ -241,7 +241,11 @@ test('tapping Need offline queues into outbox, deduplicates, preserves verbatim 
 			Component: () => (
 				<ActiveStaples
 					staples={[
-						{ id: 'milk', displayName: '2% milk', onShoppingList: false },
+						{
+							id: 'spice',
+							displayName: '5 spice powder',
+							onShoppingList: false,
+						},
 					]}
 				/>
 			),
@@ -251,12 +255,14 @@ test('tapping Need offline queues into outbox, deduplicates, preserves verbatim 
 	render(<Stub initialEntries={['/staples']} />)
 	const user = userEvent.setup()
 
-	const needButton = screen.getByRole('button', { name: 'Need, 2% milk' })
+	const needButton = screen.getByRole('button', {
+		name: 'Need, 5 spice powder',
+	})
 	await user.click(needButton)
 
 	await waitFor(() =>
 		expect(
-			screen.getByRole('button', { name: 'On list, 2% milk' }),
+			screen.getByRole('button', { name: 'On list, 5 spice powder' }),
 		).toBeVisible(),
 	)
 	expect(actionSpy).not.toHaveBeenCalled()
@@ -264,21 +270,54 @@ test('tapping Need offline queues into outbox, deduplicates, preserves verbatim 
 	const queued = shoppingOutboxManager.getQueuedAdds('')
 	expect(queued).toHaveLength(1)
 	expect(queued[0]).toMatchObject({
-		name: '2% milk',
+		name: '5 spice powder',
 		quantity: null,
 		unit: null,
 		horizon: 'next',
+		literalName: true,
 	})
 
 	// Second tap offline deduplicates cleanly.
-	await user.click(screen.getByRole('button', { name: 'On list, 2% milk' }))
+	await user.click(
+		screen.getByRole('button', { name: 'On list, 5 spice powder' }),
+	)
 	await waitFor(() =>
 		expect(shoppingOutboxManager.getQueuedAdds('')).toHaveLength(1),
 	)
 	expect(actionSpy).not.toHaveBeenCalled()
 })
 
+test('tapping Need offline without an outbox scope shows an inline error instead of crashing', async () => {
+	await using _env = setupOfflineEnv()
+	await shoppingOutboxManager.clearOnLogout()
+	Object.defineProperty(navigator, 'onLine', {
+		configurable: true,
+		get: () => false,
+	})
+	const actionSpy = vi.fn(async () => ({ status: 'success' }))
+	const Stub = createRoutesStub([
+		{
+			path: '/staples',
+			Component: () => (
+				<ActiveStaples
+					staples={[{ id: 'salt', displayName: 'Salt', onShoppingList: false }]}
+				/>
+			),
+			action: actionSpy,
+		},
+	])
+	render(<Stub initialEntries={['/staples']} />)
+	const user = userEvent.setup()
+
+	await user.click(screen.getByRole('button', { name: 'Need, Salt' }))
+	expect(await screen.findByRole('alert')).toHaveTextContent(
+		'You’re offline — couldn’t add Salt.',
+	)
+	expect(actionSpy).not.toHaveBeenCalled()
+})
+
 test('Add Staple offline shows inline error without hitting server action and clears on input change', async () => {
+	await using _env = setupOfflineEnv()
 	Object.defineProperty(navigator, 'onLine', {
 		configurable: true,
 		get: () => false,
@@ -310,4 +349,67 @@ test('Add Staple offline shows inline error without hitting server action and cl
 
 	await user.type(input, 's')
 	expect(screen.queryByText('You’re offline — couldn’t add Staple.')).toBeNull()
+})
+
+test('drops "Things you usually have." subtitle once Staples is populated', () => {
+	renderStaples()
+	expect(screen.queryByText('Things you usually have.')).toBeNull()
+})
+
+test('queues a follow-up revalidation when a second add flushes while revalidation is in flight', async () => {
+	await using _env = setupOfflineEnv()
+	let loaderCalls = 0
+	let releaseFirst!: () => void
+	const firstLoadGate = new Promise<void>((resolve) => {
+		releaseFirst = resolve
+	})
+	let flushedListener: ((payload: { key: string }) => void) | undefined
+	vi.spyOn(shoppingOutboxManager, 'onAddFlushed').mockImplementation(
+		(listener) => {
+			flushedListener = listener
+			return () => {
+				flushedListener = undefined
+			}
+		},
+	)
+
+	function TestRoute() {
+		const loaderData = useLoaderData() as {
+			staples: Array<{
+				id: string
+				displayName: string
+				onShoppingList: boolean
+			}>
+		}
+		return <ActiveStaples staples={loaderData.staples} />
+	}
+
+	const Stub = createRoutesStub([
+		{
+			path: '/staples',
+			Component: TestRoute,
+			HydrateFallback: () => null,
+			loader: async () => {
+				loaderCalls++
+				if (loaderCalls === 2) {
+					await firstLoadGate
+				}
+				return {
+					staples: [{ id: 'salt', displayName: 'Salt', onShoppingList: false }],
+				}
+			},
+		},
+	])
+	render(<Stub initialEntries={['/staples']} />)
+	await screen.findByRole('button', { name: 'Need, Salt' })
+	expect(loaderCalls).toBe(1)
+
+	// First flush starts loader call #2 and pauses inside it.
+	flushedListener?.({ key: 'k1' })
+	await waitFor(() => expect(loaderCalls).toBe(2))
+
+	// Second flush arrives while revalidator is busy; must be queued and run once #2 settles.
+	flushedListener?.({ key: 'k2' })
+	releaseFirst()
+	await waitFor(() => expect(loaderCalls).toBe(3))
 })

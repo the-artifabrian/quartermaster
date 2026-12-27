@@ -432,7 +432,9 @@ test('all four bottom tabs acknowledge touch and make one fresh data request', a
 	await page.goto(`/recipes/${recipe.id}`)
 	await expect(page.getByRole('heading', { name: recipe.title })).toBeVisible()
 	const detailNav = bottomNav(page)
-	await detailNav.getByRole('link', { name: 'Shopping', exact: true }).click()
+	await detailNav
+		.getByRole('link', { name: /^Shopping(, new changes)?$/ })
+		.click()
 	await expect(page).toHaveURL('/shopping')
 	expect(requestCounts.get('/shopping')).toBe(2)
 	const restoreRecipesLink = detailNav.getByRole('link', {

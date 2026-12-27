@@ -5,10 +5,23 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { useState } from 'react'
 import { createRoutesStub } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { loaderCache } from '#app/utils/loader-cache.ts'
 import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import { ShoppingAddBar } from './shopping-add-bar.tsx'
+
+function setupOfflineEnv() {
+	return {
+		async [Symbol.asyncDispose]() {
+			await shoppingOutboxManager.clearOnLogout()
+			vi.restoreAllMocks()
+			Object.defineProperty(navigator, 'onLine', {
+				configurable: true,
+				get: () => true,
+			})
+		},
+	}
+}
 
 function stubServiceWorker() {
 	const original = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker')
@@ -139,16 +152,8 @@ test('undoAdd leaves caches alone when the item changed before take-back', async
 	expect(invalidationsSent(sw.postMessage)).toHaveLength(0)
 })
 
-afterEach(async () => {
-	await shoppingOutboxManager.clearOnLogout()
-	vi.restoreAllMocks()
-	Object.defineProperty(navigator, 'onLine', {
-		configurable: true,
-		get: () => true,
-	})
-})
-
 test('resets showQty to false when reopening the sheet', async () => {
+	await using _env = setupOfflineEnv()
 	function Page() {
 		const [open, setOpen] = useState(true)
 		return (
@@ -176,6 +181,7 @@ test('resets showQty to false when reopening the sheet', async () => {
 })
 
 test('disables the voice microphone button while offline', async () => {
+	await using _env = setupOfflineEnv()
 	Object.defineProperty(navigator, 'onLine', {
 		configurable: true,
 		get: () => false,
@@ -187,6 +193,7 @@ test('disables the voice microphone button while offline', async () => {
 })
 
 test('shows "Already sent to Shopping — remove it from the list." when takeBackQueuedAdd returns false', async () => {
+	await using _env = setupOfflineEnv()
 	await shoppingOutboxManager.setScope({ userId: 'u1', householdId: 'h1' })
 	Object.defineProperty(navigator, 'onLine', {
 		configurable: true,

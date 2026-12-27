@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useFetcher } from 'react-router'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
@@ -9,14 +10,18 @@ export function WarningBanner({
 	onDismiss,
 	onMoved,
 	onAddAnyway,
+	addAnywayDisabled = false,
 }: {
 	actionData: Record<string, unknown>
 	onDismiss: () => void
 	onMoved?: () => void
 	onAddAnyway?: () => void
+	addAnywayDisabled?: boolean
 }) {
 	const moveFetcher = useFetcher()
 	const forceFetcher = useFetcher()
+	const addAnywaySentRef = useRef(false)
+	if (!addAnywayDisabled) addAnywaySentRef.current = false
 	useFetcherSettled(moveFetcher, (data) => {
 		if (data?.status === 'success') {
 			onMoved?.()
@@ -95,8 +100,13 @@ export function WarningBanner({
 						{onAddAnyway ? (
 							<button
 								type="button"
-								onClick={onAddAnyway}
-								className="text-primary inline-flex min-h-11 items-center font-medium underline underline-offset-2"
+								disabled={addAnywayDisabled}
+								onClick={() => {
+									if (addAnywayDisabled || addAnywaySentRef.current) return
+									addAnywaySentRef.current = true
+									onAddAnyway()
+								}}
+								className="text-primary inline-flex min-h-11 items-center font-medium underline underline-offset-2 disabled:opacity-50"
 							>
 								Add anyway
 							</button>
@@ -135,7 +145,7 @@ export function WarningBanner({
 								) : null}
 								<button
 									type="submit"
-									disabled={forceFetcher.state !== 'idle'}
+									disabled={addAnywayDisabled || forceFetcher.state !== 'idle'}
 									className="text-primary inline-flex min-h-11 items-center font-medium underline underline-offset-2 disabled:opacity-50"
 								>
 									Add anyway

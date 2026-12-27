@@ -21,8 +21,11 @@ function normalizePath(pathname: string) {
 export function HouseholdActivityNotifier() {
 	const navigate = useNavigate()
 	const { pathname } = useLocation()
-	const pathnameRef = useRef(normalizePath(pathname))
-	pathnameRef.current = normalizePath(pathname)
+	const normalizedPath = normalizePath(pathname)
+	const pathnameRef = useRef(normalizedPath)
+	useEffect(() => {
+		pathnameRef.current = normalizedPath
+	}, [normalizedPath])
 	const userId = useOptionalUser()?.id
 	const householdId =
 		useRouteLoaderData<typeof rootLoader>('root')?.householdId ?? null

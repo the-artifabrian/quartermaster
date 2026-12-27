@@ -246,7 +246,6 @@ export function ShoppingAddBar({
 			? fetcher.data
 			: null
 	const showWarning = !warningDismissed && warningData != null
-	const canForce = showWarning && warningData.warningType !== 'move_to_section'
 
 	const topAddedId = added[0]?.id
 	useEffect(() => {
@@ -297,7 +296,9 @@ export function ShoppingAddBar({
 									setQuantity('')
 									setUnit('')
 								}}
+								addAnywayDisabled={fetcher.state !== 'idle'}
 								onAddAnyway={() => {
+									if (fetcher.state !== 'idle') return
 									const fd = new FormData()
 									fd.set('originClientId', getHouseholdClientId())
 									fd.set('intent', 'add')
@@ -368,7 +369,6 @@ export function ShoppingAddBar({
 							<HouseholdClientInput />
 							<input type="hidden" name="intent" value="add" />
 							<input type="hidden" name="horizon" value={NEXT_SHOP} />
-							{canForce && <input type="hidden" name="force" value="true" />}
 							<div className="flex items-center gap-2">
 								<input
 									ref={inputRef}

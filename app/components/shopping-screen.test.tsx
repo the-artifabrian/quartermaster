@@ -4,7 +4,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { createRoutesStub } from 'react-router'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import { ShoppingListRoute } from './shopping-screen.tsx'
 
@@ -27,6 +27,27 @@ function makeItem(id: string, name: string, checked = false) {
 		createdAt: new Date('2026-12-01T10:00:00.000Z'),
 		display: { quantity: null, unit: null, combined: false },
 		mealSources: [],
+	}
+}
+
+function setupEnv() {
+	const originalOnLine = Object.getOwnPropertyDescriptor(
+		Navigator.prototype,
+		'onLine',
+	)
+	sessionStorage.clear()
+	Object.defineProperty(navigator, 'onLine', {
+		configurable: true,
+		get: () => true,
+	})
+	return {
+		async [Symbol.asyncDispose]() {
+			await shoppingOutboxManager.clearOnLogout()
+			vi.restoreAllMocks()
+			if (originalOnLine) {
+				Object.defineProperty(Navigator.prototype, 'onLine', originalOnLine)
+			}
+		},
 	}
 }
 
@@ -62,28 +83,8 @@ function renderShopping(
 }
 
 describe('ShoppingListRoute', () => {
-	const originalOnLine = Object.getOwnPropertyDescriptor(
-		Navigator.prototype,
-		'onLine',
-	)
-
-	beforeEach(() => {
-		sessionStorage.clear()
-		Object.defineProperty(navigator, 'onLine', {
-			configurable: true,
-			get: () => true,
-		})
-	})
-
-	afterEach(async () => {
-		await shoppingOutboxManager.clearOnLogout()
-		vi.restoreAllMocks()
-		if (originalOnLine) {
-			Object.defineProperty(Navigator.prototype, 'onLine', originalOnLine)
-		}
-	})
-
 	test('shows quiet inline offline strip with waiting count on /shopping', async () => {
+		await using _env = setupEnv()
 		await shoppingOutboxManager.setScope({ userId: 'u1', householdId: 'h1' })
 		Object.defineProperty(navigator, 'onLine', {
 			configurable: true,
@@ -115,6 +116,7 @@ describe('ShoppingListRoute', () => {
 	})
 
 	test('renders checks.notices inside a bg-muted inset with a 44px Dismiss button', async () => {
+		await using _env = setupEnv()
 		vi.spyOn(shoppingOutboxManager, 'getNotices').mockReturnValue([
 			'Rice: This item changed. Check its current amount before checking again.',
 		])
@@ -131,20 +133,24 @@ describe('ShoppingListRoute', () => {
 		expect(clearSpy).toHaveBeenCalledWith('list-1')
 	})
 
-	test('Checked section in Next shop defaults expanded, collapses, and remembers state for the session', async () => {
+	test('Checked section in Next shop defaults expanded, collapses with data-checked-collapsed, and remembers state for the session', async () => {
+		await using _env = setupEnv()
 		const { unmount } = renderShopping()
 
-		const toggle = await screen.findByRole('button', { name: /Checked/ })
+		const toggle = await screen.findByRole('button', { name: 'Checked' })
 		expect(toggle).toHaveAttribute('aria-expanded', 'true')
+		const checkedRow = document.querySelector('[data-shopping-group="checked"]')
+		expect(checkedRow).not.toHaveAttribute('data-checked-collapsed')
 
 		await userEvent.click(toggle)
 		expect(toggle).toHaveAttribute('aria-expanded', 'false')
+		expect(checkedRow).toHaveAttribute('data-checked-collapsed')
 		expect(sessionStorage.getItem('qm:shopping:checked-expanded')).toBe('false')
 
 		unmount()
 		renderShopping()
 		await waitFor(() => {
-			expect(screen.getByRole('button', { name: /Checked/ })).toHaveAttribute(
+			expect(screen.getByRole('button', { name: 'Checked' })).toHaveAttribute(
 				'aria-expanded',
 				'false',
 			)

@@ -401,6 +401,7 @@ export function createShoppingOutboxManager({
 			})
 			if (state.entry.quantity) body.set('quantity', state.entry.quantity)
 			if (state.entry.unit) body.set('unit', state.entry.unit)
+			if (state.entry.literalName) body.set('literalName', 'true')
 
 			const response = await fetchImpl('/resources/shopping-add', {
 				method: 'POST',
@@ -702,6 +703,7 @@ export function createShoppingOutboxManager({
 		quantity = null,
 		unit = null,
 		horizon,
+		literalName = false,
 		flushImmediately = true,
 	}: {
 		listId: string
@@ -709,6 +711,7 @@ export function createShoppingOutboxManager({
 		quantity?: string | null
 		unit?: string | null
 		horizon: ShoppingHorizon
+		literalName?: boolean
 		flushImmediately?: boolean
 	}): Promise<QueuedShoppingAdd> {
 		if (!scope) {
@@ -723,6 +726,7 @@ export function createShoppingOutboxManager({
 				quantity,
 				unit,
 				horizon,
+				literalName,
 				now: now(),
 				makeId: makeMutationId,
 			}),

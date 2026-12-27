@@ -60,6 +60,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const [searchOpen, setSearchOpen] = useState(false)
 	const searchRef = useRef<HTMLInputElement>(null)
 	const searchBarRef = useRef<HTMLDivElement>(null)
+	const checkedToggleRef = useRef<HTMLButtonElement>(null)
 	const magnifierRef = useRef<HTMLButtonElement>(null)
 	const titleRowRef = useRef<HTMLDivElement>(null)
 	const [laterExpanded, setLaterExpanded] = useState(false)
@@ -221,8 +222,31 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			const focusedRow = document.activeElement
 				?.closest('[role="group"]')
 				?.getAttribute('aria-label')
-			if (focusedRow === `${item.name} shopping item`)
-				setFocusFollows((ids) => new Set(ids).add(item.id))
+			if (focusedRow === `${item.name} shopping item`) {
+				if (
+					!item.checked &&
+					!showCheckedContents &&
+					item.horizon === NEXT_SHOP
+				) {
+					const nextUnchecked = next.open.find(
+						(row) => row.item.id !== item.id && !hidden.has(row.item.id),
+					)
+					requestAnimationFrame(() => {
+						if (nextUnchecked) {
+							const nextBtn = document.querySelector<HTMLButtonElement>(
+								`[aria-label="Check off ${CSS.escape(nextUnchecked.item.name)}"]`,
+							)
+							if (nextBtn) {
+								nextBtn.focus({ preventScroll: true })
+								return
+							}
+						}
+						checkedToggleRef.current?.focus({ preventScroll: true })
+					})
+				} else {
+					setFocusFollows((ids) => new Set(ids).add(item.id))
+				}
+			}
 			checks.toggle(item)
 		},
 	}
@@ -252,8 +276,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			? quickAddFetcher.data
 			: null
 	const showWarning = !warningDismissed && warningData != null
-	const canForceQuickAdd =
-		showWarning && warningData.warningType !== 'move_to_section'
 
 	const pickerTrigger =
 		'max-md:bg-muted max-md:hover:bg-muted whitespace-nowrap max-md:border-transparent max-md:px-3'
@@ -362,7 +384,9 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								setQaQuantity('')
 								setQaUnit('')
 							}}
+							addAnywayDisabled={quickAddFetcher.state !== 'idle'}
 							onAddAnyway={() => {
+								if (quickAddFetcher.state !== 'idle') return
 								const fd = new FormData()
 								fd.set('originClientId', getHouseholdClientId())
 								fd.set('intent', 'add')
@@ -421,9 +445,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 						<HouseholdClientInput />
 						<input type="hidden" name="intent" value="add" />
 						<input type="hidden" name="horizon" value={NEXT_SHOP} />
-						{canForceQuickAdd && (
-							<input type="hidden" name="force" value="true" />
-						)}
 						<div className="flex items-center gap-2">
 							<div className="min-w-0 flex-1">
 								<Input
@@ -524,6 +545,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 					<div
 						ref={searchBarRef}
 						id="shopping-search"
+						data-pinned-header={stickySearchActive ? '' : undefined}
 						className={cn(
 							'bg-background border-border/50 sticky top-(--safe-top) z-30 -mx-4 mt-2 flex items-center gap-1 border-b px-4 py-2 sm:max-md:-mx-8 sm:max-md:px-8 md:top-[var(--pinned-header-bottom,0px)] md:mx-0 md:border-b-0 md:px-0',
 							// A wide printed page shows it from 15 rows.
@@ -645,27 +667,29 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 											data-shopping-checked-heading=""
 											className="border-border mt-6 flex min-h-11 items-center gap-2 border-b print:md:hidden"
 										>
-											<button
-												type="button"
-												onClick={toggleCheckedExpanded}
-												aria-expanded={showCheckedContents}
-												className="hover:bg-muted/50 -mx-2 flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left"
-											>
-												<h2 className="text-label/normal font-semibold">
-													Checked
-												</h2>
-												<span className="text-muted-foreground text-label/normal tabular-nums">
-													{nextItems.length - toBuy} of {nextItems.length}
-												</span>
-												<Icon
-													name="chevron-down"
-													size="sm"
-													className={cn(
-														'text-muted-foreground transition-transform',
-														showCheckedContents && 'rotate-180',
-													)}
-												/>
-											</button>
+											<h2 className="flex min-w-0">
+												<button
+													ref={checkedToggleRef}
+													type="button"
+													onClick={toggleCheckedExpanded}
+													aria-expanded={showCheckedContents}
+													className="text-label/normal hover:bg-muted/50 -mx-2 flex min-h-11 items-center gap-1.5 rounded-md px-2 text-left font-semibold"
+												>
+													<span>Checked</span>
+													<Icon
+														name="chevron-down"
+														size="sm"
+														aria-hidden
+														className={cn(
+															'text-muted-foreground transition-transform',
+															showCheckedContents && 'rotate-180',
+														)}
+													/>
+												</button>
+											</h2>
+											<span className="text-muted-foreground text-label/normal tabular-nums">
+												{nextItems.length - toBuy} of {nextItems.length}
+											</span>
 											{!search && (
 												<ClearCheckedControl
 													checked={clearableNext}

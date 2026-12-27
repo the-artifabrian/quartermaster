@@ -80,4 +80,33 @@ describe('WarningBanner', () => {
 		expect(move).toHaveClass('min-h-11')
 		expect(cancel).toHaveClass('min-h-11')
 	})
+
+	test('disables Add anyway while submission is pending to prevent double POSTs', async () => {
+		const onAddAnyway = vi.fn()
+		const Stub = createRoutesStub([
+			{
+				path: '/shopping',
+				Component: () => (
+					<WarningBanner
+						actionData={{
+							status: 'warning',
+							warningType: 'already_on_list',
+							existingName: 'Milk',
+							submittedName: 'Milk',
+							targetHorizon: 'next',
+						}}
+						onDismiss={vi.fn()}
+						onAddAnyway={onAddAnyway}
+						addAnywayDisabled
+					/>
+				),
+			},
+		])
+		render(<Stub initialEntries={['/shopping']} />)
+
+		const addAnyway = await screen.findByRole('button', { name: 'Add anyway' })
+		expect(addAnyway).toBeDisabled()
+		await userEvent.click(addAnyway)
+		expect(onAddAnyway).not.toHaveBeenCalled()
+	})
 })

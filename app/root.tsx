@@ -274,6 +274,9 @@ export const middleware: Route.MiddlewareFunction[] = [
 // included, sets its first text in these two faces, so both are preloaded.
 const preloadedFonts = [schibstedGroteskFontUrl, newsreaderFontUrl]
 
+const useIsomorphicLayoutEffect =
+	typeof document !== 'undefined' ? useLayoutEffect : useEffect
+
 function Document({
 	children,
 	nonce,
@@ -441,8 +444,6 @@ function App() {
 
 	// On desktop (>= 48rem), keep --pinned-header-bottom synced to the sticky
 	// site header so top-center toasts always clear the desktop nav bar.
-	const useIsomorphicLayoutEffect =
-		typeof document !== 'undefined' ? useLayoutEffect : useEffect
 	useIsomorphicLayoutEffect(() => {
 		if (
 			typeof window === 'undefined' ||
@@ -463,9 +464,11 @@ function App() {
 				}
 				return
 			}
+			const current = headerRef.current
+			if (!current) return
 			const bottom = Math.max(
 				0,
-				Math.ceil(header!.getBoundingClientRect().bottom),
+				Math.ceil(current.getBoundingClientRect().bottom),
 			)
 			rootStyle.setProperty('--pinned-header-bottom', `${bottom}px`)
 		}

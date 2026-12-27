@@ -1702,3 +1702,53 @@ test.describe('controls on a phone', () => {
 		expectNear(dots.right, row.right)
 	})
 })
+
+test('Checked section in Next shop collapses rows out of view on screen and expands them again', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	await prisma.shoppingList.create({
+		data: {
+			userId: user.id,
+			householdId: user.householdId,
+			items: {
+				create: [
+					{ name: 'Milk', checked: false },
+					{ name: 'Eggs', checked: true },
+					{ name: 'Bread', checked: true },
+				],
+			},
+		},
+	})
+
+	await openShopping(page)
+	const toggle = page.getByRole('button', { name: 'Checked', exact: true })
+	const eggs = page.getByRole('group', { name: 'Eggs shopping item' })
+	const bread = page.getByRole('group', { name: 'Bread shopping item' })
+
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+	await expect(eggs).toBeVisible()
+	await expect(bread).toBeVisible()
+
+	await toggle.click()
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+	await expect(eggs).toBeHidden()
+	await expect(bread).toBeHidden()
+
+	await page.reload()
+	const reloadedToggle = page.getByRole('button', {
+		name: 'Checked',
+		exact: true,
+	})
+	await expect(reloadedToggle).toHaveAttribute('aria-expanded', 'false')
+	await expect(
+		page.getByRole('group', { name: 'Eggs shopping item' }),
+	).toBeHidden()
+
+	await reloadedToggle.click()
+	await expect(reloadedToggle).toHaveAttribute('aria-expanded', 'true')
+	await expect(
+		page.getByRole('group', { name: 'Eggs shopping item' }),
+	).toBeVisible()
+})

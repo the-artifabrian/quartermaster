@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { act, render } from '@testing-library/react'
+import { useEffect } from 'react'
 import { createRoutesStub, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 type HouseholdEvent = {
@@ -51,10 +52,12 @@ function emit(event: Partial<HouseholdEvent> & { type: string }) {
 }
 
 function renderNotifier(initialPath: string) {
-	let navigateTo!: (path: string) => void
+	const navRef: { current: (path: string) => void } = { current: () => {} }
 	function Host() {
 		const navigate = useNavigate()
-		navigateTo = (path: string) => void navigate(path)
+		useEffect(() => {
+			navRef.current = (path: string) => void navigate(path)
+		}, [navigate])
 		return <HouseholdActivityNotifier />
 	}
 	const Stub = createRoutesStub([
@@ -67,7 +70,7 @@ function renderNotifier(initialPath: string) {
 		},
 	])
 	render(<Stub initialEntries={[initialPath]} />)
-	return { navigateTo: (path: string) => navigateTo(path) }
+	return { navigateTo: (path: string) => navRef.current(path) }
 }
 
 describe('HouseholdActivityNotifier', () => {

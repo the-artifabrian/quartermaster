@@ -205,6 +205,7 @@ export async function clientAction({
 				quantity: null,
 				unit: null,
 				horizon: NEXT_SHOP,
+				literalName: true,
 				flushImmediately: false,
 			})
 			return {

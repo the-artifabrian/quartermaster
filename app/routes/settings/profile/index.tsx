@@ -161,7 +161,11 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 						value={loaderData.householdName ?? undefined}
 					/>
 				)}
-				<SettingsRow icon="sun" label="Theme" className="wide:py-0">
+				<SettingsRow
+					icon="sun"
+					label="Theme"
+					className="wide:py-0 flex-wrap sm:flex-nowrap"
+				>
 					<ThemeSwitch userPreference={requestInfo.userPrefs.theme} />
 				</SettingsRow>
 				<SettingsRow icon="timer" label="Keep screen awake while cooking">
@@ -241,32 +245,32 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 
 			<nav
 				aria-label="About Quartermaster"
-				className="text-muted-foreground text-label flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-2"
+				className="text-muted-foreground text-label flex flex-wrap items-center justify-center gap-x-1 gap-y-1 pt-2"
 			>
 				<Link
 					to="/about"
-					className="hover:text-foreground inline-flex min-h-11 items-center transition-colors"
+					className="hover:text-foreground inline-flex min-h-11 items-center px-2 transition-colors"
 				>
 					About
 				</Link>
 				<span aria-hidden="true">·</span>
 				<Link
 					to="/support"
-					className="hover:text-foreground inline-flex min-h-11 items-center transition-colors"
+					className="hover:text-foreground inline-flex min-h-11 items-center px-2 transition-colors"
 				>
 					Support
 				</Link>
 				<span aria-hidden="true">·</span>
 				<Link
 					to="/privacy"
-					className="hover:text-foreground inline-flex min-h-11 items-center transition-colors"
+					className="hover:text-foreground inline-flex min-h-11 items-center px-2 transition-colors"
 				>
 					Privacy
 				</Link>
 				<span aria-hidden="true">·</span>
 				<Link
 					to="/tos"
-					className="hover:text-foreground inline-flex min-h-11 items-center transition-colors"
+					className="hover:text-foreground inline-flex min-h-11 items-center px-2 transition-colors"
 				>
 					Terms
 				</Link>
@@ -492,7 +496,7 @@ function DeleteData({ outcome }: { outcome: AccountDeletionOutcome }) {
 	const consequence =
 		outcome.kind === 'household-stays'
 			? `Your Recipes, Menus, Plan, Staples, and Shopping stay with ${outcome.heirName}.`
-			: `This deletes the Household and everything in it: Recipes, Menus, Plan, Staples and Shopping.`
+			: `This deletes the Household and everything in it: Recipes, Menus, Plan, Staples, and Shopping.`
 
 	return (
 		<div>

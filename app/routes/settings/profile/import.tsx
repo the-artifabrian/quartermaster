@@ -158,6 +158,7 @@ export default function ImportData() {
 		const file = e.target.files?.[0]
 		if (!file) return
 
+		setCleared(true)
 		setFileError(null)
 		setPreview(null)
 		setExportFile(null)
@@ -303,7 +304,7 @@ export default function ImportData() {
 						</Button>
 						{results.menus.created > 0 ? (
 							<Button variant="outline" asChild>
-								<Link to="/menus">View Menus</Link>
+								<Link to="/recipes/menus">View Menus</Link>
 							</Button>
 						) : null}
 						{results.meals.created > 0 || results.mealPlans.created > 0 ? (

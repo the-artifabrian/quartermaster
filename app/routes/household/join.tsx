@@ -71,8 +71,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 	return {
 		householdName: invite.household.name,
 		inviterName:
-			inviteDetails?.createdBy.name ??
-			inviteDetails?.createdBy.username ??
+			inviteDetails?.createdBy.name?.trim() ||
+			inviteDetails?.createdBy.username?.trim() ||
 			null,
 		currentHouseholdState,
 		token,

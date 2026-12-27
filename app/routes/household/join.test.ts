@@ -160,6 +160,22 @@ test('join loader falls back to inviter username when name is null and marks sha
 	expect(data.currentHouseholdState).toBe('shared')
 })
 
+test('join loader falls back to inviter username when name is empty or whitespace', async () => {
+	const joiner = await signedIn()
+	const host = await signedIn()
+	const hostUser = await prisma.user.update({
+		where: { id: host.userId },
+		data: { name: '   ' },
+		select: { username: true },
+	})
+	const elsewhere = await householdOf({ userId: host.userId, role: 'owner' })
+	const token = await inviteFrom(elsewhere.id, host.userId)
+
+	const data = await loadJoin(joiner, token)
+
+	expect(data.inviterName).toBe(hostUser.username)
+})
+
 test('join loader marks none when the invitee belongs to no Household', async () => {
 	const joiner = await signedIn()
 	const host = await signedIn()

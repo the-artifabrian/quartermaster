@@ -8,7 +8,7 @@ import JoinHousehold from './join.tsx'
 
 function renderJoin(props: {
 	householdName: string
-	inviterName: string
+	inviterName: string | null
 	currentHouseholdState: 'solo' | 'shared' | 'none'
 	token?: string
 }) {
@@ -75,5 +75,21 @@ describe('JoinHousehold view', () => {
 		expect(await screen.findByText(/Sam Host/)).toBeTruthy()
 		expect(screen.queryByText(/will move to/)).toBeNull()
 		expect(screen.queryByText(/will be copied to/)).toBeNull()
+	})
+
+	test('falls back cleanly when inviterName is null', async () => {
+		renderJoin({
+			householdName: 'Weeknight Table',
+			inviterName: null,
+			currentHouseholdState: 'none',
+		})
+
+		expect(
+			await screen.findByText(
+				(_, el) =>
+					el?.tagName === 'P' &&
+					el.textContent === 'You’ve been invited to join Weeknight Table.',
+			),
+		).toBeTruthy()
 	})
 })

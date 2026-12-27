@@ -2,6 +2,7 @@ import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
 import { useEffect, useRef, useState } from 'react'
 import { data, useFetcher } from 'react-router'
+import { toast } from 'sonner'
 import { z } from 'zod'
 import { Divider } from '#app/components/divider.tsx'
 import { ErrorList, Field } from '#app/components/forms.tsx'
@@ -467,7 +468,13 @@ function useCopyInviteLink(token: string) {
 			})
 		} catch (error) {
 			if (error instanceof DOMException && error.name === 'AbortError') return
-			void copy()
+			try {
+				await navigator.clipboard.writeText(url)
+				setFailedUrl(null)
+				toast.success('Copied invite link.')
+			} catch {
+				setFailedUrl(url)
+			}
 		}
 	}
 
@@ -504,7 +511,7 @@ function CopyLinkButton({ token }: { token: string }) {
 			<div className="flex min-w-0 flex-wrap items-center gap-2">
 				{/* ph-no-capture keeps the token out of PostHog's click events,
 				which record the clicked element's text. */}
-				<code className="ph-no-capture bg-muted min-w-0 flex-1 truncate rounded px-2 py-1 text-base">
+				<code className="ph-no-capture bg-muted min-w-0 basis-full truncate rounded px-2 py-1 text-base sm:flex-1 sm:basis-0">
 					{url}
 				</code>
 				<div className="flex shrink-0 gap-2">
@@ -624,9 +631,9 @@ function LeaveHousehold() {
 				Leave Household
 			</h3>
 			<p className="text-muted-foreground mb-4 text-base">
-				You&apos;ll get a new Household of your own. Your Recipes are copied to
-				it, and this Household&apos;s Recipes, Menus, Plan, Staples, and
-				Shopping stay here.
+				You’ll get a new Household of your own. Your Recipes are copied to it,
+				and this Household’s Recipes, Menus, Plan, Staples, and Shopping stay
+				here.
 			</p>
 			<fetcher.Form method="POST" id="leave-household">
 				<StatusButton

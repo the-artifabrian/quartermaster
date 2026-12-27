@@ -70,7 +70,7 @@ export function ThemeSwitch({
 			options={themeOptions}
 			value={mode}
 			onValueChange={handleValueChange}
-			className="shrink-0 [&>button]:px-2.5 sm:[&>button]:px-3.5"
+			className="w-full shrink-0 sm:w-auto [&>button]:px-2.5 sm:[&>button]:px-3.5"
 		/>
 	)
 }

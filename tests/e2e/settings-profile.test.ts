@@ -33,6 +33,7 @@ test('Users can update their basic info', async ({ page, navigate, login }) => {
 
 	await page.getByRole('button', { name: /^save/i }).click()
 
+	await expect(page.getByText('Profile updated.')).toBeVisible()
 	await expect
 		.poll(() =>
 			prisma.user.findUnique({
@@ -264,7 +265,7 @@ test('Deleting the only member deletes the Household', async ({
 
 	await expect(
 		page.getByText(
-			'This deletes the Household and everything in it: Recipes, Menus, Plan, Staples and Shopping.',
+			'This deletes the Household and everything in it: Recipes, Menus, Plan, Staples, and Shopping.',
 		),
 	).toBeVisible()
 	await page.getByRole('button', { name: 'Delete my account' }).click()
@@ -334,6 +335,31 @@ test('Copying a Household invite link says Copied, or shows the link to copy by 
 		),
 	).toBe(true)
 	await expect(page.getByRole('button', { name: 'Copied' })).toHaveCount(0)
+
+	// Revoking asks to confirm first; Cancel keeps the invite, confirm deletes it.
+	await page.getByRole('button', { name: 'Revoke', exact: true }).click()
+	const revokeSheet = page.getByRole('dialog', {
+		name: 'Revoke this invite link?',
+	})
+	await expect(revokeSheet).toBeVisible()
+	await revokeSheet.getByRole('button', { name: 'Cancel' }).click()
+	await expect(revokeSheet).toBeHidden()
+	expect(
+		await prisma.householdInvite.count({
+			where: { householdId: user.householdId },
+		}),
+	).toBe(1)
+
+	await page.getByRole('button', { name: 'Revoke', exact: true }).click()
+	await revokeSheet.getByRole('button', { name: 'Revoke', exact: true }).click()
+	await expect(page.getByText('Invite link revoked.')).toBeVisible()
+	await expect
+		.poll(() =>
+			prisma.householdInvite.count({
+				where: { householdId: user.householdId },
+			}),
+		)
+		.toBe(0)
 })
 
 /**

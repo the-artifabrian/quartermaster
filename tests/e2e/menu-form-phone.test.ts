@@ -158,13 +158,12 @@ test('the Menu form reads in the same sizes on a phone and from 768px', async ({
 
 	const title = page.getByRole('heading', { level: 1 })
 	const heading = page.getByRole('group', { name: 'Recipes' }).locator('legend')
-	const hint = page.getByText(/^The arrows by a section/)
 	const label = page.getByText('Title', { exact: true })
 	const name = page.getByText('Roast chicken', { exact: true })
 	const makes = page.getByText('Makes 8 servings')
 	const missing = page.getByText('This Recipe isn’t in your Recipes any more')
 	const times = page.getByText('×', { exact: true }).first()
-	const emptySection = page.getByText('No Recipes in this section yet.')
+	const emptySection = page.getByText('Nothing in this section yet.')
 	const textButtons = [
 		page.getByRole('button', { name: 'Add Recipe', exact: true }).first(),
 		page.getByRole('button', { name: 'Replace Recipe' }),
@@ -182,7 +181,6 @@ test('the Menu form reads in the same sizes on a phone and from 768px', async ({
 	await expect(heading).toHaveCSS('font-size', '24px')
 	await expect(heading).toHaveCSS('text-transform', 'none')
 	await expect(heading).toHaveCSS('font-family', /Newsreader/)
-	await expect(hint).toHaveCSS('font-size', '13.5px')
 	await expect(label).toHaveCSS('font-size', '13.5px')
 	await expect(name).toHaveCSS('font-size', '17px')
 	await expect(makes).toHaveCSS('font-size', '13.5px')
@@ -198,13 +196,17 @@ test('the Menu form reads in the same sizes on a phone and from 768px', async ({
 	expectOnlyFormSizes(await textSizes(page))
 
 	// The heading starts a new part of the form: more room above it than
-	// between it and its line.
+	// between it and its section list.
 	const guests = await box(page.getByLabel('Default guests'))
 	const headingBox = await box(heading)
-	const hintBox = await box(hint)
+	const sectionsListBox = await box(
+		page.getByRole('group', { name: 'Recipes' }).locator(':scope > ul'),
+	)
 	const above = headingBox.y - (guests.y + guests.height)
 	expect(above).toBe(32)
-	expect(hintBox.y - (headingBox.y + headingBox.height)).toBeLessThan(above - 8)
+	expect(sectionsListBox.y - (headingBox.y + headingBox.height)).toBeLessThan(
+		above - 8,
+	)
 
 	await page.setViewportSize({ width: 767, height: 844 })
 	await expect(title).toHaveCSS('font-size', '28px')
@@ -217,7 +219,6 @@ test('the Menu form reads in the same sizes on a phone and from 768px', async ({
 	await expect(heading).toHaveCSS('font-size', '24px')
 	await expect(heading).toHaveCSS('text-transform', 'none')
 	await expect(heading).toHaveCSS('font-family', /Newsreader/)
-	await expect(hint).toHaveCSS('font-size', '13.5px')
 	await expect(label).toHaveCSS('font-size', '13.5px')
 	await expect(name).toHaveCSS('font-size', '17px')
 	await expect(makes).toHaveCSS('font-size', '13.5px')

@@ -120,6 +120,21 @@ describe('InstructionWithCookingCues', () => {
 		expect(onStartTimer).toHaveBeenCalledTimes(1)
 		expect(onParentKeyDown).not.toHaveBeenCalled()
 	})
+
+	test('marks already-running duration cues active with aria-pressed and data-timer-active', () => {
+		const onStartTimer = vi.fn()
+		render(
+			<InstructionWithCookingCues
+				content="Simmer for 10 minutes."
+				onStartTimer={onStartTimer}
+				isTimerActive={(match) => match.durationSeconds === 600}
+			/>,
+		)
+		const cue = screen.getByTestId('cooking-duration-cue')
+		expect(cue).toHaveAttribute('data-timer-active', 'true')
+		expect(cue).toHaveAttribute('aria-pressed', 'true')
+		expect(cue).toHaveAttribute('aria-label', 'View 10 min timer')
+	})
 })
 
 describe('selectNonOverlappingCookingCues', () => {

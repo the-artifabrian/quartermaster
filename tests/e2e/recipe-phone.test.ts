@@ -100,7 +100,7 @@ async function box(locator: Locator) {
 	return found!
 }
 
-test('the nav bar holds Favourite, Share and More actions, in the page the server sends', async ({
+test('the nav bar holds Favourite, Save to try and More actions, in the page the server sends', async ({
 	page,
 	login,
 }) => {
@@ -114,13 +114,13 @@ test('the nav bar holds Favourite, Share and More actions, in the page the serve
 		html.indexOf('</header>'),
 	)
 	expect(barHtml).toContain('aria-label="Add to favorites"')
-	expect(barHtml).toContain('aria-label="Share"')
+	expect(barHtml).toContain('aria-label="Save to try"')
 	expect(barHtml).toContain('aria-label="More actions"')
 
 	await page.goto(`/recipes/${recipe.id}`)
 	for (const button of [
 		favorite(bar(page)),
-		bar(page).getByRole('button', { name: 'Share' }),
+		bar(page).getByRole('button', { name: 'Save to try' }),
 		bar(page).getByRole('button', { name: 'More actions' }),
 	]) {
 		await expect(button).toBeVisible()
@@ -165,14 +165,18 @@ test('a favourite tapped in the bar shows at once and is saved', async ({
 	await expect(heart).toHaveAccessibleName('Remove from favorites')
 })
 
-test('Share in the bar copies the public link', async ({ page, login }) => {
+test('Share in More actions copies the public link', async ({
+	page,
+	login,
+}) => {
 	const user = await login()
 	const recipe = await createSoup(user)
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
 	await page.goto(`/recipes/${recipe.id}`)
-	const share = bar(page).getByRole('button', { name: 'Share' })
-	await hydrated(share)
-	await share.tap()
+	const more = bar(page).getByRole('button', { name: 'More actions' })
+	await hydrated(more)
+	await more.tap()
+	await page.getByRole('menuitem', { name: 'Share' }).tap()
 	await expect(
 		page
 			.locator('[data-sonner-toast]')
@@ -183,7 +187,7 @@ test('Share in the bar copies the public link', async ({ page, login }) => {
 	)
 })
 
-test('More actions holds Edit, Copy Recipe, Print and Suggest description & times, and Reset cooking checks once a row is checked', async ({
+test('More actions holds Edit, Share, Copy Recipe, Print, hides Suggest when complete, and shows Reset cooking checks once a row is checked', async ({
 	page,
 	login,
 }) => {
@@ -196,27 +200,25 @@ test('More actions holds Edit, Copy Recipe, Print and Suggest description & time
 	await more.tap()
 	await expect(page.getByRole('menuitem')).toHaveText([
 		'Edit',
-		'Add to To try',
+		'Share',
 		'Copy Recipe',
 		'Print',
-		'Suggest description & times',
 	])
 	await page.getByRole('menuitem', { name: 'Copy Recipe' }).tap()
 	await expect
 		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
 		.toContain('Tomato and white bean soup')
 
-	const oil = page.getByRole('checkbox', { name: 'olive oil', exact: true })
+	const oil = page.getByRole('checkbox', { name: /olive oil/ })
 	await oil.tap()
 	await expect(oil).toBeChecked()
 	await more.tap()
 	await expect(page.getByRole('menuitem')).toHaveText([
 		'Edit',
-		'Add to To try',
+		'Share',
 		'Reset cooking checks',
 		'Copy Recipe',
 		'Print',
-		'Suggest description & times',
 	])
 	await page.getByRole('menuitem', { name: 'Reset cooking checks' }).tap()
 	await expect(oil).not.toBeChecked()
@@ -378,7 +380,7 @@ test('Copy Recipe in the bar’s menu writes the amounts at the page’s scale',
 	)
 })
 
-test('focusing Back, Favourite, Share and More actions while scrolled leaves the page where it is', async ({
+test('focusing Back, Favourite, Save to try and More actions while scrolled leaves the page where it is', async ({
 	page,
 	login,
 }) => {
@@ -389,7 +391,7 @@ test('focusing Back, Favourite, Share and More actions while scrolled leaves the
 	for (const control of [
 		bar(page).getByRole('link', { name: 'Back to Recipes' }),
 		favorite(bar(page)),
-		bar(page).getByRole('button', { name: 'Share' }),
+		bar(page).getByRole('button', { name: 'Save to try' }),
 		bar(page).getByRole('button', { name: 'More actions' }),
 	]) {
 		await page.evaluate(() => {
@@ -402,7 +404,7 @@ test('focusing Back, Favourite, Share and More actions while scrolled leaves the
 		expect(await page.evaluate(() => window.scrollY)).toBe(600)
 	}
 	// A control in the page that sits under the bar still comes out below it.
-	const oil = page.getByRole('checkbox', { name: 'olive oil', exact: true })
+	const oil = page.getByRole('checkbox', { name: /olive oil/ })
 	await oil.evaluate((row) => {
 		;(document.activeElement as HTMLElement | null)?.blur()
 		window.scrollBy(0, row.getBoundingClientRect().top - 10)
@@ -548,7 +550,7 @@ test('a sub-Recipe opened from a Recipe scrolled past its Ingredients starts wit
 	await expect(page).toHaveURL(new RegExp(`/recipes/${recipe.id}$`))
 	await expect(ingredientsPill(page)).toBeVisible()
 	await expect(
-		page.getByRole('checkbox', { name: 'pizza dough', exact: true }),
+		page.getByRole('checkbox', { name: /pizza dough/ }),
 	).not.toBeChecked()
 })
 
@@ -625,7 +627,7 @@ test.describe('at 320px', () => {
 		})
 		await page.goto(`/recipes/${recipe.id}`)
 		const text = page
-			.getByRole('checkbox', { name: 'tomatoes', exact: true })
+			.getByRole('checkbox', { name: /tomatoes/ })
 			.locator('[data-ingredient-text]')
 		await expect(text).toHaveText(
 			'~ 14.25 fl oz tomatoes, crushed by hand, with their juice, seeds and all',
@@ -916,7 +918,7 @@ test('every ingredient row starts with its check circle on the content edge, its
 	// Measured to the rows' text, not their 56px boxes.
 	const textOf = (name: string) =>
 		page
-			.getByRole('checkbox', { name, exact: true })
+			.getByRole('checkbox', { name: new RegExp(name) })
 			.locator('[data-ingredient-text]')
 			.evaluate((el) => {
 				const range = document.createRange()
@@ -930,14 +932,14 @@ test('every ingredient row starts with its check circle on the content edge, its
 	const spaceBelow = saltText.top - (heading.y + heading.height)
 	expect(spaceAbove).toBeGreaterThan(spaceBelow + 8)
 	// One-line rows sit 56px apart, and touch, so all of the list checks one.
-	const oil = await box(page.getByRole('checkbox', { name: 'olive oil' }))
-	const onion = await box(page.getByRole('checkbox', { name: 'onion' }))
+	const oil = await box(page.getByRole('checkbox', { name: /olive oil/ }))
+	const onion = await box(page.getByRole('checkbox', { name: /onion/ }))
 	expect(Math.round(onion.y - oil.y)).toBe(56)
 	expect(Math.round(oil.height)).toBe(56)
 	// The amount leads the line at weight 600.
 	await expect(
 		page
-			.getByRole('checkbox', { name: 'olive oil', exact: true })
+			.getByRole('checkbox', { name: /olive oil/ })
 			.locator('[data-ingredient-text] > span')
 			.first(),
 	).toHaveCSS('font-weight', '600')
@@ -963,7 +965,7 @@ test('an ingredient row checks from a 44px area round its circle that stays clea
 	const user = await login()
 	const recipe = await createSoup(user)
 	await page.goto(`/recipes/${recipe.id}`)
-	const oil = page.getByRole('checkbox', { name: 'olive oil', exact: true })
+	const oil = page.getByRole('checkbox', { name: /olive oil/ })
 	await hydrated(oil)
 	const row = await box(oil)
 	const circle = await box(oil.locator('[data-ingredient-check]'))
@@ -1004,7 +1006,7 @@ test('a checked ingredient fills its circle and fades its whole line without a s
 	const user = await login()
 	const recipe = await createSoup(user)
 	await page.goto(`/recipes/${recipe.id}`)
-	const onion = page.getByRole('checkbox', { name: 'onion', exact: true })
+	const onion = page.getByRole('checkbox', { name: /onion/ })
 	await hydrated(onion)
 	await expect(onion).toHaveText('1 onion, chopped')
 	const circle = onion.locator('[data-ingredient-check]')
@@ -1086,7 +1088,7 @@ test('ingredients, steps and the description read in the sans, upright; the titl
 		})
 	const sans = 'Schibsted Grotesk normal'
 	const serif = 'Newsreader normal'
-	const onion = page.getByRole('checkbox', { name: 'onion', exact: true })
+	const onion = page.getByRole('checkbox', { name: /onion/ })
 	expect(await face(onion.locator('[data-ingredient-text]'))).toBe(sans)
 	// The note, after its comma, in muted roman.
 	expect(
@@ -1134,7 +1136,7 @@ test('step numerals are 24px and green, two digits clear the text, hairlines par
 	// Its text starts in the column the ingredients' text does.
 	const ingredientText = await box(
 		page
-			.getByRole('checkbox', { name: 'olive oil', exact: true })
+			.getByRole('checkbox', { name: /olive oil/ })
 			.locator('[data-ingredient-text]'),
 	)
 	expect(Math.round(text.x)).toBe(Math.round(ingredientText.x))
@@ -1241,7 +1243,7 @@ test('the page sets its text in one reading size and one small size, never 12 or
 	)
 	await expect(page.getByRole('button', { name: 'Scale 2×' })).toHaveCSS(
 		'font-size',
-		'13.5px',
+		'14px',
 	)
 	await expect(
 		page.getByRole('heading', { name: 'Ingredients' }).first(),

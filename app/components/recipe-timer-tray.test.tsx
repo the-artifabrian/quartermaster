@@ -1,11 +1,19 @@
 /**
  * @vitest-environment jsdom
  */
-import { act, renderHook } from '@testing-library/react'
+import {
+	act,
+	fireEvent,
+	render,
+	renderHook,
+	screen,
+} from '@testing-library/react'
 import { StrictMode, type ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
 import {
 	MAX_TIMERS,
+	type RecipeTimer,
 	saveTimers,
 	startTimer,
 	timerStorageKey,
@@ -14,7 +22,13 @@ import {
 	TIMER_RESULT_EVENT,
 	TIMER_SYNC_EVENT,
 } from '#app/utils/shell-bridge.ts'
-import { useRecipeTimers } from './recipe-timer-tray.tsx'
+import {
+	findExistingTimerForCue,
+	formatTimerLabel,
+	RecipeTimerTray,
+	selectFeaturedTimer,
+	useRecipeTimers,
+} from './recipe-timer-tray.tsx'
 
 function setupEnv({
 	systemTimers,
@@ -640,5 +654,344 @@ describe('useRecipeTimers', () => {
 		})
 		expect(result.current.timers).toHaveLength(1)
 		expect(env.timerMessages).toHaveLength(1)
+	})
+})
+
+function makeTimer(overrides: Partial<RecipeTimer> = {}): RecipeTimer {
+	return {
+		id: 't1',
+		recipeId: 'r1',
+		recipeTitle: 'Herb Roast',
+		label: 'Step 4 · 12 min',
+		durationSeconds: 720,
+		status: 'running',
+		endsAt: 100_000 + 720_000,
+		remainingSeconds: 720,
+		createdAt: 100_000,
+		...overrides,
+	}
+}
+
+describe('formatTimerLabel', () => {
+	test('formats new Step N · dur primary and hides Recipe title on its own page', () => {
+		expect(
+			formatTimerLabel(
+				{ recipeId: 'r1', recipeTitle: 'Herb Roast', label: 'Step 4 · 12 min' },
+				'/recipes/r1',
+			),
+		).toEqual({
+			primary: 'Step 4 · 12 min',
+			short: 'Step 4',
+			secondary: null,
+		})
+		expect(
+			formatTimerLabel(
+				{ recipeId: 'r1', recipeTitle: 'Herb Roast', label: 'Step 4 · 12 min' },
+				'/recipes/r1/',
+			).secondary,
+		).toBeNull()
+	})
+
+	test('shows Recipe title secondary when off that Recipe page, avoiding prefix collisions', () => {
+		expect(
+			formatTimerLabel(
+				{ recipeId: 'r1', recipeTitle: 'Herb Roast', label: 'Step 4 · 12 min' },
+				'/shopping',
+			),
+		).toEqual({
+			primary: 'Step 4 · 12 min',
+			short: 'Step 4',
+			secondary: 'Herb Roast',
+		})
+		expect(
+			formatTimerLabel(
+				{ recipeId: 'r1', recipeTitle: 'Herb Roast', label: 'Step 4 · 12 min' },
+				'/recipes/r10',
+			).secondary,
+		).toBe('Herb Roast')
+	})
+
+	test('normalizes legacy persisted "Title · Step N (dur)" format', () => {
+		expect(
+			formatTimerLabel(
+				{
+					recipeId: 'r1',
+					recipeTitle: 'Herb Roast',
+					label: 'Herb Roast · Step 1 (12 min)',
+				},
+				'/recipes/r1',
+			),
+		).toEqual({
+			primary: 'Step 1 · 12 min',
+			short: 'Step 1',
+			secondary: null,
+		})
+		expect(
+			formatTimerLabel(
+				{
+					recipeId: 'r1',
+					recipeTitle: 'Herb Roast',
+					label: 'Herb Roast · Step 1 (12 min)',
+				},
+				'/plan',
+			),
+		).toEqual({
+			primary: 'Step 1 · 12 min',
+			short: 'Step 1',
+			secondary: 'Herb Roast',
+		})
+	})
+
+	test('keeps freeform AlarmKit timer labels intact with no secondary', () => {
+		expect(
+			formatTimerLabel(
+				{ recipeId: '', recipeTitle: '', label: 'Bread dough' },
+				'/shopping',
+			),
+		).toEqual({
+			primary: 'Bread dough',
+			short: 'Bread dough',
+			secondary: null,
+		})
+	})
+})
+
+describe('findExistingTimerForCue', () => {
+	test('matches running or paused timer for same recipe, step, and duration cue even after +1m', () => {
+		const running = makeTimer({ id: 'run-1', durationSeconds: 780 })
+		const paused = makeTimer({
+			id: 'pause-1',
+			status: 'paused',
+			endsAt: null,
+			label: 'Step 2 · 5 min',
+			durationSeconds: 300,
+		})
+		const legacy = makeTimer({
+			id: 'legacy-1',
+			recipeId: 'r2',
+			label: 'Soup · Step 3 (8 min)',
+			durationSeconds: 480,
+		})
+		const timers = [running, paused, legacy]
+
+		expect(
+			findExistingTimerForCue(timers, {
+				recipeId: 'r1',
+				stepNumber: 4,
+				durationLabel: '12 min',
+				durationSeconds: 720,
+			}),
+		).toBe(running)
+		expect(
+			findExistingTimerForCue(timers, {
+				recipeId: 'r1',
+				stepNumber: 2,
+				durationLabel: '5 min',
+				durationSeconds: 300,
+			}),
+		).toBe(paused)
+		expect(
+			findExistingTimerForCue(timers, {
+				recipeId: 'r2',
+				stepNumber: 3,
+				durationLabel: '8 min',
+				durationSeconds: 480,
+			}),
+		).toBe(legacy)
+	})
+
+	test('does not match different cue on same step, different step, different recipe, or done timer', () => {
+		const timers = [
+			makeTimer({ id: 't1', label: 'Step 4 · 12 min', durationSeconds: 720 }),
+			makeTimer({
+				id: 't-done',
+				label: 'Step 5 · 10 min',
+				durationSeconds: 600,
+				status: 'done',
+				endsAt: null,
+				remainingSeconds: 0,
+			}),
+		]
+		expect(
+			findExistingTimerForCue(timers, {
+				recipeId: 'r1',
+				stepNumber: 4,
+				durationLabel: '20 min',
+				durationSeconds: 1200,
+			}),
+		).toBeUndefined()
+		expect(
+			findExistingTimerForCue(timers, {
+				recipeId: 'r1',
+				stepNumber: 2,
+				durationLabel: '12 min',
+				durationSeconds: 720,
+			}),
+		).toBeUndefined()
+		expect(
+			findExistingTimerForCue(timers, {
+				recipeId: 'r99',
+				stepNumber: 4,
+				durationLabel: '12 min',
+				durationSeconds: 720,
+			}),
+		).toBeUndefined()
+		expect(
+			findExistingTimerForCue(timers, {
+				recipeId: 'r1',
+				stepNumber: 5,
+				durationLabel: '10 min',
+				durationSeconds: 600,
+			}),
+		).toBeUndefined()
+	})
+})
+
+describe('selectFeaturedTimer', () => {
+	test('prefers done, then shortest running, then shortest paused', () => {
+		const now = 100_000
+		expect(selectFeaturedTimer([], now)).toBeNull()
+
+		const pausedLong = makeTimer({
+			id: 'p-long',
+			status: 'paused',
+			endsAt: null,
+			remainingSeconds: 300,
+		})
+		const pausedShort = makeTimer({
+			id: 'p-short',
+			status: 'paused',
+			endsAt: null,
+			remainingSeconds: 60,
+		})
+		expect(selectFeaturedTimer([pausedLong, pausedShort], now)).toBe(
+			pausedShort,
+		)
+
+		const runLong = makeTimer({
+			id: 'r-long',
+			endsAt: now + 600_000,
+			remainingSeconds: 600,
+		})
+		const runShort = makeTimer({
+			id: 'r-short',
+			endsAt: now + 120_000,
+			remainingSeconds: 120,
+		})
+		expect(selectFeaturedTimer([pausedShort, runLong, runShort], now)).toBe(
+			runShort,
+		)
+
+		const done = makeTimer({
+			id: 'done-1',
+			status: 'done',
+			endsAt: null,
+			remainingSeconds: 0,
+		})
+		expect(selectFeaturedTimer([runShort, done], now)).toBe(done)
+	})
+})
+
+describe('RecipeTimerTray UI', () => {
+	test('collapses single running timer into compact pill with inline Pause/Stop and expands on tap with +1m and Recipe link', () => {
+		const timer = makeTimer({
+			id: 't1',
+			recipeId: 'r1',
+			recipeTitle: 'Herb Roast',
+			label: 'Step 4 · 12 min',
+			endsAt: 100_000 + 720_000,
+		})
+		const onPause = vi.fn()
+		const onCancel = vi.fn()
+		const onAddMinute = vi.fn()
+		render(
+			<MemoryRouter initialEntries={['/shopping']}>
+				<RecipeTimerTray
+					timers={[timer]}
+					now={100_000}
+					onPause={onPause}
+					onResume={vi.fn()}
+					onAddMinute={onAddMinute}
+					onCancel={onCancel}
+					onDismissDone={vi.fn()}
+				/>
+			</MemoryRouter>,
+		)
+
+		const pill = screen.getByTestId('recipe-timer-summary')
+		expect(pill).toHaveTextContent('12:00')
+		expect(pill).toHaveTextContent('Step 4')
+		// Inline quick actions on collapsed single-timer pill
+		expect(screen.getByRole('button', { name: /Pause/ })).toBeVisible()
+		expect(screen.getByRole('button', { name: /Stop/ })).toBeVisible()
+		// +1m card stack is collapsed until tapped
+		expect(screen.queryByRole('button', { name: /Add 1 minute/ })).toBeNull()
+
+		fireEvent.click(pill)
+		expect(screen.getByTestId('recipe-timer-pill')).toBeVisible()
+		expect(screen.getByRole('button', { name: /Add 1 minute/ })).toBeVisible()
+		expect(screen.getByRole('link', { name: 'Herb Roast' })).toHaveAttribute(
+			'href',
+			'/recipes/r1',
+		)
+	})
+
+	test('collapses multiple timers with +N badge and auto-expands with consistent Stop on done (Web & native)', () => {
+		const t1 = makeTimer({
+			id: 't1',
+			label: 'Step 1 · 5 min',
+			endsAt: 100_000 + 300_000,
+		})
+		const t2 = makeTimer({
+			id: 't2',
+			label: 'Step 4 · 12 min',
+			endsAt: 100_000 + 720_000,
+		})
+		const onDismissDone = vi.fn()
+		const { rerender } = render(
+			<MemoryRouter initialEntries={['/recipes/r1']}>
+				<RecipeTimerTray
+					timers={[t1, t2]}
+					now={100_000}
+					onPause={vi.fn()}
+					onResume={vi.fn()}
+					onAddMinute={vi.fn()}
+					onCancel={vi.fn()}
+					onDismissDone={onDismissDone}
+				/>
+			</MemoryRouter>,
+		)
+
+		expect(screen.getByTestId('recipe-timer-count-badge')).toHaveTextContent(
+			'+1',
+		)
+		expect(screen.queryByTestId('recipe-timer-pill')).toBeNull()
+
+		// Web done timer auto-expands and shows Stop (not Dismiss icon)
+		const t1Done: RecipeTimer = {
+			...t1,
+			status: 'done',
+			endsAt: null,
+			remainingSeconds: 0,
+		}
+		rerender(
+			<MemoryRouter initialEntries={['/recipes/r1']}>
+				<RecipeTimerTray
+					timers={[t1Done, t2]}
+					now={400_000}
+					onPause={vi.fn()}
+					onResume={vi.fn()}
+					onAddMinute={vi.fn()}
+					onCancel={vi.fn()}
+					onDismissDone={onDismissDone}
+				/>
+			</MemoryRouter>,
+		)
+
+		expect(screen.getAllByTestId('recipe-timer-pill')).toHaveLength(2)
+		const stopBtn = screen.getByRole('button', { name: 'Stop Step 1 · 5 min' })
+		expect(stopBtn).toHaveTextContent('Stop')
+		fireEvent.click(stopBtn)
+		expect(onDismissDone).toHaveBeenCalledWith('t1')
 	})
 })

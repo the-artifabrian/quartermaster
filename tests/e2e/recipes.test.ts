@@ -639,7 +639,8 @@ test('manual Recipe scaling stays multiplier-first and shows known yield as cont
 		).toBeVisible()
 		await expect(page.getByLabel(/Target pieces/)).toHaveCount(0)
 		await expect(page.getByText(/You have \d+\/\d+ ingredients/)).toHaveCount(0)
-		await expect(page.getByRole('button', { name: 'Metric' })).toBeVisible()
+		// No convertible units or Fahrenheit temps, so Metric stays hidden.
+		await expect(page.getByRole('button', { name: 'Metric' })).toHaveCount(0)
 		const controlBox = await scaleTrigger.boundingBox()
 		expect(controlBox).not.toBeNull()
 		expect(controlBox!.x).toBeGreaterThanOrEqual(0)
@@ -891,17 +892,13 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 	})
 	await expect(durationCues).toHaveText(['for 12 minutes', '5 min'])
 	await expect(durationCues.first()).toHaveCSS('font-weight', '600')
-	await expect(durationCues.first()).toHaveCSS(
-		'text-decoration-line',
-		'underline',
-	)
 	await expect(durationCues.first()).toHaveCSS('color', 'rgb(31, 90, 61)')
 	await expect(temperatureCue).toHaveAttribute('role', 'button')
 	await expect(temperatureCue).toHaveAttribute(
 		'aria-label',
 		'400°F, converts to 205°C',
 	)
-	await expect(temperatureCue).toHaveCSS('font-weight', '600')
+	await expect(temperatureCue).toHaveCSS('font-weight', '500')
 	await expect(temperatureCue).toHaveCSS('text-decoration-line', 'underline')
 	await expect(step.getByRole('button', { name: /timer/i })).toHaveCount(2)
 
@@ -953,7 +950,7 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 
 	await page.setViewportSize({ width: 1024, height: 800 })
 	await expect(durationCues.first()).toHaveCSS('font-weight', '600')
-	await expect(temperatureCue).toHaveCSS('font-weight', '600')
+	await expect(temperatureCue).toHaveCSS('font-weight', '500')
 	// Wider, a finished step still strikes its text.
 	await expect(durationCues.first()).toHaveCSS(
 		'text-decoration-line',
@@ -998,7 +995,7 @@ test('Recipe detail copies clean scaled text and reports clipboard results', asy
 
 	await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
 	await page.goto(`/recipes/${recipe.id}?scale=1.5`)
-	await page.getByRole('checkbox', { name: 'tomatoes' }).click()
+	await page.getByRole('checkbox', { name: /tomatoes/ }).click()
 	await page
 		.locator('[data-step-id]')
 		.filter({ hasText: 'Simmer gently.' })
@@ -1055,7 +1052,7 @@ test('a scaled Recipe counts its loaves, eggs and pinches in the plural, and bac
 		},
 	})
 	const row = (name: string) =>
-		page.getByRole('checkbox', { name, exact: true })
+		page.getByRole('checkbox', { name: new RegExp(name) })
 
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto(`/recipes/${recipe.id}`)
@@ -1131,7 +1128,7 @@ test.describe('on a phone', () => {
 				instructions: {
 					create: [
 						{ content: 'Marinate the chicken.', order: 0 },
-						{ content: 'Simmer until done.', order: 1 },
+						{ content: 'Roast at 400°F until done.', order: 1 },
 					],
 				},
 			},
@@ -1159,7 +1156,7 @@ test.describe('on a phone', () => {
 
 		// The ingredient's check circle and the step numbers start on the
 		// edge.
-		const ingredient = page.getByRole('checkbox', { name: 'chicken thighs' })
+		const ingredient = page.getByRole('checkbox', { name: /chicken thighs/ })
 		expectNear(
 			(await box(ingredient.locator('[data-ingredient-check]'))).left,
 			left,

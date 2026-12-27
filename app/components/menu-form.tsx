@@ -487,12 +487,6 @@ function MenuSectionsBuilder({
 				id={fields.sections.errorId}
 				focusable
 			/>
-			{sectionList.length > 1 ? (
-				<p className="text-muted-foreground text-label mt-2">
-					The arrows by a section move the whole section. To move one Recipe or
-					note to another section, use its Move to… button.
-				</p>
-			) : null}
 			<ul className="mt-3 space-y-6">
 				{sectionList.map((sectionMeta, sectionIndex) => (
 					<MenuSectionCard
@@ -582,10 +576,37 @@ function MenuSectionCard({
 	})
 
 	return (
-		// The tinted panel shows a section as the one unit its move arrows
-		// carry. A solo section keeps the flat sectionless look.
-		<li className={solo ? undefined : 'bg-muted/40 rounded-xl p-3'}>
+		// Multi-section Menus keep a quiet tinted band with hairline-divided rows
+		// inside instead of nested bordered cards.
+		<li className={solo ? undefined : 'bg-muted/40 rounded-lg px-3.5 py-3'}>
 			<input key={idKey} {...idProps} />
+			{!solo ? (
+				<div className="mb-1.5 flex items-center justify-between gap-2">
+					<span className="text-muted-foreground text-label font-semibold">
+						Section {sectionIndex + 1}
+					</span>
+					<div className="flex items-center">
+						<ReorderButtons
+							form={form}
+							name={fields.sections.name}
+							index={sectionIndex}
+							count={sectionCount}
+							label={label}
+						/>
+						{headinglessHome ? null : (
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								onClick={() => onRemoveSection(sectionIndex)}
+								aria-label={`Remove ${label}, keeping its Recipes and notes`}
+							>
+								<Icon name="trash" size="sm" />
+							</Button>
+						)}
+					</div>
+				</div>
+			) : null}
 			<div className="mb-2 flex items-start gap-1">
 				<div className="min-w-0 flex-1">
 					<Input
@@ -596,16 +617,7 @@ function MenuSectionCard({
 					/>
 					<ErrorList errors={section.name.errors} id={section.name.errorId} />
 				</div>
-				{solo ? null : (
-					<ReorderButtons
-						form={form}
-						name={fields.sections.name}
-						index={sectionIndex}
-						count={sectionCount}
-						label={label}
-					/>
-				)}
-				{headinglessHome ? null : (
+				{solo && !headinglessHome ? (
 					<Button
 						type="button"
 						variant="ghost"
@@ -615,16 +627,14 @@ function MenuSectionCard({
 					>
 						<Icon name="trash" size="sm" />
 					</Button>
-				)}
+				) : null}
 			</div>
 			{itemList.length === 0 ? (
-				<p className="text-muted-foreground border-border/60 text-label rounded-lg border-2 border-dashed px-4 py-8 text-center">
-					{solo
-						? 'No Recipes on this Menu yet.'
-						: 'No Recipes in this section yet.'}
+				<p className="text-muted-foreground text-label py-6 text-center">
+					{solo ? 'Nothing on this Menu yet.' : 'Nothing in this section yet.'}
 				</p>
 			) : (
-				<ul className="space-y-2">
+				<ul className="divide-border/40 divide-y">
 					{itemList.map((itemMeta, index) =>
 						itemMeta.getFieldset().kind.value === 'note' ? (
 							<MenuNoteRow
@@ -769,7 +779,7 @@ function MenuItemRow({
 	})
 
 	return (
-		<li className="border-border/60 bg-card rounded-lg border p-3">
+		<li className="py-3.5 first:pt-2 last:pb-1">
 			<input key={idKey} {...idProps} />
 			<input key={kindKey} {...kindProps} />
 			<input key={recipeIdKey} {...recipeIdProps} />
@@ -969,7 +979,7 @@ function MenuNoteRow({
 	const { key: textKey, ...textProps } = getTextareaProps(item.text)
 
 	return (
-		<li className="border-border/60 bg-card rounded-lg border p-3">
+		<li className="py-3.5 first:pt-2 last:pb-1">
 			<input key={idKey} {...idProps} />
 			<input key={kindKey} {...kindProps} />
 			<div className="flex items-start gap-3">
@@ -1080,7 +1090,7 @@ function ShoppingLineRow({
 
 	return (
 		<li>
-			<div className="flex items-start gap-2">
+			<div className="phone:flex-col wide:flex-row wide:items-start flex items-stretch gap-2">
 				<Input
 					key={nameKey}
 					{...nameProps}
@@ -1088,30 +1098,35 @@ function ShoppingLineRow({
 					aria-label={`Shopping line ${lineIndex + 1} name`}
 					className="min-w-0 flex-1"
 				/>
-				<Input
-					key={quantityKey}
-					{...quantityProps}
-					placeholder="Qty"
-					enterKeyHint="done"
-					aria-label={`Shopping line ${lineIndex + 1} quantity`}
-					className="w-14"
-				/>
-				<Input
-					key={unitKey}
-					{...unitProps}
-					placeholder="Unit"
-					aria-label={`Shopping line ${lineIndex + 1} unit`}
-					className="w-16"
-				/>
-				<Button
-					variant="ghost"
-					size="icon"
-					className="shrink-0"
-					{...form.remove.getButtonProps({ name: linesName, index: lineIndex })}
-					aria-label={`Remove shopping line ${lineIndex + 1}`}
-				>
-					<Icon name="cross-1" size="sm" />
-				</Button>
+				<div className="flex shrink-0 items-center gap-2">
+					<Input
+						key={quantityKey}
+						{...quantityProps}
+						placeholder="Qty"
+						enterKeyHint="done"
+						aria-label={`Shopping line ${lineIndex + 1} quantity`}
+						className="phone:flex-1 w-14"
+					/>
+					<Input
+						key={unitKey}
+						{...unitProps}
+						placeholder="Unit"
+						aria-label={`Shopping line ${lineIndex + 1} unit`}
+						className="phone:flex-1 w-16"
+					/>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="shrink-0"
+						{...form.remove.getButtonProps({
+							name: linesName,
+							index: lineIndex,
+						})}
+						aria-label={`Remove shopping line ${lineIndex + 1}`}
+					>
+						<Icon name="cross-1" size="sm" />
+					</Button>
+				</div>
 			</div>
 			{/* Separate lists so each input's aria-describedby resolves */}
 			<ErrorList errors={line.name.errors} id={line.name.errorId} />

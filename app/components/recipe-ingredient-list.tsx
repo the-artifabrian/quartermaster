@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import { useFetcher } from 'react-router'
 import { toast } from 'sonner'
 import { getHouseholdClientId } from '#app/utils/household-client.tsx'
@@ -47,6 +47,7 @@ export function IngredientList({
 	canAddToShopping?: boolean
 	useMetric?: boolean
 }) {
+	const listId = useId()
 	return (
 		<>
 			<ul className="text-ingredient phone:space-y-0 wide:space-y-0 space-y-1 leading-(--text-ingredient--line-height) print:columns-2 print:space-y-0 print:gap-x-6 print:text-sm print:leading-[1.5]">
@@ -81,12 +82,13 @@ export function IngredientList({
 							? convertToMetric(kitchen.value, ingredient.unit, ingredient.name)
 							: null
 
+					const textId = `${listId}-${ingredient.id}`
 					return (
 						<li
 							key={ingredient.id}
 							role="checkbox"
 							aria-checked={isChecked}
-							aria-label={ingredient.name}
+							aria-labelledby={textId}
 							tabIndex={0}
 							className={cn(
 								// The checkbox sits on the content edge; the hover fill reaches past it.
@@ -128,6 +130,7 @@ export function IngredientList({
 								{isChecked && <Icon name="check" className="size-4" />}
 							</span>
 							<span
+								id={textId}
 								data-ingredient-text=""
 								className={cn(
 									// A long word breaks rather than widen the page.
@@ -137,20 +140,26 @@ export function IngredientList({
 								)}
 							>
 								{metricResult ? (
-									<span className="font-semibold">
-										{metricResult.approximate ? '~ ' : ''}
-										{formatMetricAmount(metricResult)}{' '}
-									</span>
+									<>
+										<span className="font-semibold">
+											{metricResult.approximate ? '~ ' : ''}
+											{formatMetricAmount(metricResult)}
+										</span>{' '}
+									</>
 								) : (
 									<>
 										{kitchen !== null && (
-											<span className="font-semibold">
-												{kitchen.approximate ? '≈' : ''}
-												{kitchen.display}{' '}
-											</span>
+											<>
+												<span className="font-semibold">
+													{kitchen.approximate ? '≈' : ''}
+													{kitchen.display}
+												</span>{' '}
+											</>
 										)}
 										{words.unit && (
-											<span className="font-semibold">{words.unit} </span>
+											<>
+												<span className="font-semibold">{words.unit}</span>{' '}
+											</>
 										)}
 									</>
 								)}

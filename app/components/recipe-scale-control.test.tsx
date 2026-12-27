@@ -3,8 +3,9 @@
  */
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import {
+	hasConvertibleUnitsOrTemps,
 	RecipeIngredientsControls,
 	RecipeScaleControl,
 } from './recipe-scale-control.tsx'
@@ -240,4 +241,108 @@ test('typing the sent multiplier again after editing it saves it again', async (
 	await user.type(input, '2')
 	act(() => commitRef.current!())
 	expect(onChange.mock.calls).toEqual([[2], [2]])
+})
+
+describe('hasConvertibleUnitsOrTemps', () => {
+	test('returns false for empty ingredients and instructions', () => {
+		expect(
+			hasConvertibleUnitsOrTemps({ ingredients: [], instructions: [] }),
+		).toBe(false)
+	})
+
+	test('returns false for metric-only ingredients and Celsius temps', () => {
+		expect(
+			hasConvertibleUnitsOrTemps({
+				ingredients: [
+					{ name: 'flour', amount: '200', unit: 'g' },
+					{ name: 'milk', amount: '500', unit: 'ml' },
+				],
+				instructions: [{ content: 'Bake at 200°C for 25 minutes.' }],
+			}),
+		).toBe(false)
+	})
+
+	test('returns false for skipped tsp/tbsp, unitless, unknown units, and headings', () => {
+		expect(
+			hasConvertibleUnitsOrTemps({
+				ingredients: [
+					{ name: '2 cups Sauce', isHeading: true },
+					{ name: 'salt', amount: '1', unit: 'tsp' },
+					{ name: 'olive oil', amount: '2', unit: 'tbsp' },
+					{ name: 'eggs', amount: '2', unit: null },
+					{ name: 'garlic', amount: '3', unit: 'cloves' },
+				],
+				instructions: [{ content: 'Mix 400 pieces together.' }],
+			}),
+		).toBe(false)
+	})
+
+	test('returns false for unparseable or range-only imperial amounts', () => {
+		expect(
+			hasConvertibleUnitsOrTemps({
+				ingredients: [
+					{ name: 'broth', amount: '1 to 2', unit: 'cups' },
+					{ name: 'flour', amount: 'some', unit: 'cups' },
+				],
+				instructions: [],
+			}),
+		).toBe(false)
+	})
+
+	test('returns true for parseable imperial volume or weight units', () => {
+		expect(
+			hasConvertibleUnitsOrTemps({
+				ingredients: [{ name: 'flour', amount: '2', unit: 'cups' }],
+				instructions: [],
+			}),
+		).toBe(true)
+		expect(
+			hasConvertibleUnitsOrTemps({
+				ingredients: [{ name: 'butter', amount: '8', unit: 'oz' }],
+				instructions: [],
+			}),
+		).toBe(true)
+		expect(
+			hasConvertibleUnitsOrTemps({
+				ingredients: [{ name: 'beef', amount: '1', unit: 'lb' }],
+				instructions: [],
+			}),
+		).toBe(true)
+	})
+
+	test('returns true for Fahrenheit temperatures in instructions', () => {
+		expect(
+			hasConvertibleUnitsOrTemps({
+				ingredients: [],
+				instructions: [{ content: 'Preheat oven to 400°F.' }],
+			}),
+		).toBe(true)
+		expect(
+			hasConvertibleUnitsOrTemps({
+				ingredients: [],
+				instructions: [{ content: 'Bake at 350F until golden.' }],
+			}),
+		).toBe(true)
+	})
+})
+
+test('Scale control renders as a bordered pill with equal or higher weight than Metric', () => {
+	renderIngredientsControls({ useMetric: false })
+	const scaleButton = screen.getByRole('button', { name: 'Scale 1×' })
+	expect(scaleButton.className).toContain('rounded-full')
+	expect(scaleButton.className).toContain('border')
+})
+
+test('Metric toggle is omitted when onToggleMetric is not provided', () => {
+	render(
+		<RecipeIngredientsControls
+			scaleMultiplier={1}
+			yieldAmount={null}
+			yieldLabel={null}
+			onScaleMultiplierChange={vi.fn()}
+			ingredientsExpanded
+			onToggleIngredients={vi.fn()}
+		/>,
+	)
+	expect(screen.queryByRole('button', { name: 'Metric' })).toBeNull()
 })

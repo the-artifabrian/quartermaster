@@ -42,6 +42,11 @@ Year-round means it is not tied to one season.
 **Course**: A household's description of a Recipe's role in a Meal, such as Main
 or Side.
 
+**To try**: A household bookmark for a Recipe saved to cook later. Toggling uses
+**Save to try** / **Saved to try** (a bookmark icon). Marking a planned Meal
+cooked clears it automatically. _Avoid_: Wishlist, saved for later, bookmark
+list
+
 ## Shopping and availability
 
 **Shopping**: The household's one list of rows to buy, kept in two horizons:

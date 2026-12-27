@@ -47,7 +47,7 @@ for (const width of [390, 1280]) {
 		if (width === 390)
 			await expect(
 				page.getByRole('button', { name: 'Toggle filters' }),
-			).toHaveAttribute('aria-expanded', 'false')
+			).toHaveAttribute('aria-expanded', 'true')
 		await reset.focus()
 		await reset.press('Enter')
 		await expect(page).toHaveURL(/\/recipes\?sort=alphabetical$/)
@@ -58,7 +58,8 @@ for (const width of [390, 1280]) {
 		await expect(page.getByText('Time unknown')).toHaveCount(0)
 
 		await page.goto('/recipes?maxTime=30')
-		await expect(page.getByText('Up to 30 min')).toBeVisible()
+		await expect(page.getByText('30 min or less').last()).toBeVisible()
+		await expect(page.getByText('includes 1 untimed')).toBeVisible()
 		await expect(
 			page.getByText('Time unknown').filter({ visible: true }),
 		).toBeVisible()
@@ -75,8 +76,13 @@ for (const width of [390, 1280]) {
 		await expect(page).toHaveURL(/\/recipes$/)
 		await expect(search).toHaveValue('')
 
-		if (width === 390)
-			await page.getByRole('button', { name: 'Toggle filters' }).click()
+		// Wait for filter bar toggle only if currently collapsed
+		if (width === 390) {
+			const toggle = page.getByRole('button', { name: 'Toggle filters' })
+			if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+				await toggle.click()
+			}
+		}
 		await search.fill('Walnut')
 		await page.getByRole('button', { name: 'Show favorites only' }).click()
 		await expect(page).toHaveURL(/search=Walnut&favorites=true/)

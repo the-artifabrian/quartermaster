@@ -494,7 +494,9 @@ test.describe('the filters', () => {
 		await page.goto(url)
 		const toggle = page.getByRole('button', { name: 'Toggle filters' })
 		await hydrated(toggle)
-		await toggle.tap()
+		if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+			await toggle.tap()
+		}
 		const row = page.locator('[data-recipes-chips]')
 		await expect(row).toBeVisible()
 		return row
@@ -665,7 +667,8 @@ test.describe('the filters', () => {
 		)
 		expect(parts.filter(Boolean)).toEqual([
 			'3 of 4 Recipes',
-			'Up to 30 min',
+			'30 min or less',
+			'includes 1 untimed',
 			'Clear search and filters',
 		])
 
@@ -679,9 +682,12 @@ test.describe('the filters', () => {
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Recipes (3 of 4)' }),
 		).toBeVisible()
-		await expect(line).toHaveText(/^Up to 30 min\s*Clear search and filters$/, {
-			useInnerText: true,
-		})
+		await expect(line).toHaveText(
+			/^30 min or less\s*includes 1 untimed\s*Clear search and filters$/,
+			{
+				useInnerText: true,
+			},
+		)
 		await expect(line.getByText('3 of 4 Recipes')).toBeHidden()
 		await page.goto('/recipes?search=lemon')
 		await expect(line).toHaveText(/^1 of 4 Recipes\s*Clear search and filters$/)

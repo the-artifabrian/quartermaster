@@ -228,6 +228,37 @@ export async function clientLoader(args: Route.ClientLoaderArgs) {
 }
 clientLoader.hydrate = false as const
 
+export function countActiveRecipeFilters({
+	favoritesOnly,
+	toTryOnly,
+	maxTime,
+	quality,
+	metadataFilters,
+}: {
+	favoritesOnly: boolean
+	toTryOnly: boolean
+	maxTime: number | null
+	quality: string
+	metadataFilters: Record<RecipeMetadataDimension, string[]>
+}) {
+	return (
+		(favoritesOnly ? 1 : 0) +
+		(toTryOnly ? 1 : 0) +
+		(maxTime ? 1 : 0) +
+		(quality === 'flagged' ? 1 : 0) +
+		RECIPE_METADATA_DIMENSIONS.reduce(
+			(count, dimension) => count + metadataFilters[dimension].length,
+			0,
+		)
+	)
+}
+
+export function shouldOpenRecipeFiltersOnLoad(
+	filters: Parameters<typeof countActiveRecipeFilters>[0],
+) {
+	return countActiveRecipeFilters(filters) > 0
+}
+
 // The filter row is one family of chips: 44px for a finger, compact with a
 // mouse on a wide screen, where the row sits beside the search field. Their
 // labels keep the chips' 14px.
@@ -253,7 +284,22 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	const navigationType = useNavigationType()
 	const intendedParams = useRef(searchParams)
 
-	const [filtersOpen, setFiltersOpen] = useState(false)
+	const activeFilterCount = countActiveRecipeFilters({
+		favoritesOnly,
+		toTryOnly,
+		maxTime,
+		quality,
+		metadataFilters,
+	})
+	const [filtersOpen, setFiltersOpen] = useState(() =>
+		shouldOpenRecipeFiltersOnLoad({
+			favoritesOnly,
+			toTryOnly,
+			maxTime,
+			quality,
+			metadataFilters,
+		}),
+	)
 	const toolsRef = useRef<HTMLDivElement>(null)
 	usePinnedHeaderOffset(toolsRef)
 	const searchRef = useRef<HTMLInputElement>(null)
@@ -262,10 +308,13 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
 		undefined,
 	)
+	const untimedCount = maxTime
+		? recipes.filter((r) => r.totalTime == null).length
+		: 0
 	const restrictions = [
 		...(favoritesOnly ? ['Favorites'] : []),
 		...(toTryOnly ? ['To try'] : []),
-		...(maxTime ? [`Up to ${formatDuration(maxTime)}`] : []),
+		...(maxTime ? [`${formatDuration(maxTime)} or less`] : []),
 		...(quality === 'flagged' ? ['Flagged Recipes'] : []),
 		...RECIPE_METADATA_DIMENSIONS.flatMap((dimension) => {
 			const names = metadataOptions
@@ -280,16 +329,6 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 				: []
 		}),
 	]
-	const activeFilterCount =
-		(favoritesOnly ? 1 : 0) +
-		(toTryOnly ? 1 : 0) +
-		(maxTime ? 1 : 0) +
-		(quality === 'flagged' ? 1 : 0) +
-		(sort !== 'recent' ? 1 : 0) +
-		RECIPE_METADATA_DIMENSIONS.reduce(
-			(count, dimension) => count + metadataFilters[dimension].length,
-			0,
-		)
 
 	// Back/Forward restores the URL's query; pending typing must not undo it.
 	useEffect(() => {
@@ -443,8 +482,11 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 							</DropdownMenuTrigger>
 							<DropdownMenuContent align="end">
 								<DropdownMenuItem asChild>
-									<PushLink to="/recipes/import">
-										<Icon name="link-2" size="sm" />
+									<PushLink
+										to="/recipes/import"
+										className="text-primary font-medium"
+									>
+										<Icon name="link-2" size="sm" className="text-primary" />
 										Import
 									</PushLink>
 								</DropdownMenuItem>
@@ -580,9 +622,9 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								)}
 							>
 								<option value="">Any time</option>
-								<option value="30">Under 30 min</option>
-								<option value="60">Under 1 hour</option>
-								<option value="120">Under 2 hours</option>
+								<option value="30">30 min or less</option>
+								<option value="60">1 hour or less</option>
+								<option value="120">2 hours or less</option>
 							</select>
 							<Chip
 								onClick={handleFavoritesToggle}
@@ -672,6 +714,11 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 										{restrictions.join(' · ')}
 									</span>
 								) : null}
+								{untimedCount > 0 ? (
+									<span className="text-muted-foreground/80 before:mr-1.5 before:content-['·']">
+										includes {untimedCount} untimed
+									</span>
+								) : null}
 							</p>
 							<button
 								type="button"
@@ -742,15 +789,15 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 						</p>
 						<div className="mt-6 flex gap-3">
 							<Button asChild>
-								<PushLink to="/recipes/new">
-									<Icon name="plus" size="sm" />
-									Write a Recipe
-								</PushLink>
-							</Button>
-							<Button asChild variant="outline">
 								<PushLink to="/recipes/import">
 									<Icon name="link-2" size="sm" />
 									Import
+								</PushLink>
+							</Button>
+							<Button asChild variant="outline">
+								<PushLink to="/recipes/new">
+									<Icon name="plus" size="sm" />
+									Write a Recipe
 								</PushLink>
 							</Button>
 						</div>

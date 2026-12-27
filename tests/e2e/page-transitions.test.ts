@@ -879,7 +879,7 @@ test.describe('in the iOS app', () => {
 			await page.goto(`/recipes/${soup.id}`)
 			const lentils = page
 				.locator('main')
-				.getByRole('checkbox', { name: 'lentils', exact: true })
+				.getByRole('checkbox', { name: /lentils/ })
 				.first()
 			await hydrated(lentils)
 			await ui.settled()

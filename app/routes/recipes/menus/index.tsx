@@ -69,8 +69,8 @@ export default function MenusIndex({ loaderData }: Route.ComponentProps) {
 
 	return (
 		<div className="pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
-			{/* A phone's title has no rule under it, as on Recipes. */}
-			<div className="md:border-border/50 md:border-b">
+			{/* A page title has no rule under it, as on Recipes. */}
+			<div>
 				<TitleRow className="container-grid py-3 md:py-4">
 					<LibraryTitle active="menus" className="md:hidden" />
 					<TabTitle className="max-md:hidden">

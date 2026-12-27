@@ -1,0 +1,54 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { render, screen } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { describe, expect, test } from 'vitest'
+import { formatGuestCount, MenuCard } from './menu-card.tsx'
+
+describe('formatGuestCount', () => {
+	test('formats singular and plural guest counts', () => {
+		expect(formatGuestCount(1)).toBe('1 guest')
+		expect(formatGuestCount(2)).toBe('2 guests')
+		expect(formatGuestCount(12)).toBe('12 guests')
+	})
+
+	test('returns null for empty or non-positive counts', () => {
+		expect(formatGuestCount(null)).toBeNull()
+		expect(formatGuestCount(undefined)).toBeNull()
+		expect(formatGuestCount(0)).toBeNull()
+	})
+})
+
+describe('MenuCard', () => {
+	test('renders singular guest copy and recipe count + names summary', () => {
+		const router = createMemoryRouter(
+			[
+				{
+					id: 'root',
+					path: '/',
+					element: (
+						<MenuCard
+							id="menu-1"
+							title="Solo Supper"
+							defaultGuestCount={1}
+							recipes={[
+								{ title: 'Roast Chicken' },
+								{ title: 'Lemon Potatoes' },
+							]}
+						/>
+					),
+				},
+			],
+			{ initialEntries: ['/'] },
+		)
+		render(<RouterProvider router={router} />)
+
+		expect(screen.getAllByText('2 Recipes').length).toBeGreaterThanOrEqual(1)
+		expect(
+			screen.getAllByText('Roast Chicken, Lemon Potatoes').length,
+		).toBeGreaterThanOrEqual(1)
+		expect(screen.getByText('1 guest')).toBeInTheDocument()
+		expect(screen.queryByText('1 guests')).not.toBeInTheDocument()
+	})
+})

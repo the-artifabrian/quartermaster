@@ -27,6 +27,21 @@ import { PushLink } from './push-link.tsx'
 type CopyableRecipe = Parameters<typeof formatRecipeForCopy>[0] & {
 	id: string
 	title: string
+	description?: string | null
+	activeTime?: number | null
+	totalTime?: number | null
+}
+
+function canSuggestDetails(recipe: {
+	description?: string | null
+	activeTime?: number | null
+	totalTime?: number | null
+}) {
+	return !(
+		Boolean(recipe.description?.trim()) &&
+		recipe.activeTime != null &&
+		recipe.totalTime != null
+	)
 }
 
 /**
@@ -142,6 +157,8 @@ export type RecipePageActions = {
 	enhance: () => void
 	/** While the page has cooking checks. */
 	reset?: () => void
+	/** When opened from a planned Meal, exposes Add to Plan inside ⋯. */
+	openPlanPicker?: () => void
 }
 
 let recipePage: { recipeId: string; actions: RecipePageActions } | null = null
@@ -210,7 +227,7 @@ function FavoriteButton({
 
 function ToTryButton({ recipe }: { recipe: { id: string; toTry: boolean } }) {
 	const { fetcher, toTry } = useRecipeToTry(recipe)
-	const label = toTry ? 'Remove from To try' : 'Add to To try'
+	const label = toTry ? 'Saved to try' : 'Save to try'
 	return (
 		<fetcher.Form method="POST" action={`/recipes/${recipe.id}`}>
 			<input type="hidden" name="intent" value="toggleToTry" />
@@ -222,6 +239,7 @@ function ToTryButton({ recipe }: { recipe: { id: string; toTry: boolean } }) {
 						variant="ghost"
 						size="icon"
 						aria-label={label}
+						aria-pressed={toTry}
 						className={cn(
 							'desktop:w-9',
 							toTry && 'text-primary hover:text-primary/80',
@@ -237,8 +255,8 @@ function ToTryButton({ recipe }: { recipe: { id: string; toTry: boolean } }) {
 }
 
 /**
- * Favourite, Share and ⋯ in the nav bar on a phone. Edit Recipe, To try and
- * Copy Recipe are in the ⋯ there, Edit first.
+ * Favorite, Save to try, and ⋯ in the nav bar on a phone. Edit, Share,
+ * Copy Recipe, Print, and Suggest description & times are in the ⋯ menu.
  */
 export function RecipeNavActions({
 	recipe,
@@ -251,6 +269,7 @@ export function RecipeNavActions({
 	const page = useRecipePage(recipe.id)
 	const button = navActionButton
 	const icon = navActionIcon
+	const showEnhance = canSuggestDetails(recipe)
 	return (
 		<>
 			<Button
@@ -265,11 +284,12 @@ export function RecipeNavActions({
 			<Button
 				variant="ghost"
 				size="icon"
-				aria-label="Share"
-				className={button}
-				onClick={share}
+				aria-label={toTry ? 'Saved to try' : 'Save to try'}
+				aria-pressed={toTry}
+				className={cn(button, toTry && 'text-primary')}
+				onClick={() => page?.toggleToTry(!toTry)}
 			>
-				<Icon name="share" className={icon} />
+				<Icon name={toTry ? 'bookmark-filled' : 'bookmark'} className={icon} />
 			</Button>
 			<RecipeMoreActions
 				trigger={
@@ -283,11 +303,11 @@ export function RecipeNavActions({
 					</Button>
 				}
 				editTo={`/recipes/${recipe.id}/edit`}
-				toTry={toTry}
-				onToggleToTry={() => page?.toggleToTry(!toTry)}
+				onAddToPlan={page?.openPlanPicker}
+				onShare={share}
 				onResetCookingChecks={page?.reset}
 				onCopy={copy}
-				onEnhance={() => page?.enhance()}
+				onEnhance={showEnhance ? () => page?.enhance() : undefined}
 				enhancing={enhancing}
 			/>
 		</>
@@ -297,8 +317,8 @@ export function RecipeNavActions({
 function RecipeMoreActions({
 	trigger,
 	editTo,
-	toTry,
-	onToggleToTry,
+	onAddToPlan,
+	onShare,
 	onResetCookingChecks,
 	onCopy,
 	onEnhance,
@@ -307,11 +327,13 @@ function RecipeMoreActions({
 	trigger: React.ReactNode
 	/** The edit screen, for a menu on a screen with no Edit button. */
 	editTo?: string
-	toTry?: boolean
-	onToggleToTry?: () => void
+	/** Shown in ⋯ when the primary button is swapped to Mark cooked. */
+	onAddToPlan?: () => void
+	/** Shown in ⋯ on phones where Share moved out of the top bar. */
+	onShare?: () => void
 	onResetCookingChecks?: () => void
 	onCopy?: () => void
-	onEnhance: () => void
+	onEnhance?: () => void
 	enhancing: boolean
 }) {
 	return (
@@ -326,14 +348,16 @@ function RecipeMoreActions({
 						</PushLink>
 					</DropdownMenuItem>
 				)}
-				{onToggleToTry && (
-					<DropdownMenuItem onSelect={onToggleToTry}>
-						<Icon
-							name={toTry ? 'bookmark-filled' : 'bookmark'}
-							size="sm"
-							className={cn(toTry && 'text-primary')}
-						/>
-						{toTry ? 'Remove from To try' : 'Add to To try'}
+				{onAddToPlan && (
+					<DropdownMenuItem onSelect={onAddToPlan}>
+						<Icon name="calendar" size="sm" />
+						Add to Plan
+					</DropdownMenuItem>
+				)}
+				{onShare && (
+					<DropdownMenuItem onSelect={onShare}>
+						<Icon name="share" size="sm" />
+						Share
 					</DropdownMenuItem>
 				)}
 				{onResetCookingChecks && (
@@ -355,42 +379,72 @@ function RecipeMoreActions({
 					<Icon name="file-text" size="sm" />
 					Print
 				</DropdownMenuItem>
-				<DropdownMenuItem onSelect={onEnhance} disabled={enhancing}>
-					{enhancing ? (
-						<Icon name="update" size="sm" className="animate-spin" />
-					) : (
-						<Icon name="sparkles" size="sm" />
-					)}
-					Suggest description & times
-				</DropdownMenuItem>
+				{onEnhance && (
+					<DropdownMenuItem onSelect={onEnhance} disabled={enhancing}>
+						{enhancing ? (
+							<Icon name="update" size="sm" className="animate-spin" />
+						) : (
+							<Icon name="sparkles" size="sm" />
+						)}
+						Suggest description & times
+					</DropdownMenuItem>
+				)}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	)
 }
 
-/** A Recipe's row of actions on a wide screen: Add to Plan in green, then
- * the rest as icons. A phone has them in its nav bar and under the facts. */
+/** A Recipe's row of actions on a wide screen: Add to Plan (or Mark cooked
+ * when opened from a planned Meal) in green, then the rest as icons. A phone
+ * has them in its nav bar and under the facts. */
 export function RecipeActionBar({
 	recipe,
 	onAddToPlan,
 	onResetCookingChecks,
+	cooked,
+	onToggleCooked,
 }: {
 	recipe: CopyableRecipe & { isFavorite: boolean; toTry: boolean }
 	onAddToPlan: () => void
 	onResetCookingChecks?: () => void
+	cooked?: boolean
+	onToggleCooked?: () => void
 }) {
 	const { share, copy, enhance, enhancing } = useRecipeActions(recipe)
+	const showEnhance = canSuggestDetails(recipe)
 	return (
 		// One line at every width with a mouse (`desktop:w-9` keeps all 6 icon
 		// buttons at 44px height beside Add to Plan inside 390px at 768px next to a photo).
 		<div className="mt-5 flex flex-wrap items-center max-md:hidden lg:flex-nowrap lg:gap-1 print:hidden">
-			<Button
-				onClick={onAddToPlan}
-				className="mr-1 pr-3.5 pl-3 font-semibold lg:mr-2 lg:pr-4.5 lg:pl-3.5"
-			>
-				<Icon name="calendar" size="md" />
-				Add to Plan
-			</Button>
+			{onToggleCooked ? (
+				<Button
+					type="button"
+					variant={cooked ? 'outline' : 'default'}
+					aria-pressed={Boolean(cooked)}
+					aria-label={
+						cooked
+							? `Mark ${recipe.title} not cooked`
+							: `Mark ${recipe.title} cooked`
+					}
+					onClick={onToggleCooked}
+					className={cn(
+						'mr-1 pr-3.5 pl-3 font-semibold lg:mr-2 lg:pr-4.5 lg:pl-3.5',
+						cooked &&
+							'border-primary/30 bg-primary-tint text-primary hover:bg-primary-tint/80 hover:text-primary',
+					)}
+				>
+					{cooked ? <Icon name="check" size="md" /> : null}
+					{cooked ? 'Cooked' : 'Mark cooked'}
+				</Button>
+			) : (
+				<Button
+					onClick={onAddToPlan}
+					className="mr-1 pr-3.5 pl-3 font-semibold lg:mr-2 lg:pr-4.5 lg:pl-3.5"
+				>
+					<Icon name="calendar" size="md" />
+					Add to Plan
+				</Button>
+			)}
 
 			<FavoriteButton recipe={recipe} />
 
@@ -444,7 +498,7 @@ export function RecipeActionBar({
 				<TooltipContent>Share</TooltipContent>
 			</Tooltip>
 
-			{/* Overflow: contextual reset, print, enhance */}
+			{/* Overflow: contextual Add to Plan / reset, print, enhance */}
 			<RecipeMoreActions
 				trigger={
 					<Button
@@ -456,8 +510,9 @@ export function RecipeActionBar({
 						<Icon name="dots-horizontal" size="md" />
 					</Button>
 				}
+				onAddToPlan={onToggleCooked ? onAddToPlan : undefined}
 				onResetCookingChecks={onResetCookingChecks}
-				onEnhance={enhance}
+				onEnhance={showEnhance ? enhance : undefined}
 				enhancing={enhancing}
 			/>
 		</div>

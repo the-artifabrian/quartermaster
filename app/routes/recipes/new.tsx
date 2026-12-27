@@ -256,7 +256,7 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function NewRecipe({ loaderData }: Route.ComponentProps) {
 	return (
-		<div className="container-form py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
+		<div className="container-form py-6 pb-[calc(1rem+var(--safe-bottom))] md:pb-6">
 			<h1 className="text-edit-title mb-6 font-serif">New Recipe</h1>
 			<RecipeForm metadataOptions={loaderData.metadataOptions} />
 		</div>

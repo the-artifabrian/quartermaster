@@ -1,5 +1,5 @@
 import { createId } from '@paralleldrive/cuid2'
-import { redirect } from 'react-router'
+import { data, redirect } from 'react-router'
 import { SharedRecipeView } from '#app/components/shared-recipe.tsx'
 import { getUserId } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
@@ -94,20 +94,24 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 		throw new Response('Recipe not found', { status: 404 })
 	}
 
-	let alreadySaved = false
+	let savedRecipeId: string | null = null
 	if (userId) {
 		const member = await prisma.householdMember.findFirst({
 			where: { userId },
 			select: { householdId: true },
 		})
 		if (member) {
-			alreadySaved = Boolean(
-				await findSavedRecipe(member.householdId, recipeId),
-			)
+			savedRecipeId =
+				(await findSavedRecipe(member.householdId, recipeId))?.id ?? null
 		}
 	}
 
-	return { recipe, isLoggedIn: Boolean(userId), alreadySaved }
+	return {
+		recipe,
+		isLoggedIn: Boolean(userId),
+		alreadySaved: Boolean(savedRecipeId),
+		savedRecipeId,
+	}
 }
 
 export async function action({ params, request }: Route.ActionArgs) {
@@ -207,7 +211,11 @@ export async function action({ params, request }: Route.ActionArgs) {
 			const saved = await findSavedRecipe(householdId, recipe.id)
 			if (saved) return redirect(`/recipes/${saved.id}`)
 		}
-		throw error
+		console.error('Failed to save shared Recipe:', error)
+		return data(
+			{ error: 'Couldn’t save this Recipe. Try again.' },
+			{ status: 500 },
+		)
 	}
 
 	return redirect(`/recipes/${newRecipe.id}`)

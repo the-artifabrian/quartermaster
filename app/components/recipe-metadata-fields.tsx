@@ -27,9 +27,11 @@ function customOptionKey(dimension: RecipeMetadataDimension, nameKey: string) {
 export function RecipeMetadataFields({
 	options,
 	selectedValueIds = [],
+	onSelectionCountChange,
 }: {
 	options: RecipeMetadataOption[]
 	selectedValueIds?: string[]
+	onSelectionCountChange?: (count: number) => void
 }) {
 	const groupedOptions = useMemo(
 		() => groupRecipeMetadataValues(options),
@@ -58,7 +60,12 @@ export function RecipeMetadataFields({
 		addButtons.current[dimension]?.focus()
 	})
 
-	function toggle(key: string) {
+	const selectedCount = selected.size
+	useEffect(() => {
+		onSelectionCountChange?.(selectedCount)
+	}, [selectedCount, onSelectionCountChange])
+
+	const toggle = (key: string) => {
 		setSelected((current) => {
 			const next = new Set(current)
 			if (next.has(key)) next.delete(key)

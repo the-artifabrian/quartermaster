@@ -77,16 +77,6 @@ function importProgress(intent: string, url: string | null) {
 		case 'import-text':
 		case 'parse-text':
 			return { title: 'Reading your text…', hint: null }
-		case 'extract-text':
-			return {
-				title: 'Reading your text with AI…',
-				hint: 'This can take a little while.',
-			}
-		case 'extract-url-text':
-			return {
-				title: 'Reading the page with AI…',
-				hint: 'This can take a little while.',
-			}
 		case 'extract-image':
 			return {
 				title: 'Reading your screenshots…',
@@ -220,6 +210,38 @@ const primaryActionClass = `${actionClass} font-semibold`
 const errorClass =
 	'border-destructive bg-destructive/5 text-foreground-destructive rounded-lg border p-4 text-label'
 
+type SelectedImage = {
+	id: string
+	file: File
+	previewUrl: string | null
+}
+
+function makePreviewUrl(file: File): string | null {
+	return typeof URL.createObjectURL === 'function'
+		? URL.createObjectURL(file)
+		: null
+}
+
+function revokePreviewUrl(url: string | null) {
+	if (url && typeof URL.revokeObjectURL === 'function') {
+		URL.revokeObjectURL(url)
+	}
+}
+
+function formatFileSize(bytes: number): string {
+	if (bytes < 1024) return `${bytes} B`
+	if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function selectedImagesFromFiles(files: File[]): SelectedImage[] {
+	return files.slice(0, MAX_IMPORT_IMAGE_COUNT).map((file, index) => ({
+		id: `${file.name}-${file.lastModified}-${file.size}-${index}`,
+		file,
+		previewUrl: makePreviewUrl(file),
+	}))
+}
+
 export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 	const { sharedUrl, sharedExisting } = loaderData
 	const actionData = useActionData<typeof action>()
@@ -246,10 +268,6 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		error && (actionIntent === 'fetch' || actionIntent === 'extract-url-text')
 			? error
 			: null
-	const urlAiFallback =
-		actionIntent === 'fetch' && actionData && 'aiFallback' in actionData
-			? (actionData.aiFallback ?? null)
-			: null
 	const textError =
 		error &&
 		(actionIntent === 'import-text' ||
@@ -269,11 +287,42 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 				? 'image'
 				: 'url'
 	const [activeTab, setActiveTab] = useState<ImportTab>(defaultTab)
-	const [toTry, setToTry] = useState(false)
+	const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([])
+	const selectedImagesRef = useRef<SelectedImage[]>([])
+	selectedImagesRef.current = selectedImages
+	useEffect(() => {
+		return () => {
+			for (const image of selectedImagesRef.current) {
+				revokePreviewUrl(image.previewUrl)
+			}
+		}
+	}, [])
 	const { preparing: preparingImages, fit: fitImages } = useFitFileInput(
 		MAX_IMPORT_IMAGE_SIZE,
 	)
 	const isNativeShell = useIsNativeShell()
+
+	const replaceSelectedImages = useCallback((files: File[]) => {
+		for (const image of selectedImagesRef.current) {
+			revokePreviewUrl(image.previewUrl)
+		}
+		const next = selectedImagesFromFiles(files)
+		selectedImagesRef.current = next
+		setSelectedImages(next)
+	}, [])
+
+	const removeSelectedImage = (id: string) => {
+		const removed = selectedImagesRef.current.find((image) => image.id === id)
+		if (removed) revokePreviewUrl(removed.previewUrl)
+		const next = selectedImagesRef.current.filter((image) => image.id !== id)
+		selectedImagesRef.current = next
+		if (imageInput.current) {
+			const transfer = new DataTransfer()
+			for (const item of next) transfer.items.add(item.file)
+			imageInput.current.files = transfer.files
+		}
+		setSelectedImages(next)
+	}
 
 	// A shared link goes through the offer's own form, shared screenshots
 	// through the image form, and shared plain text through the text form,
@@ -325,16 +374,14 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		const transfer = new DataTransfer()
 		for (const file of sharedImages) transfer.items.add(file)
 		input.files = transfer.files
+		replaceSelectedImages(sharedImages)
 		setSharedImages(null)
 		form.requestSubmit()
-	}, [sharedImages, activeTab])
+	}, [sharedImages, activeTab, replaceSelectedImages])
 
 	return (
 		<div className="container-form py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
-			<h1 className="text-edit-title mb-2 font-serif">Import Recipe</h1>
-			<p className="text-muted-foreground mb-6">
-				Imports save straight to your Recipes, ready to edit.
-			</p>
+			<h1 className="text-edit-title mb-6 font-serif">Import Recipe</h1>
 
 			{progress ? (
 				<div
@@ -376,7 +423,6 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						>
 							<input type="hidden" name="intent" value="fetch" />
 							<input type="hidden" name="url" value={sharedUrl} />
-							<input type="hidden" name="toTry" value={toTry ? 'true' : ''} />
 							<Button type="submit" size="sm" className="px-4 text-base">
 								Import
 							</Button>
@@ -399,28 +445,6 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 					<Button asChild size="sm" className="mt-3 px-4 text-base">
 						<PushLink to={`/recipes/${existing.id}`}>Open it</PushLink>
 					</Button>
-				</div>
-			) : null}
-
-			{urlAiFallback && activeTab === 'url' && !progress ? (
-				<div role="status" className="bg-muted/40 mb-6 rounded-lg p-4">
-					<p className="font-medium">No standard Recipe found on this page</p>
-					<p className="text-muted-foreground text-label mt-1">
-						You can read the page text with AI, or paste it instead.
-					</p>
-					<Form method="POST" action="/recipes/import" className="mt-3">
-						<input type="hidden" name="intent" value="extract-url-text" />
-						<input type="hidden" name="rawText" value={urlAiFallback.rawText} />
-						<input
-							type="hidden"
-							name="sourceUrl"
-							value={urlAiFallback.sourceUrl}
-						/>
-						<input type="hidden" name="toTry" value={toTry ? 'true' : ''} />
-						<Button type="submit" size="sm" className="px-4 text-base">
-							Read page with AI
-						</Button>
-					</Form>
 				</div>
 			) : null}
 
@@ -453,7 +477,6 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						className="space-y-4"
 					>
 						<input type="hidden" name="intent" value="fetch" />
-						<input type="hidden" name="toTry" value={toTry ? 'true' : ''} />
 						<div className="space-y-2">
 							<Label htmlFor="url">Recipe link</Label>
 							<Input
@@ -462,22 +485,23 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 								type="url"
 								placeholder="https://example.com/recipe"
 								defaultValue={(!sharedExisting && sharedUrl) || undefined}
-								autoFocus
 								required
 							/>
 						</div>
-						{urlError && !urlAiFallback && (
-							<div className={errorClass}>{urlError}</div>
+						{urlError && (
+							<div className={errorClass}>
+								<p>{urlError}</p>
+								<Button
+									type="button"
+									size="sm"
+									variant="outline"
+									className="text-foreground mt-3 text-base"
+									onClick={() => setActiveTab('text')}
+								>
+									Paste text
+								</Button>
+							</div>
 						)}
-						<label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-base">
-							<input
-								type="checkbox"
-								checked={toTry}
-								onChange={(e) => setToTry(e.target.checked)}
-								className="accent-primary border-control-edge size-4 rounded"
-							/>
-							<span>To try</span>
-						</label>
 						<div className={actionsClass}>
 							<Button type="submit" className={primaryActionClass}>
 								Import
@@ -494,27 +518,17 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						className="space-y-4"
 					>
 						<input type="hidden" name="intent" value="import-text" />
-						<input type="hidden" name="toTry" value={toTry ? 'true' : ''} />
 						<div className="space-y-2">
 							<Label htmlFor="rawText">Recipe text</Label>
 							<Textarea
 								ref={textInput}
 								id="rawText"
 								name="rawText"
-								placeholder={'Paste the ingredients and steps'}
+								placeholder="Paste the title, ingredients and steps"
 								rows={8}
 							/>
 						</div>
 						{textError && <div className={errorClass}>{textError}</div>}
-						<label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-base">
-							<input
-								type="checkbox"
-								checked={toTry}
-								onChange={(e) => setToTry(e.target.checked)}
-								className="accent-primary border-control-edge size-4 rounded"
-							/>
-							<span>To try</span>
-						</label>
 						<div className={actionsClass}>
 							<Button type="submit" className={primaryActionClass}>
 								Import
@@ -532,7 +546,6 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						className="space-y-4"
 					>
 						<input type="hidden" name="intent" value="extract-image" />
-						<input type="hidden" name="toTry" value={toTry ? 'true' : ''} />
 						<div className="space-y-2">
 							<Label htmlFor="image">
 								Upload screenshots (up to {MAX_IMPORT_IMAGE_COUNT})
@@ -544,30 +557,73 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 								type="file"
 								accept="image/jpeg,image/png,image/webp"
 								multiple
-								onChange={(event) => void fitImages(event.currentTarget)}
+								onChange={(event) => {
+									const input = event.currentTarget
+									void fitImages(input).then((ok) => {
+										if (ok) replaceSelectedImages(Array.from(input.files ?? []))
+									})
+								}}
 							/>
 							<p className="text-muted-foreground text-label">
 								JPG, PNG or WebP. Large images are resized. Several screenshots
 								make one Recipe.
 							</p>
 						</div>
+						{selectedImages.length > 0 && (
+							<ul
+								aria-label="Selected screenshots"
+								className="divide-border/50 divide-y rounded-lg border"
+							>
+								{selectedImages.map((image) => (
+									<li
+										key={image.id}
+										className="flex items-center gap-3 p-2 pr-1"
+									>
+										{image.previewUrl ? (
+											<img
+												src={image.previewUrl}
+												alt=""
+												className="size-12 shrink-0 rounded-md object-cover"
+											/>
+										) : (
+											<div className="bg-muted flex size-12 shrink-0 items-center justify-center rounded-md">
+												<Icon
+													name="camera"
+													size="sm"
+													className="text-muted-foreground"
+												/>
+											</div>
+										)}
+										<div className="min-w-0 flex-1">
+											<p className="text-label truncate font-medium">
+												{image.file.name}
+											</p>
+											<p className="text-muted-foreground text-label">
+												{formatFileSize(image.file.size)}
+											</p>
+										</div>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											className="shrink-0"
+											aria-label={`Remove ${image.file.name}`}
+											onClick={() => removeSelectedImage(image.id)}
+										>
+											<Icon name="cross-1" size="sm" />
+										</Button>
+									</li>
+								))}
+							</ul>
+						)}
 						{imageError && <div className={errorClass}>{imageError}</div>}
-						<label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-base">
-							<input
-								type="checkbox"
-								checked={toTry}
-								onChange={(e) => setToTry(e.target.checked)}
-								className="accent-primary border-control-edge size-4 rounded"
-							/>
-							<span>To try</span>
-						</label>
 						<div className={actionsClass}>
 							<Button
 								type="submit"
 								disabled={preparingImages}
 								className={primaryActionClass}
 							>
-								Read with AI
+								Import
 							</Button>
 						</div>
 					</Form>

@@ -5,7 +5,7 @@ import {
 	verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useSortableList } from '#app/hooks/use-sortable-list.ts'
 import { type RowErrors } from '#app/utils/list-errors.ts'
 import { cn } from '#app/utils/misc.tsx'
@@ -13,6 +13,24 @@ import { ErrorList, withoutRemoveOffer } from './forms.tsx'
 import { Button } from './ui/button.tsx'
 import { Icon } from './ui/icon.tsx'
 import { Textarea } from './ui/textarea.tsx'
+
+function DragGripIcon({ className }: { className?: string }) {
+	return (
+		<svg
+			viewBox="0 0 15 15"
+			fill="currentColor"
+			aria-hidden="true"
+			className={cn('size-4 shrink-0', className)}
+		>
+			<circle cx="5.5" cy="3.5" r="1" />
+			<circle cx="9.5" cy="3.5" r="1" />
+			<circle cx="5.5" cy="7.5" r="1" />
+			<circle cx="9.5" cy="7.5" r="1" />
+			<circle cx="5.5" cy="11.5" r="1" />
+			<circle cx="9.5" cy="11.5" r="1" />
+		</svg>
+	)
+}
 
 export type InstructionFieldValue = {
 	id?: string
@@ -52,6 +70,24 @@ export function InstructionFields({
 	// Keep untouched initial rows mounted through unrelated form re-renders.
 	const instructions = ensureSortKeys(rawInstructions, `${dndId}-instruction`)
 
+	const listRef = useRef<HTMLDivElement>(null)
+	const focusKeyRef = useRef<string | null>(null)
+
+	useEffect(() => {
+		const key = focusKeyRef.current
+		if (!key) return
+		const textarea = listRef.current?.querySelector<HTMLTextAreaElement>(
+			`[data-step-input="${key}"]`,
+		)
+		if (textarea) {
+			focusKeyRef.current = null
+			if (typeof textarea.scrollIntoView === 'function') {
+				textarea.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+			}
+			textarea.focus()
+		}
+	}, [rawInstructions])
+
 	const sortable = useSortableList({
 		ids: instructions.map((instruction) => instruction.sortKey!),
 		describe: (id) =>
@@ -59,7 +95,9 @@ export function InstructionFields({
 	})
 
 	const addInstruction = () => {
-		onChange([...instructions, { content: '', sortKey: getSortKey() }])
+		const key = getSortKey()
+		focusKeyRef.current = key
+		onChange([...instructions, { content: '', sortKey: key }])
 	}
 
 	const removeInstruction = (index: number) => {
@@ -107,7 +145,7 @@ export function InstructionFields({
 						items={sortKeys}
 						strategy={verticalListSortingStrategy}
 					>
-						<div className="space-y-3">
+						<div ref={listRef} className="space-y-3">
 							{instructions.map((instruction, index) => (
 								<SortableInstructionRow
 									key={instruction.sortKey}
@@ -125,7 +163,7 @@ export function InstructionFields({
 				</DndContext>
 			</div>
 
-			<div className="flex justify-end">
+			<div className="flex flex-wrap gap-2 sm:justify-end">
 				<Button
 					type="button"
 					variant="outline"
@@ -185,25 +223,28 @@ function SortableInstructionRow({
 				isDragging && 'shadow-warm-lg z-10 opacity-80',
 			)}
 		>
-			<div className="flex shrink-0 flex-col items-center gap-1 pt-1">
+			<div className="flex w-7 shrink-0 flex-col items-center">
+				<span
+					aria-hidden="true"
+					className="text-step-number text-foreground pt-2 font-serif leading-none tabular-nums"
+				>
+					{index + 1}
+				</span>
 				<button
 					type="button"
-					// 44px to grab with a thumb; the negative margins keep the
-					// step column as narrow as its number, and it sits above the
-					// number it overlaps. Hold to pick up; a swipe still scrolls.
-					className="text-muted-foreground/70 hover:text-muted-foreground active:bg-muted relative z-10 -mx-2 -my-2.5 flex size-11 cursor-grab touch-manipulation items-center justify-center rounded-md select-none active:cursor-grabbing"
+					// 44px to grab with a thumb, stacked below the numeral with no
+					// overlap. Hold to pick up; a swipe still scrolls.
+					className="text-muted-foreground/70 hover:text-muted-foreground active:bg-muted -mx-2 flex size-11 cursor-grab touch-manipulation items-center justify-center rounded-md select-none active:cursor-grabbing"
 					aria-label={`Reorder step ${index + 1}`}
 					{...attributes}
 					{...listeners}
 				>
-					<Icon name="dots-horizontal" size="sm" />
+					<DragGripIcon />
 				</button>
-				<div className="bg-primary-fill text-primary-foreground text-label flex size-7 items-center justify-center rounded-full font-semibold sm:size-8">
-					{index + 1}
-				</div>
 			</div>
 			<div className="flex-1">
 				<Textarea
+					data-step-input={sortKey}
 					placeholder={`Step ${index + 1}`}
 					aria-label={`Step ${index + 1}`}
 					aria-invalid={messages.length ? true : undefined}

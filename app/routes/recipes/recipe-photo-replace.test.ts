@@ -164,3 +164,78 @@ test('a failed delete of the old object still saves the new photo', async () => 
 	expect(newKey).not.toBe(fixture.oldKey)
 	expect(await exists(path.join(UPLOADS_DIR, newKey!))).toBe(true)
 })
+
+async function submitEditForm(
+	session: { id: string },
+	recipeId: string,
+	fields: Record<string, string>,
+) {
+	const body = new FormData()
+	for (const [key, value] of Object.entries(fields)) body.set(key, value)
+	const pathname = `/recipes/${recipeId}/edit`
+	return editAction({
+		request: new Request(`${BASE_URL}${pathname}`, {
+			method: 'POST',
+			body,
+			headers: { cookie: await getSessionCookieHeader(session) },
+		}),
+		params: { recipeId },
+		context: new RouterContextProvider(),
+		pattern: '/recipes/:recipeId/edit',
+		url: new URL(`${BASE_URL}${pathname}`),
+	})
+}
+
+test('removePhoto deletes the photo row and unshared object', async () => {
+	await using fixture = await recipeWithPhoto()
+
+	const response = await submitEditForm(fixture.session, fixture.recipeId, {
+		title: 'Braided loaf',
+		removePhoto: 'true',
+		'ingredients[0].name': 'flour',
+		'instructions[0].content': 'Knead the dough.',
+	})
+
+	expect((response as Response).status).toBe(302)
+	expect(await photoKey(fixture.recipeId)).toBeNull()
+	expect(await exists(fixture.oldPath)).toBe(false)
+})
+
+test('removePhoto deletes the row while keeping a shared object used by a copied Recipe', async () => {
+	await using fixture = await recipeWithPhoto()
+	const copy = await prisma.recipe.create({
+		data: {
+			title: 'Braided loaf copy',
+			userId: fixture.session.userId,
+			householdId: fixture.householdId,
+			image: { create: { objectKey: fixture.oldKey } },
+		},
+		select: { id: true },
+	})
+
+	await submitEditForm(fixture.session, fixture.recipeId, {
+		title: 'Braided loaf',
+		removePhoto: 'true',
+		'ingredients[0].name': 'flour',
+		'instructions[0].content': 'Knead the dough.',
+	})
+
+	expect(await photoKey(fixture.recipeId)).toBeNull()
+	expect(await photoKey(copy.id)).toBe(fixture.oldKey)
+	expect(await exists(fixture.oldPath)).toBe(true)
+})
+
+test('removePhoto does nothing when validation fails', async () => {
+	await using fixture = await recipeWithPhoto()
+
+	const response = (await submitEditForm(fixture.session, fixture.recipeId, {
+		title: '',
+		removePhoto: 'true',
+		'ingredients[0].name': 'flour',
+		'instructions[0].content': 'Knead the dough.',
+	})) as { init: { status: number } }
+
+	expect(response.init.status).toBe(400)
+	expect(await photoKey(fixture.recipeId)).toBe(fixture.oldKey)
+	expect(await exists(fixture.oldPath)).toBe(true)
+})

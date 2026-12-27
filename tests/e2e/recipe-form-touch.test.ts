@@ -274,10 +274,10 @@ test('recipe form buttons, remove and classification chips are thumb-sized', asy
 
 	await page.goto(`/recipes/${recipe.id}/edit`)
 	await expectThumbTall(
-		page.getByRole('button', { name: 'Heading', exact: true }),
+		page.getByRole('button', { name: 'Add heading', exact: true }),
 	)
 	await expectThumbTall(
-		page.getByRole('button', { name: 'Ingredient', exact: true }),
+		page.getByRole('button', { name: 'Add ingredient', exact: true }),
 	)
 	await expectThumbTall(page.getByRole('button', { name: 'Add step' }))
 	await expectThumbSized(

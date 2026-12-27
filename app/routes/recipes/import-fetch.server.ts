@@ -1,11 +1,6 @@
 import { parseWithZod } from '@conform-to/zod/v4'
 import * as cheerio from 'cheerio'
 import {
-	aiUsageLimitsFor,
-	hasRemainingAiUsage,
-} from '#app/utils/ai-rate-limit.server.ts'
-import { isAnthropicConfigured } from '#app/utils/anthropic-json.server.ts'
-import {
 	ACCEPT_ENCODING,
 	BodyTooLargeError,
 	KEEP_BODY_ENCODED,
@@ -31,6 +26,10 @@ import {
 	ImportUrlSchema,
 	MAX_RAW_TEXT_LENGTH,
 } from '#app/utils/recipe-validation.ts'
+import {
+	COULD_NOT_READ_PAGE_ERROR,
+	extractAndSaveUrlText,
+} from './import-extract.server.ts'
 
 const STRIP_SELECTORS =
 	'script, style, noscript, iframe, svg, canvas, template, nav, footer, aside, form, [hidden], [aria-hidden="true"]'
@@ -121,9 +120,11 @@ export async function importFromUrl(
 	const existing = await findRecipeFromUrl(user.householdId, url)
 	if (existing) return alreadyImported('fetch', existing)
 
-	// One deadline covers the headers and the body.
+	// One deadline covers the headers and the body. The connection is released
+	// before any fallback AI call runs, so the AI call has its own deadline.
 	const controller = new AbortController()
 	const timeout = setTimeout(() => controller.abort(), 10000)
+	let fetchedPageText: string | null = null
 	try {
 		// Checks the URL and every redirect hop before requesting it, so an
 		// import can never reach this machine or the private network.
@@ -176,60 +177,37 @@ export async function importFromUrl(
 		})
 
 		if (!recipeData) {
-			const pageText = extractReadableTextFromCheerio($)
-			if (pageText && isAnthropicConfigured()) {
-				const limits = await aiUsageLimitsFor(
-					user.userId,
-					'recipe_extract_llm_call',
+			fetchedPageText = extractReadableTextFromCheerio($)
+		} else {
+			let recipe
+			try {
+				recipe = extractRecipe(recipeData, url)
+			} catch (error) {
+				if (!(error instanceof RecipeShapeError)) throw error
+				return importFailure(
+					'fetch',
+					'The Recipe on this page couldn’t be read. Paste its text instead.',
 				)
-				const canUseAi = await hasRemainingAiUsage(
-					user.userId,
-					'recipe_extract_llm_call',
-					limits,
-				)
-				if (canUseAi) {
-					return importFailure(
-						'fetch',
-						'No standard Recipe found on this page. You can read the page text with AI, or paste it instead.',
-						400,
-						{ aiFallback: { rawText: pageText, sourceUrl: url } },
-					)
-				}
 			}
-			return importFailure(
-				'fetch',
-				'This page has no Recipe Quartermaster can read. Paste the Recipe’s text instead.',
-			)
-		}
 
-		let recipe
-		try {
-			recipe = extractRecipe(recipeData, url)
-		} catch (error) {
-			if (!(error instanceof RecipeShapeError)) throw error
-			return importFailure(
-				'fetch',
-				'The Recipe on this page couldn’t be read. Paste its text instead.',
-			)
+			// Relative photo URLs resolve against the page that answered, after
+			// any redirects.
+			const photoUrls = recipePhotoUrls(recipeData, response.url || url)
+			// Photos are off in the demo, as they are on the Recipe forms. A failed
+			// read only costs the photo.
+			const withPhoto =
+				photoUrls.length > 0 &&
+				!(await isDemoUserId(user.userId).catch(() => true))
+			return saveImportedRecipe(recipe, 'fetch', {
+				...user,
+				// The Recipe is saved first. Its photo has its own deadline and
+				// never fails the import: without one it keeps the placeholder.
+				afterCreate: withPhoto
+					? (recipeId) =>
+							importRecipePhoto(photoUrls, { userId: user.userId, recipeId })
+					: undefined,
+			})
 		}
-
-		// Relative photo URLs resolve against the page that answered, after
-		// any redirects.
-		const photoUrls = recipePhotoUrls(recipeData, response.url || url)
-		// Photos are off in the demo, as they are on the Recipe forms. A failed
-		// read only costs the photo.
-		const withPhoto =
-			photoUrls.length > 0 &&
-			!(await isDemoUserId(user.userId).catch(() => true))
-		return saveImportedRecipe(recipe, 'fetch', {
-			...user,
-			// The Recipe is saved first. Its photo has its own deadline and
-			// never fails the import: without one it keeps the placeholder.
-			afterCreate: withPhoto
-				? (recipeId) =>
-						importRecipePhoto(photoUrls, { userId: user.userId, recipeId })
-				: undefined,
-		})
 	} catch (error) {
 		const message =
 			error instanceof BodyTooLargeError
@@ -246,4 +224,16 @@ export async function importFromUrl(
 		// was cancelled or left unread until its request is aborted.
 		controller.abort()
 	}
+
+	if (!fetchedPageText) {
+		return importFailure('fetch', COULD_NOT_READ_PAGE_ERROR)
+	}
+
+	return extractAndSaveUrlText({
+		rawText: fetchedPageText,
+		sourceUrl: url,
+		userId: user.userId,
+		householdId: user.householdId,
+		toTry: user.toTry,
+	})
 }

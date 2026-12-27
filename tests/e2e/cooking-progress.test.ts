@@ -302,7 +302,9 @@ test('editing a step mid-cook keeps the other checks, every row id, and a row ad
 		.getByRole('textbox', { name: 'Step 3' })
 		.fill('Toss together and serve.')
 	// A row added here gets its id in the form, and the Save keeps it.
-	await page.getByRole('button', { name: 'Ingredient', exact: true }).click()
+	await page
+		.getByRole('button', { name: 'Add ingredient', exact: true })
+		.click()
 	await page.locator('[aria-label="Ingredient 4 name"]').fill('lemon')
 	const lemonId = await page
 		.locator('input[type="hidden"][name="ingredients[3].id"]')

@@ -469,7 +469,9 @@ test.describe('leaving with changes asks first', () => {
 		await openEdit(page, recipe.id)
 		const editIdx = await historyIdx(page)
 		// A new ingredient row: a change only the hidden inputs carry.
-		await page.getByRole('button', { name: 'Ingredient', exact: true }).tap()
+		await page
+			.getByRole('button', { name: 'Add ingredient', exact: true })
+			.tap()
 		await page.getByLabel('Ingredient 11 name').fill('bay leaf')
 
 		await page.evaluate(() => window.history.back())

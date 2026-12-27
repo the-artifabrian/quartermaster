@@ -301,7 +301,7 @@ test('once the demo’s shared AI uses for the day are gone, an AI import says s
 				mimeType: 'image/png',
 				buffer: screenshot,
 			})
-			await page.getByRole('button', { name: 'Read with AI' }).click()
+			await page.getByRole('button', { name: 'Import', exact: true }).click()
 
 			await expect(
 				page.getByText(

@@ -30,17 +30,26 @@ export function EnhanceRecipeModal({
 	suggestions: EnhanceableFields | null | undefined
 	onClose: () => void
 }) {
+	const allFieldsExist =
+		Boolean(recipe.description?.trim()) &&
+		recipe.activeTime != null &&
+		recipe.totalTime != null
+	const activeSuggestions =
+		suggestions ??
+		(allFieldsExist
+			? { description: null, activeTime: null, totalTime: null }
+			: null)
 	return (
 		<BottomSheet
-			open={open && suggestions != null}
+			open={open && activeSuggestions != null}
 			onClose={onClose}
 			labelledBy="enhance-title"
 			title="Suggest description & times"
 		>
-			{suggestions ? (
+			{activeSuggestions ? (
 				<EnhanceSuggestions
 					recipe={recipe}
-					suggestions={suggestions}
+					suggestions={activeSuggestions}
 					onClose={onClose}
 				/>
 			) : null}
@@ -244,15 +253,16 @@ function FieldRow({
 				type="checkbox"
 				checked={checked}
 				onChange={onToggle}
-				className="mt-0.5 size-4 shrink-0 rounded"
+				className="accent-primary border-control-edge mt-1 size-4 shrink-0 rounded"
 			/>
-			<div className="min-w-0 flex-1">
-				<p className="text-sm font-medium">{label}</p>
-				<p className="text-muted-foreground mt-0.5 text-xs">
-					<span className="text-muted-foreground">Current:</span> {current}
+			<div className="min-w-0 flex-1 space-y-1">
+				<p className="text-label font-semibold">{label}</p>
+				<p className="text-muted-foreground text-base">
+					<span className="text-label font-semibold">Current:</span> {current}
 				</p>
-				<p className="text-primary mt-0.5 text-xs">
-					<span className="text-primary">Suggested:</span> {suggested}
+				<p className="text-primary text-base">
+					<span className="text-label font-semibold">Suggested:</span>{' '}
+					{suggested}
 				</p>
 			</div>
 		</label>

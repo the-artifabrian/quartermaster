@@ -788,7 +788,7 @@ test.describe('shared screenshots', () => {
 
 		// One tap tries again with the same screenshots.
 		await prisma.recipeMetadataValue.delete({ where: { id: marker.id } })
-		await page.getByRole('button', { name: 'Read with AI' }).tap()
+		await page.getByRole('button', { name: 'Import', exact: true }).tap()
 		await expect(page).toHaveURL(savedRecipe)
 		await expect(
 			page.getByRole('heading', {
@@ -831,7 +831,7 @@ test.describe('shared screenshots', () => {
 		expect(await recipesIn(user.householdId)).toHaveLength(0)
 
 		await page.context().setOffline(false)
-		await page.getByRole('button', { name: 'Read with AI' }).tap()
+		await page.getByRole('button', { name: 'Import', exact: true }).tap()
 		await expect(page).toHaveURL(savedRecipe)
 		expect(count.images).toBe(2)
 		expect(await recipesIn(user.householdId)).toEqual([

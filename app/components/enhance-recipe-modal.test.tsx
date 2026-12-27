@@ -189,3 +189,32 @@ test('closes once the suggestions are applied', async () => {
 
 	await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
 })
+
+test('shows Nothing to suggest when all three fields already exist and no suggestions were fetched', () => {
+	const Stub = createRoutesStub([
+		{
+			path: '/recipes/:recipeId',
+			Component: () => (
+				<EnhanceRecipeModal
+					open
+					recipe={{
+						id: 'recipe-1',
+						description: 'Warm chickpeas',
+						activeTime: 10,
+						totalTime: 25,
+					}}
+					suggestions={null}
+					onClose={vi.fn()}
+				/>
+			),
+		},
+	])
+
+	render(<Stub initialEntries={['/recipes/recipe-1']} />)
+	expect(
+		screen.getByText(
+			'Nothing to suggest. This Recipe already has a description and times.',
+		),
+	).toBeVisible()
+	expect(screen.getByRole('button', { name: 'Done' })).toBeVisible()
+})

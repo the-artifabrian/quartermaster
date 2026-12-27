@@ -5,8 +5,7 @@ import {
 	verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useId, useRef, useState, useEffect, useCallback } from 'react'
-import { useFetcher } from 'react-router'
+import { useId, useRef, useState, useEffect } from 'react'
 import { useSortableList } from '#app/hooks/use-sortable-list.ts'
 import { type RowErrors } from '#app/utils/list-errors.ts'
 import { cn } from '#app/utils/misc.tsx'
@@ -19,7 +18,24 @@ import { Button } from './ui/button.tsx'
 import { Icon } from './ui/icon.tsx'
 import { Input } from './ui/input.tsx'
 import { ResponsiveOverlay } from './ui/responsive-overlay.tsx'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.tsx'
+
+function DragGripIcon({ className }: { className?: string }) {
+	return (
+		<svg
+			viewBox="0 0 15 15"
+			fill="currentColor"
+			aria-hidden="true"
+			className={cn('size-4 shrink-0', className)}
+		>
+			<circle cx="5.5" cy="3.5" r="1" />
+			<circle cx="9.5" cy="3.5" r="1" />
+			<circle cx="5.5" cy="7.5" r="1" />
+			<circle cx="9.5" cy="7.5" r="1" />
+			<circle cx="5.5" cy="11.5" r="1" />
+			<circle cx="9.5" cy="11.5" r="1" />
+		</svg>
+	)
+}
 
 export type IngredientFieldValue = {
 	id?: string
@@ -140,13 +156,28 @@ export function IngredientFields({
 	}
 
 	const listRef = useRef<HTMLDivElement>(null)
+	const focusKeyRef = useRef<string | null>(null)
 
 	function scrollToLastItem() {
 		requestAnimationFrame(() => {
 			const last = listRef.current?.lastElementChild
-			last?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+			if (typeof last?.scrollIntoView === 'function') {
+				last.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+			}
 		})
 	}
+
+	useEffect(() => {
+		const key = focusKeyRef.current
+		if (!key) return
+		const input = listRef.current?.querySelector<HTMLInputElement>(
+			`[data-name-input="${key}"]`,
+		)
+		if (input) {
+			focusKeyRef.current = null
+			input.focus()
+		}
+	}, [rawIngredients])
 
 	// Each ingredient's number among the ingredients, headings aside: it
 	// tells the rows' fields apart for VoiceOver.
@@ -167,6 +198,7 @@ export function IngredientFields({
 
 	const addIngredient = () => {
 		const key = getSortKey()
+		focusKeyRef.current = key
 		onChange([
 			...ingredients,
 			{ name: '', amount: '', unit: '', notes: '', sortKey: key },
@@ -177,6 +209,7 @@ export function IngredientFields({
 
 	const addHeading = () => {
 		const key = getSortKey()
+		focusKeyRef.current = key
 		onChange([...ingredients, { name: '', isHeading: true, sortKey: key }])
 		setExpandedKeys((prev) => new Set(prev).add(key))
 		scrollToLastItem()
@@ -344,7 +377,7 @@ export function IngredientFields({
 				</DndContext>
 			</div>
 
-			<div className="flex gap-2 sm:justify-end">
+			<div className="flex flex-wrap gap-2 sm:justify-end">
 				<Button
 					type="button"
 					variant="outline"
@@ -353,7 +386,7 @@ export function IngredientFields({
 					onClick={addIngredient}
 				>
 					<Icon name="plus" size="sm" />
-					Ingredient
+					Add ingredient
 				</Button>
 				<Button
 					type="button"
@@ -363,7 +396,7 @@ export function IngredientFields({
 					onClick={addHeading}
 				>
 					<Icon name="plus" size="sm" />
-					Heading
+					Add heading
 				</Button>
 			</div>
 		</div>
@@ -439,7 +472,7 @@ function SortableIngredientRow({
 							{...attributes}
 							{...listeners}
 						>
-							<Icon name="dots-horizontal" size="sm" />
+							<DragGripIcon />
 						</button>
 						{ingredient.name && (
 							<button
@@ -451,21 +484,16 @@ function SortableIngredientRow({
 								<Icon name="chevron-down" size="sm" />
 							</button>
 						)}
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									onClick={onConvertToHeading}
-									className="-my-1.5"
-									aria-label="Convert to section heading"
-								>
-									<Icon name="rows" size="sm" />
-								</Button>
-							</TooltipTrigger>
-							<TooltipContent>Convert to section heading</TooltipContent>
-						</Tooltip>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={onConvertToHeading}
+							className="text-muted-foreground -my-1.5 text-sm"
+						>
+							Make heading
+						</Button>
+						<div className="flex-1" />
 						<Button
 							type="button"
 							variant="ghost"
@@ -480,6 +508,7 @@ function SortableIngredientRow({
 					</div>
 					<Input
 						id={`${id}-name`}
+						data-name-input={sortKey}
 						placeholder="Ingredient name"
 						aria-label={`Ingredient ${number} name`}
 						{...invalidProps(errors, 'name', errorId)}
@@ -547,7 +576,7 @@ function SortableIngredientRow({
 						{...attributes}
 						{...listeners}
 					>
-						<Icon name="dots-horizontal" size="sm" />
+						<DragGripIcon />
 					</button>
 					<button
 						type="button"
@@ -598,34 +627,71 @@ function RecipeLinkPicker({
 }) {
 	const [open, setOpen] = useState(false)
 	const [query, setQuery] = useState('')
-	const fetcher = useFetcher<{
-		recipes: Array<{ id: string; title: string }>
-	}>()
+	const [results, setResults] = useState<Array<{ id: string; title: string }>>(
+		[],
+	)
+	const [isSearching, setIsSearching] = useState(false)
+	const requestSeqRef = useRef(0)
 	const inputRef = useRef<HTMLInputElement>(null)
 	// Where focus lands once a picked Recipe's sheet has left.
 	const removeLinkRef = useRef<HTMLButtonElement>(null)
 	const sheetTitleId = useId()
 
-	const doSearch = useCallback(
-		(q: string) => {
-			if (q.length >= 2) {
-				const params = new URLSearchParams({ q })
-				if (excludeRecipeId) params.set('exclude', excludeRecipeId)
-				void fetcher.load(`/resources/recipe-search?${params}`)
-			}
-		},
-		// The fetcher object changes as each search loads; only its load is used.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[excludeRecipeId],
-	)
+	useEffect(() => {
+		if (!open) {
+			requestSeqRef.current++
+			setIsSearching(false)
+			return
+		}
+		const trimmed = query.trim()
+		if (trimmed.length < 2) {
+			requestSeqRef.current++
+			setResults([])
+			setIsSearching(false)
+			return
+		}
+		const seq = ++requestSeqRef.current
+		const controller = new AbortController()
+		setIsSearching(true)
+		const timer = setTimeout(() => {
+			const params = new URLSearchParams({ q: trimmed })
+			if (excludeRecipeId) params.set('exclude', excludeRecipeId)
+			void fetch(`/resources/recipe-search?${params}`, {
+				signal: controller.signal,
+			})
+				.then(async (response) => {
+					if (!response.ok) return { recipes: [] }
+					return (await response.json()) as {
+						recipes?: Array<{ id: string; title: string }>
+					}
+				})
+				.then((data) => {
+					if (seq !== requestSeqRef.current) return
+					setResults(data.recipes ?? [])
+					setIsSearching(false)
+				})
+				.catch((error) => {
+					if (
+						seq !== requestSeqRef.current ||
+						(error instanceof DOMException && error.name === 'AbortError')
+					) {
+						return
+					}
+					setResults([])
+					setIsSearching(false)
+				})
+		}, 200)
+		return () => {
+			clearTimeout(timer)
+			controller.abort()
+		}
+	}, [open, query, excludeRecipeId])
 
 	useEffect(() => {
 		if (open) {
 			setTimeout(() => inputRef.current?.focus(), 0)
 		}
 	}, [open])
-
-	const results = fetcher.data?.recipes ?? []
 
 	const linked = linkedRecipeId && linkedRecipeTitle
 	const linkedBox = linked ? (
@@ -657,15 +723,14 @@ function RecipeLinkPicker({
 				value={query}
 				onChange={(e) => {
 					setQuery(e.target.value)
-					doSearch(e.target.value)
 				}}
 				className="mb-2"
 			/>
-			{query.length < 2 ? (
+			{query.trim().length < 2 ? (
 				<p className="text-muted-foreground text-label px-2 py-3 text-center">
 					Type to search your Recipes
 				</p>
-			) : fetcher.state !== 'idle' ? (
+			) : isSearching ? (
 				<p className="text-muted-foreground text-label px-2 py-3 text-center">
 					Searching…
 				</p>
@@ -800,55 +865,54 @@ function SortableHeadingRow({
 				isDragging && 'shadow-warm-lg z-10 opacity-80',
 			)}
 		>
-			<div className="flex items-center gap-2">
-				<button
-					type="button"
-					// 44px to grab with a thumb; the negative margins keep the row's
-					// height. Hold to pick up; a swipe still scrolls.
-					className="text-muted-foreground/70 hover:text-muted-foreground active:bg-muted -my-1.5 -ml-1.5 flex size-11 shrink-0 cursor-grab touch-manipulation items-center justify-center rounded-md select-none active:cursor-grabbing"
-					aria-label="Reorder heading"
-					{...attributes}
-					{...listeners}
-				>
-					<Icon name="dots-horizontal" size="sm" />
-				</button>
+			<div className="space-y-2">
+				<div className="flex items-center gap-1">
+					<button
+						type="button"
+						// 44px to grab with a thumb; the negative margins keep the row's
+						// height. Hold to pick up; a swipe still scrolls.
+						className="text-muted-foreground/70 hover:text-muted-foreground active:bg-muted -my-1.5 -ml-1.5 flex size-11 shrink-0 cursor-grab touch-manipulation items-center justify-center rounded-md select-none active:cursor-grabbing"
+						aria-label="Reorder heading"
+						{...attributes}
+						{...listeners}
+					>
+						<DragGripIcon />
+					</button>
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={onConvertToIngredient}
+						className="text-muted-foreground -my-1.5 text-sm"
+					>
+						Make ingredient
+					</Button>
+					<div className="flex-1" />
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						onClick={onRemove}
+						disabled={!canRemove}
+						className={cn('-my-1.5 shrink-0', !canRemove && 'opacity-30')}
+						aria-label="Remove heading"
+					>
+						<Icon name="cross-1" size="sm" />
+					</Button>
+				</div>
 				<Input
 					id={`${id}-heading`}
+					data-name-input={sortKey}
 					placeholder="Section heading (e.g., Polenta, Sauce)"
 					aria-label="Section heading"
 					{...invalidProps(errors, 'name', errorId)}
 					value={ingredient.name}
 					onChange={(e) => onUpdate('name', e.target.value)}
-					className="flex-1 font-semibold"
+					className="font-semibold"
 				/>
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							onClick={onConvertToIngredient}
-							aria-label="Convert to regular ingredient"
-						>
-							<Icon name="reset" size="sm" />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Convert to regular ingredient</TooltipContent>
-				</Tooltip>
-				<Button
-					type="button"
-					variant="ghost"
-					size="icon"
-					onClick={onRemove}
-					disabled={!canRemove}
-					className={cn(!canRemove && 'opacity-30')}
-					aria-label="Remove heading"
-				>
-					<Icon name="cross-1" size="sm" />
-				</Button>
 			</div>
 			{messages.length ? (
-				<div className="pl-10">
+				<div className="pt-1">
 					<ErrorList id={errorId} errors={messages} />
 				</div>
 			) : null}

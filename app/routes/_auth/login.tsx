@@ -115,6 +115,17 @@ export default function LoginPage({ actionData }: Route.ComponentProps) {
 		shouldRevalidate: 'onBlur',
 	})
 
+	// Avoid popping open the soft keyboard over "Log in with a passkey" on
+	// touch devices and small screens.
+	useEffect(() => {
+		if (
+			window.matchMedia('(pointer: fine) and (min-width: 640px)').matches &&
+			!document.activeElement?.closest('form')
+		) {
+			document.getElementById(fields.username.id)?.focus()
+		}
+	}, [fields.username.id])
+
 	return (
 		<div
 			className={cn(
@@ -145,7 +156,6 @@ export default function LoginPage({ actionData }: Route.ComponentProps) {
 								labelProps={{ children: 'Username' }}
 								inputProps={{
 									...getInputProps(fields.username, { type: 'text' }),
-									autoFocus: true,
 									className: 'lowercase',
 									// `webauthn` lets focusing the field offer a saved passkey.
 									autoComplete: 'username webauthn',
@@ -169,7 +179,7 @@ export default function LoginPage({ actionData }: Route.ComponentProps) {
 
 							<div
 								className={cn(
-									'flex justify-between pt-3',
+									'flex justify-between gap-x-3 pt-3',
 									// Remember me keeps 16px under it for its error. With
 									// the row down to its link, the button stays 32px away.
 									isNativeShell && 'phone:pb-4',

@@ -253,7 +253,7 @@ test('a demo started from the homepage hero or closing CTA lands on Plan and Fro
 	await hydrated(page.getByRole('button', { name: 'Rename', exact: true }))
 	// The member row reads as a person, not the demo's made-up username.
 	const member = page.getByRole('listitem').filter({ hasText: 'Guest (you)' })
-	await expect(member).toHaveText(/^Guest \(you\)owner$/)
+	await expect(member).toHaveText(/^Guest \(you\)Owner$/)
 	await expect(page.getByText(/@demo-/)).toHaveCount(0)
 
 	await page.getByLabel('Household name').fill('Renamed in the demo')
@@ -334,5 +334,5 @@ test('a real member whose username starts with demo still shows it', async ({
 		username: `demo_${Math.random().toString(36).slice(2, 8)}`,
 	})
 	await page.goto('/settings/profile/household')
-	await expect(page.getByText(`@${user.username} · owner`)).toBeVisible()
+	await expect(page.getByText(`@${user.username} · Owner`)).toBeVisible()
 })

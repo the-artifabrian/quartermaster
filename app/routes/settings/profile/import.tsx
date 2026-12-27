@@ -152,9 +152,6 @@ export default function ImportData() {
 				)
 			}
 		}
-		if (fetcher.data.error) {
-			toast.error(fetcher.data.error)
-		}
 	}, [fetcher.data])
 
 	function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -300,12 +297,35 @@ export default function ImportData() {
 							)}
 						</div>
 					</div>
-					<div className="flex gap-3">
+					<div className="flex flex-wrap gap-3">
+						<Button asChild>
+							<Link to="/recipes">View Recipes</Link>
+						</Button>
+						{results.menus.created > 0 ? (
+							<Button variant="outline" asChild>
+								<Link to="/menus">View Menus</Link>
+							</Button>
+						) : null}
+						{results.meals.created > 0 || results.mealPlans.created > 0 ? (
+							<Button variant="outline" asChild>
+								<Link to="/plan">View Plan</Link>
+							</Button>
+						) : null}
+						{results.householdIngredients.created > 0 ? (
+							<Button variant="outline" asChild>
+								<Link to="/staples">View Staples</Link>
+							</Button>
+						) : null}
+						{results.shoppingLists.created > 0 ? (
+							<Button variant="outline" asChild>
+								<Link to="/shopping">View Shopping</Link>
+							</Button>
+						) : null}
 						<Button variant="outline" onClick={handleReset}>
 							Import another file
 						</Button>
-						<Button asChild>
-							<Link to="/recipes">View Recipes</Link>
+						<Button variant="ghost" asChild>
+							<Link to="/settings/profile">Done</Link>
 						</Button>
 					</div>
 				</div>

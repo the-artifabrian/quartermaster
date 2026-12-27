@@ -209,3 +209,21 @@ test('someone who is no longer the owner cannot remove a member, and is told why
 		{ userId: member.userId, role: 'member' },
 	])
 })
+
+test('revoking an invite removes it and returns a confirmation toast', async () => {
+	const { owner, householdId } = await sharedHousehold()
+	const invite = await liveInvite(householdId, owner.userId)
+
+	const result = await post(owner, {
+		intent: 'revoke-invite',
+		inviteId: invite.id,
+	})
+
+	expect(await toastFrom(result)).toMatchObject({
+		type: 'success',
+		description: 'Invite link revoked.',
+	})
+	expect(await prisma.householdInvite.count({ where: { id: invite.id } })).toBe(
+		0,
+	)
+})

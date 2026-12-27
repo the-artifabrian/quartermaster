@@ -142,7 +142,7 @@ test('onboarding with link', async ({ page, navigate, getOnboardingData }) => {
 
 	await page.getByLabel(/remember me/i).check()
 
-	await page.getByRole('button', { name: /Create an account/i }).click()
+	await page.getByRole('button', { name: /Finish setup/i }).click()
 
 	await expect(page).toHaveURL(`/recipes`)
 
@@ -232,7 +232,7 @@ test('the signup form explains a bad username, then signs up', async ({
 	await page.getByLabel(/^confirm password/i).fill(onboardingData.password)
 	const usernameInput = page.getByRole('textbox', { name: /username/i })
 	const createAccountButton = page.getByRole('button', {
-		name: /create an account/i,
+		name: /finish setup/i,
 	})
 	// The button shows no status until a submit fails.
 	await expect(createAccountButton.getByRole('status')).not.toBeVisible()

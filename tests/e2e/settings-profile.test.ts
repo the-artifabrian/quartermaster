@@ -221,7 +221,9 @@ test('Deleting an account leaves the Household with the other member', async ({
 	await navigate('/settings/profile')
 
 	await expect(
-		page.getByText('Your Recipes and Shopping stay with Robin Partner.'),
+		page.getByText(
+			'Your Recipes, Menus, Plan, Staples, and Shopping stay with Robin Partner.',
+		),
 	).toBeVisible()
 	await page.getByRole('button', { name: 'Delete my account' }).click()
 	await page
@@ -305,12 +307,15 @@ test('Copying a Household invite link says Copied, or shows the link to copy by 
 		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
 		.toBe(inviteUrl)
 	// Click events record an element's text, so the token stays out of them.
-	await expect(
-		page.getByText(`/household/join?token=${invite.token}`),
-	).toHaveClass(/\bph-no-capture\b/)
+	await expect(page.getByText(inviteUrl)).toHaveClass(/\bph-no-capture\b/)
 	// The label goes back after two seconds.
 	await expect(copy).toBeVisible({ timeout: 4_000 })
+	// The newly generated invite is not duplicated under Open invites.
+	await expect(page.getByRole('button', { name: 'Copy link' })).toHaveCount(0)
 
+	// After reloading, it appears under Open invites with its friendly label.
+	await page.reload()
+	await expect(page.getByText('Invite link', { exact: true })).toBeVisible()
 	await page.evaluate(() => {
 		Object.defineProperty(navigator.clipboard, 'writeText', {
 			configurable: true,

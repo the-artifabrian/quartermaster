@@ -40,7 +40,7 @@ test('an owner who joins another Household leaves the other member in charge', a
 		})
 
 		await page.goto(`/household/join?token=${invite.token}`)
-		await expect(page.getByText('The Hosts')).toBeVisible()
+		await expect(page.getByText('The Hosts', { exact: true })).toBeVisible()
 		await page.getByRole('button', { name: 'Accept' }).click()
 		await expect(page).toHaveURL('/recipes')
 		await expect(page.getByText('You’ve joined the Household.')).toBeVisible()
@@ -66,7 +66,7 @@ test('an owner who joins another Household leaves the other member in charge', a
 		await expect(
 			page.getByRole('button', { name: 'Generate invite link' }),
 		).toBeVisible()
-		await expect(page.getByText(`@${member!.username} · owner`)).toBeVisible()
+		await expect(page.getByText(`@${member!.username} · Owner`)).toBeVisible()
 		await expect(
 			page.getByRole('button', { name: 'Leave Household' }),
 		).toHaveCount(0)

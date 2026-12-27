@@ -1,23 +1,30 @@
-import { useForm, getFormProps } from '@conform-to/react'
 import { parseWithZod } from '@conform-to/zod/v4'
 import { invariantResponse } from '@epic-web/invariant'
 import { data, redirect, useFetcher, useFetchers } from 'react-router'
-import { safeRedirect } from '#app/utils/safe-redirect.ts'
-import { ServerOnly } from 'remix-utils/server-only'
 import { z } from 'zod'
-import { Icon } from '#app/components/ui/icon.tsx'
+import { SegmentedControl } from '#app/components/ui/segmented-control.tsx'
 import { useHints, useOptionalHints } from '#app/utils/client-hints.tsx'
 import {
 	useOptionalRequestInfo,
 	useRequestInfo,
 } from '#app/utils/request-info.ts'
+import { safeRedirect } from '#app/utils/safe-redirect.ts'
 import { type Theme, setTheme } from '#app/utils/theme.server.ts'
 import { type Route } from './+types/theme-switch.ts'
+
 const ThemeFormSchema = z.object({
 	theme: z.enum(['system', 'light', 'dark']),
 	// this is useful for progressive enhancement
 	redirectTo: z.string().optional(),
 })
+
+type ThemePreference = Theme | 'system'
+
+const themeOptions = [
+	{ value: 'system', label: 'System' },
+	{ value: 'light', label: 'Light' },
+	{ value: 'dark', label: 'Dark' },
+] as const satisfies ReadonlyArray<{ value: ThemePreference; label: string }>
 
 export async function action({ request }: Route.ActionArgs) {
 	const formData = await request.formData()
@@ -42,59 +49,29 @@ export async function action({ request }: Route.ActionArgs) {
 export function ThemeSwitch({
 	userPreference,
 }: {
-	userPreference?: Theme | null
+	userPreference?: ThemePreference | null
 }) {
 	const fetcher = useFetcher<typeof action>()
-	const requestInfo = useRequestInfo()
-
-	const [form] = useForm({
-		id: 'theme-switch',
-		lastResult: fetcher.data?.result,
-	})
-
 	const optimisticMode = useOptimisticThemeMode()
-	const mode = optimisticMode ?? userPreference ?? 'system'
-	const nextMode =
-		mode === 'system' ? 'light' : mode === 'light' ? 'dark' : 'system'
-	const modeLabel = {
-		light: (
-			<Icon name="sun">
-				<span className="sr-only">Light</span>
-			</Icon>
-		),
-		dark: (
-			<Icon name="moon">
-				<span className="sr-only">Dark</span>
-			</Icon>
-		),
-		system: (
-			<Icon name="laptop">
-				<span className="sr-only">System</span>
-			</Icon>
-		),
+	const mode: ThemePreference = optimisticMode ?? userPreference ?? 'system'
+
+	function handleValueChange(next: ThemePreference) {
+		if (next === mode) return
+		void fetcher.submit(
+			{ theme: next },
+			{ method: 'POST', action: '/resources/theme-switch' },
+		)
 	}
 
 	return (
-		<fetcher.Form
-			method="POST"
-			{...getFormProps(form)}
-			action="/resources/theme-switch"
-		>
-			<ServerOnly>
-				{() => (
-					<input type="hidden" name="redirectTo" value={requestInfo.path} />
-				)}
-			</ServerOnly>
-			<input type="hidden" name="theme" value={nextMode} />
-			<div className="flex gap-2">
-				<button
-					type="submit"
-					className="-m-1.5 flex size-11 cursor-pointer items-center justify-center"
-				>
-					{modeLabel[mode]}
-				</button>
-			</div>
-		</fetcher.Form>
+		<SegmentedControl
+			aria-label="Theme"
+			role="radiogroup"
+			options={themeOptions}
+			value={mode}
+			onValueChange={handleValueChange}
+			className="shrink-0 [&>button]:px-2.5 sm:[&>button]:px-3.5"
+		/>
 	)
 }
 

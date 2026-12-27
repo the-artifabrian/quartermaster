@@ -133,7 +133,7 @@ function PlanThenShop({ today }: { today: string }) {
 const features = [
 	{
 		heading: 'Your Recipes, in one place',
-		body: 'Paste a link or the text of a Recipe, or type one in. Scale up for guests and check off ingredients as you cook.',
+		body: 'Paste a link or the text of a Recipe, or type one in. Scale up for guests, check off ingredients, and start timers from the steps.',
 		phone: 'recipe',
 	},
 	{

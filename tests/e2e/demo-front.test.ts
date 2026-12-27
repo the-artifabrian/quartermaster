@@ -257,9 +257,7 @@ test('a demo past its time still reads as a demo, with Sign up', async ({
 	await page.goto('/settings/profile')
 	await expect(banner(page)).toContainText('This demo has ended')
 	await expect(
-		page.getByText(
-			'Account, Household and backup restore are off in the demo.',
-		),
+		page.getByText('Account, Household and Import data are off in the demo.'),
 	).toBeVisible()
 })
 
@@ -277,7 +275,7 @@ test('Sign up in the banner ends the demo on its way to signup', async ({
 	await expect(form.locator('input[name="redirectTo"]')).toHaveValue('/signup')
 })
 
-test('Sign up in the banner deletes the demo user and opens signup', async ({
+test('Sign up in the banner asks to confirm and deletes the demo user on confirmation', async ({
 	page,
 	signInDemoUser,
 }) => {
@@ -285,6 +283,15 @@ test('Sign up in the banner deletes the demo user and opens signup', async ({
 	await page.goto('/recipes')
 	await hydrated(banner(page))
 	await banner(page).getByRole('button', { name: 'Sign up' }).click()
+
+	const dialog = page.getByRole('dialog', {
+		name: 'End this demo and sign up?',
+	})
+	await expect(dialog).toBeVisible()
+	await expect(
+		dialog.getByText('Your demo changes won’t be kept.'),
+	).toBeVisible()
+	await dialog.getByRole('button', { name: 'Sign up' }).click()
 
 	await expect(page).toHaveURL(/\/signup$/)
 	await expect(banner(page)).toHaveCount(0)
@@ -299,9 +306,7 @@ test('Settings leaves out what the demo blocks and keeps export and theme', asyn
 	await page.goto('/settings/profile')
 	const main = page.getByRole('main')
 	await expect(
-		main.getByText(
-			'Account, Household and backup restore are off in the demo.',
-		),
+		main.getByText('Account, Household and Import data are off in the demo.'),
 	).toBeVisible()
 	for (const name of [
 		/^Email/,

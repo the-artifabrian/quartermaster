@@ -109,6 +109,20 @@ async function refused(description: string) {
 	)
 }
 
+export function formatMemberRole(role: string) {
+	if (role === 'owner') return 'Owner'
+	if (role === 'member') return 'Member'
+	return role
+}
+
+export function filterOpenInvites<T extends { token: string }>(
+	invites: T[],
+	newToken: string | null | undefined,
+): T[] {
+	if (!newToken) return invites
+	return invites.filter((invite) => invite.token !== newToken)
+}
+
 export async function action({ request }: Route.ActionArgs) {
 	const { userId, householdId, role } = await requireUserWithHousehold(request)
 	const formData = await request.formData()
@@ -149,7 +163,15 @@ export async function action({ request }: Route.ActionArgs) {
 				throw new Response('Invalid inviteId', { status: 400 })
 			}
 			await revokeInvite(inviteId, userId, householdId)
-			return { result: null, inviteToken: null }
+			return data(
+				{ result: null, inviteToken: null },
+				{
+					headers: await createToastHeaders({
+						type: 'success',
+						description: 'Invite link revoked.',
+					}),
+				},
+			)
 		}
 		case 'remove-member': {
 			const targetUserId = formData.get('targetUserId')
@@ -321,8 +343,8 @@ function MemberRow({
 				</p>
 				<p className="text-muted-foreground text-label">
 					{member.user.isDemo
-						? member.role
-						: `@${member.user.username} · ${member.role}`}
+						? formatMemberRole(member.role)
+						: `@${member.user.username} · ${formatMemberRole(member.role)}`}
 				</p>
 			</div>
 			{isOwner && !isCurrentUser ? (
@@ -342,7 +364,7 @@ function MemberRow({
 						open={confirming}
 						onCancel={() => setConfirming(false)}
 						title={`Remove ${memberName}?`}
-						description="They lose this Household’s Recipes, Plan and Shopping."
+						description="They’ll get a new Household with copies of their Recipes. This Household’s Recipes, Menus, Plan, Staples, and Shopping stay here."
 						confirmLabel="Remove"
 						formId={formId}
 						name="intent"
@@ -367,6 +389,7 @@ function InviteSection({
 }) {
 	const createFetcher = useFetcher<typeof action>()
 	const newToken = createFetcher.data?.inviteToken
+	const openInvites = filterOpenInvites(invites, newToken)
 
 	return (
 		<div>
@@ -390,12 +413,12 @@ function InviteSection({
 				</div>
 			) : null}
 
-			{invites.length > 0 ? (
+			{openInvites.length > 0 ? (
 				<div className="mt-4 flex flex-col gap-2">
 					<p className="text-muted-foreground text-label font-semibold">
 						Open invites:
 					</p>
-					{invites.map((invite) => (
+					{openInvites.map((invite) => (
 						<InviteRow key={invite.id} invite={invite} />
 					))}
 				</div>
@@ -405,19 +428,25 @@ function InviteSection({
 }
 
 /**
- * Copies an invite link. The button reads "Copied" for two seconds; when the
- * browser refuses the copy, `failedUrl` holds the link to show for copying
- * by hand.
+ * Copies or shares an invite link. The copy button reads "Copied" for two
+ * seconds; when the browser refuses the copy, `failedUrl` holds the link to
+ * show for copying by hand.
  */
 function useCopyInviteLink(token: string) {
 	const [copied, setCopied] = useState(false)
 	const [failedUrl, setFailedUrl] = useState<string | null>(null)
+	const [canShare, setCanShare] = useState(false)
 	const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 	const { origin } = useRequestInfo()
-	useEffect(() => () => clearTimeout(timer.current), [])
+	const url = `${origin}/household/join?token=${token}`
+	useEffect(() => {
+		setCanShare(
+			typeof navigator !== 'undefined' && typeof navigator.share === 'function',
+		)
+		return () => clearTimeout(timer.current)
+	}, [])
 
 	async function copy() {
-		const url = `${origin}/household/join?token=${token}`
 		clearTimeout(timer.current)
 		try {
 			await navigator.clipboard.writeText(url)
@@ -430,7 +459,19 @@ function useCopyInviteLink(token: string) {
 		}
 	}
 
-	return { copied, failedUrl, copy }
+	async function share() {
+		try {
+			await navigator.share({
+				title: 'Join my Quartermaster Household',
+				url,
+			})
+		} catch (error) {
+			if (error instanceof DOMException && error.name === 'AbortError') return
+			void copy()
+		}
+	}
+
+	return { url, copied, failedUrl, canShare, copy, share }
 }
 
 /** The invite link, selected, for copying by hand. */
@@ -455,25 +496,38 @@ function ManualCopyField({ url }: { url: string }) {
 }
 
 function CopyLinkButton({ token }: { token: string }) {
-	const path = `/household/join?token=${token}`
-	const { copied, failedUrl, copy } = useCopyInviteLink(token)
+	const { url, copied, failedUrl, canShare, copy, share } =
+		useCopyInviteLink(token)
 
 	return (
 		<div className="flex flex-col gap-2">
-			<div className="flex min-w-0 items-center gap-2">
+			<div className="flex min-w-0 flex-wrap items-center gap-2">
 				{/* ph-no-capture keeps the token out of PostHog's click events,
 				which record the clicked element's text. */}
 				<code className="ph-no-capture bg-muted min-w-0 flex-1 truncate rounded px-2 py-1 text-base">
-					{path}
+					{url}
 				</code>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					onClick={() => void copy()}
-				>
-					{copied ? 'Copied' : 'Copy'}
-				</Button>
+				<div className="flex shrink-0 gap-2">
+					{canShare ? (
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => void share()}
+						>
+							<Icon name="share" size="sm" />
+							Share
+						</Button>
+					) : null}
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onClick={() => void copy()}
+					>
+						{copied ? 'Copied' : 'Copy'}
+					</Button>
+				</div>
 			</div>
 			{failedUrl ? <ManualCopyField url={failedUrl} /> : null}
 		</div>
@@ -485,18 +539,36 @@ function InviteRow({
 }: {
 	invite: { id: string; token: string; expiresAt: Date; createdAt: Date }
 }) {
+	const [confirming, setConfirming] = useState(false)
 	const fetcher = useFetcher<typeof action>()
-	const { copied, failedUrl, copy } = useCopyInviteLink(invite.token)
+	const formId = `revoke-invite-${invite.id}`
+	const { copied, failedUrl, canShare, copy, share } = useCopyInviteLink(
+		invite.token,
+	)
+	useEffect(() => {
+		if (fetcher.state === 'idle' && fetcher.data) setConfirming(false)
+	}, [fetcher.state, fetcher.data])
 
 	return (
 		<div className="bg-muted/40 flex flex-col gap-3 rounded-lg p-3 sm:flex-row sm:flex-wrap sm:items-center">
 			<div className="min-w-0 flex-1">
-				<code className="text-base">{invite.token.slice(0, 8)}…</code>
+				<p className="text-item-name font-medium">Invite link</p>
 				<p className="text-muted-foreground text-label">
 					Expires {new Date(invite.expiresAt).toLocaleDateString()}
 				</p>
 			</div>
-			<div className="flex shrink-0 gap-2">
+			<div className="flex shrink-0 flex-wrap gap-2">
+				{canShare ? (
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onClick={() => void share()}
+					>
+						<Icon name="share" size="sm" />
+						Share
+					</Button>
+				) : null}
 				<Button
 					type="button"
 					variant="outline"
@@ -505,17 +577,29 @@ function InviteRow({
 				>
 					{copied ? 'Copied' : 'Copy link'}
 				</Button>
-				<fetcher.Form method="POST">
+				<fetcher.Form method="POST" id={formId}>
 					<input type="hidden" name="inviteId" value={invite.id} />
-					<Button
-						type="submit"
-						name="intent"
-						value="revoke-invite"
-						variant="destructive"
+					<StatusButton
+						type="button"
+						onClick={() => setConfirming(true)}
+						variant="outline"
 						size="sm"
+						className="text-foreground-destructive hover:text-foreground-destructive"
+						status={fetcher.state !== 'idle' ? 'pending' : 'idle'}
 					>
 						Revoke
-					</Button>
+					</StatusButton>
+					<ConfirmSheet
+						open={confirming}
+						onCancel={() => setConfirming(false)}
+						title="Revoke this invite link?"
+						description="Anyone with this link won’t be able to join."
+						confirmLabel="Revoke"
+						formId={formId}
+						name="intent"
+						value="revoke-invite"
+						pending={fetcher.state !== 'idle'}
+					/>
 				</fetcher.Form>
 			</div>
 			{failedUrl ? (
@@ -541,7 +625,8 @@ function LeaveHousehold() {
 			</h3>
 			<p className="text-muted-foreground mb-4 text-base">
 				You&apos;ll get a new Household of your own. Your Recipes are copied to
-				it, and the shared Staples and Plan stay here.
+				it, and this Household&apos;s Recipes, Menus, Plan, Staples, and
+				Shopping stay here.
 			</p>
 			<fetcher.Form method="POST" id="leave-household">
 				<StatusButton
@@ -559,7 +644,7 @@ function LeaveHousehold() {
 					open={confirming}
 					onCancel={() => setConfirming(false)}
 					title="Leave this Household?"
-					description="Shared Staples and the Plan stay here; your Recipes come with you."
+					description="Your Recipes are copied to a new Household; this Household’s Recipes, Menus, Plan, Staples, and Shopping stay here."
 					confirmLabel="Leave Household"
 					formId="leave-household"
 					name="intent"

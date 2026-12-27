@@ -48,9 +48,9 @@ function dataPath(url: string) {
 }
 
 function bottomNav(page: Page) {
-	return page
-		.getByRole('navigation', { name: 'Main' })
-		.filter({ has: page.getByRole('link', { name: 'Shopping', exact: true }) })
+	return page.getByRole('navigation', { name: 'Main' }).filter({
+		has: page.getByRole('link', { name: /^Shopping(, new changes)?$/ }),
+	})
 }
 
 async function trackDataTransfer(page: Page): Promise<TransferTracker> {
@@ -146,8 +146,11 @@ async function traceTouchNavigation(
 	transferTracker: TransferTracker,
 ): Promise<TraceMetric> {
 	const link = bottomNav(page).getByRole('link', {
-		name: destination.label,
-		exact: true,
+		name:
+			destination.label === 'Shopping'
+				? /^Shopping(, new changes)?$/
+				: destination.label,
+		exact: destination.label !== 'Shopping',
 	})
 	await installTraceProbe(link)
 	const requestCountBefore = requestCounts.get(destination.path) ?? 0
@@ -809,7 +812,10 @@ test.describe('tapping the open tab again', () => {
 
 		await page.goto('/staples')
 		const nav = bottomNav(page)
-		const shopTab = tab(page, 'Shopping')
+		const shopTab = nav.getByRole('link', {
+			name: 'Shopping, new changes',
+			exact: true,
+		})
 		await expect(nav.getByTestId('shopping-activity-dot')).toBeVisible()
 		await expect(page.getByTestId('shopping-title-activity-dot')).toBeVisible()
 		await expect(shopTab).toHaveAttribute('aria-current', 'page')
@@ -821,18 +827,24 @@ test.describe('tapping the open tab again', () => {
 		await expect(page).toHaveURL('/shopping')
 		await expect(nav.getByTestId('shopping-activity-dot')).toHaveCount(0)
 
-		// Desktop ShoppingSwitch shows the dot too and clears on click.
+		// Desktop ShoppingSwitch and desktop header nav show the dot too and clear on click.
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await page.goto('/staples')
 		await expect(page.getByTestId('shopping-switch-activity-dot')).toBeVisible()
+		await expect(
+			page.getByTestId('desktop-nav-shopping-activity-dot'),
+		).toBeVisible()
 		await page
 			.getByRole('navigation', { name: 'Shopping' })
-			.getByRole('link', { name: 'Shopping', exact: true })
+			.getByRole('link', { name: /^Shopping\s*, new changes$/ })
 			.click()
 		await expect(page).toHaveURL('/shopping')
 		await expect(page.getByTestId('shopping-switch-activity-dot')).toHaveCount(
 			0,
 		)
+		await expect(
+			page.getByTestId('desktop-nav-shopping-activity-dot'),
+		).toHaveCount(0)
 	})
 })
 

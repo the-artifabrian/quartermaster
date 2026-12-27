@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { useLocation } from 'react-router'
 import { toast } from 'sonner'
 
 function subscribe(callback: () => void) {
@@ -30,14 +31,23 @@ export function useIsOnline() {
 	return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }
 
+function isShoppingPath(pathname: string) {
+	const normalized =
+		pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+	return normalized === '/shopping'
+}
+
 export function OfflineIndicator() {
 	const isOnline = useIsOnline()
+	const { pathname } = useLocation()
+	const suppressToast = isShoppingPath(pathname)
 
 	useEffect(() => {
-		if (!isOnline) {
+		if (!isOnline && !suppressToast) {
 			toast.warning("You're offline", {
 				id: TOAST_ID,
-				description: 'Changes won’t save while you’re offline.',
+				description:
+					'Shopping checks and adds will sync when you reconnect. Other changes won’t save.',
 				duration: Infinity,
 			})
 			shown = true
@@ -48,7 +58,7 @@ export function OfflineIndicator() {
 			toast.dismiss(TOAST_ID)
 			shown = false
 		}
-	}, [isOnline])
+	}, [isOnline, suppressToast])
 
 	return null
 }

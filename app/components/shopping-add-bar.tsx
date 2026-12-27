@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useRevalidator } from 'react-router'
+import { useIsOnline } from '#app/components/offline-indicator.tsx'
 import { WarningBanner } from '#app/components/shopping-warning-banner.tsx'
 import { BottomSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
@@ -27,7 +28,7 @@ type AddedRow = {
 
 type AddedLine = AddedRow & {
 	/** Its Undo: not tapped, waiting on the server, or refused and why. */
-	undo: 'ready' | 'sending' | 'failed' | 'changed'
+	undo: 'ready' | 'sending' | 'failed' | 'changed' | 'sent'
 }
 
 function addedRow(data: unknown): AddedRow | null {
@@ -102,6 +103,7 @@ export function ShoppingAddBar({
 	const qtyInputRef = useRef<HTMLInputElement>(null)
 	const addedListRef = useRef<HTMLUListElement>(null)
 	const revalidator = useRevalidator()
+	const isOnline = useIsOnline()
 
 	const handleItemAdded = useCallback((data: Record<string, unknown>) => {
 		const row = addedRow(data)
@@ -150,6 +152,7 @@ export function ShoppingAddBar({
 		setWasOpen(open)
 		if (open) {
 			resetForm()
+			setShowQty(false)
 			setAdded([])
 			setDataBeforeOpen(fetcher.data)
 		}
@@ -212,7 +215,7 @@ export function ShoppingAddBar({
 			if (removed) {
 				setAdded((lines) => lines.filter((other) => other.id !== line.id))
 			} else {
-				setUndo(line.id, 'failed')
+				setUndo(line.id, 'sent')
 			}
 			return
 		}
@@ -294,6 +297,17 @@ export function ShoppingAddBar({
 									setQuantity('')
 									setUnit('')
 								}}
+								onAddAnyway={() => {
+									const fd = new FormData()
+									fd.set('originClientId', getHouseholdClientId())
+									fd.set('intent', 'add')
+									fd.set('horizon', NEXT_SHOP)
+									fd.set('force', 'true')
+									fd.set('name', name)
+									if (quantity) fd.set('quantity', quantity)
+									if (unit) fd.set('unit', unit)
+									void fetcher.submit(fd, { method: 'POST' })
+								}}
 							/>
 						)}
 						<fetcher.Form
@@ -373,7 +387,7 @@ export function ShoppingAddBar({
 								<button
 									type="button"
 									onClick={isRecording ? stopRecording : startRecording}
-									disabled={isTranscribing}
+									disabled={isTranscribing || (!isOnline && !isRecording)}
 									className={cn(
 										'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
 										isRecording
@@ -385,7 +399,9 @@ export function ShoppingAddBar({
 											? 'Stop recording'
 											: isTranscribing
 												? 'Transcribing…'
-												: 'Voice input'
+												: !isOnline
+													? 'Voice input (offline)'
+													: 'Voice input'
 									}
 								>
 									{isTranscribing ? (
@@ -398,7 +414,7 @@ export function ShoppingAddBar({
 									type="submit"
 									disabled={!name.trim() || fetcher.state !== 'idle'}
 									className="bg-primary-fill text-primary-foreground flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
-									aria-label={canForce ? 'Add anyway' : 'Add to Next shop'}
+									aria-label="Add to Next shop"
 								>
 									<Icon name="plus" className="size-5" />
 								</button>
@@ -469,15 +485,19 @@ export function ShoppingAddBar({
 											</span>
 										)}
 									</p>
-									{(line.undo === 'changed' || line.undo === 'failed') && (
+									{(line.undo === 'changed' ||
+										line.undo === 'failed' ||
+										line.undo === 'sent') && (
 										<p role="status" className="text-muted-foreground text-sm">
 											{line.undo === 'changed'
 												? 'It changed since you added it, so it stays.'
-												: 'Couldn’t take it back. Try again.'}
+												: line.undo === 'sent'
+													? 'Already sent to Shopping — remove it from the list.'
+													: 'Couldn’t take it back. Try again.'}
 										</p>
 									)}
 								</div>
-								{line.undo !== 'changed' && (
+								{line.undo !== 'changed' && line.undo !== 'sent' && (
 									<button
 										type="button"
 										onClick={() => void undoAdd(line)}

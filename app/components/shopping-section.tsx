@@ -14,12 +14,15 @@ import {
 } from '#app/components/undo-delete.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { type useShoppingChecks } from '#app/hooks/use-shopping-checks.tsx'
-import { HouseholdClientInput } from '#app/utils/household-client.tsx'
+import {
+	HouseholdClientInput,
+	getHouseholdClientId,
+} from '#app/utils/household-client.tsx'
 import { LATER, type ShoppingHorizon } from '#app/utils/shopping-horizon.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { type PlacedRow } from '#app/utils/shopping-check-order.ts'
 import { parseTypedItem } from '#app/utils/parse-speech-item.ts'
-import { type DisplayShoppingItem } from '#app/utils/shopping-optimistic.ts'
+import { type PendingShoppingItem } from '#app/hooks/use-pending-shopping-items.ts'
 import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 
 export function LaterQuickAdd({ listId }: { listId?: string }) {
@@ -52,6 +55,15 @@ export function LaterQuickAdd({ listId }: { listId?: string }) {
 					actionData={warningData}
 					onDismiss={() => setWarningDismissed(true)}
 					onMoved={() => setName('')}
+					onAddAnyway={() => {
+						const fd = new FormData()
+						fd.set('originClientId', getHouseholdClientId())
+						fd.set('intent', 'add')
+						fd.set('horizon', LATER)
+						fd.set('force', 'true')
+						fd.set('name', name)
+						void fetcher.submit(fd, { method: 'POST' })
+					}}
 				/>
 			)}
 			<fetcher.Form
@@ -109,7 +121,7 @@ export function LaterQuickAdd({ listId }: { listId?: string }) {
 					type="submit"
 					disabled={!name.trim() || fetcher.state !== 'idle'}
 					className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50"
-					aria-label={canForce ? 'Add to Later anyway' : 'Add to Later'}
+					aria-label="Add to Later"
 				>
 					<Icon name="plus" className="size-5" />
 				</button>
@@ -119,7 +131,7 @@ export function LaterQuickAdd({ listId }: { listId?: string }) {
 }
 
 /** A row placed by its check, and the part of Next shop it shows in. */
-export type ListedRow = PlacedRow<DisplayShoppingItem> & {
+export type ListedRow = PlacedRow<PendingShoppingItem> & {
 	group?: 'to-buy' | 'checked'
 }
 
@@ -136,6 +148,7 @@ export function ShoppingItems({
 	focusFollows,
 	onFocusFollowed,
 	checkedHeading,
+	checkedCollapsed = false,
 	className,
 }: {
 	rows: ListedRow[]
@@ -147,6 +160,7 @@ export function ShoppingItems({
 	focusFollows?: ReadonlySet<string>
 	onFocusFollowed?: (id: string) => void
 	checkedHeading?: ReactNode
+	checkedCollapsed?: boolean
 	className?: string
 }) {
 	const hidden = useHiddenRows()
@@ -166,6 +180,9 @@ export function ShoppingItems({
 					hidden={hidden.has(item.id) || folding}
 					entering={entering.has(item.id) || arriving}
 					instant={(hidden.get(item.id) ?? entering.get(item.id)) === 'instant'}
+					className={cn(
+						checkedCollapsed && group === 'checked' && 'hidden print:md:block',
+					)}
 				>
 					<ShoppingListItemCard
 						checks={checks}

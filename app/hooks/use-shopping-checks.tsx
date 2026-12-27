@@ -71,6 +71,7 @@ export function useShoppingChecks(serverItems: Item[], listId: string) {
 		items,
 		pendingIds: pendingEntries.map((p) => p.entry.itemId),
 		notices: shoppingOutboxManager.getNotices(listId),
+		dismissNotices: () => shoppingOutboxManager.clearNotices(listId),
 		state: (id: string) => pendingById.get(id)?.status,
 		/** Whether the row's check is saved checked: a check still out doesn't count. */
 		savedChecked: (item: Item) =>

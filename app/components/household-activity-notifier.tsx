@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { useNavigate, useRouteLoaderData } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { useLocation, useNavigate, useRouteLoaderData } from 'react-router'
 import { toast } from 'sonner'
 import { type loader as rootLoader } from '#app/root.tsx'
 import {
@@ -14,8 +14,15 @@ import { useOptionalUser } from '#app/utils/user.ts'
 // one batch, so a resume can't drip 50 toasts over the content.
 const BATCH_WINDOW_MS = 300
 
+function normalizePath(pathname: string) {
+	return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+}
+
 export function HouseholdActivityNotifier() {
 	const navigate = useNavigate()
+	const { pathname } = useLocation()
+	const pathnameRef = useRef(normalizePath(pathname))
+	pathnameRef.current = normalizePath(pathname)
 	const userId = useOptionalUser()?.id
 	const householdId =
 		useRouteLoaderData<typeof rootLoader>('root')?.householdId ?? null
@@ -28,9 +35,12 @@ export function HouseholdActivityNotifier() {
 			flushTimer = null
 			const batch = pending
 			pending = []
+			if (batch.length === 0) return
+			const currentPath = pathnameRef.current
 			for (const { message, url } of formatEventBatch(batch)) {
+				const showAction = url != null && normalizePath(url) !== currentPath
 				toast(message, {
-					action: url
+					action: showAction
 						? {
 								label: 'View',
 								onClick: () => navigate(url),
@@ -43,6 +53,14 @@ export function HouseholdActivityNotifier() {
 		const unsubscribe = subscribeToHouseholdEvents((event) => {
 			// Own-device activity refreshes data without announcing ourselves.
 			if (event.userId === userId) return
+			// On /shopping, live refresh updates rows in place without noisy
+			// per-item check toasts.
+			if (
+				event.type === 'shopping_list_item_toggled' &&
+				pathnameRef.current === '/shopping'
+			) {
+				return
+			}
 			pending.push({
 				type: event.type,
 				payload: event.payload,

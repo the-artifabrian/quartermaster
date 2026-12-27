@@ -99,7 +99,7 @@ export function createShoppingOutboxManager({
 	const checks = new Map<string, CheckStateEntry>()
 	const adds = new Map<string, AddStateEntry>()
 	const confirmed = new Map<string, DisplayShoppingItem | null>()
-	const notices = new Map<string, string>()
+	const notices = new Map<string, { message: string; listId: string }>()
 	const listeners = new Set<() => void>()
 	const addFlushedListeners = new Set<(payload: AddFlushedPayload) => void>()
 	let storageChain: Promise<void> = Promise.resolve()
@@ -198,10 +198,10 @@ export function createShoppingOutboxManager({
 		confirmed.set(state.entry.itemId, item)
 		checks.delete(state.entry.itemId)
 		if (notice)
-			notices.set(
-				state.entry.itemId,
-				`${state.entry.itemSnapshot.name}: ${notice}`,
-			)
+			notices.set(state.entry.itemId, {
+				message: `${state.entry.itemSnapshot.name}: ${notice}`,
+				listId: state.entry.listId,
+			})
 		await queueCheckPersist(state.entry.key, () =>
 			storage.delete(state.entry.key),
 		)
@@ -429,10 +429,10 @@ export function createShoppingOutboxManager({
 			// Invalid or denied: drop so it doesn't loop forever.
 			adds.delete(state.entry.key)
 			await queuePersist(() => storage.delete(state.entry.key))
-			notices.set(
-				state.entry.key,
-				`${state.entry.name}: Couldn’t add this item. Reload Shopping to continue.`,
-			)
+			notices.set(state.entry.key, {
+				message: `${state.entry.name}: Couldn’t add this item. Reload Shopping to continue.`,
+				listId: state.entry.listId,
+			})
 			emit()
 		} catch {
 			if (!isAddStillActive(state.entry.key, state, epoch)) return
@@ -580,7 +580,10 @@ export function createShoppingOutboxManager({
 			if (result.action === 'drop' || result.action === 'conflict') {
 				checks.delete(id)
 				if (result.action === 'conflict') confirmed.set(id, result.item)
-				notices.set(id, result.notice)
+				notices.set(id, {
+					message: result.notice,
+					listId: state.entry.listId,
+				})
 				void queueCheckPersist(state.entry.key, () =>
 					storage.delete(state.entry.key),
 				)
@@ -604,7 +607,13 @@ export function createShoppingOutboxManager({
 	}
 
 	function toggleCheck(item: DisplayShoppingItem) {
-		if (!scope || item.id.startsWith('optimistic:')) return
+		if (
+			!scope ||
+			item.id.startsWith('optimistic:') ||
+			item.id.startsWith('queued:')
+		) {
+			return
+		}
 		notices.delete(item.id)
 		const existing = checks.get(item.id)
 
@@ -811,13 +820,22 @@ export function createShoppingOutboxManager({
 			return out
 		},
 		getNotices(listId?: string): string[] {
-			if (!listId) return [...notices.values()]
+			if (!listId) return [...notices.values()].map((entry) => entry.message)
 			const out: string[] = []
-			for (const [key, message] of notices) {
-				const known = confirmed.get(key)
-				if (!known || known.listId === listId) out.push(message)
+			for (const entry of notices.values()) {
+				if (!entry.listId || entry.listId === listId) out.push(entry.message)
 			}
 			return out
+		},
+		clearNotices(listId?: string) {
+			let changed = false
+			for (const [key, entry] of notices) {
+				if (!listId || !entry.listId || entry.listId === listId) {
+					notices.delete(key)
+					changed = true
+				}
+			}
+			if (changed) emit()
 		},
 	}
 }

@@ -795,9 +795,10 @@ test('offline checks and quick-adds survive tab switches and auto-flush on recon
 	await expect(riceRow(page)).toBeVisible()
 
 	await context.setOffline(true)
-	await expect(page.getByText("You're offline")).toBeVisible()
-	await page.getByRole('button', { name: 'Close toast' }).click()
-	await expect(page.getByText("You're offline")).toBeHidden()
+	await expect(page.getByTestId('shopping-offline-strip')).toBeVisible()
+	await expect(
+		page.locator('[data-sonner-toast]').filter({ hasText: "You're offline" }),
+	).toHaveCount(0)
 
 	// Check off Rice and quick-add Apples while offline.
 	await riceRow(page)
@@ -863,9 +864,10 @@ test('offline check protects against version conflict when another member edits 
 	await openShopping(page)
 
 	await context.setOffline(true)
-	await expect(page.getByText("You're offline")).toBeVisible()
-	await page.getByRole('button', { name: 'Close toast' }).click()
-	await expect(page.getByText("You're offline")).toBeHidden()
+	await expect(page.getByTestId('shopping-offline-strip')).toBeVisible()
+	await expect(
+		page.locator('[data-sonner-toast]').filter({ hasText: "You're offline" }),
+	).toHaveCount(0)
 	await riceRow(page)
 		.getByRole('button', { name: /^Check off / })
 		.click()
@@ -899,9 +901,10 @@ test('logout clears the IndexedDB Shopping outbox', async ({
 	await openShopping(page)
 
 	await context.setOffline(true)
-	await expect(page.getByText("You're offline")).toBeVisible()
-	await page.getByRole('button', { name: 'Close toast' }).click()
-	await expect(page.getByText("You're offline")).toBeHidden()
+	await expect(page.getByTestId('shopping-offline-strip')).toBeVisible()
+	await expect(
+		page.locator('[data-sonner-toast]').filter({ hasText: "You're offline" }),
+	).toHaveCount(0)
 	await riceRow(page)
 		.getByRole('button', { name: /^Check off / })
 		.click()

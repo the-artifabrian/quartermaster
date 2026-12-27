@@ -1130,10 +1130,13 @@ test('the phone add sheet opens empty after each way of closing it, and still ad
 		await unit.fill('kg')
 		await close()
 		await expect(sheet, `closed with ${way}`).toBeHidden()
-		// Leaving, the sheet showed what was typed; it clears on the next open.
+		// Leaving, the sheet showed what was typed; it clears and collapses
+		// Qty & unit on the next open.
 		await addItem.click()
 		await expect(name).toBeFocused()
 		await expect(name, `reopened after ${way}`).toHaveValue('')
+		await expect(quantity, `reopened qty collapsed after ${way}`).toBeHidden()
+		await sheet.getByRole('button', { name: '+ Qty & unit' }).click()
 		await expect(quantity, `reopened after ${way}`).toHaveValue('')
 		await expect(unit, `reopened after ${way}`).toHaveValue('')
 	}

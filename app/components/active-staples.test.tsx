@@ -4,7 +4,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { createRoutesStub, useLoaderData } from 'react-router'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import { ActiveStaples } from './active-staples.tsx'
 
 const largeStapleList = [
@@ -208,6 +209,105 @@ test('an empty list explains what a Staple is for', () => {
 	render(<Stub initialEntries={['/']} />)
 
 	expect(screen.getByRole('heading', { name: 'No Staples yet' })).toBeVisible()
+	expect(screen.getByText('Things you usually have.')).toBeVisible()
 	expect(screen.queryByRole('list', { name: 'Staples' })).toBeNull()
 	expect(screen.getByRole('button', { name: 'Add Staple' })).toBeVisible()
+})
+
+afterEach(async () => {
+	await shoppingOutboxManager.clearOnLogout()
+	vi.restoreAllMocks()
+	Object.defineProperty(navigator, 'onLine', {
+		configurable: true,
+		get: () => true,
+	})
+})
+
+test('drops "Things you usually have." subtitle once Staples is populated', () => {
+	renderStaples()
+	expect(screen.queryByText('Things you usually have.')).toBeNull()
+})
+
+test('tapping Need offline queues into outbox, deduplicates, preserves verbatim name, and shows optimistic On list', async () => {
+	await shoppingOutboxManager.setScope({ userId: 'u1', householdId: 'h1' })
+	Object.defineProperty(navigator, 'onLine', {
+		configurable: true,
+		get: () => false,
+	})
+	const actionSpy = vi.fn(async () => ({ status: 'success' }))
+	const Stub = createRoutesStub([
+		{
+			path: '/staples',
+			Component: () => (
+				<ActiveStaples
+					staples={[
+						{ id: 'milk', displayName: '2% milk', onShoppingList: false },
+					]}
+				/>
+			),
+			action: actionSpy,
+		},
+	])
+	render(<Stub initialEntries={['/staples']} />)
+	const user = userEvent.setup()
+
+	const needButton = screen.getByRole('button', { name: 'Need, 2% milk' })
+	await user.click(needButton)
+
+	await waitFor(() =>
+		expect(
+			screen.getByRole('button', { name: 'On list, 2% milk' }),
+		).toBeVisible(),
+	)
+	expect(actionSpy).not.toHaveBeenCalled()
+
+	const queued = shoppingOutboxManager.getQueuedAdds('')
+	expect(queued).toHaveLength(1)
+	expect(queued[0]).toMatchObject({
+		name: '2% milk',
+		quantity: null,
+		unit: null,
+		horizon: 'next',
+	})
+
+	// Second tap offline deduplicates cleanly.
+	await user.click(screen.getByRole('button', { name: 'On list, 2% milk' }))
+	await waitFor(() =>
+		expect(shoppingOutboxManager.getQueuedAdds('')).toHaveLength(1),
+	)
+	expect(actionSpy).not.toHaveBeenCalled()
+})
+
+test('Add Staple offline shows inline error without hitting server action and clears on input change', async () => {
+	Object.defineProperty(navigator, 'onLine', {
+		configurable: true,
+		get: () => false,
+	})
+	const actionSpy = vi.fn(async () => ({ status: 'success' }))
+	const Stub = createRoutesStub([
+		{
+			path: '/staples',
+			Component: () => (
+				<ActiveStaples
+					staples={[{ id: 'salt', displayName: 'Salt', onShoppingList: false }]}
+				/>
+			),
+			action: actionSpy,
+		},
+	])
+	render(<Stub initialEntries={['/staples']} />)
+	const user = userEvent.setup()
+
+	await user.click(screen.getByRole('button', { name: 'Add Staple' }))
+	const input = screen.getByRole('textbox', { name: 'Add a Staple' })
+	await user.type(input, 'Garlic')
+	await user.click(screen.getByRole('button', { name: 'Add' }))
+
+	expect(await screen.findByRole('alert')).toHaveTextContent(
+		'You’re offline — couldn’t add Staple.',
+	)
+	expect(actionSpy).not.toHaveBeenCalled()
+
+	await user.type(input, 's')
+	expect(screen.queryByText('You’re offline — couldn’t add Staple.')).toBeNull()
 })

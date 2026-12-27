@@ -53,12 +53,14 @@ function triggerResizeObserver() {
 function TestHeader({
 	enabled = true,
 	showHeader = true,
+	sticky = true,
 }: {
 	enabled?: boolean
 	showHeader?: boolean
+	sticky?: boolean
 }) {
 	const ref = useRef<HTMLDivElement>(null)
-	usePinnedHeaderOffset(ref, enabled)
+	usePinnedHeaderOffset(ref, sticky ? enabled : { enabled, sticky })
 	return showHeader ? <div ref={ref} data-testid="pinned" /> : null
 }
 
@@ -305,4 +307,57 @@ test('no-ops cleanly when matchMedia or ResizeObserver is unavailable', () => {
 
 	window.matchMedia = originalMatchMedia
 	globalThis.ResizeObserver = originalResizeObserver
+})
+
+test('tracks visible bottom clamped to 0 on scroll when sticky is false', () => {
+	const { getByTestId } = render(<TestHeader showHeader sticky={false} />)
+	const el = getByTestId('pinned')
+
+	Object.defineProperty(window, 'scrollY', {
+		writable: true,
+		configurable: true,
+		value: 20,
+	})
+	mockRect(el, { height: 60, bottom: 40 })
+	act(() => {
+		window.dispatchEvent(new Event('scroll'))
+	})
+	return new Promise<void>((resolve) => {
+		requestAnimationFrame(() => {
+			expect(
+				document.documentElement.style.getPropertyValue(
+					'--pinned-header-bottom',
+				),
+			).toBe('40px')
+
+			mockRect(el, { height: 60, bottom: -120 })
+			act(() => {
+				window.dispatchEvent(new Event('scroll'))
+			})
+			requestAnimationFrame(() => {
+				expect(
+					document.documentElement.style.getPropertyValue(
+						'--pinned-header-bottom',
+					),
+				).toBe('0px')
+				resolve()
+			})
+		})
+	})
+})
+
+test('on desktop (>= 48rem) sets --pinned-header-bottom from [data-site-header] when present', () => {
+	mockMatchMedia(false)
+	const siteHeader = document.createElement('header')
+	siteHeader.setAttribute('data-site-header', '')
+	mockRect(siteHeader, { height: 64, bottom: 64 })
+	document.body.appendChild(siteHeader)
+
+	render(<TestHeader showHeader />)
+	expect(
+		document.documentElement.style.getPropertyValue('--pinned-header-height'),
+	).toBe('')
+	expect(
+		document.documentElement.style.getPropertyValue('--pinned-header-bottom'),
+	).toBe('64px')
 })

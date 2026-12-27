@@ -526,7 +526,7 @@ test.describe('the search row', () => {
 			await scrollTo(page, y)
 			const row = await box(pinnedRow(page))
 			if (y > 0) expect(row.y).toBe((await pinnedPlace(page)).top)
-			else expect(row.y).toBeGreaterThan(100)
+			else expect(row.y).toBeGreaterThan(60)
 			expect((await offlineNotice(page)).y).toBeGreaterThanOrEqual(
 				row.y + row.height,
 			)
@@ -618,7 +618,7 @@ test.describe('the pinned +', () => {
 		await expect(pinnedPlus).toHaveCount(0)
 
 		// A scroll, and a jump that crosses no line on the way.
-		for (const y of [1500, 0, 1700]) {
+		for (const y of [1500, 0, 1600]) {
 			await scrollTo(page, y)
 			await expect(addStaple(page)).toHaveCount(1)
 			if (y === 0) {

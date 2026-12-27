@@ -363,6 +363,11 @@ export function BottomNav({
 							state={VIA_TAB_BAR}
 							defaultShouldRevalidate={defaultShouldRevalidate}
 							aria-current={isActive ? 'page' : undefined}
+							aria-label={
+								item.to === '/shopping' && showShoppingDot
+									? 'Shopping, new changes'
+									: undefined
+							}
 							aria-busy={isPending || undefined}
 							data-bottom-nav-tab={item.destination}
 							data-pending={isPending ? 'true' : undefined}
@@ -483,6 +488,7 @@ export function BottomNav({
 								)}
 								{item.to === '/shopping' && showShoppingDot && (
 									<span
+										aria-hidden="true"
 										data-testid="shopping-activity-dot"
 										className="bg-primary absolute -top-0.5 -right-0.5 size-2 rounded-full"
 									/>
@@ -495,6 +501,9 @@ export function BottomNav({
 								)}
 							>
 								{item.label}
+								{item.to === '/shopping' && showShoppingDot && (
+									<span className="sr-only">, new changes</span>
+								)}
 							</span>
 						</Link>
 					)

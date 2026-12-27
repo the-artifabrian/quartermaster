@@ -17,6 +17,8 @@ import { demandIdentity } from '#app/utils/shopping-demand.server.ts'
 import { NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
 import { staleWhileRevalidate } from '#app/utils/loader-cache.ts'
+import { isNetworkFailure } from '#app/utils/network-failure.ts'
+import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from './+types/index.ts'
 
@@ -175,6 +177,46 @@ export async function clientLoader(args: Route.ClientLoaderArgs) {
 	return staleWhileRevalidate(args)
 }
 clientLoader.hydrate = false as const
+
+export async function clientAction({
+	request,
+	serverAction,
+}: Route.ClientActionArgs) {
+	const copy = request.clone()
+	try {
+		return await serverAction()
+	} catch (error) {
+		if (!isNetworkFailure(error)) throw error
+		const formData = await copy.formData()
+		const intent = formData.get('intent')
+		if (intent === 'add-staple') {
+			return {
+				status: 'error' as const,
+				action: 'add-staple' as const,
+				message: 'You’re offline — couldn’t add Staple.',
+			}
+		}
+		if (intent === 'add-staple-to-shop' && shoppingOutboxManager.getScope()) {
+			const displayName = String(formData.get('displayName') ?? '').trim()
+			if (!displayName) throw error
+			await shoppingOutboxManager.enqueueAdd({
+				listId: '',
+				name: displayName,
+				quantity: null,
+				unit: null,
+				horizon: NEXT_SHOP,
+				flushImmediately: false,
+			})
+			return {
+				status: 'success' as const,
+				action: 'add-staple-to-shop' as const,
+				queued: true,
+				message: `${displayName} saved offline. Will add to Next shop when you reconnect.`,
+			}
+		}
+		throw error
+	}
+}
 
 export default function StaplesIndex({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData)

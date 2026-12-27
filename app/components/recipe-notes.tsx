@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useFetcher } from 'react-router'
+import { toast } from 'sonner'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Textarea } from '#app/components/ui/textarea.tsx'
@@ -9,6 +10,7 @@ import { MAX_RECIPE_NOTES_LENGTH } from '#app/utils/recipe-validation.ts'
 
 type NotesActionData = {
 	success: boolean
+	notes?: string | null
 	error?: string
 	offline?: boolean
 }
@@ -46,9 +48,15 @@ export function RecipeNotes({
 
 	useFetcherSettled(fetcher, (data) => {
 		if (data?.success) {
+			const hadNotes = Boolean(notes)
+			const hasNotes = Boolean(data.notes)
 			setLocalError(null)
 			setEditing(false)
-			requestAnimationFrame(() => editButtonRef.current?.focus())
+			if (hadNotes !== hasNotes) {
+				toast.success(hasNotes ? 'Note saved' : 'Note removed')
+			} else {
+				requestAnimationFrame(() => editButtonRef.current?.focus())
+			}
 		} else if (data?.error) {
 			setLocalError(data.error)
 		}

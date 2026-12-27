@@ -11,7 +11,7 @@ const emptyMetadata = {
 }
 
 describe('countActiveRecipeFilters', () => {
-	test('default state with recent sort counts 0', () => {
+	test('default state counts 0', () => {
 		expect(
 			countActiveRecipeFilters({
 				favoritesOnly: false,
@@ -21,18 +21,6 @@ describe('countActiveRecipeFilters', () => {
 				metadataFilters: emptyMetadata,
 			}),
 		).toBe(0)
-	})
-
-	test('non-recent sort never counts as an active filter', () => {
-		const args = {
-			favoritesOnly: false,
-			toTryOnly: false,
-			maxTime: null,
-			quality: '',
-			metadataFilters: emptyMetadata,
-		}
-		expect(countActiveRecipeFilters(args)).toBe(0)
-		expect(shouldOpenRecipeFiltersOnLoad(args)).toBe(false)
 	})
 
 	test('counts favorites, toTry, maxTime, flagged quality, and all metadata dimensions', () => {

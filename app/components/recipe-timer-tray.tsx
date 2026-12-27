@@ -116,10 +116,11 @@ export type StartRecipeTimerInput = {
 	durationLabel?: string
 }
 
-const STEP_LABEL_NEW_RE = /^Step\s+(\d+)\s*·\s*(.+)$/i
-const STEP_LABEL_LEGACY_RE = /^(?:.+?\s*·\s*)?Step\s+(\d+)\s*\((.+)\)$/i
+const STEP_LABEL_NEW_RE = /^(?:(.+?)\s*·\s*)?Step\s+(\d+)\s*·\s*(.+)$/i
+const STEP_LABEL_LEGACY_RE = /^(?:(.+?)\s*·\s*)?Step\s+(\d+)\s*\((.+)\)$/i
 
 function parseStepLabel(label: string): {
+	prefix?: string
 	stepNumber: number
 	durationLabel: string
 } | null {
@@ -127,15 +128,17 @@ function parseStepLabel(label: string): {
 	const modern = STEP_LABEL_NEW_RE.exec(trimmed)
 	if (modern) {
 		return {
-			stepNumber: Number(modern[1]),
-			durationLabel: modern[2]!.trim(),
+			...(modern[1]?.trim() ? { prefix: modern[1].trim() } : {}),
+			stepNumber: Number(modern[2]),
+			durationLabel: modern[3]!.trim(),
 		}
 	}
 	const legacy = STEP_LABEL_LEGACY_RE.exec(trimmed)
 	if (legacy) {
 		return {
-			stepNumber: Number(legacy[1]),
-			durationLabel: legacy[2]!.trim(),
+			...(legacy[1]?.trim() ? { prefix: legacy[1].trim() } : {}),
+			stepNumber: Number(legacy[2]),
+			durationLabel: legacy[3]!.trim(),
 		}
 	}
 	return null
@@ -150,7 +153,8 @@ function isOnRecipePage(recipeId: string, pathname?: string): boolean {
 /**
  * Formats a timer label as **`Step N · dur`** primary, with the Recipe title
  * shown as secondary context only when viewing another route. Normalizes
- * legacy `"Title · Step N (dur)"` timers persisted before this format change.
+ * legacy `"Title · Step N (dur)"` timers and AlarmKit-reconstructed
+ * `"Title · Step N · dur"` timers.
  */
 export function formatTimerLabel(
 	timer: Pick<RecipeTimer, 'recipeId' | 'recipeTitle' | 'label'>,
@@ -165,20 +169,21 @@ export function formatTimerLabel(
 		? `Step ${parsed.stepNumber} · ${parsed.durationLabel}`
 		: timer.label
 	const short = parsed ? `Step ${parsed.stepNumber}` : timer.label
+	const recipeTitle = timer.recipeTitle.trim() || parsed?.prefix?.trim() || ''
 	const showRecipeTitle =
-		Boolean(timer.recipeTitle.trim()) &&
-		!isOnRecipePage(timer.recipeId, currentPathname)
+		Boolean(recipeTitle) && !isOnRecipePage(timer.recipeId, currentPathname)
 	return {
 		primary,
 		short,
-		secondary: showRecipeTitle ? timer.recipeTitle.trim() : null,
+		secondary: showRecipeTitle ? recipeTitle : null,
 	}
 }
 
 /**
  * Finds an active (running or paused) timer matching the same Recipe, step,
- * and duration cue so tapping an already-running cue focuses it instead of
- * spawning duplicate timers.
+ * and immutable duration cue label so tapping an already-running cue focuses
+ * it instead of spawning duplicate timers — and extending a timer with `+1m`
+ * never collides with another cue of the longer duration on the same step.
  */
 export function findExistingTimerForCue(
 	timers: readonly RecipeTimer[],
@@ -186,7 +191,7 @@ export function findExistingTimerForCue(
 		recipeId: string
 		stepNumber: number
 		durationLabel: string
-		durationSeconds: number
+		durationSeconds?: number
 	},
 ): RecipeTimer | undefined {
 	return timers.find((timer) => {
@@ -195,8 +200,7 @@ export function findExistingTimerForCue(
 		const parsed = parseStepLabel(timer.label)
 		if (!parsed || parsed.stepNumber !== cue.stepNumber) return false
 		return (
-			parsed.durationLabel.toLowerCase() === cue.durationLabel.toLowerCase() ||
-			timer.durationSeconds === cue.durationSeconds
+			parsed.durationLabel.toLowerCase() === cue.durationLabel.toLowerCase()
 		)
 	})
 }
@@ -505,9 +509,35 @@ export function useRecipeTimers({
 		})
 	}, [readCurrent, commit, startWebTimer])
 
+	const hasPendingCue = useCallback(
+		(cue: { recipeId: string; stepNumber: number; durationLabel: string }) => {
+			for (const pending of pendingNativeTimersRef.current.values()) {
+				if (pending.input.recipeId !== cue.recipeId) continue
+				const parsed = parseStepLabel(pending.input.label)
+				if (
+					parsed &&
+					parsed.stepNumber === cue.stepNumber &&
+					parsed.durationLabel.toLowerCase() === cue.durationLabel.toLowerCase()
+				) {
+					return true
+				}
+			}
+			return false
+		},
+		[],
+	)
+
 	const start = useCallback(
 		(input: StartRecipeTimerInput) => {
 			if (hasNativeSystemTimers()) {
+				for (const pending of pendingNativeTimersRef.current.values()) {
+					if (
+						pending.input.recipeId === input.recipeId &&
+						pending.input.label === input.label
+					) {
+						return
+					}
+				}
 				const id = createNativeTimerId()
 				pendingNativeTimersRef.current.set(id, { input, startedAt: Date.now() })
 				const posted = scheduleShellTimer({
@@ -662,6 +692,7 @@ export function useRecipeTimers({
 		timers,
 		now,
 		start,
+		hasPendingCue,
 		pause,
 		resume,
 		extendMinute,
@@ -693,6 +724,24 @@ function ActiveRecipeTimersProvider({
 		setExpanded(true)
 		setFocusedTimerId(id)
 	}, [])
+	const handleExpandedChange = useCallback((next: boolean) => {
+		setExpanded(next)
+		if (!next) setFocusedTimerId(null)
+	}, [])
+	const handleCancel = useCallback(
+		(id: string) => {
+			setFocusedTimerId((current) => (current === id ? null : current))
+			recipeTimers.cancel(id)
+		},
+		[recipeTimers],
+	)
+	const handleDismissDone = useCallback(
+		(id: string) => {
+			setFocusedTimerId((current) => (current === id ? null : current))
+			recipeTimers.dismissDone(id)
+		},
+		[recipeTimers],
+	)
 	const value: RecipeTimersValue = {
 		...recipeTimers,
 		focusTimer,
@@ -704,13 +753,13 @@ function ActiveRecipeTimersProvider({
 				timers={recipeTimers.timers}
 				now={recipeTimers.now}
 				expanded={expanded}
-				onExpandedChange={setExpanded}
+				onExpandedChange={handleExpandedChange}
 				focusedTimerId={focusedTimerId}
 				onPause={recipeTimers.pause}
 				onResume={recipeTimers.resume}
 				onAddMinute={recipeTimers.extendMinute}
-				onCancel={recipeTimers.cancel}
-				onDismissDone={recipeTimers.dismissDone}
+				onCancel={handleCancel}
+				onDismissDone={handleDismissDone}
 			/>
 		</RecipeTimersContext>
 	)
@@ -803,6 +852,13 @@ export function RecipeTimerTray({
 		}
 	}, [timers, location.pathname, setExpanded])
 
+	const focusedRowRef = useRef<HTMLDivElement>(null)
+	useEffect(() => {
+		if (expanded && focusedTimerId) {
+			focusedRowRef.current?.scrollIntoView({ block: 'nearest' })
+		}
+	}, [expanded, focusedTimerId])
+
 	if (timers.length === 0) return null
 
 	const featured = selectFeaturedTimer(timers, now)!
@@ -850,6 +906,7 @@ export function RecipeTimerTray({
 							return (
 								<div
 									key={timer.id}
+									ref={isFocused ? focusedRowRef : undefined}
 									data-testid="recipe-timer-pill"
 									data-timer-status={timer.status}
 									className={cn(
@@ -894,7 +951,7 @@ export function RecipeTimerTray({
 												<Link
 													to={`/recipes/${timer.recipeId}`}
 													onClick={() => setExpanded(false)}
-													className="text-primary block truncate text-xs hover:underline"
+													className="text-primary desktop:min-h-0 flex min-h-11 items-center truncate text-xs hover:underline"
 												>
 													{label.secondary}
 												</Link>
@@ -951,10 +1008,10 @@ export function RecipeTimerTray({
 											<button
 												type="button"
 												onClick={() => onCancel(timer.id)}
-												aria-label={`Cancel ${label.primary}`}
-												className="text-muted-foreground hover:text-foreground hover:bg-muted desktop:size-8 flex size-11 items-center justify-center rounded-full transition-colors"
+												aria-label={`Stop ${label.primary}`}
+												className="text-muted-foreground hover:text-foreground hover:bg-muted desktop:min-h-8 desktop:px-2 flex min-h-11 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors"
 											>
-												<Icon name="cross-1" className="size-4" />
+												Stop
 											</button>
 										)}
 									</div>

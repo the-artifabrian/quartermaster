@@ -715,7 +715,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 									</span>
 								) : null}
 								{untimedCount > 0 ? (
-									<span className="text-muted-foreground/80 before:mr-1.5 before:content-['·']">
+									<span className="text-muted-foreground before:mr-1.5 before:content-['·']">
 										includes {untimedCount} untimed
 									</span>
 								) : null}

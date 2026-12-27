@@ -17,23 +17,34 @@ export function InlineTemperature({
 	const tooltipId = useId()
 	const pointerHovering = useRef(false)
 	const tooltipRef = useRef<HTMLSpanElement>(null)
+	const shiftRef = useRef(0)
 
 	useLayoutEffect(() => {
 		if (!open) {
+			shiftRef.current = 0
 			setHorizontalShift(0)
 			return
 		}
-		const el = tooltipRef.current
-		if (!el) return
-		const rect = el.getBoundingClientRect()
-		const viewportWidth = window.innerWidth
-		let shift = 0
-		if (rect.left < VIEWPORT_MARGIN) {
-			shift = VIEWPORT_MARGIN - rect.left
-		} else if (rect.right > viewportWidth - VIEWPORT_MARGIN) {
-			shift = viewportWidth - VIEWPORT_MARGIN - rect.right
+		const update = () => {
+			const el = tooltipRef.current
+			if (!el) return
+			const rect = el.getBoundingClientRect()
+			const unshiftedLeft = rect.left - shiftRef.current
+			const unshiftedRight = rect.right - shiftRef.current
+			const viewportWidth = window.innerWidth
+			let shift = 0
+			if (unshiftedLeft < VIEWPORT_MARGIN) {
+				shift = VIEWPORT_MARGIN - unshiftedLeft
+			} else if (unshiftedRight > viewportWidth - VIEWPORT_MARGIN) {
+				shift = viewportWidth - VIEWPORT_MARGIN - unshiftedRight
+			}
+			const rounded = Math.round(shift)
+			shiftRef.current = rounded
+			setHorizontalShift(rounded)
 		}
-		setHorizontalShift(Math.round(shift))
+		update()
+		window.addEventListener('resize', update)
+		return () => window.removeEventListener('resize', update)
 	}, [open])
 
 	return (
@@ -87,13 +98,14 @@ export function InlineTemperature({
 				ref={tooltipRef}
 				id={tooltipId}
 				role="tooltip"
-				style={
-					horizontalShift !== 0
-						? { transform: `translateX(calc(-50% + ${horizontalShift}px))` }
-						: undefined
-				}
+				style={{
+					translate:
+						horizontalShift !== 0
+							? `calc(-50% + ${horizontalShift}px) 0`
+							: '-50% 0',
+				}}
 				className={cn(
-					'bg-popover text-popover-foreground shadow-warm-md pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-opacity',
+					'bg-popover text-popover-foreground shadow-warm-md pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-opacity',
 					open ? 'opacity-100' : 'opacity-0',
 				)}
 				aria-hidden={!open}

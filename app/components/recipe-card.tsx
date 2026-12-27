@@ -65,7 +65,10 @@ export function RecipeCard({
 					!imageObjectKey && 'md:bg-muted max-md:hidden',
 				)}
 			>
-				<div className="absolute top-2 right-2 z-10 hidden items-center gap-1 md:flex">
+				<div
+					aria-hidden="true"
+					className="absolute top-2 right-2 z-10 hidden items-center gap-1 md:flex"
+				>
 					{isFavorite || toTry ? (
 						imageObjectKey ? (
 							// On a photo the icons sit on a paper disc/pill, so a light photo
@@ -128,16 +131,17 @@ export function RecipeCard({
 							    status icons' words. */}
 							<span>{title}</span>
 							{hasStatusIcon && (
-								// On a phone the heart and bookmark follow the name, and say
-								// so to a screen reader. A name cut at three lines cuts them
-								// off too, so a second set then ends the third line.
-								<span className="md:hidden">
+								<>
+									{/* On a phone the heart and bookmark follow the name. On
+									    desktop they sit in the card slot above, so only the
+									    screen-reader labels stay here after the title. */}
 									{isFavorite && (
 										<>
 											<Icon
 												name="heart-filled"
 												data-favorite=""
-												className="text-primary ml-2 inline-block size-3.5 align-baseline"
+												aria-hidden="true"
+												className="text-primary ml-2 inline-block size-3.5 align-baseline md:hidden"
 											/>
 											<span className="sr-only"> Favorite</span>
 										</>
@@ -147,15 +151,16 @@ export function RecipeCard({
 											<Icon
 												name="bookmark-filled"
 												data-to-try=""
+												aria-hidden="true"
 												className={cn(
-													'text-primary inline-block size-3.5 align-baseline',
+													'text-primary inline-block size-3.5 align-baseline md:hidden',
 													isFavorite ? 'ml-1' : 'ml-2',
 												)}
 											/>
 											<span className="sr-only"> To try</span>
 										</>
 									)}
-								</span>
+								</>
 							)}
 						</span>
 						{iconsClipped ? (

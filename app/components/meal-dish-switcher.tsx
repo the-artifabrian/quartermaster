@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useFetcher, useLocation, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Icon } from '#app/components/ui/icon.tsx'
@@ -137,7 +137,7 @@ export function MealDishSwitcher({
 	const navRef = useRef<HTMLElement>(null)
 	const [stickyTop, setStickyTop] = useState<number>(0)
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const header = document.querySelector('[data-site-header]')
 		if (!header) return
 		const measure = () => {
@@ -166,7 +166,7 @@ export function MealDishSwitcher({
 			aria-label="Meal dishes"
 			data-testid="meal-dish-switcher"
 			style={{ top: stickyTop }}
-			className="bg-background border-border/60 sticky z-30 -mx-4 mb-4 flex items-center border-b px-4 py-1.5 sm:-mx-8 sm:px-8 print:hidden"
+			className="bg-background border-border/60 wide:mx-0 wide:px-0 sticky z-30 -mx-4 mb-4 flex items-center border-b px-4 py-1.5 sm:-mx-8 sm:px-8 print:hidden"
 		>
 			<div className="-m-1 flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden">
 				{mealContext.items.map((item) => {

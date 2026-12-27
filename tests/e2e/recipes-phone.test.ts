@@ -868,12 +868,12 @@ test.describe('a row', () => {
 			recipeLink(page, 'Toast').locator('[data-recipe-meta]'),
 		).toHaveText('Time unknown')
 
-		// A desktop card says nothing of it, so it is never said twice.
+		// A desktop card says Favorite once after the title, never twice.
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await expect(
-			page.getByRole('heading', { name: 'Shakshuka', exact: true }),
+			page.getByRole('heading', { name: 'Shakshuka Favorite', exact: true }),
 		).toBeVisible()
-		await expect(shakshuka).not.toHaveAccessibleName(/Favorite/)
+		await expect(shakshuka).not.toHaveAccessibleName(/Favorite.*Favorite/)
 	})
 
 	test('at 320px a name wraps to three lines beside its photo without clipping, and a longer one stops at three', async ({

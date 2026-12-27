@@ -104,7 +104,7 @@ export function InstructionWithCookingCues({
 						className={cn(
 							'focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 align-baseline leading-tight font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none print:border-0 print:bg-transparent print:p-0 print:text-inherit print:no-underline',
 							isChecked
-								? 'text-faint decoration-faint/60 phone:no-underline border-transparent bg-transparent line-through'
+								? 'text-faint decoration-faint/60 phone:no-underline border-transparent bg-transparent px-0 py-0 line-through'
 								: active
 									? 'border-primary/50 bg-primary-tint text-primary ring-primary/30 ring-1'
 									: 'border-primary/20 bg-primary-tint/80 text-primary hover:bg-primary-tint hover:border-primary/35',

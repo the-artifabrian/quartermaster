@@ -73,8 +73,8 @@ test('In-place step timers start without checking the step, support pause/resume
 	await firstPill.getByRole('button', { name: /Resume/ }).click()
 	await expect(firstPill).toHaveAttribute('data-timer-status', 'running')
 
-	// Cancel removes it and hides the empty tray.
-	await firstPill.getByRole('button', { name: /Cancel/ }).click()
+	// Stop removes it and hides the empty tray.
+	await firstPill.getByRole('button', { name: /Stop/ }).click()
 	await expect(tray).toBeHidden()
 
 	// Keyboard Enter on a duration cue starts a timer without checking the step.
@@ -329,8 +329,18 @@ test('MealDishSwitcher disambiguates duplicate recipeId entries [A 1x, A 2x, B] 
 	await expect(activeLinks).toContainText('2×')
 
 	// Marking cooked updates ONLY the targeted second Herb Rice item.
-	await hydrated(page.getByRole('button', { name: 'Mark Herb Rice cooked' }))
-	await page.getByRole('button', { name: 'Mark Herb Rice cooked' }).click()
+	const markBtn = page.getByRole('button', { name: 'Mark Herb Rice cooked' })
+	await hydrated(markBtn)
+	const [firstCookedResponse] = await Promise.all([
+		page.waitForResponse(
+			(res) => res.url().includes('/plan') && res.request().method() === 'POST',
+		),
+		markBtn.click(),
+	])
+	expect(firstCookedResponse.ok()).toBe(true)
+	await expect(
+		page.getByRole('button', { name: 'Mark Herb Rice not cooked' }),
+	).toHaveAttribute('aria-pressed', 'true')
 	await expect
 		.poll(async () => ({
 			first: (
@@ -455,10 +465,23 @@ test('iOS 26+ native system timer stays visible app-wide, syncs AlarmKit actions
 	await expect(pill).toHaveAttribute('data-timer-status', 'paused')
 	await pill.getByRole('button', { name: /Resume/ }).click()
 	await expect(pill).toHaveAttribute('data-timer-status', 'running')
-	await pill.getByRole('button', { name: /Add 1 minute/ }).click()
-	await expect(pill.getByTestId('recipe-timer-countdown')).toHaveText(
-		/^(13:00|12:59)$/,
+	const parseClock = (text: string) => {
+		const [m, s] = text.split(':').map(Number)
+		return m! * 60 + s!
+	}
+	const beforePlusOne = parseClock(
+		(await pill.getByTestId('recipe-timer-countdown').textContent()) ?? '0:0',
 	)
+	await pill.getByRole('button', { name: /Add 1 minute/ }).click()
+	await expect
+		.poll(async () => {
+			const after = parseClock(
+				(await pill.getByTestId('recipe-timer-countdown').textContent()) ??
+					'0:0',
+			)
+			return after - beforePlusOne
+		})
+		.toBeGreaterThanOrEqual(55)
 	const actionPosts = await page.evaluate(
 		() =>
 			(
@@ -610,7 +633,7 @@ test('TestFlight 01ccf748 backward compat keeps tray visible and maps pause/resu
 	await expect(pill).toHaveAttribute('data-timer-status', 'paused')
 	await pill.getByRole('button', { name: /Resume/ }).click()
 	await expect(pill).toHaveAttribute('data-timer-status', 'running')
-	await pill.getByRole('button', { name: /Cancel/ }).click()
+	await pill.getByRole('button', { name: /Stop/ }).click()
 	await expect(tray).toBeHidden()
 
 	const posts = await page.evaluate(

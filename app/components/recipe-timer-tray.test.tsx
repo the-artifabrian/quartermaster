@@ -742,7 +742,7 @@ describe('formatTimerLabel', () => {
 		})
 	})
 
-	test('keeps freeform AlarmKit timer labels intact with no secondary', () => {
+	test('keeps freeform AlarmKit timer labels intact and parses reconstructed prefixed Step labels', () => {
 		expect(
 			formatTimerLabel(
 				{ recipeId: '', recipeTitle: '', label: 'Bread dough' },
@@ -752,6 +752,20 @@ describe('formatTimerLabel', () => {
 			primary: 'Bread dough',
 			short: 'Bread dough',
 			secondary: null,
+		})
+		expect(
+			formatTimerLabel(
+				{
+					recipeId: '',
+					recipeTitle: '',
+					label: 'Lemon Orzo · Step 1 · 12 min',
+				},
+				'/shopping',
+			),
+		).toEqual({
+			primary: 'Step 1 · 12 min',
+			short: 'Step 1',
+			secondary: 'Lemon Orzo',
 		})
 	})
 })
@@ -844,6 +858,88 @@ describe('findExistingTimerForCue', () => {
 				durationSeconds: 600,
 			}),
 		).toBeUndefined()
+	})
+
+	test('extending a 12 min timer with +1m never collides with a 13 min cue on the same step', () => {
+		const extendedTwelve = makeTimer({
+			id: 't-ext',
+			label: 'Step 4 · 12 min',
+			durationSeconds: 780, // +1m added to 12 min
+		})
+		expect(
+			findExistingTimerForCue([extendedTwelve], {
+				recipeId: 'r1',
+				stepNumber: 4,
+				durationLabel: '13 min',
+				durationSeconds: 780,
+			}),
+		).toBeUndefined()
+		expect(
+			findExistingTimerForCue([extendedTwelve], {
+				recipeId: 'r1',
+				stepNumber: 4,
+				durationLabel: '12 min',
+				durationSeconds: 720,
+			}),
+		).toBe(extendedTwelve)
+	})
+})
+
+describe('hasPendingCue / AlarmKit double-tap dedupe', () => {
+	test('ignores duplicate schedule calls while an identical native cue is in flight', () => {
+		using env = setupEnv({ systemTimers: true, systemTimerSync: true })
+		const { result } = renderHook(() =>
+			useRecipeTimers({ userId: 'u1', householdId: 'h1' }),
+		)
+
+		act(() => {
+			result.current.start({
+				recipeId: 'r1',
+				recipeTitle: 'Lemon Orzo',
+				label: 'Step 1 · 12 min',
+				durationLabel: '12 min',
+				durationSeconds: 720,
+			})
+			result.current.start({
+				recipeId: 'r1',
+				recipeTitle: 'Lemon Orzo',
+				label: 'Step 1 · 12 min',
+				durationLabel: '12 min',
+				durationSeconds: 720,
+			})
+		})
+
+		expect(env.timerMessages).toHaveLength(1)
+		expect(
+			result.current.hasPendingCue({
+				recipeId: 'r1',
+				stepNumber: 1,
+				durationLabel: '12 min',
+			}),
+		).toBe(true)
+		expect(
+			result.current.hasPendingCue({
+				recipeId: 'r1',
+				stepNumber: 1,
+				durationLabel: '5 min',
+			}),
+		).toBe(false)
+
+		const sent = JSON.parse(env.timerMessages[0]!) as { id: string }
+		act(() => {
+			window.dispatchEvent(
+				new CustomEvent(TIMER_RESULT_EVENT, {
+					detail: { id: sent.id, status: 'scheduled' },
+				}),
+			)
+		})
+		expect(
+			result.current.hasPendingCue({
+				recipeId: 'r1',
+				stepNumber: 1,
+				durationLabel: '12 min',
+			}),
+		).toBe(false)
 	})
 })
 

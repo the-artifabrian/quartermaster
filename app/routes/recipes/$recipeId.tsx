@@ -117,7 +117,7 @@ export const handle: NavBarHandle = {
 	navActions: RecipeBarActions,
 }
 
-/** Favorite, Share and ⋯ in the nav bar on a phone. */
+/** Favorite, Save to try and ⋯ in the nav bar on a phone. */
 function RecipeBarActions({ data }: { data: unknown }) {
 	// The bar draws these only with the loader's data; nothing without it.
 	if (!data) return null
@@ -1179,6 +1179,15 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 								})
 								if (existing) {
 									recipeTimers.focusTimer(existing.id)
+									return
+								}
+								if (
+									recipeTimers.hasPendingCue({
+										recipeId: recipe.id,
+										stepNumber: stepIndex + 1,
+										durationLabel: match.label,
+									})
+								) {
 									return
 								}
 								recipeTimers.start({

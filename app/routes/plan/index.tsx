@@ -14,10 +14,8 @@ import {
 } from 'react-router'
 import { toast } from 'sonner'
 import { MealPlanCalendar } from '#app/components/meal-plan-calendar.tsx'
-import { type MealDetailsMovedInfo } from '#app/components/meal-details-form.tsx'
 import { type PlanMeal } from '#app/components/meal-card.tsx'
-import { UNDO_MS, UNDO_TOASTER_ID } from '#app/components/undo-delete.tsx'
-import { haptic } from '#app/utils/shell-bridge.ts'
+import { showUndoToast } from '#app/components/undo-delete.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import {
 	buildMealMoveFields,
@@ -201,11 +199,24 @@ export async function clientAction({
 			return { status: 'error' as const, offline: isNetworkFailure(error) }
 		}
 		if (
-			intent === 'updateMealDetails' &&
+			(intent === 'updateMealDetails' || intent === 'refreshMealShopping') &&
 			((isRouteErrorResponse(error) && error.status === 404) ||
 				(error instanceof Response && error.status === 404))
 		) {
 			return { status: 'gone' as const }
+		}
+		if (intent === 'refreshMealShopping') {
+			const status =
+				isRouteErrorResponse(error) || error instanceof Response
+					? error.status
+					: null
+			if (status !== null && status < 500) {
+				throw error
+			}
+			return {
+				status: 'error' as const,
+				offline: isNetworkFailure(error),
+			}
 		}
 		if (error instanceof Response) {
 			// A redirect, such as to log in after the session expired, still goes.
@@ -296,53 +307,40 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 		}) => {
 			dismissMoveUndoRef.current?.()
 			moveToastCount.current += 1
-			const toastId = `meal-move:${mealId}:${moveToastCount.current}`
+			const key = `meal-move:${mealId}:${moveToastCount.current}`
 			const message = formatMoveToastMessage({
 				mealName,
 				targetDateStr,
 				today,
 			})
-			toast(message, {
-				id: toastId,
-				toasterId: UNDO_TOASTER_ID,
-				duration: UNDO_MS,
-				classNames: {
-					actionButton:
-						'!bg-transparent !text-primary !-my-2 !-mr-2 !h-11 !px-3 !text-sm !font-semibold',
-					cancelButton:
-						'!bg-transparent !text-muted-foreground hover:!text-foreground !-my-2 !h-11 !px-3 !text-sm !font-semibold',
-				},
-				action: {
-					label: 'Undo',
-					onClick: () => {
-						haptic('selection')
-						dismissMoveUndoRef.current = null
-						if (
-							typeof navigator !== 'undefined' &&
-							navigator.onLine === false
-						) {
-							toast.error(`You’re offline, so ${mealName} couldn’t move back.`)
-							return
-						}
-						pendingMoveRef.current = {
-							kind: 'undo',
-							mealId,
-							mealName,
-							targetDateStr,
-							undoFields,
-						}
-						void moveMealFetcher.submit(
-							{ ...undoFields, noRedirect: 'true' },
-							{
-								method: 'POST',
-								action: '/plan',
-							},
-						)
-					},
+			dismissMoveUndoRef.current = showUndoToast({
+				key,
+				message,
+				onUndo: () => {
+					dismissMoveUndoRef.current = null
+					if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+						toast.error(`You’re offline, so ${mealName} couldn’t move back.`)
+						return
+					}
+					if (moveMealFetcher.state !== 'idle') return
+					pendingMoveRef.current = {
+						kind: 'undo',
+						mealId,
+						mealName,
+						targetDateStr,
+						undoFields,
+					}
+					void moveMealFetcher.submit(
+						{ ...undoFields, noRedirect: 'true' },
+						{
+							method: 'POST',
+							action: '/plan',
+						},
+					)
 				},
 				...(sameWeek && mealHref
 					? {
-							cancel: {
+							secondaryAction: {
 								label: 'View',
 								onClick: () => {
 									dismissMoveUndoRef.current = null
@@ -352,9 +350,6 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 						}
 					: {}),
 			})
-			dismissMoveUndoRef.current = () => {
-				toast.dismiss(toastId)
-			}
 		},
 		[moveMealFetcher, navigate, today],
 	)
@@ -414,6 +409,10 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 	const moveMealToDate = useCallback(
 		(meal: PlanMeal, mealName: string, targetDateStr: string) => {
 			if (isMealMoveNoOp(meal.dateStr, targetDateStr)) return
+			if (moveMealFetcher.state !== 'idle') {
+				toast.info('Wait for the current move to finish.')
+				return
+			}
 			if (typeof navigator !== 'undefined' && navigator.onLine === false) {
 				toast.error(`You’re offline, so ${mealName} wasn’t moved.`)
 				return
@@ -438,27 +437,14 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 		[moveMealFetcher],
 	)
 
-	const handleMealDetailsMoved = useCallback(
-		(meal: PlanMeal, mealName: string, info: MealDetailsMovedInfo) => {
-			showMoveUndoToast({
-				mealId: meal.id,
-				mealName,
-				targetDateStr: info.targetDateStr,
-				undoFields: info.undoFields,
-				mealHref: info.mealHref,
-				sameWeek: info.sameWeek,
-			})
-			if (!info.sameWeek) {
-				void navigate(info.mealHref, { replace: true })
-			}
-		},
-		[navigate, showMoveUndoToast],
-	)
-
 	const submitMealDetailsMove = useCallback(
 		(meal: PlanMeal, mealName: string, formData: FormData): boolean => {
 			const targetDateStr = String(formData.get('date') ?? '')
 			if (isMealMoveNoOp(meal.dateStr, targetDateStr)) return false
+			if (moveMealFetcher.state !== 'idle') {
+				toast.info('Wait for the current move to finish.')
+				return false
+			}
 			if (typeof navigator !== 'undefined' && navigator.onLine === false) {
 				toast.error(`You’re offline, so ${mealName} wasn’t moved.`)
 				return false
@@ -530,7 +516,6 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 					meals={meals}
 					today={today}
 					onMoveMeal={moveMealToDate}
-					onMealDetailsMoved={handleMealDetailsMoved}
 					onSubmitMealDetailsMove={submitMealDetailsMove}
 					onSwipeWeek={(direction) =>
 						void navigate(

@@ -85,7 +85,7 @@ export function ChipSelect({
 				data-slot="chip-select"
 				className={cn(
 					chipClassName(active, tone),
-					'appearance-none pr-7',
+					'appearance-none pr-8',
 					className,
 				)}
 				{...props}

@@ -527,6 +527,54 @@ test('on a phone, To try toggles from the Recipe menu and filters work inside th
 		sheet.getByRole('button', { name: /Sunday Roast/ }),
 	).toBeVisible()
 
+	// Menus hidden note + 0-result empty state with Clear filters button.
+	const menu = await prisma.menu.create({
+		data: {
+			title: 'Weekend Feast',
+			titleKey: 'weekend feast',
+			householdId: user.householdId,
+			sections: {
+				create: {
+					name: null,
+					order: 0,
+					items: {
+						create: {
+							kind: 'recipe',
+							order: 0,
+							recipeId: target.id,
+							recipeTitle: target.title,
+							scaleMultiplier: 1,
+						},
+					},
+				},
+			},
+		},
+	})
+	await page.goto('/plan')
+	const addMealAgain = page.getByRole('button', { name: /^Add Meal to/ })
+	await hydrated(addMealAgain)
+	await addMealAgain.click()
+	const sheetAgain = page.getByRole('dialog', { name: 'Add Meal' })
+	await expect(
+		sheetAgain.getByRole('button', { name: /Weekend Feast/ }),
+	).toBeVisible()
+	await sheetAgain.getByRole('button', { name: /^Toggle filters/ }).click()
+	await sheetAgain.getByRole('button', { name: 'To try', exact: true }).click()
+	await expect(
+		sheetAgain.getByText('Menus hidden while filtering'),
+	).toBeVisible()
+	await sheetAgain.getByPlaceholder('Search Recipes and Menus…').fill('zzzzzz')
+	await expect(
+		sheetAgain.getByText('No Recipes match these filters'),
+	).toBeVisible()
+	await sheetAgain
+		.getByRole('button', { name: 'Clear filters', exact: true })
+		.click()
+	await expect(
+		sheetAgain.getByText('Menus hidden while filtering'),
+	).toHaveCount(0)
+	await prisma.menu.delete({ where: { id: menu.id } })
+
 	// Toggle back off via the phone ⋯ menu
 	await page.goto(`/recipes/${target.id}`)
 	const moreButtonAgain = page.getByRole('button', { name: 'More actions' })

@@ -173,8 +173,9 @@ export function pickRecipeRowCue({
 	if (recipe.onThisWeekPlan) {
 		return 'On this week’s Plan'
 	}
-	if (recipe.sharedIngredients?.length) {
-		return `Shares ${recipe.sharedIngredients[0]}`
+	const firstShared = recipe.sharedIngredients?.find(Boolean)
+	if (firstShared) {
+		return `Shares ${firstShared}`
 	}
 	if (recipe.lastPlannedDate) {
 		return `Last planned ${formatLastPlannedDate(recipe.lastPlannedDate, referenceDate)}`
@@ -231,7 +232,7 @@ export function RecipeSelector({
 const discoveryChipClass =
 	'shrink-0 px-2.5 desktop:min-h-8 desktop:gap-1 desktop:px-2.5'
 const discoverySelectClass =
-	'h-11 max-w-full min-w-0 shrink-0 px-2.5 pr-7 text-base desktop:h-8 desktop:min-h-8 desktop:px-2.5 desktop:pr-7 desktop:text-sm'
+	'h-11 max-w-full min-w-0 shrink-0 px-2.5 pr-8 text-base desktop:h-8 desktop:min-h-8 desktop:px-2.5 desktop:pr-8 desktop:text-sm'
 
 function ItemSelector({
 	recipes,
@@ -640,7 +641,10 @@ function MenuOption({
 				disabled={disabled}
 				aria-busy={pending || undefined}
 				onClick={() => onPick(menu)}
-				className="hover:bg-muted/50 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-70"
+				className={cn(
+					'hover:bg-muted/50 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors disabled:pointer-events-none',
+					!pending && 'disabled:opacity-70',
+				)}
 			>
 				<span className="bg-muted/70 flex size-9 shrink-0 items-center justify-center rounded-md">
 					<Icon name="rows" className="text-muted-foreground size-4" />

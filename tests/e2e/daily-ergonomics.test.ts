@@ -202,6 +202,124 @@ test('Plan Move to… offers rolling 7-day chips from Today with meal dots, date
 	await expect(page.getByTestId('mobile-plan')).toBeVisible()
 })
 
+test('Move Undo toast dismisses on sheet open, phone Add Meal avoids autoFocus, On Shopping shows on MealCard, and invalid Edit details keeps the form open', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const today = browserToday()
+	const weekStart = getWeekStart(today)
+	const todayStr = serializeDate(today)
+	const weekStartStr = serializeDate(weekStart)
+	const tomorrowStr = serializeDate(addDaysUTC(today, 1))
+
+	const recipe = await prisma.recipe.create({
+		data: {
+			title: 'Garlic Pasta',
+			userId: user.id,
+			householdId: user.householdId,
+			ingredients: {
+				create: [{ name: 'spaghetti', amount: '200', unit: 'g', order: 0 }],
+			},
+		},
+	})
+	const plan = await prisma.mealPlan.create({
+		data: { householdId: user.householdId, weekStart },
+	})
+	const meal = await prisma.meal.create({
+		data: {
+			mealPlanId: plan.id,
+			date: today,
+			order: 0,
+			label: 'dinner',
+			guestCount: 2,
+			recipeItems: {
+				create: { recipeId: recipe.id, recipeTitle: recipe.title, order: 0 },
+			},
+		},
+	})
+	const list = await prisma.shoppingList.create({
+		data: { userId: user.id, householdId: user.householdId, name: 'Shopping' },
+	})
+	const shopItem = await prisma.shoppingListItem.create({
+		data: {
+			listId: list.id,
+			name: 'spaghetti',
+			quantity: '200',
+			unit: 'g',
+			source: 'plan',
+			horizon: 'next',
+		},
+	})
+	await prisma.mealShoppingContribution.create({
+		data: {
+			mealId: meal.id,
+			itemId: shopItem.id,
+			name: 'spaghetti',
+			canonicalName: 'spaghetti',
+			quantity: '200',
+			unit: 'g',
+		},
+	})
+
+	await page.goto(`/plan?weekStart=${weekStartStr}&day=${todayStr}`)
+	const mobile = page.getByTestId('mobile-plan')
+	await expect(mobile.getByText('On Shopping')).toBeVisible()
+
+	// Phone Add Meal sheet does not autoFocus the search input.
+	const addBtn = page.getByRole('button', { name: /^Add Meal to/ })
+	await hydrated(addBtn)
+	await addBtn.click()
+	const addSheet = page.getByRole('dialog', { name: 'Add Meal' })
+	const search = addSheet.getByPlaceholder('Search Recipes and Menus…')
+	await expect(search).toBeVisible()
+	await expect(search).not.toBeFocused()
+	await page.keyboard.press('Escape')
+	await expect(addSheet).toBeHidden()
+
+	// Edit details with a changed date + invalid guests fails Zod validation
+	// without closing the form or losing edits.
+	const actions = mobile.getByRole('button', {
+		name: 'Meal actions for Garlic Pasta',
+	})
+	await actions.click()
+	await page.getByRole('menuitem', { name: 'Edit details' }).click()
+	const editSheet = page.getByRole('dialog', { name: 'Edit details' })
+	await expect(editSheet).toBeVisible()
+	await editSheet.locator('form').evaluate((form) => {
+		;(form as HTMLFormElement).noValidate = true
+	})
+	await editSheet.getByLabel('Date').fill(tomorrowStr)
+	await editSheet.getByLabel('Guests').fill('1000')
+	await editSheet.getByRole('button', { name: 'Save' }).click()
+	await expect(editSheet).toBeVisible()
+	await expect(editSheet.getByRole('alert')).not.toBeEmpty()
+	await expect(editSheet.getByLabel('Guests')).toHaveValue('1000')
+	await expect(editSheet.getByLabel('Date')).toHaveValue(tomorrowStr)
+	await page.keyboard.press('Escape')
+	await expect(editSheet).toBeHidden()
+
+	// Opening a sheet dismisses an active Move Undo toast.
+	await actions.click()
+	await page.getByRole('menuitem', { name: 'Move to…' }).click()
+	await page
+		.getByRole('dialog', { name: 'Move to…' })
+		.getByRole('button', { name: /^Tomorrow\b/ })
+		.click()
+	const undoButton = page.getByRole('button', { name: 'Undo', exact: true })
+	await expect(undoButton).toBeVisible()
+	await expect
+		.poll(() =>
+			prisma.meal
+				.findUniqueOrThrow({ where: { id: meal.id } })
+				.then((m) => serializeDate(m.date)),
+		)
+		.toBe(tomorrowStr)
+	await addBtn.click()
+	await expect(addSheet).toBeVisible()
+	await expect(undoButton).toBeHidden()
+})
+
 test('Unified Add to Plan uses chips and date fallback on both Recipe and Menu detail', async ({
 	page,
 	login,

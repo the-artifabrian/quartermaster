@@ -43,7 +43,6 @@ import {
 	resolveSelectedDay,
 	selectedDayFromUrl,
 } from '#app/utils/plan-day-param.ts'
-import { type MealDetailsMovedInfo } from './meal-details-form.tsx'
 import { type MealLayout, type PlanMeal, MealCard } from './meal-card.tsx'
 import { RowCollapse } from './ui/row-collapse.tsx'
 import { useEnteringRows, useHiddenRows } from './undo-delete.tsx'
@@ -53,7 +52,7 @@ import { Chip } from './ui/chip.tsx'
 import { Icon } from './ui/icon.tsx'
 import { Input } from './ui/input.tsx'
 import { ResponsiveOverlay } from './ui/responsive-overlay.tsx'
-import { SegmentedControl } from './ui/segmented-control.tsx'
+import { SegmentedControl, tabPanelProps } from './ui/segmented-control.tsx'
 import { TitleAddButton } from './ui/title-add-button.tsx'
 
 type MealPlanCalendarProps = {
@@ -65,12 +64,6 @@ type MealPlanCalendarProps = {
 	onSwipeWeek?: (direction: 'previous' | 'next') => void
 	/** Moves a Meal to another date and offers an Undo toast. */
 	onMoveMeal?: (meal: PlanMeal, mealName: string, targetDateStr: string) => void
-	/** Reports an Edit details date move so the route can show the Undo toast. */
-	onMealDetailsMoved?: (
-		meal: PlanMeal,
-		mealName: string,
-		info: MealDetailsMovedInfo,
-	) => void
 	/** Submits a date-changing Edit details save on the route-level fetcher. */
 	onSubmitMealDetailsMove?: (
 		meal: PlanMeal,
@@ -278,22 +271,31 @@ function AddMealControl({
 			</fieldset>
 		)
 
+		const modeIdPrefix = `add-meal-${presentation}-${serializeDate(date)}`
 		const modeToggle = asSheet ? (
-			<SegmentedControl
-				role="tablist"
-				aria-label="Meal type"
-				value={mode}
-				onValueChange={(nextMode) => {
-					if (pendingMenuSubmission) return
-					if (nextMode === 'item') choices.load()
-					setMode(nextMode)
-				}}
-				options={[
-					{ value: 'item', label: 'Recipe / Menu' },
-					{ value: 'text', label: 'Text' },
-				]}
-				className="mb-3"
-			/>
+			<div
+				aria-disabled={pendingMenuSubmission || undefined}
+				className={cn(
+					'mb-3',
+					pendingMenuSubmission && 'pointer-events-none opacity-60',
+				)}
+			>
+				<SegmentedControl
+					role="tablist"
+					idPrefix={modeIdPrefix}
+					aria-label="Add Meal mode"
+					value={mode}
+					onValueChange={(nextMode) => {
+						if (pendingMenuSubmission) return
+						if (nextMode === 'item') choices.load()
+						setMode(nextMode)
+					}}
+					options={[
+						{ value: 'item', label: 'Recipe / Menu' },
+						{ value: 'text', label: 'Text' },
+					]}
+				/>
+			</div>
 		) : null
 
 		const entryControls =
@@ -398,14 +400,23 @@ function AddMealControl({
 		return asSheet && mode === 'item' ? (
 			<>
 				{modeToggle}
-				{entryControls}
-				<div className="border-border/50 mt-2 border-t pt-2.5 [&>fieldset]:mb-0">
+				<div {...tabPanelProps(modeIdPrefix, 'item')}>
+					{entryControls}
+					<div className="border-border/50 mt-2 border-t pt-2.5 [&>fieldset]:mb-0">
+						{labelFieldset}
+					</div>
+				</div>
+			</>
+		) : asSheet ? (
+			<>
+				{modeToggle}
+				<div {...tabPanelProps(modeIdPrefix, 'text')}>
 					{labelFieldset}
+					{entryControls}
 				</div>
 			</>
 		) : (
 			<>
-				{modeToggle}
 				{labelFieldset}
 				{entryControls}
 			</>
@@ -482,7 +493,6 @@ function MealCards({
 	daysWithMeals,
 	today,
 	onMoveMeal,
-	onMealDetailsMoved,
 	onSubmitMealDetailsMove,
 }: {
 	meals: PlanMeal[]
@@ -492,11 +502,6 @@ function MealCards({
 	daysWithMeals: ReadonlySet<string>
 	today: string
 	onMoveMeal?: (meal: PlanMeal, mealName: string, targetDateStr: string) => void
-	onMealDetailsMoved?: (
-		meal: PlanMeal,
-		mealName: string,
-		info: MealDetailsMovedInfo,
-	) => void
 	onSubmitMealDetailsMove?: (
 		meal: PlanMeal,
 		mealName: string,
@@ -535,7 +540,6 @@ function MealCards({
 					daysWithMeals={daysWithMeals}
 					today={today}
 					onMoveMeal={onMoveMeal}
-					onMealDetailsMoved={onMealDetailsMoved}
 					onSubmitMealDetailsMove={onSubmitMealDetailsMove}
 				/>
 			</RowCollapse>
@@ -549,7 +553,6 @@ export function MealPlanCalendar({
 	today: todayDate,
 	onSwipeWeek,
 	onMoveMeal,
-	onMealDetailsMoved,
 	onSubmitMealDetailsMove,
 	renderHeader,
 	belowStrip,
@@ -870,7 +873,6 @@ export function MealPlanCalendar({
 								daysWithMeals={daysWithMeals}
 								today={todayDate}
 								onMoveMeal={onMoveMeal}
-								onMealDetailsMoved={onMealDetailsMoved}
 								onSubmitMealDetailsMove={onSubmitMealDetailsMove}
 							/>
 						</div>
@@ -942,7 +944,6 @@ export function MealPlanCalendar({
 											daysWithMeals={daysWithMeals}
 											today={todayDate}
 											onMoveMeal={onMoveMeal}
-											onMealDetailsMoved={onMealDetailsMoved}
 											onSubmitMealDetailsMove={onSubmitMealDetailsMove}
 										/>
 									</div>

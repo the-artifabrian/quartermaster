@@ -46,10 +46,7 @@ import { cn } from '#app/utils/misc.tsx'
 import { mealPhoto } from '#app/utils/plan-day-swipe.ts'
 import { formatServingTime } from '#app/utils/serving-time.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
-import {
-	MealDetailsForm,
-	type MealDetailsMovedInfo,
-} from './meal-details-form.tsx'
+import { MealDetailsForm } from './meal-details-form.tsx'
 import {
 	AGENDA_CONTROLS,
 	AGENDA_ICON_BUTTON,
@@ -185,7 +182,6 @@ export function MealCard({
 	daysWithMeals,
 	today,
 	onMoveMeal,
-	onMealDetailsMoved,
 	onSubmitMealDetailsMove,
 }: {
 	meal: PlanMeal
@@ -197,11 +193,6 @@ export function MealCard({
 	daysWithMeals?: ReadonlySet<string>
 	today?: string
 	onMoveMeal?: (meal: PlanMeal, mealName: string, targetDateStr: string) => void
-	onMealDetailsMoved?: (
-		meal: PlanMeal,
-		mealName: string,
-		info: MealDetailsMovedInfo,
-	) => void
 	onSubmitMealDetailsMove?: (
 		meal: PlanMeal,
 		mealName: string,
@@ -300,13 +291,10 @@ export function MealCard({
 	// A Meal with nothing for its label line and one dish has no separate
 	// label row: its + and dots end the dish's row, or a typed Meal's row.
 	// This keeps both phone and desktop compact and free of an empty 44px row.
-	const hasLabelText = Boolean(
-		meal.label ||
-		timeText ||
-		meal.guestCount != null ||
-		meal.sourceMenu ||
-		meal.addedToShopping,
+	const hasOtherLabelText = Boolean(
+		meal.label || timeText || meal.guestCount != null || meal.sourceMenu,
 	)
+	const hasLabelText = hasOtherLabelText || meal.addedToShopping
 	const shownRows = rows.filter(
 		(row) => !(row.kind === 'recipe' && hidden.has(row.item.id)),
 	)
@@ -759,6 +747,7 @@ export function MealCard({
 						)}
 						{meal.addedToShopping && (
 							<span className="inline-flex shrink-0 items-center gap-1 font-normal">
+								{hasOtherLabelText ? <span aria-hidden="true">·</span> : null}
 								<Icon name="cart" className="size-3 shrink-0" />
 								On Shopping
 							</span>
@@ -802,16 +791,6 @@ export function MealCard({
 											)
 									: undefined
 							}
-							onMoved={
-								onMealDetailsMoved
-									? (info) =>
-											onMealDetailsMoved(
-												meal,
-												mealToastName ?? 'the Meal',
-												info,
-											)
-									: undefined
-							}
 						/>
 					) : (
 						// Opened in place, it keeps a sideways drag from stepping the day.
@@ -833,16 +812,6 @@ export function MealCard({
 												)
 										: undefined
 								}
-								onMoved={
-									onMealDetailsMoved
-										? (info) =>
-												onMealDetailsMoved(
-													meal,
-													mealToastName ?? 'the Meal',
-													info,
-												)
-										: undefined
-								}
 							/>
 						</div>
 					)
@@ -854,18 +823,18 @@ export function MealCard({
 				onOpenChange={(nextOpen) => {
 					if (!nextOpen) setMovingToDay(false)
 				}}
-				anchor={<span aria-hidden="true" className="sr-only" />}
-				anchorClassName="pointer-events-none absolute top-0 right-0"
+				anchor={<span aria-hidden="true" className="block size-0" />}
+				anchorClassName={cn(
+					'pointer-events-none absolute right-0',
+					day ? 'top-11' : 'top-7',
+				)}
 				align="end"
 				popoverClassName="w-80 p-4"
+				popoverAriaLabelledBy={`meal-move-${meal.id}-title`}
 				labelledBy={`meal-move-${meal.id}-title`}
 				title="Move to…"
 				description={mealActionName}
 				returnFocusRef={menuTriggerRef}
-				onCloseAutoFocus={(event) => {
-					event.preventDefault()
-					menuTriggerRef.current?.focus()
-				}}
 			>
 				{({ inSheet }) => (
 					<div className="space-y-4">

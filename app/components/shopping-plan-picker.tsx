@@ -149,11 +149,61 @@ const STATUS_NOTE: Record<PlanPickerLine['status'], string | null> = {
 	'on-hand': 'Usually on hand',
 }
 
-/** The line's note. A `changed` line says what Shopping has, "8 on the list". */
+/**
+ * Builds the next `picks` and `collapsedMeals` sets after loading a week.
+ * When refreshing a single Meal (`refreshedMealId`), unaffected Meals keep
+ * their existing ticks (filtered to currently pickable lines) and collapse
+ * state instead of resetting the entire week.
+ */
+export function mergeRefreshedWeekState({
+	days,
+	today,
+	prevPicks,
+	prevCollapsedMeals,
+	refreshedMealId,
+}: {
+	days: PlanPickerDay[]
+	today: string
+	prevPicks: ReadonlyMap<string, ReadonlySet<string>>
+	prevCollapsedMeals: ReadonlySet<string>
+	refreshedMealId?: string
+}): { picks: Map<string, Set<string>>; collapsedMeals: Set<string> } {
+	const nextPicks = new Map<string, Set<string>>()
+	const nextCollapsed = new Set<string>()
+	for (const day of days) {
+		const past = isPastDay(day.date, today)
+		for (const meal of day.meals) {
+			const shouldPreserve =
+				refreshedMealId != null &&
+				meal.id !== refreshedMealId &&
+				prevPicks.has(meal.id)
+			if (shouldPreserve) {
+				const validNames = new Set(
+					pickableLines(meal.lines).map((line) => line.canonicalName),
+				)
+				const kept = new Set<string>()
+				for (const name of prevPicks.get(meal.id) ?? []) {
+					if (validNames.has(name)) kept.add(name)
+				}
+				nextPicks.set(meal.id, kept)
+				if (prevCollapsedMeals.has(meal.id)) nextCollapsed.add(meal.id)
+			} else {
+				nextPicks.set(
+					meal.id,
+					new Set(defaultPickedLines(meal.lines, { past })),
+				)
+				if (past) nextCollapsed.add(meal.id)
+			}
+		}
+	}
+	return { picks: nextPicks, collapsedMeals: nextCollapsed }
+}
+
+/** The line's note. A `changed` line says what Shopping has, "8 on Shopping · Changed". */
 function lineNote(line: PlanPickerLine) {
-	if (line.status === 'changed' && line.contributed) {
-		const listed = lineAmount(line.contributed)
-		if (listed) return `${listed} on Shopping`
+	if (line.status === 'changed') {
+		const listed = line.contributed ? lineAmount(line.contributed) : ''
+		return listed ? `${listed} on Shopping · Changed` : 'On Shopping · Changed'
 	}
 	return STATUS_NOTE[line.status]
 }
@@ -184,61 +234,63 @@ export function ShoppingPlanPicker({
 		status: 'idle',
 	})
 	const [picks, setPicks] = useState<Picks>(() => new Map())
+	const picksRef = useRef(picks)
+	picksRef.current = picks
 	// Every Meal is open: seeing the lines is the point, and a disclosure in
 	// front of them is a tap for nothing. This holds only the Meals the
 	// household has folded away.
 	const [collapsedMeals, setCollapsedMeals] = useState<ReadonlySet<string>>(
 		() => new Set(),
 	)
+	const collapsedMealsRef = useRef(collapsedMeals)
+	collapsedMealsRef.current = collapsedMeals
 
 	const week = weeks[weekIndex]
 
-	const loadWeek = useCallback(async (weekStart: string) => {
-		choiceRequest.current?.abort()
-		const controller = new AbortController()
-		choiceRequest.current = controller
-		setChoiceState({ status: 'loading' })
-		try {
-			const url = new URL('/resources/shopping-plan', window.location.origin)
-			url.searchParams.set('weekStart', weekStart)
-			const response = await fetch(url, {
-				signal: controller.signal,
-				headers: { Accept: 'application/json' },
-				credentials: 'same-origin',
-			})
-			if (!response.ok) throw new Error(`Request failed: ${response.status}`)
-			const result: unknown = await response.json()
-			if (!isWeekChoices(result)) throw new Error('Invalid Plan response')
-			setChoiceState({ status: 'success', choices: result })
-			// Fewest taps: everything is ticked except what the household would
-			// normally skip: Staples, pantry lines, rows already on the list, and
-			// whole Meals on days already gone. Those start folded too, so the
-			// week opens on what is still ahead.
-			const meals = result.days.flatMap((day) =>
-				day.meals.map((meal) => ({
-					meal,
-					past: isPastDay(day.date, loadedToday(result.today)),
-				})),
-			)
-			setPicks(
-				new Map(
-					meals.map(
-						({ meal, past }) =>
-							[
-								meal.id,
-								new Set(defaultPickedLines(meal.lines, { past })),
-							] as const,
-					),
-				),
-			)
-			setCollapsedMeals(
-				new Set(meals.filter(({ past }) => past).map(({ meal }) => meal.id)),
-			)
-		} catch {
-			if (controller.signal.aborted) return
-			setChoiceState({ status: 'error' })
-		}
-	}, [])
+	const loadWeek = useCallback(
+		async (weekStart: string, options?: { preserveForMealId?: string }) => {
+			choiceRequest.current?.abort()
+			const controller = new AbortController()
+			choiceRequest.current = controller
+			if (!options?.preserveForMealId) {
+				setChoiceState({ status: 'loading' })
+			}
+			try {
+				const url = new URL('/resources/shopping-plan', window.location.origin)
+				url.searchParams.set('weekStart', weekStart)
+				const response = await fetch(url, {
+					signal: controller.signal,
+					headers: { Accept: 'application/json' },
+					credentials: 'same-origin',
+				})
+				if (!response.ok) throw new Error(`Request failed: ${response.status}`)
+				const result: unknown = await response.json()
+				if (!isWeekChoices(result)) throw new Error('Invalid Plan response')
+				const todayStr = loadedToday(result.today)
+				setChoiceState({ status: 'success', choices: result })
+				// Fewest taps on open: everything is ticked except Staples, pantry
+				// lines, rows already on the list, and past Meals. When refreshing a
+				// single Meal after Update Meal, preserve other Meals' state.
+				const next = mergeRefreshedWeekState({
+					days: result.days,
+					today: todayStr,
+					prevPicks: options?.preserveForMealId ? picksRef.current : new Map(),
+					prevCollapsedMeals: options?.preserveForMealId
+						? collapsedMealsRef.current
+						: new Set(),
+					refreshedMealId: options?.preserveForMealId,
+				})
+				setPicks(next.picks)
+				setCollapsedMeals(next.collapsedMeals)
+			} catch {
+				if (controller.signal.aborted) return
+				if (!options?.preserveForMealId) {
+					setChoiceState({ status: 'error' })
+				}
+			}
+		},
+		[],
+	)
 
 	useEffect(() => () => choiceRequest.current?.abort(), [])
 
@@ -300,17 +352,22 @@ export function ShoppingPlanPicker({
 	})
 
 	useFetcherSettled(refreshFetcher, (data) => {
+		const refreshedMealId = refreshingMealId ?? undefined
 		setRefreshingMealId(null)
 		if (data?.status === 'gone') {
 			toast.info('That Meal was just deleted.')
-			if (week) void loadWeek(week.weekStart)
+			if (week) {
+				void loadWeek(week.weekStart, { preserveForMealId: refreshedMealId })
+			}
 			return
 		}
 		if (data?.status === 'success' && data.shopping) {
 			const notice = formatChangedLineUpdateToast(data.shopping)
 			if (notice.level === 'success') toast.success(notice.message)
 			else toast.info(notice.message)
-			if (week) void loadWeek(week.weekStart)
+			if (week) {
+				void loadWeek(week.weekStart, { preserveForMealId: refreshedMealId })
+			}
 			return
 		}
 		if (data?.status === 'error') {
@@ -479,6 +536,10 @@ export function ShoppingPlanPicker({
 						return day.meals.map((meal) => {
 							const picked = picks.get(meal.id) ?? new Set<string>()
 							const pickState = mealPickState(meal.lines, picked)
+							const hasChangedLine = meal.lines.some(
+								(line) => line.status === 'changed',
+							)
+							const isUpdatingMeal = refreshingMealId === meal.id
 							const isExpanded = !collapsedMeals.has(meal.id)
 							const panelId = `plan-picker-${meal.id}`
 							// "4-recipe Meal" names nothing on its own; its Recipe
@@ -571,6 +632,19 @@ export function ShoppingPlanPicker({
 												className="text-muted-foreground shrink-0"
 											/>
 										</button>
+										{hasChangedLine ? (
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												disabled={refreshFetcher.state !== 'idle'}
+												onClick={() => refreshChangedMeal(meal.id)}
+												aria-label={`Update ${meal.title} on Shopping`}
+												className="shrink-0"
+											>
+												{isUpdatingMeal ? 'Updating…' : 'Update Meal'}
+											</Button>
+										) : null}
 										{pickState === 'done' && (
 											// The muted check says it to the eye; this says it
 											// to a screen reader, folded or not, and describes
@@ -620,10 +694,9 @@ export function ShoppingPlanPicker({
 														</div>
 													)
 												}
-												// A changed line offers a direct Update action that
-												// refreshes the Meal on Shopping without leaving the picker.
+												// A changed line is refreshed by the Meal-level
+												// Update Meal button in the Meal header.
 												if (line.status === 'changed') {
-													const isUpdating = refreshingMealId === meal.id
 													return (
 														<div
 															key={line.canonicalName}
@@ -636,17 +709,6 @@ export function ShoppingPlanPicker({
 																<Icon name="update" size="xs" />
 															</span>
 															{text}
-															<Button
-																type="button"
-																variant="outline"
-																size="sm"
-																disabled={refreshFetcher.state !== 'idle'}
-																onClick={() => refreshChangedMeal(meal.id)}
-																aria-label={`Update ${line.name} on Shopping`}
-																className="shrink-0"
-															>
-																{isUpdating ? 'Updating…' : 'Update'}
-															</Button>
 														</div>
 													)
 												}

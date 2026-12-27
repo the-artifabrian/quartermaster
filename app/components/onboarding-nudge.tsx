@@ -37,20 +37,27 @@ export function OnboardingNudge({
 }) {
 	const user = useUser()
 	const storageKey = `onboarding-nudge-dismissed:${nudgeId}:${user.id}`
-	const getSnapshot = useCallback(
-		() => localStorage.getItem(storageKey) !== 'true',
-		[storageKey],
-	)
+	const getSnapshot = useCallback(() => {
+		try {
+			return localStorage.getItem(storageKey) !== 'true'
+		} catch {
+			return true
+		}
+	}, [storageKey])
 	const visible = useSyncExternalStore(
 		subscribeNudgeStorage,
 		getSnapshot,
-		() => true,
+		() => false,
 	)
 
 	if (!visible) return null
 
 	function handleDismiss() {
-		localStorage.setItem(storageKey, 'true')
+		try {
+			localStorage.setItem(storageKey, 'true')
+		} catch {
+			// Ignore storage quota/privacy-mode errors.
+		}
 		for (const listener of listeners) listener()
 	}
 
@@ -65,8 +72,8 @@ export function OnboardingNudge({
 						{' '}
 						<Link
 							to={ctaHref}
-							// Inline padding widens the tap area without moving the text.
-							className="text-primary hover:text-primary/80 inline-flex items-center gap-0.5 py-3 font-medium whitespace-nowrap"
+							// Vertical padding widens the tap area without inflating line height.
+							className="text-primary hover:text-primary/80 -my-3 inline-flex items-center gap-0.5 py-3 font-medium whitespace-nowrap"
 						>
 							{ctaText}
 							<Icon name="chevron-right" className="size-3.5 shrink-0" />
@@ -77,6 +84,7 @@ export function OnboardingNudge({
 			<button
 				type="button"
 				onClick={handleDismiss}
+				aria-label={`Dismiss ${title}`}
 				className="text-muted-foreground hover:text-foreground -my-3 -mr-2 flex min-h-11 shrink-0 items-center px-2 text-sm font-medium"
 			>
 				Dismiss

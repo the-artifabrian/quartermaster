@@ -84,6 +84,30 @@ describe('pickRecipeRowCue', () => {
 		expect(cue).toBe('Last planned Nov 15, 2025')
 	})
 
+	test('skips empty strings in sharedIngredients and falls back to Last planned', () => {
+		expect(
+			pickRecipeRowCue({
+				recipe: makeRecipe({
+					sharedIngredients: ['', 'coriander'],
+					lastPlannedDate: '2026-12-01',
+				}),
+				matchedIngredients: [],
+				referenceDate: '2026-12-22',
+			}),
+		).toBe('Shares coriander')
+
+		expect(
+			pickRecipeRowCue({
+				recipe: makeRecipe({
+					sharedIngredients: [''],
+					lastPlannedDate: '2026-12-01',
+				}),
+				matchedIngredients: [],
+				referenceDate: '2026-12-22',
+			}),
+		).toBe('Last planned Dec 1')
+	})
+
 	test('returns null when no cues are present', () => {
 		expect(
 			pickRecipeRowCue({

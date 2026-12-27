@@ -291,14 +291,20 @@ export async function extractAndSaveUrlText({
 		toTry,
 	})
 	if (saved instanceof Response) return withAiFlag(saved)
-	// Preserve alreadyImported responses; normalize empty-recipe failures.
-	if (
-		typeof saved === 'object' &&
-		saved !== null &&
-		'data' in saved &&
-		(saved as { data?: { existing?: unknown } }).data?.existing
-	) {
-		return saved
+	// Preserve alreadyImported responses and transient 503 save failures;
+	// normalize only empty-recipe failures to plain copy.
+	if (typeof saved === 'object' && saved !== null) {
+		const initStatus =
+			'init' in saved
+				? (saved as { init?: { status?: number } }).init?.status
+				: undefined
+		const existing =
+			'data' in saved
+				? (saved as { data?: { existing?: unknown } }).data?.existing
+				: undefined
+		if (existing || (initStatus !== undefined && initStatus >= 500)) {
+			return saved
+		}
 	}
 	return importFailure('fetch', COULD_NOT_READ_PAGE_ERROR)
 }

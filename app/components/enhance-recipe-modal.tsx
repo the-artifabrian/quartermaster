@@ -15,6 +15,14 @@ type RecipeData = {
 	totalTime: number | null
 }
 
+/** Per-Recipe suggestion fetcher so Recipe A's result never shows on Recipe B. */
+export function useEnhanceFetcher(recipeId?: string) {
+	return useFetcher<{
+		error: string | null
+		suggestions: EnhanceableFields | null
+	}>({ key: recipeId ? `enhance-recipe:${recipeId}` : 'enhance-recipe' })
+}
+
 /**
  * AI suggestions for a Recipe's description and times. A bottom sheet over
  * the tab bar on a phone, a centered dialog from `sm` up.
@@ -48,6 +56,7 @@ export function EnhanceRecipeModal({
 		>
 			{activeSuggestions ? (
 				<EnhanceSuggestions
+					key={recipe.id}
 					recipe={recipe}
 					suggestions={activeSuggestions}
 					onClose={onClose}
@@ -59,7 +68,7 @@ export function EnhanceRecipeModal({
 
 function EnhanceSuggestions({
 	recipe: currentRecipe,
-	suggestions,
+	suggestions: incomingSuggestions,
 	onClose,
 }: {
 	recipe: RecipeData
@@ -70,6 +79,13 @@ function EnhanceSuggestions({
 	// revalidates the Recipe while the sheet leaves, and the review would
 	// otherwise turn into "looks complete" on its way out.
 	const [recipe] = useState(currentRecipe)
+	const [suggestions] = useState(() =>
+		Boolean(currentRecipe.description?.trim()) &&
+		currentRecipe.activeTime != null &&
+		currentRecipe.totalTime != null
+			? { description: null, activeTime: null, totalTime: null }
+			: incomingSuggestions,
+	)
 	const fetcher = useFetcher({ key: 'apply-enhancement' })
 
 	// Determine which fields have actual changes

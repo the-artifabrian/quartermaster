@@ -234,6 +234,13 @@ function formatFileSize(bytes: number): string {
 	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+function setInputFiles(input: HTMLInputElement | null, files: File[]) {
+	if (!input) return
+	const transfer = new DataTransfer()
+	for (const file of files) transfer.items.add(file)
+	input.files = transfer.files
+}
+
 function selectedImagesFromFiles(files: File[]): SelectedImage[] {
 	return files.slice(0, MAX_IMPORT_IMAGE_COUNT).map((file, index) => ({
 		id: `${file.name}-${file.lastModified}-${file.size}-${index}`,
@@ -288,6 +295,8 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 				: 'url'
 	const [activeTab, setActiveTab] = useState<ImportTab>(defaultTab)
 	const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([])
+	const [imageTruncated, setImageTruncated] = useState(false)
+	const focusTextOnTabRef = useRef(false)
 	const selectedImagesRef = useRef<SelectedImage[]>([])
 	selectedImagesRef.current = selectedImages
 	useEffect(() => {
@@ -302,28 +311,6 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 	)
 	const isNativeShell = useIsNativeShell()
 
-	const replaceSelectedImages = useCallback((files: File[]) => {
-		for (const image of selectedImagesRef.current) {
-			revokePreviewUrl(image.previewUrl)
-		}
-		const next = selectedImagesFromFiles(files)
-		selectedImagesRef.current = next
-		setSelectedImages(next)
-	}, [])
-
-	const removeSelectedImage = (id: string) => {
-		const removed = selectedImagesRef.current.find((image) => image.id === id)
-		if (removed) revokePreviewUrl(removed.previewUrl)
-		const next = selectedImagesRef.current.filter((image) => image.id !== id)
-		selectedImagesRef.current = next
-		if (imageInput.current) {
-			const transfer = new DataTransfer()
-			for (const item of next) transfer.items.add(item.file)
-			imageInput.current.files = transfer.files
-		}
-		setSelectedImages(next)
-	}
-
 	// A shared link goes through the offer's own form, shared screenshots
 	// through the image form, and shared plain text through the text form,
 	// each submitted as a tap would.
@@ -334,6 +321,33 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 	const imageInput = useRef<HTMLInputElement>(null)
 	const [sharedImages, setSharedImages] = useState<File[] | null>(null)
 	const [sharedText, setSharedText] = useState<string | null>(null)
+
+	const replaceSelectedImages = useCallback((files: File[]) => {
+		for (const image of selectedImagesRef.current) {
+			revokePreviewUrl(image.previewUrl)
+		}
+		const truncated = files.length > MAX_IMPORT_IMAGE_COUNT
+		const kept = files.slice(0, MAX_IMPORT_IMAGE_COUNT)
+		if (truncated) setInputFiles(imageInput.current, kept)
+		setImageTruncated(truncated)
+		const next = selectedImagesFromFiles(kept)
+		selectedImagesRef.current = next
+		setSelectedImages(next)
+	}, [])
+
+	const removeSelectedImage = (id: string) => {
+		if (preparingImages) return
+		const removed = selectedImagesRef.current.find((image) => image.id === id)
+		if (removed) revokePreviewUrl(removed.previewUrl)
+		const next = selectedImagesRef.current.filter((image) => image.id !== id)
+		selectedImagesRef.current = next
+		setImageTruncated(false)
+		setInputFiles(
+			imageInput.current,
+			next.map((item) => item.file),
+		)
+		setSelectedImages(next)
+	}
 	const importSharedLink = useCallback(
 		() => offerForm.current?.requestSubmit(),
 		[],
@@ -355,6 +369,12 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		importImages: importSharedImages,
 		importText: importSharedText,
 	})
+	// Focus the text input when switching from a URL error's Paste text button.
+	useEffect(() => {
+		if (activeTab !== 'text' || !focusTextOnTabRef.current) return
+		focusTextOnTabRef.current = false
+		textInput.current?.focus()
+	}, [activeTab])
 	// The text form is there once its tab shows. The text stays in the field,
 	// so a failed import is one tap from trying again.
 	useEffect(() => {
@@ -371,9 +391,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		const form = imageForm.current
 		const input = imageInput.current
 		if (!sharedImages || activeTab !== 'image' || !form || !input) return
-		const transfer = new DataTransfer()
-		for (const file of sharedImages) transfer.items.add(file)
-		input.files = transfer.files
+		setInputFiles(input, sharedImages)
 		replaceSelectedImages(sharedImages)
 		setSharedImages(null)
 		form.requestSubmit()
@@ -496,7 +514,10 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 									size="sm"
 									variant="outline"
 									className="text-foreground mt-3 text-base"
-									onClick={() => setActiveTab('text')}
+									onClick={() => {
+										focusTextOnTabRef.current = true
+										setActiveTab('text')
+									}}
 								>
 									Paste text
 								</Button>
@@ -568,6 +589,12 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 								JPG, PNG or WebP. Large images are resized. Several screenshots
 								make one Recipe.
 							</p>
+							{imageTruncated ? (
+								<p role="status" className="text-muted-foreground text-label">
+									Only the first {MAX_IMPORT_IMAGE_COUNT} screenshots will be
+									imported.
+								</p>
+							) : null}
 						</div>
 						{selectedImages.length > 0 && (
 							<ul
@@ -607,6 +634,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 											variant="ghost"
 											size="icon"
 											className="shrink-0"
+											disabled={preparingImages}
 											aria-label={`Remove ${image.file.name}`}
 											onClick={() => removeSelectedImage(image.id)}
 										>

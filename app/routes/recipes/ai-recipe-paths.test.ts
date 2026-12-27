@@ -322,4 +322,43 @@ describe('surviving AI Recipe paths', () => {
 			}),
 		).resolves.toEqual({ description: 'Keep this.' })
 	})
+
+	test('enhancement skips AI and usage quota when description and both times already exist', async () => {
+		using _anthropic = configureAnthropic()
+		const session = await setupProHousehold()
+		const recipe = await prisma.recipe.create({
+			data: {
+				title: 'Complete soup',
+				description: 'Already described.',
+				activeTime: 15,
+				totalTime: 40,
+				userId: session.userId,
+				householdId: session.householdId,
+				ingredients: { create: { name: 'water', order: 0 } },
+				instructions: { create: { content: 'Boil.', order: 0 } },
+			},
+		})
+		const result = unwrapData<{
+			error: string | null
+			suggestions: {
+				description: string | null
+				activeTime: number | null
+				totalTime: number | null
+			} | null
+		}>(
+			await enhanceAction({
+				request: await postRequest(session, '/resources/enhance-recipe', {
+					recipeId: recipe.id,
+				}),
+				...routeArgs('/resources/enhance-recipe'),
+			}),
+		)
+		expect(result).toEqual({
+			error: null,
+			suggestions: { description: null, activeTime: null, totalTime: null },
+		})
+		expect(
+			await prisma.usageEvent.count({ where: { userId: session.userId } }),
+		).toBe(0)
+	})
 })

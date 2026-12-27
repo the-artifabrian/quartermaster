@@ -240,6 +240,18 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 		totalTime: recipe?.totalTime?.toString() ?? '',
 	})
 	const photoInput = useRef<HTMLInputElement>(null)
+	const previewStateRef = useRef<{ seq: number; reader: FileReader | null }>({
+		seq: 0,
+		reader: null,
+	})
+	useEffect(() => {
+		const previewState = previewStateRef.current
+		return () => {
+			previewState.seq++
+			previewState.reader?.abort()
+			previewState.reader = null
+		}
+	}, [])
 	// A refused photo comes off the input, so the next Save goes through
 	// without it: iOS gives no way to clear a picked file. The preview goes
 	// back to the saved photo, which the refused Save left in place. A photo
@@ -248,6 +260,9 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 		actionData && 'result' in actionData ? actionData.photoRefusal : undefined
 	useEffect(() => {
 		if (!lastResult?.error?.image || photoRefusal === 'busy') return
+		previewStateRef.current.seq++
+		previewStateRef.current.reader?.abort()
+		previewStateRef.current.reader = null
 		if (photoInput.current) photoInput.current.value = ''
 		setImagePreview(savedPhoto)
 		setRemovePhoto(false)
@@ -346,20 +361,35 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 	useNavBarForm(RECIPE_FORM_ID, { blocked: preparingPhoto || leaving })
 	const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
 		const input = e.currentTarget
+		const seq = ++previewStateRef.current.seq
+		previewStateRef.current.reader?.abort()
+		previewStateRef.current.reader = null
 		// A later pick owns the preview.
 		if (!(await fitPhoto(input))) return
+		if (seq !== previewStateRef.current.seq) return
 		const file = input.files?.[0]
 		if (file) {
 			setRemovePhoto(false)
 			const reader = new FileReader()
+			previewStateRef.current.reader = reader
 			reader.onload = (event) => {
+				if (seq !== previewStateRef.current.seq) return
+				previewStateRef.current.reader = null
 				setImagePreview(event.target?.result as string)
+			}
+			reader.onerror = () => {
+				if (seq === previewStateRef.current.seq) {
+					previewStateRef.current.reader = null
+				}
 			}
 			reader.readAsDataURL(file)
 		}
 	}
 
 	const handleRemovePhoto = () => {
+		previewStateRef.current.seq++
+		previewStateRef.current.reader?.abort()
+		previewStateRef.current.reader = null
 		if (photoInput.current) photoInput.current.value = ''
 		setImagePreview(null)
 		setRemovePhoto(Boolean(savedPhoto))

@@ -1225,6 +1225,82 @@ test('non-JSON-LD URL refunds AI usage and returns plain failure with no aiFallb
 	}
 })
 
+test('non-JSON-LD auto-AI preserves 503 save failures instead of masking them as 400', async () => {
+	const session = await user()
+	const oldKey = process.env.ANTHROPIC_API_KEY
+	process.env.ANTHROPIC_API_KEY = 'test-key'
+	consoleError.mockImplementation(() => {})
+	try {
+		const url = 'https://recipes.example.test/blog-db-503'
+		server.use(
+			http.get(`${CHECKED_ORIGIN}/blog-db-503`, () =>
+				HttpResponse.html(
+					`<html><body><article><h1>Lemon Toast</h1><p>1 slice bread</p><p>Toast it.</p></article></body></html>`,
+				),
+			),
+			http.post('https://api.anthropic.com/v1/messages', () =>
+				HttpResponse.json({
+					content: [
+						{
+							type: 'text',
+							text: JSON.stringify({
+								title: 'Lemon Toast',
+								description: null,
+								notes: null,
+								activeTime: null,
+								totalTime: null,
+								yieldAmount: null,
+								yieldLabel: null,
+								ingredients: [
+									{
+										name: 'bread',
+										amount: '1',
+										unit: 'slice',
+										notes: null,
+										isHeading: false,
+									},
+								],
+								instructions: [{ content: 'Toast it.' }],
+								metadata: { cuisine: [], season: [], course: [] },
+							}),
+						},
+					],
+				}),
+			),
+		)
+		const originalTransaction = prisma.$transaction.bind(prisma)
+		let txCalls = 0
+		// Let claimAiUsage's transaction succeed; fail saveImportedRecipe's.
+		const failure = vi.spyOn(prisma, '$transaction').mockImplementation(((
+			...args: unknown[]
+		) => {
+			txCalls++
+			if (txCalls === 2) {
+				return Promise.reject(new Error('Synthetic persistence failure'))
+			}
+			return (originalTransaction as (...a: unknown[]) => unknown)(...args)
+		}) as typeof prisma.$transaction)
+		try {
+			const result = await importAction(
+				await args(session, '/recipes/import', { intent: 'fetch', url }),
+			)
+			expect(result).toMatchObject({
+				init: { status: 503 },
+				data: {
+					intent: 'fetch',
+					error: 'Nothing was saved. Try again in a moment.',
+					existing: null,
+				},
+			})
+		} finally {
+			failure.mockRestore()
+		}
+	} finally {
+		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
+		else process.env.ANTHROPIC_API_KEY = oldKey
+	}
+})
+
 test('extract-text ignores an invalid non-http(s) sourceUrl', async () => {
 	const session = await user()
 	const oldKey = process.env.ANTHROPIC_API_KEY

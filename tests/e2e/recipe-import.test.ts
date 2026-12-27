@@ -398,6 +398,47 @@ test('a non-JSON-LD AI failure stays visibly on the From link tab with a Paste t
 		page.getByRole('tab', { name: 'From text', selected: true }),
 	).toBeVisible()
 	await expect(page.getByLabel('Recipe text', { exact: true })).toBeVisible()
+	await expect(page.getByLabel('Recipe text', { exact: true })).toBeFocused()
+})
+
+test('From image shows screenshot previews, allows per-image removal, and notes >5 truncation', async ({
+	page,
+	login,
+}) => {
+	await login()
+	await page.goto('/recipes/import')
+	await page.getByRole('tab', { name: 'From image', exact: true }).click()
+	const tinyPng = Buffer.from(
+		'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEUlEQVQI12N4UGWPFTEMLQkAHGBmQW+NP7cAAAAASUVORK5CYII=',
+		'base64',
+	)
+	const input = page.getByLabel('Upload screenshots (up to 5)')
+	await input.setInputFiles(
+		Array.from({ length: 6 }, (_, index) => ({
+			name: `shot-${index + 1}.png`,
+			mimeType: 'image/png',
+			buffer: tinyPng,
+		})),
+	)
+
+	await expect(
+		page.getByText('Only the first 5 screenshots will be imported.'),
+	).toBeVisible()
+	const list = page.getByRole('list', { name: 'Selected screenshots' })
+	await expect(list.getByRole('listitem')).toHaveCount(5)
+	await expect(list.getByText('shot-6.png')).toHaveCount(0)
+
+	await list.getByRole('button', { name: 'Remove shot-2.png' }).click()
+	await expect(list.getByRole('listitem')).toHaveCount(4)
+	await expect(list.getByText('shot-2.png')).toHaveCount(0)
+	await expect(
+		page.getByText('Only the first 5 screenshots will be imported.'),
+	).toHaveCount(0)
+	expect(
+		await input.evaluate((element: HTMLInputElement) =>
+			Array.from(element.files ?? [], (file) => file.name),
+		),
+	).toEqual(['shot-1.png', 'shot-3.png', 'shot-4.png', 'shot-5.png'])
 })
 
 async function importTab(page: Page, name: string) {

@@ -489,7 +489,7 @@ function SortableIngredientRow({
 							variant="ghost"
 							size="sm"
 							onClick={onConvertToHeading}
-							className="text-muted-foreground -my-1.5 text-sm"
+							className="text-muted-foreground -my-1.5 text-base whitespace-nowrap"
 						>
 							Make heading
 						</Button>
@@ -883,7 +883,7 @@ function SortableHeadingRow({
 						variant="ghost"
 						size="sm"
 						onClick={onConvertToIngredient}
-						className="text-muted-foreground -my-1.5 text-sm"
+						className="text-muted-foreground -my-1.5 text-base whitespace-nowrap"
 					>
 						Make ingredient
 					</Button>

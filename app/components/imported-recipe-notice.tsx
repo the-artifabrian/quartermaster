@@ -131,7 +131,7 @@ export function ImportedRecipeNotice({
 					<span className="sr-only">Dismiss</span>
 				</Button>
 			</div>
-			<div className="mt-3 flex flex-wrap gap-2 pl-8">
+			<div className="mt-3 flex flex-wrap items-center gap-3 pl-8">
 				<Button
 					asChild
 					size="sm"
@@ -146,6 +146,7 @@ export function ImportedRecipeNotice({
 					action={`/recipes/${recipeId}/edit`}
 					replace
 					id="undo-import"
+					className="ml-auto"
 				>
 					<input type="hidden" name="intent" value="delete" />
 					<input type="hidden" name="undo" value="import" />

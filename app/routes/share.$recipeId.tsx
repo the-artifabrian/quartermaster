@@ -143,13 +143,14 @@ export async function action({ params, request }: Route.ActionArgs) {
 	// show the template's, and the refcount keeps it while either shows it.
 	const newRecipeId = createId()
 	const sharesSourcePhoto = await isDemoUserId(userId)
-	const imageObjectKey = recipe.image
-		? sharesSourcePhoto
-			? recipe.image.objectKey
-			: await copyRecipeImage(recipe.image.objectKey, userId, newRecipeId)
-		: null
+	let imageObjectKey: string | null = null
 	let newRecipe: { id: string }
 	try {
+		imageObjectKey = recipe.image
+			? sharesSourcePhoto
+				? recipe.image.objectKey
+				: await copyRecipeImage(recipe.image.objectKey, userId, newRecipeId)
+			: null
 		newRecipe = await writeTransaction(prisma, async (tx) => {
 			// A demo copy takes the source's photo key, so it reads the key again
 			// here: since the read above, the source may have been deleted or its

@@ -149,7 +149,7 @@ export function SharedRecipeView({
 				>
 					<div className="wide:contents flex flex-col md:flex-row md:items-start md:gap-8">
 						<div className="wide:contents min-w-0 flex-1">
-							<h1 className="text-recipe-title wide:col-start-1 wide:row-start-1 font-serif">
+							<h1 className="text-recipe-title wide:col-start-1 wide:row-start-1 font-serif tracking-[-0.02em]">
 								{recipe.title}
 							</h1>
 							<RecipeMetadataCard

@@ -325,3 +325,75 @@ test('Add ingredient, Add heading, and Add step auto-focus the newly appended in
 	await user.click(screen.getByRole('button', { name: 'Add step' }))
 	expect(screen.getByRole('textbox', { name: 'Step 2' })).toHaveFocus()
 })
+
+test('Remove photo aborts or ignores an in-flight FileReader preview read', async () => {
+	const user = userEvent.setup()
+	const originalFileReader = globalThis.FileReader
+	let pendingReader: {
+		onload: ((event: ProgressEvent<FileReader>) => void) | null
+		onerror: ((event: ProgressEvent<FileReader>) => void) | null
+		aborted: boolean
+		result: string | null
+		readAsDataURL: () => void
+		abort: () => void
+	} | null = null
+	class DeferredFileReader {
+		onload: ((event: ProgressEvent<FileReader>) => void) | null = null
+		onerror: ((event: ProgressEvent<FileReader>) => void) | null = null
+		result: string | null = 'data:image/jpeg;base64,ZmFrZQ=='
+		aborted = false
+		readAsDataURL() {
+			pendingReader = this
+		}
+		abort() {
+			this.aborted = true
+		}
+	}
+	vi.stubGlobal('FileReader', DeferredFileReader)
+	try {
+		const Stub = createRoutesStub([
+			{
+				path: '/',
+				Component: () => (
+					<RecipeForm
+						recipe={{
+							id: 'recipe-1',
+							title: 'Braided loaf',
+							image: { objectKey: 'users/u1/recipes/r1/images/old.jpg' },
+							ingredients: [{ id: 'i1', name: 'flour' }],
+							instructions: [{ id: 's1', content: 'Knead.' }],
+						}}
+					/>
+				),
+			},
+		])
+		const { container } = render(
+			<TooltipProvider>
+				<Stub />
+			</TooltipProvider>,
+		)
+		await user.click(screen.getByText('Photo', { exact: true }))
+		const fileInput = container.querySelector<HTMLInputElement>(
+			'input[type="file"][name="image"]',
+		)!
+		await user.upload(
+			fileInput,
+			new File(['jpeg bytes'], 'new.jpg', { type: 'image/jpeg' }),
+		)
+		await waitFor(() => expect(pendingReader).not.toBeNull())
+
+		await user.click(screen.getByRole('button', { name: 'Remove photo' }))
+		expect(pendingReader!.aborted).toBe(true)
+
+		// Even if the stale onload fires afterwards, it must not restore the preview.
+		pendingReader!.onload?.({
+			target: { result: 'data:image/jpeg;base64,ZmFrZQ==' },
+		} as unknown as ProgressEvent<FileReader>)
+		expect(screen.queryByRole('img', { name: 'Recipe preview' })).toBeNull()
+		expect(
+			container.querySelector<HTMLInputElement>('input[name="removePhoto"]')!,
+		).toHaveValue('true')
+	} finally {
+		vi.stubGlobal('FileReader', originalFileReader)
+	}
+})

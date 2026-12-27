@@ -69,6 +69,21 @@ export async function action({ request }: Route.ActionArgs) {
 		)
 	}
 
+	if (
+		recipe.description?.trim() &&
+		recipe.activeTime != null &&
+		recipe.totalTime != null
+	) {
+		return data({
+			error: null,
+			suggestions: {
+				description: null,
+				activeTime: null,
+				totalTime: null,
+			} satisfies EnhanceableFields,
+		})
+	}
+
 	// Claimed only once the Recipe is found, so a bad id spends nothing.
 	const limits = await aiUsageLimitsFor(userId, 'recipe_enhance_llm_call')
 	const usage = await claimAiUsage(userId, 'recipe_enhance_llm_call', limits)

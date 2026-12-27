@@ -387,14 +387,18 @@ export async function action({ request, params }: Route.ActionArgs) {
 			}
 		}
 	} else if (wantsRemovePhoto) {
-		const existingImage = await prisma.recipeImage.findUnique({
-			where: { recipeId },
-			select: { objectKey: true },
+		const removedKey = await writeTransaction(prisma, async (tx) => {
+			const existingImage = await tx.recipeImage.findUnique({
+				where: { recipeId },
+				select: { objectKey: true },
+			})
+			if (!existingImage) return null
+			const deleted = await tx.recipeImage.deleteMany({ where: { recipeId } })
+			return deleted.count > 0 ? existingImage.objectKey : null
 		})
-		if (existingImage) {
-			await prisma.recipeImage.delete({ where: { recipeId } })
+		if (removedKey) {
 			try {
-				await deleteRecipeImageUnlessShared(existingImage.objectKey)
+				await deleteRecipeImageUnlessShared(removedKey)
 			} catch (error) {
 				console.error('Failed to delete old recipe image from storage:', error)
 			}

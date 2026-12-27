@@ -631,6 +631,26 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	// effect, so it is there in the frame the first check is.
 	const hasCookingChecks = checkedIngredients.size + checkedSteps.size > 0
 	const [showEnhanceModal, setShowEnhanceModal] = useState(false)
+	const [enhanceResultRecipeId, setEnhanceResultRecipeId] = useState<
+		string | null
+	>(null)
+	const lastEnhanceRequestRecipeIdRef = useRef<string | null>(null)
+	const submittedEnhanceRecipeId = enhanceFetcher.formData?.get('recipeId')
+	useEffect(() => {
+		if (
+			typeof submittedEnhanceRecipeId === 'string' &&
+			submittedEnhanceRecipeId
+		) {
+			lastEnhanceRequestRecipeIdRef.current = submittedEnhanceRecipeId
+		}
+	}, [submittedEnhanceRecipeId])
+	const allEnhanceFieldsExist =
+		Boolean(recipe.description?.trim()) &&
+		recipe.activeTime != null &&
+		recipe.totalTime != null
+	useEffect(() => {
+		setShowEnhanceModal(false)
+	}, [recipe.id])
 	const latest = useRef({
 		recipe,
 		reset,
@@ -770,12 +790,14 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 
 	// Open enhance modal or show error when enhance fetch completes
 	useFetcherSettled(enhanceFetcher, (data) => {
-		if (data) {
-			if (data.suggestions) {
-				setShowEnhanceModal(true)
-			} else if (data.error) {
-				toast.error(data.error)
-			}
+		if (!data) return
+		const completedFor = lastEnhanceRequestRecipeIdRef.current
+		if (completedFor && completedFor !== recipe.id) return
+		if (data.suggestions) {
+			setEnhanceResultRecipeId(completedFor ?? recipe.id)
+			setShowEnhanceModal(true)
+		} else if (data.error) {
+			toast.error(data.error)
 		}
 	})
 
@@ -1114,7 +1136,11 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 			<EnhanceRecipeModal
 				open={showEnhanceModal}
 				recipe={recipe}
-				suggestions={enhanceFetcher.data?.suggestions}
+				suggestions={
+					allEnhanceFieldsExist || enhanceResultRecipeId !== recipe.id
+						? null
+						: enhanceFetcher.data?.suggestions
+				}
 				onClose={() => setShowEnhanceModal(false)}
 			/>
 		</>

@@ -239,3 +239,23 @@ test('removePhoto does nothing when validation fails', async () => {
 	expect(await photoKey(fixture.recipeId)).toBe(fixture.oldKey)
 	expect(await exists(fixture.oldPath)).toBe(true)
 })
+
+test('duplicate or concurrent removePhoto does not throw P2025', async () => {
+	await using fixture = await recipeWithPhoto()
+	const fields = {
+		title: 'Braided loaf',
+		removePhoto: 'true',
+		'ingredients[0].name': 'flour',
+		'instructions[0].content': 'Knead the dough.',
+	}
+
+	const [first, second] = await Promise.all([
+		submitEditForm(fixture.session, fixture.recipeId, fields),
+		submitEditForm(fixture.session, fixture.recipeId, fields),
+	])
+
+	expect((first as Response).status).toBe(302)
+	expect((second as Response).status).toBe(302)
+	expect(await photoKey(fixture.recipeId)).toBeNull()
+	expect(await exists(fixture.oldPath)).toBe(false)
+})

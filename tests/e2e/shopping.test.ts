@@ -432,7 +432,7 @@ test('Shopping list flow: pick from Plan → verify items → add manual → che
 	}
 	await expectLocalPendingFeedback({
 		page,
-		button: page.getByRole('button', { name: /add 2 from 1 meal/i }),
+		button: page.getByRole('button', { name: /add 2 to next shop/i }),
 		statusName: 'Adding picked Meals to Shopping',
 	})
 
@@ -653,7 +653,7 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 		name: /every line in Chicken traybake/,
 	})
 	await expect(mealBox).toHaveAttribute('aria-pressed', 'mixed')
-	await expect(addButton).toHaveText('Add 1 from 1 Meal')
+	await expect(addButton).toHaveText('Add 1 to Next shop')
 	await addButton.click()
 	await expect(picker).toBeHidden()
 	await expect.poll(saved).toEqual([
@@ -689,7 +689,7 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 	await expect(lineButton('salt')).toHaveAttribute('aria-pressed', 'true')
 	await expect(mealBoxes).toHaveAttribute('aria-pressed', 'true')
 	await expect(disclosure).toHaveAccessibleDescription('')
-	await expect(addButton).toHaveText('Add 1 from 1 Meal')
+	await expect(addButton).toHaveText('Add 1 to Next shop')
 	await lineButton('salt').click()
 	await expect(mealBoxes).toHaveCount(0)
 	await expect(addButton).toBeDisabled()
@@ -1046,7 +1046,7 @@ test('a comma decimal reads as one number on the Recipe, when scaled, and in the
 	await expect(flourLine).toContainText('On Shopping, not this Meal’s amount')
 	await flourLine.click()
 	await expect(flourLine).toHaveAttribute('aria-pressed', 'true')
-	await page.getByRole('button', { name: /add 1 from 1 meal/i }).click()
+	await page.getByRole('button', { name: /add 1 to next shop/i }).click()
 	await expect.poll(savedFlour).toEqual([
 		{
 			name: 'flour',

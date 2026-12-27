@@ -326,11 +326,13 @@ test.describe('the desktop agenda with a mouse', () => {
 		// it a label closes it and brings the label line.
 		await dotsOf(typed).click()
 		await page.getByRole('menuitem', { name: 'Edit details' }).click()
-		const label = typed.getByLabel('Label')
-		expect((await rect(label)).y).toBeLessThan((await rect(cookedOf(typed))).y)
-		await label.selectOption('lunch')
+		const labelGroup = typed.getByRole('group', { name: /Label/ })
+		expect((await rect(labelGroup)).y).toBeLessThan(
+			(await rect(cookedOf(typed))).y,
+		)
+		await labelGroup.getByRole('button', { name: 'Lunch' }).click()
 		await typed.getByRole('button', { name: 'Save' }).click()
-		await expect(label).toHaveCount(0)
+		await expect(labelGroup).toHaveCount(0)
 		const dots = await rect(dotsOf(typed))
 		expect(dots.y + dots.height).toBeLessThanOrEqual(
 			(await rect(cookedOf(typed))).y + 1,

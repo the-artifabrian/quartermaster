@@ -7,8 +7,14 @@ import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
 import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { isPast, loadedToday, parseDate } from '#app/utils/date.ts'
-import { HouseholdClientInput } from '#app/utils/household-client.tsx'
-import { addedToExistingMessage } from '#app/utils/meal-shopping-messages.ts'
+import {
+	getHouseholdClientId,
+	HouseholdClientInput,
+} from '#app/utils/household-client.tsx'
+import {
+	addedToExistingMessage,
+	skippedCheckedMessage,
+} from '#app/utils/meal-shopping-messages.ts'
 import { cn } from '#app/utils/misc.tsx'
 import {
 	defaultPickedLines,
@@ -45,6 +51,58 @@ type AddFromPlanResponse = {
 	alreadyContributedCount: number
 	/** Later rows moved to Next shop. */
 	promotedRowCount: number
+}
+
+type RefreshMealShoppingResult = {
+	createdRowCount: number
+	attachedCount?: number
+	updatedContributionCount?: number
+	removedContributionCount?: number
+	promotedRowCount?: number
+	skippedCheckedNames?: string[]
+}
+
+type RefreshMealResponse = {
+	status: 'success' | 'gone' | 'error'
+	shopping?: RefreshMealShoppingResult
+}
+
+/** Unified CTA copy for the From Plan submit button. */
+export function formatFromPlanCtaLabel(pickedLineCount: number): string {
+	return pickedLineCount > 0
+		? `Add ${pickedLineCount} to Next shop`
+		: 'Add to Next shop'
+}
+
+/** Toast copy after updating a changed line's Meal directly from From Plan. */
+export function formatChangedLineUpdateToast(
+	result: RefreshMealShoppingResult,
+): { level: 'success' | 'info'; message: string } {
+	const changed =
+		result.createdRowCount +
+		(result.attachedCount ?? 0) +
+		(result.updatedContributionCount ?? 0) +
+		(result.removedContributionCount ?? 0) +
+		(result.promotedRowCount ?? 0)
+	const skippedNames = result.skippedCheckedNames ?? []
+	if (changed > 0) {
+		return {
+			level: 'success',
+			message:
+				skippedCheckedMessage(skippedNames, { afterChanges: true }) ??
+				'Shopping updated',
+		}
+	}
+	if (skippedNames.length > 0) {
+		return {
+			level: 'info',
+			message: skippedCheckedMessage(skippedNames) ?? 'Shopping is up to date',
+		}
+	}
+	return {
+		level: 'info',
+		message: 'Shopping is up to date',
+	}
 }
 
 /** Ticked lines, keyed by Meal: the set the writer receives. */
@@ -114,6 +172,8 @@ export function ShoppingPlanPicker({
 	triggerClassName?: string
 }) {
 	const fetcher = useFetcher<AddFromPlanResponse>()
+	const refreshFetcher = useFetcher<RefreshMealResponse>()
+	const [refreshingMealId, setRefreshingMealId] = useState<string | null>(null)
 	const choiceRequest = useRef<AbortController>(null)
 	const [open, setOpen] = useState(false)
 	const [weekIndex, setWeekIndex] = useState(() => {
@@ -239,6 +299,38 @@ export function ShoppingPlanPicker({
 		}
 	})
 
+	useFetcherSettled(refreshFetcher, (data) => {
+		setRefreshingMealId(null)
+		if (data?.status === 'gone') {
+			toast.info('That Meal was just deleted.')
+			if (week) void loadWeek(week.weekStart)
+			return
+		}
+		if (data?.status === 'success' && data.shopping) {
+			const notice = formatChangedLineUpdateToast(data.shopping)
+			if (notice.level === 'success') toast.success(notice.message)
+			else toast.info(notice.message)
+			if (week) void loadWeek(week.weekStart)
+			return
+		}
+		if (data?.status === 'error') {
+			toast.error('Couldn’t update Shopping. Try again.')
+		}
+	})
+
+	function refreshChangedMeal(mealId: string) {
+		if (refreshFetcher.state !== 'idle') return
+		setRefreshingMealId(mealId)
+		void refreshFetcher.submit(
+			{
+				intent: 'refreshMealShopping',
+				mealId,
+				originClientId: getHouseholdClientId(),
+			},
+			{ method: 'POST', action: '/plan' },
+		)
+	}
+
 	function toggleLine(mealId: string, canonicalName: string) {
 		setPicks((current) => {
 			const next = new Map(current)
@@ -287,8 +379,6 @@ export function ShoppingPlanPicker({
 	const closePicker = useCallback(() => setOpen(false), [])
 
 	if (!week) return null
-
-	const pickedMealCount = pickedMeals.length
 
 	const renderPanel = (isSheet: boolean) => (
 		<div className={cn('flex min-h-0 flex-col', isSheet && 'flex-1')}>
@@ -519,23 +609,44 @@ export function ShoppingPlanPicker({
 												// This Meal's amount is on the list already. A tick
 												// could add nothing, so it is a plain row whose note
 												// says where it stands, not a toggle.
-												// A changed line is the same, without the done check:
-												// its note says what Shopping has instead.
-												if (
-													line.status === 'added' ||
-													line.status === 'changed'
-												) {
+												if (line.status === 'added') {
 													return (
 														<div
 															key={line.canonicalName}
 															className="flex min-h-11 w-full items-center gap-3 py-1"
 														>
-															{line.status === 'added' ? (
-																<TickBox done />
-															) : (
-																<span aria-hidden className="size-5 shrink-0" />
-															)}
+															<TickBox done />
 															{text}
+														</div>
+													)
+												}
+												// A changed line offers a direct Update action that
+												// refreshes the Meal on Shopping without leaving the picker.
+												if (line.status === 'changed') {
+													const isUpdating = refreshingMealId === meal.id
+													return (
+														<div
+															key={line.canonicalName}
+															className="flex min-h-11 w-full items-center gap-3 py-1"
+														>
+															<span
+																aria-hidden
+																className="text-primary flex size-5 shrink-0 items-center justify-center"
+															>
+																<Icon name="update" size="xs" />
+															</span>
+															{text}
+															<Button
+																type="button"
+																variant="outline"
+																size="sm"
+																disabled={refreshFetcher.state !== 'idle'}
+																onClick={() => refreshChangedMeal(meal.id)}
+																aria-label={`Update ${line.name} on Shopping`}
+																className="shrink-0"
+															>
+																{isUpdating ? 'Updating…' : 'Update'}
+															</Button>
 														</div>
 													)
 												}
@@ -579,9 +690,7 @@ export function ShoppingPlanPicker({
 						pendingLabel="Adding picked Meals to Shopping"
 						disabled={pickedLineCount === 0}
 					>
-						{pickedLineCount > 0
-							? `Add ${pickedLineCount} from ${pickedMealCount} Meal${pickedMealCount === 1 ? '' : 's'}`
-							: 'Add to Next shop'}
+						{formatFromPlanCtaLabel(pickedLineCount)}
 					</StatusButton>
 				</fetcher.Form>
 			)}
@@ -601,7 +710,6 @@ export function ShoppingPlanPicker({
 					variant="outline"
 					size="sm"
 					className={triggerClassName}
-					aria-label="From Plan, pick Meals to add to Shopping"
 				>
 					<Icon name="calendar" size="sm" />
 					From Plan

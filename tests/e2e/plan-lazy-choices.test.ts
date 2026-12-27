@@ -86,9 +86,7 @@ test('Plan loads shared Recipe and Menu choices only when a phone user asks', as
 	await expect(composer.getByRole('status')).toHaveText(
 		'Loading Recipes and Menus…',
 	)
-	await expect(
-		composer.getByRole('button', { name: /Add text instead/ }),
-	).toBeEnabled()
+	await expect(composer.getByRole('tab', { name: 'Text' })).toBeEnabled()
 	await expect.poll(() => choiceRequestCount).toBe(1)
 	releaseFirstRequest()
 	await expect(
@@ -112,7 +110,7 @@ test('Plan loads shared Recipe and Menu choices only when a phone user asks', as
 	)
 	expect(choiceRequestCount).toBe(2)
 
-	await composer.getByRole('button', { name: /Add text instead/ }).click()
+	await composer.getByRole('tab', { name: 'Text' }).click()
 	await composer.getByRole('textbox', { name: 'Meal text' }).fill('Leftovers')
 	await composer.getByRole('button', { name: 'Add', exact: true }).click()
 	await expect(composer).toBeHidden()

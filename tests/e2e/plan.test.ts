@@ -675,14 +675,12 @@ test.describe('Plan quick-add failure', () => {
 	})
 })
 
-test('Narrowing the phone Plan picker keeps the sheet height, so the input stays above the keyboard', async ({
+test('Narrowing the phone Plan picker filters without locking minHeight off-screen', async ({
 	page,
 	login,
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 })
 	const user = await login()
-	// Enough Recipes to overflow the picker's 300px list, the case where a
-	// narrowing search shrinks the page the most.
 	const titles = [
 		'Anchor Pasta',
 		'Barley Soup',
@@ -717,38 +715,7 @@ test('Narrowing the phone Plan picker keeps the sheet height, so the input stays
 	await expect(
 		composer.getByRole('button', { name: /Herb Omelette/ }),
 	).toBeVisible()
-	// The sheet slides up; take the baseline once it has settled.
-	await composer.evaluate((section) =>
-		Promise.all(
-			section
-				.getAnimations({ subtree: true })
-				.map((animation) => animation.finished),
-		).then(() => undefined),
-	)
-	await page.evaluate(() => document.fonts.ready.then(() => undefined))
-	const pageHeight = () =>
-		page.evaluate(() => document.documentElement.scrollHeight)
-	const searchBox = async () => {
-		const box = await search.boundingBox()
-		return (
-			box && {
-				x: Math.round(box.x),
-				y: Math.round(box.y),
-				width: Math.round(box.width),
-				height: Math.round(box.height),
-			}
-		)
-	}
-	const sheetHeight = async () =>
-		Math.round((await composer.boundingBox())!.height)
-	const openedHeight = await pageHeight()
-	const openedSheetHeight = await sheetHeight()
-	const openedSearchBox = await searchBox()
 
-	// Playwright has no phone keyboard, so the test holds the invariant iOS
-	// Safari needs: while the results narrow, the sheet keeps its height and
-	// the input stays where the keyboard was raised around it. A shorter
-	// sheet drops the input down behind the keyboard.
 	await search.fill('coq')
 	await expect(
 		composer.getByRole('button', { name: /Coq au Vin/ }),
@@ -756,15 +723,12 @@ test('Narrowing the phone Plan picker keeps the sheet height, so the input stays
 	await expect(
 		composer.getByRole('button', { name: /Herb Omelette/ }),
 	).toHaveCount(0)
-	expect(await pageHeight()).toBe(openedHeight)
-	expect(await sheetHeight()).toBe(openedSheetHeight)
-	expect(await searchBox()).toEqual(openedSearchBox)
+	await expect(search).toBeInViewport()
 
 	await search.fill('zzzz')
 	await expect(composer.getByText('No Recipes or Menus found')).toBeVisible()
-	expect(await pageHeight()).toBe(openedHeight)
-	expect(await sheetHeight()).toBe(openedSheetHeight)
-	expect(await searchBox()).toEqual(openedSearchBox)
+	await expect(search).toBeInViewport()
+	await expect(composer.getByRole('tab', { name: 'Text' })).toBeInViewport()
 
 	await search.fill('coq')
 	await composer.getByRole('button', { name: /Coq au Vin/ }).click()
@@ -1264,8 +1228,8 @@ test.describe('in the iOS app on a phone', () => {
 			.tap()
 		const plus = page.getByRole('button', { name: `Add Meal to ${otherName}` })
 		await expect(plus).toBeVisible()
-		// The title's + is the one named for the day; the day's own Add Meal
-		// is named by what it shows.
+		// The title's + is the one named for the day; empty days omit the
+		// redundant bottom Add Meal row.
 		await expect(
 			page.getByRole('button', { name: /^Add Meal to/ }),
 		).toHaveCount(1)
@@ -1273,7 +1237,7 @@ test.describe('in the iOS app on a phone', () => {
 			page
 				.getByTestId('mobile-plan')
 				.getByRole('button', { name: 'Add Meal', exact: true }),
-		).toBeVisible()
+		).toHaveCount(0)
 
 		await plus.tap()
 		const sheet = page.getByRole('dialog', { name: 'Add Meal' })
@@ -1715,7 +1679,9 @@ test.describe('on a phone', () => {
 				(await box(mobile.getByRole('link', { name: title }))).left,
 				left,
 			)
-			// Trailing: each cooked circle ends on the content edge.
+		}
+		// Trailing: labeled Meals' cooked circles end on the content edge.
+		for (const title of ['Miso Soup', 'Steamed Rice']) {
 			const circle = mobile
 				.getByRole('button', { name: `Mark ${title} cooked` })
 				.locator('span')
@@ -1723,13 +1689,13 @@ test.describe('on a phone', () => {
 			expectNear((await box(circle)).right, right)
 		}
 
-		// The scale fields form one column, whether or not a dish has a trash.
+		// The scale fields form one column for labeled Meals with multiple dishes.
 		const fields = mobile.getByRole('textbox', { name: 'Scale multiplier' })
 		await expect(fields).toHaveCount(3)
-		const fieldEdges = await Promise.all(
-			[0, 1, 2].map(async (index) => (await box(fields.nth(index))).right),
+		expectNear(
+			(await box(fields.nth(0))).right,
+			(await box(fields.nth(1))).right,
 		)
-		for (const edge of fieldEdges) expectNear(edge, fieldEdges[0]!)
 		await expect(
 			mobile.getByRole('button', { name: 'Remove Miso Soup from this Meal' }),
 		).toBeVisible()
@@ -1737,8 +1703,8 @@ test.describe('on a phone', () => {
 			mobile.getByRole('button', { name: /^Remove Pasta alla Norma/ }),
 		).toHaveCount(0)
 
-		// Each Meal's line ends with Add Recipe and the dots, whose glyph ends
-		// on the content edge; a Meal with no label still has the line.
+		// Each Meal's controls end on the content edge; single-dish unlabeled
+		// Meals collapse the empty 44px label row and put + and dots inline.
 		for (const name of ['Dinner', 'Pasta alla Norma']) {
 			const dots = mobile.getByRole('button', {
 				name: `Meal actions for ${name}`,
@@ -1757,7 +1723,10 @@ test.describe('on a phone', () => {
 		const pastaTitle = await box(
 			mobile.getByRole('link', { name: 'Pasta alla Norma' }),
 		)
-		expect(pastaLine.bottom).toBeLessThanOrEqual(pastaTitle.top + 6)
+		expectNear(
+			(pastaLine.top + pastaLine.bottom) / 2,
+			(pastaTitle.top + pastaTitle.bottom) / 2,
+		)
 
 		// Each Meal sits under a hairline, the first one too.
 		const groups = mobile.locator('[data-slot="meal-group"]')
@@ -1880,7 +1849,7 @@ test.describe('on a phone', () => {
 		await expect(page.getByTestId('desktop-plan').locator('img')).toHaveCount(0)
 	})
 
-	test('the Add Meal at the foot of the day adds a typed Meal to the day showing', async ({
+	test('the Add Meal sheet switches straight to Text and adds a typed Meal to the day showing', async ({
 		page,
 		login,
 	}) => {
@@ -1890,16 +1859,16 @@ test.describe('on a phone', () => {
 		await expect(
 			mobile.getByText('Nothing planned', { exact: true }),
 		).toBeVisible()
-		const addMeal = mobile.getByRole('button', {
-			name: 'Add Meal',
-			exact: true,
-		})
+		await expect(
+			mobile.getByRole('button', { name: 'Add Meal', exact: true }),
+		).toHaveCount(0)
+		const addMeal = page.getByRole('button', { name: /^Add Meal to / })
 		await expectThumbTall(addMeal)
 		const sheet = page.getByRole('dialog', { name: 'Add Meal' })
 		await tapUntil(addMeal, () => expect(sheet).toBeVisible({ timeout: 2000 }))
 		await expect(sheet.getByText('Wednesday · Nov 18')).toBeVisible()
+		await sheet.getByRole('tab', { name: 'Text' }).tap()
 		await sheet.getByRole('button', { name: 'Lunch' }).tap()
-		await sheet.getByRole('button', { name: /^Add text instead/ }).tap()
 		await sheet.getByRole('textbox', { name: 'Meal text' }).fill('Leftovers')
 		await sheet.getByRole('button', { name: 'Add', exact: true }).tap()
 		await expect(sheet).toBeHidden()
@@ -2015,28 +1984,25 @@ test.describe('on a phone', () => {
 		await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 	})
 
-	test('“This week” heads the day, under the strip, only on another week', async ({
+	test('“This week” stays pinned inside the header only on another week', async ({
 		page,
 		login,
 	}) => {
 		await login()
 		const weekStart = getWeekStart(browserToday())
 		await page.goto(planWeek(browserToday()))
-		const mobile = page.getByTestId('mobile-plan')
+		const header = page.locator('[data-plan-header]')
 		await expect(
 			page.getByRole('heading', { name: 'Plan', level: 1 }),
 		).toBeVisible()
-		await expect(mobile.getByRole('link', { name: 'This week' })).toHaveCount(0)
+		await expect(header.getByRole('link', { name: 'This week' })).toHaveCount(0)
 
 		await page.getByRole('link', { name: 'Next week' }).tap()
-		const thisWeek = mobile.getByRole('link', { name: 'This week' })
+		const thisWeek = header.getByRole('link', { name: 'This week' })
 		await expect(thisWeek).toBeVisible()
 		const strip = await box(page.locator('[data-slot="mobile-week-days"]'))
 		const link = await box(thisWeek)
-		expect(link.top).toBeGreaterThanOrEqual(strip.bottom)
-		expect(link.bottom).toBeLessThanOrEqual(
-			(await box(mobile.getByRole('heading', { level: 2 }))).top,
-		)
+		expect(link.bottom).toBeLessThanOrEqual(strip.top)
 		await expectThumbTall(thisWeek)
 		await thisWeek.tap()
 		await expect(page).toHaveURL(/\/plan$/)
@@ -2060,8 +2026,7 @@ test.describe('on a phone', () => {
 
 		await next.focus()
 		expect(await scrollY()).toBe(933)
-		// The round + comes before the strip.
-		await page.keyboard.press('Tab')
+		// In the two-row mobile header the strip immediately follows Next week.
 		const days = page
 			.locator('[data-slot="mobile-week-days"]')
 			.getByRole('button')
@@ -2233,7 +2198,7 @@ test.describe('a 320px phone', () => {
 			await page.evaluate(() => document.documentElement.scrollWidth),
 		).toBeLessThanOrEqual(320)
 
-		// One row: the title, the chevrons around the range, and the +.
+		// Two-row mobile header: Plan and + on row 1, spacious < range > on row 2.
 		const title = await box(
 			page.getByRole('heading', { name: 'Plan', level: 1 }),
 		)
@@ -2242,23 +2207,18 @@ test.describe('a 320px phone', () => {
 		const plus = header.getByRole('button', { name: /^Add Meal to/ })
 		for (const control of [previous, next, plus]) {
 			await expectThumbSized(control)
-			const control_ = await box(control)
-			expectNear(
-				(control_.top + control_.bottom) / 2,
-				(title.top + title.bottom) / 2,
-			)
 		}
 		const [prev, nxt, add] = [
 			await box(previous),
 			await box(next),
 			await box(plus),
 		]
-		// The chevron's tap area may reach under the title; its glyph doesn't.
-		expect((await box(previous.locator('svg'))).left).toBeGreaterThan(
-			title.right,
-		)
+		expectNear((add.top + add.bottom) / 2, (title.top + title.bottom) / 2)
+		expect(add.left).toBeGreaterThan(title.right)
+		expectNear((prev.top + prev.bottom) / 2, (nxt.top + nxt.bottom) / 2)
+		expect(prev.top).toBeGreaterThanOrEqual(title.bottom - 2)
 		expect(nxt.left).toBeGreaterThan(prev.right)
-		expect(add.left).toBeGreaterThanOrEqual(nxt.right)
+		expect(add.right).toBeLessThanOrEqual(320)
 		expect(add.right).toBeLessThanOrEqual(320 - 16 + 1)
 		// The range sits between the chevrons' glyphs, whole, on two lines at
 		// most.
@@ -2270,7 +2230,7 @@ test.describe('a 320px phone', () => {
 					parseFloat(getComputedStyle(element).lineHeight),
 			),
 		}))
-		expect(fit).toEqual({ clipped: false, lines: 2 })
+		expect(fit).toEqual({ clipped: false, lines: 1 })
 		const rangeBox = await box(range)
 		expect(rangeBox.left).toBeGreaterThanOrEqual(
 			(await box(previous.locator('svg'))).right,
@@ -2458,15 +2418,16 @@ test.describe('the desktop agenda', () => {
 
 		await page.goto(planWeek(today))
 		const agenda = page.getByTestId('desktop-plan')
-		const label = agenda.getByLabel('Label')
+		const labelGroup = agenda.getByRole('group', { name: /Label/ })
 		for (const choice of ['dinner', '']) {
 			await agenda
 				.getByRole('button', { name: /^Meal actions for (Miso Soup|Dinner)$/ })
 				.click()
 			await page.getByRole('menuitem', { name: 'Edit details' }).click()
-			await label.selectOption(choice)
+			// Clicking Dinner selects it; clicking it again clears the label.
+			await labelGroup.getByRole('button', { name: 'Dinner' }).click()
 			await agenda.getByRole('button', { name: 'Save' }).click()
-			await expect(label).toHaveCount(0)
+			await expect(labelGroup).toHaveCount(0)
 			const meal = await prisma.meal.findFirstOrThrow({
 				where: { mealPlan: { householdId: user.householdId } },
 			})

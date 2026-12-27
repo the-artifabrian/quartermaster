@@ -58,3 +58,52 @@ export function chipClassName(on?: boolean, tone: ChipTone = 'fill') {
 				: 'border-primary-fill bg-primary-fill text-primary-foreground',
 	)
 }
+
+/**
+ * A native `<select>` styled as a `Chip` with a trailing downward chevron.
+ */
+export function ChipSelect({
+	active,
+	tone = 'tint',
+	className,
+	wrapperClassName,
+	children,
+	...props
+}: React.ComponentProps<'select'> & {
+	active?: boolean
+	tone?: ChipTone
+	wrapperClassName?: string
+}) {
+	return (
+		<span
+			className={cn(
+				'relative inline-flex max-w-full min-w-0 shrink-0 items-center',
+				wrapperClassName,
+			)}
+		>
+			<select
+				data-slot="chip-select"
+				className={cn(
+					chipClassName(active, tone),
+					'appearance-none pr-7',
+					className,
+				)}
+				{...props}
+			>
+				{children}
+			</select>
+			<Icon
+				name="chevron-down"
+				aria-hidden="true"
+				className={cn(
+					'pointer-events-none absolute right-2.5 size-3.5 shrink-0',
+					active
+						? tone === 'tint'
+							? 'text-primary'
+							: 'text-primary-foreground'
+						: 'text-muted-foreground',
+				)}
+			/>
+		</span>
+	)
+}

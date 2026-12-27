@@ -1,8 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { Icon, type IconName } from '#app/components/ui/icon.tsx'
 import { cn } from '#app/utils/misc.tsx'
 import { useUser } from '#app/utils/user.ts'
+
+const listeners = new Set<() => void>()
+
+function subscribeNudgeStorage(listener: () => void) {
+	listeners.add(listener)
+	const onStorage = (event: StorageEvent) => {
+		if (event.key?.startsWith('onboarding-nudge-dismissed:')) listener()
+	}
+	window.addEventListener('storage', onStorage)
+	return () => {
+		listeners.delete(listener)
+		window.removeEventListener('storage', onStorage)
+	}
+}
 
 export function OnboardingNudge({
 	nudgeId,
@@ -23,19 +37,21 @@ export function OnboardingNudge({
 }) {
 	const user = useUser()
 	const storageKey = `onboarding-nudge-dismissed:${nudgeId}:${user.id}`
-	const [visible, setVisible] = useState(false)
-
-	useEffect(() => {
-		if (localStorage.getItem(storageKey) !== 'true') {
-			setVisible(true)
-		}
-	}, [storageKey])
+	const getSnapshot = useCallback(
+		() => localStorage.getItem(storageKey) !== 'true',
+		[storageKey],
+	)
+	const visible = useSyncExternalStore(
+		subscribeNudgeStorage,
+		getSnapshot,
+		() => true,
+	)
 
 	if (!visible) return null
 
 	function handleDismiss() {
 		localStorage.setItem(storageKey, 'true')
-		setVisible(false)
+		for (const listener of listeners) listener()
 	}
 
 	return (
@@ -50,9 +66,10 @@ export function OnboardingNudge({
 						<Link
 							to={ctaHref}
 							// Inline padding widens the tap area without moving the text.
-							className="text-primary hover:text-primary/80 py-3 font-medium whitespace-nowrap"
+							className="text-primary hover:text-primary/80 inline-flex items-center gap-0.5 py-3 font-medium whitespace-nowrap"
 						>
-							{ctaText} &rarr;
+							{ctaText}
+							<Icon name="chevron-right" className="size-3.5 shrink-0" />
 						</Link>
 					</>
 				) : null}

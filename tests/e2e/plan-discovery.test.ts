@@ -355,9 +355,12 @@ test('Plan Add Meal supports To try, time, course, season, ingredient search, an
 
 	const search = desktop.getByPlaceholder('Search Recipes and Menus…')
 	await expect(search).toBeVisible()
-	const picker = search.locator('xpath=ancestor::fieldset[1]')
+	const picker = search.locator(
+		'xpath=ancestor::div[contains(@class,"space-y-2")][1]',
+	)
 
-	// Factual cues: On this week's Plan, Last planned, and Shares (excluding Staple olive oil)
+	// Factual cues are capped to at most 1 highest-priority cue:
+	// Matches > On this week's Plan > Shares <1 ingredient> > Last planned.
 	await expect(
 		picker.getByRole('button', { name: /Herb Taco Bowl/ }),
 	).toContainText('On this week’s Plan')
@@ -366,8 +369,10 @@ test('Plan Add Meal supports To try, time, course, season, ingredient search, an
 		serializeDate(weekStart),
 	)
 	const salsaOption = picker.getByRole('button', { name: /Avocado Salsa/ })
-	await expect(salsaOption).toContainText(`Last planned ${expectedLastPlanned}`)
 	await expect(salsaOption).toContainText('Shares coriander')
+	await expect(salsaOption).not.toContainText(
+		`Last planned ${expectedLastPlanned}`,
+	)
 	await expect(salsaOption).not.toContainText('olive oil')
 	await expect(
 		picker.getByRole('button', { name: /Slow Winter Stew/ }),

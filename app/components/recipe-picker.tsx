@@ -199,7 +199,7 @@ function PickerOption({
 		>
 			<RecipeThumb title={recipe.title} image={recipe.image} />
 			<div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-				<p className="text-item-name min-w-0 truncate font-medium">
+				<p className="text-list-name min-w-0 truncate font-medium">
 					{recipe.isFavorite && (
 						<Icon
 							name="heart-filled"

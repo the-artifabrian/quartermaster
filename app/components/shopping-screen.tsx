@@ -10,7 +10,6 @@ import { ShoppingAddBar } from '#app/components/shopping-add-bar.tsx'
 import { ShoppingPlanPicker } from '#app/components/shopping-plan-picker.tsx'
 import {
 	ClearCheckedControl,
-	LaterQuickAdd,
 	ShoppingItems,
 } from '#app/components/shopping-section.tsx'
 import {
@@ -18,6 +17,7 @@ import {
 	ShoppingTitle,
 } from '#app/components/shopping-switch.tsx'
 import { WarningBanner } from '#app/components/shopping-warning-banner.tsx'
+import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
 import { TabTitle } from '#app/components/ui/title-add-button.tsx'
@@ -33,6 +33,8 @@ import {
 	getHouseholdClientId,
 	HouseholdClientInput,
 } from '#app/utils/household-client.tsx'
+import { subscribeToHouseholdEvents } from '#app/utils/household-event-source.client.tsx'
+import { useOptionalUser } from '#app/utils/user.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { parseTypedItem } from '#app/utils/parse-speech-item.ts'
 import {
@@ -46,11 +48,15 @@ import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from '../routes/+types/shopping.ts'
 
 const CHECKED_EXPANDED_KEY = 'qm:shopping:checked-expanded'
+const LATER_EXPANDED_KEY = 'qm:shopping:later-expanded'
+/** Search shows from this many Shopping items (matching Staples). */
+const SEARCH_FROM = 12
 
 export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData)
 	const rootData = useRouteLoaderData<typeof rootLoader>('root')
 	const isDemo = rootData?.demoExpiresAt != null
+	const currentUserId = useOptionalUser()?.id
 	const isOnline = useIsOnline()
 	const { shoppingList, hasMealPlan, weeksWithPlans } = loaderData
 	const checks = useShoppingChecks(shoppingList.items, shoppingList.id)
@@ -68,21 +74,75 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const [quickAddOpen, setQuickAddOpen] = useState(false)
 	const [addSheetOpen, setAddSheetOpen] = useState(false)
 	const [voiceAddedNames, setVoiceAddedNames] = useState<Set<string>>(new Set())
+	const [liveAddedIds, setLiveAddedIds] = useState<Set<string>>(new Set())
+	const knownServerIdsRef = useRef<Set<string>>(
+		new Set(shoppingList.items.map((item) => item.id)),
+	)
+	const liveAddEventPendingRef = useRef(false)
 
 	useEffect(() => {
 		try {
 			const stored = sessionStorage.getItem(CHECKED_EXPANDED_KEY)
 			if (stored === 'false') setCheckedExpanded(false)
+			const storedLater = sessionStorage.getItem(LATER_EXPANDED_KEY)
+			if (storedLater === 'true') setLaterExpanded(true)
 		} catch {
 			// Ignore blocked sessionStorage.
 		}
 	}, [])
+
+	// Briefly highlight rows added live by another Household member.
+	useEffect(() => {
+		if (isDemo) return
+		return subscribeToHouseholdEvents((event) => {
+			if (event.userId === currentUserId) return
+			if (
+				event.type === 'shopping_list_item_added' ||
+				event.type === 'shopping_list_generated'
+			) {
+				liveAddEventPendingRef.current = true
+			}
+		})
+	}, [currentUserId, isDemo])
+
+	useEffect(() => {
+		const nextIds = new Set(shoppingList.items.map((item) => item.id))
+		if (liveAddEventPendingRef.current) {
+			const added: string[] = []
+			for (const id of nextIds) {
+				if (!knownServerIdsRef.current.has(id)) added.push(id)
+			}
+			if (added.length > 0) {
+				liveAddEventPendingRef.current = false
+				setLiveAddedIds((prev) => new Set([...prev, ...added]))
+			}
+		}
+		knownServerIdsRef.current = nextIds
+	}, [shoppingList.items])
+
+	useEffect(() => {
+		if (liveAddedIds.size === 0) return
+		const timer = setTimeout(() => setLiveAddedIds(new Set()), 3000)
+		return () => clearTimeout(timer)
+	}, [liveAddedIds])
 
 	function toggleCheckedExpanded() {
 		setCheckedExpanded((prev) => {
 			const next = !prev
 			try {
 				sessionStorage.setItem(CHECKED_EXPANDED_KEY, String(next))
+			} catch {
+				// Ignore blocked sessionStorage.
+			}
+			return next
+		})
+	}
+
+	function toggleLaterExpanded() {
+		setLaterExpanded((prev) => {
+			const next = !prev
+			try {
+				sessionStorage.setItem(LATER_EXPANDED_KEY, String(next))
 			} catch {
 				// Ignore blocked sessionStorage.
 			}
@@ -140,7 +200,12 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const nextItems = allItems.filter((item) => item.horizon === NEXT_SHOP)
 	const laterItems = allItems.filter((item) => item.horizon === LATER)
 	const pendingIds = new Set(checks.pendingIds)
-	const stickySearchActive = searchOpen && totalItems >= 15
+	// Once Search has shown it stays for the visit (matching Staples), so a
+	// delete that takes the list under the threshold never drops an active query.
+	const [searchKept, setSearchKept] = useState(totalItems >= SEARCH_FROM)
+	if (totalItems >= SEARCH_FROM && !searchKept) setSearchKept(true)
+	const showSearch = searchKept && totalItems > 0
+	const stickySearchActive = searchOpen && showSearch
 	usePinnedHeaderOffset(stickySearchActive ? searchBarRef : titleRowRef, {
 		sticky: stickySearchActive,
 	})
@@ -180,6 +245,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 		rows.filter((row) => !hidden.has(row.item.id))
 	const openNextShowing = visible(next.open).length > 0
 	const doneNextShowing = visible(next.done).length > 0
+	const isNextEmpty = !openNextShowing && !doneNextShowing && !search
 	const filteredLaterItems = filterBySearch(laterItems)
 	const hasSearchResults =
 		openNextShowing || doneNextShowing || filteredLaterItems.length > 0
@@ -222,7 +288,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			const focusedRow = document.activeElement
 				?.closest('[role="group"]')
 				?.getAttribute('aria-label')
-			if (focusedRow === `${item.name} shopping item`) {
+			if (focusedRow === `${item.name} Shopping item`) {
 				if (
 					!item.checked &&
 					!showCheckedContents &&
@@ -261,11 +327,9 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 		setSearchOpen(false)
 		magnifierRef.current?.focus()
 	}
-	// Under 15 rows the field goes, and its query with it: nothing would be
-	// left to clear it.
-	if (totalItems < 15 && (search || searchOpen)) {
+	function clearSearch() {
 		setSearch('')
-		setSearchOpen(false)
+		searchRef.current?.focus()
 	}
 
 	// Determine if we should show a warning (from quick-add fetcher, not route actionData)
@@ -323,7 +387,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 							<TabTitle className="min-w-0 flex-1 max-md:hidden">
 								Shopping
 							</TabTitle>
-							{totalItems >= 15 && (
+							{showSearch && (
 								<button
 									ref={magnifierRef}
 									type="button"
@@ -341,7 +405,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								</button>
 							)}
 						</div>
-						{hasMealPlan && (
+						{hasMealPlan && !isNextEmpty && (
 							<div className="wide:ml-auto flex flex-wrap items-center gap-x-3 gap-y-2 max-md:w-full">
 								<ShoppingPlanPicker
 									weeks={weeksWithPlans}
@@ -541,14 +605,14 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 					</quickAddFetcher.Form>
 				</div>
 
-				{totalItems >= 15 && (
+				{showSearch && (
 					<div
 						ref={searchBarRef}
 						id="shopping-search"
 						data-pinned-header={stickySearchActive ? '' : undefined}
 						className={cn(
 							'bg-background border-border/50 sticky top-(--safe-top) z-30 -mx-4 mt-2 flex items-center gap-1 border-b px-4 py-2 sm:max-md:-mx-8 sm:max-md:px-8 md:top-[var(--pinned-header-bottom,0px)] md:mx-0 md:border-b-0 md:px-0',
-							// A wide printed page shows it from 15 rows.
+							// A wide printed page shows it from SEARCH_FROM rows.
 							!searchOpen && 'wide:hidden max-md:hidden',
 						)}
 					>
@@ -556,7 +620,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 							<Icon
 								name="magnifying-glass"
 								size="sm"
-								className="text-muted-foreground absolute top-1/2 left-3 -translate-y-1/2"
+								className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
 							/>
 							<Input
 								ref={searchRef}
@@ -572,8 +636,22 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									e.preventDefault()
 									closeSearch()
 								}}
-								className="pl-9"
+								className={cn(
+									'pl-9 [&::-webkit-search-cancel-button]:hidden',
+									search && 'pr-11',
+								)}
 							/>
+							{search ? (
+								<button
+									type="button"
+									aria-label="Clear the search field"
+									onMouseDown={(event) => event.preventDefault()}
+									onClick={clearSearch}
+									className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 flex w-11 items-center justify-center transition-opacity active:opacity-60"
+								>
+									<Icon name="cross-1" size="sm" />
+								</button>
+							) : null}
 						</div>
 						<button
 							type="button"
@@ -587,16 +665,17 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 
 				{search && !hasSearchResults ? (
 					<div className="py-12 text-center">
-						<p className="text-muted-foreground text-sm">
+						<h2 className="font-serif text-xl">
 							No items matching &ldquo;{search}&rdquo;
-						</p>
-						<button
+						</h2>
+						<Button
 							type="button"
-							className="text-primary mt-2 text-sm underline underline-offset-2"
-							onClick={() => setSearch('')}
+							variant="outline"
+							className="mt-4"
+							onClick={clearSearch}
 						>
 							Clear search
-						</button>
+						</Button>
 					</div>
 				) : (
 					<div
@@ -612,9 +691,14 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 											Everything is checked
 										</h2>
 										<p className="text-muted-foreground mx-auto mt-2 max-w-sm text-base">
-											Clear the checked rows when you are home, or add what you
+											Clear the checked items when you are home, or add what you
 											forgot.
 										</p>
+										<ClearCheckedControl
+											checked={clearableNext}
+											horizon={NEXT_SHOP}
+											showCount
+										/>
 									</div>
 								)
 							) : !search ? (
@@ -622,10 +706,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									<h2 className="font-serif text-xl">Nothing in Next shop</h2>
 									<p className="text-muted-foreground mx-auto mt-2 max-w-sm text-base">
 										{hasMealPlan ? (
-											<>
-												Open <strong>From Plan</strong> to pick Meals, or add an
-												item by hand.
-											</>
+											'Pick Meals from your Plan, or add an item by hand.'
 										) : (
 											<>
 												<Link
@@ -638,6 +719,20 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 											</>
 										)}
 									</p>
+									<div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+										{hasMealPlan && (
+											<ShoppingPlanPicker
+												weeks={weeksWithPlans}
+												triggerClassName={pickerTrigger}
+											/>
+										)}
+										<Link
+											to="/staples"
+											className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center text-sm underline underline-offset-2"
+										>
+											From Staples
+										</Link>
+									</div>
 								</div>
 							) : null)}
 						{next.open.length + next.done.length > 0 && (
@@ -657,6 +752,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 									})),
 								]}
 								voiceAddedNames={voiceAddedNames}
+								liveAddedIds={liveAddedIds}
 								moving={isMoving}
 								focusFollows={focusFollows}
 								onFocusFollowed={focusFollowed}
@@ -713,58 +809,63 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 					</div>
 				)}
 
-				<section className="border-border/50 mt-8 border-t pt-3">
-					<button
-						type="button"
-						// The heading starts on the content edge, like the list
-						// above; the hover fill reaches past it.
-						className="hover:bg-muted/50 -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-left"
-						onClick={() => setLaterExpanded((expanded) => !expanded)}
-						aria-expanded={showLaterContents}
-						aria-controls="later-shopping-items"
-					>
-						<h2 className="font-serif text-lg">Later</h2>
-						<span className="text-muted-foreground text-sm tabular-nums">
-							({laterItems.length})
-						</span>
-						<Icon
-							name="chevron-down"
-							size="sm"
-							className={cn(
-								'text-muted-foreground transition-transform',
-								showLaterContents && 'rotate-180',
-							)}
-						/>
-						{checkedLaterItems > 0 && (
-							<span className="text-muted-foreground ml-auto text-xs tabular-nums">
-								{checkedLaterItems} checked
+				{laterItems.length > 0 && (
+					<section className="border-border/50 mt-8 border-t pt-3">
+						<button
+							type="button"
+							// The heading starts on the content edge, like the list
+							// above; the hover fill reaches past it.
+							className="hover:bg-muted/50 -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-left"
+							onClick={toggleLaterExpanded}
+							aria-expanded={showLaterContents}
+							aria-controls="later-shopping-items"
+						>
+							<h2 className="font-serif text-lg">Later</h2>
+							<span className="text-muted-foreground text-sm tabular-nums">
+								({laterItems.length})
 							</span>
+							<Icon
+								name="chevron-down"
+								size="sm"
+								className={cn(
+									'text-muted-foreground transition-transform',
+									showLaterContents && 'rotate-180',
+								)}
+							/>
+							{checkedLaterItems > 0 && (
+								<span className="text-muted-foreground ml-auto text-xs tabular-nums">
+									{checkedLaterItems} checked
+								</span>
+							)}
+						</button>
+						{showLaterContents && (
+							<div id="later-shopping-items" data-shopping-horizon={LATER}>
+								{filteredLaterItems.length > 0 ? (
+									// Later keeps its checked rows in its own list.
+									<ShoppingItems
+										checks={rowChecks}
+										rows={[...later.open, ...later.done]}
+										voiceAddedNames={voiceAddedNames}
+										liveAddedIds={liveAddedIds}
+										moving={isMoving}
+										focusFollows={focusFollows}
+										onFocusFollowed={focusFollowed}
+									/>
+								) : (
+									<p className="text-muted-foreground py-6 text-center text-sm">
+										Nothing in Later
+									</p>
+								)}
+								{!search && (
+									<ClearCheckedControl
+										checked={clearableLater}
+										horizon={LATER}
+									/>
+								)}
+							</div>
 						)}
-					</button>
-					{showLaterContents && (
-						<div id="later-shopping-items" data-shopping-horizon={LATER}>
-							{!search && <LaterQuickAdd listId={shoppingList.id} />}
-							{filteredLaterItems.length > 0 ? (
-								// Later keeps its checked rows in its own list.
-								<ShoppingItems
-									checks={rowChecks}
-									rows={[...later.open, ...later.done]}
-									voiceAddedNames={voiceAddedNames}
-									moving={isMoving}
-									focusFollows={focusFollows}
-									onFocusFollowed={focusFollowed}
-								/>
-							) : (
-								<p className="text-muted-foreground py-6 text-center text-sm">
-									Nothing in Later.
-								</p>
-							)}
-							{!search && (
-								<ClearCheckedControl checked={clearableLater} horizon={LATER} />
-							)}
-						</div>
-					)}
-				</section>
+					</section>
+				)}
 			</div>
 
 			<ShoppingAddBar

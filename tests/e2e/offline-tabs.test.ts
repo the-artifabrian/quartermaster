@@ -86,7 +86,7 @@ function tab(page: Page, label: 'Recipes' | 'Plan' | 'Shopping' | 'Settings') {
 
 function shoppingViewLink(page: Page, label: 'Shopping' | 'Staples') {
 	return page
-		.getByRole('navigation', { name: 'Shopping' })
+		.getByRole('navigation', { name: 'Shopping and Staples' })
 		.getByRole('link', { name: label, exact: true })
 }
 
@@ -257,7 +257,9 @@ test('a restarted worker serves the page its own cached data offline', async ({
 		.locator('[data-sonner-toast]')
 		.filter({ hasText: "You're offline" })
 	await expect(notice).toHaveCount(0)
-	const shoppingNav = page.getByRole('navigation', { name: 'Shopping' })
+	const shoppingNav = page.getByRole('navigation', {
+		name: 'Shopping and Staples',
+	})
 	const shoppingNavBox = await shoppingNav.boundingBox()
 	const stripBox = await strip.boundingBox()
 	expect(stripBox!.y).toBeGreaterThanOrEqual(
@@ -276,13 +278,15 @@ test('a restarted worker serves the page its own cached data offline', async ({
 	await expect(page.getByText(NOT_LOADED_YET)).toHaveCount(0)
 	await expect(bottomNav(page)).toBeVisible()
 
-	// On /staples with < 12 staples (no pinned search row), the toast still
-	// clears Shopping | Staples so the user can switch back to Shopping.
-	await expect(notice).toBeVisible()
-	await animationsFinished(page)
+	// On /staples the global offline toast is suppressed in favor of the quiet
+	// inline offline strip under Shopping | Staples.
+	await expect(notice).toHaveCount(0)
+	const staplesStrip = page.getByTestId('staples-offline-strip')
+	await expect(staplesStrip).toBeVisible()
+	await expect(staplesStrip).toContainText('Adding a new Staple needs a connection.')
 	const staplesNavBox = await shoppingNav.boundingBox()
-	const staplesNoticeBox = await notice.boundingBox()
-	expect(staplesNoticeBox!.y).toBeGreaterThanOrEqual(
+	const staplesStripBox = await staplesStrip.boundingBox()
+	expect(staplesStripBox!.y).toBeGreaterThanOrEqual(
 		staplesNavBox!.y + staplesNavBox!.height,
 	)
 })

@@ -32,16 +32,16 @@ export function useIsOnline() {
 	return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }
 
-function isShoppingPath(pathname: string) {
+function isInlineOfflinePath(pathname: string) {
 	const normalized =
 		pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
-	return normalized === '/shopping'
+	return normalized === '/shopping' || normalized === '/staples'
 }
 
 export function OfflineIndicator() {
 	const isOnline = useIsOnline()
 	const { pathname } = useLocation()
-	const suppressToast = isShoppingPath(pathname)
+	const suppressToast = isInlineOfflinePath(pathname)
 
 	useEffect(() => {
 		if (!isOnline && !suppressToast) {

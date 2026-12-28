@@ -1514,9 +1514,9 @@ test.describe('the Shopping add sheet’s motion', () => {
 				for (const record of records) {
 					for (const node of record.addedNodes) {
 						if (!(node instanceof HTMLElement)) continue
-						const rows = node.matches('[aria-label$=" shopping item"]')
+						const rows = node.matches('[aria-label$=" Shopping item"]')
 							? [node]
-							: [...node.querySelectorAll('[aria-label$=" shopping item"]')]
+							: [...node.querySelectorAll('[aria-label$=" Shopping item"]')]
 						for (const row of rows) {
 							mounts.push({
 								name: row.getAttribute('aria-label'),
@@ -1571,16 +1571,16 @@ test.describe('the Shopping add sheet’s motion', () => {
 			await page.keyboard.press('Enter')
 			await expect(
 				page.locator(
-					'[data-optimistic-row][aria-label="Bananas shopping item"]',
+					'[data-optimistic-row][aria-label="Bananas Shopping item"]',
 				),
 			).toBeVisible()
 			await expect(
 				page.locator(
-					'[data-optimistic-row][aria-label="Bananas shopping item"]',
+					'[data-optimistic-row][aria-label="Bananas Shopping item"]',
 				),
 			).toHaveCount(0)
 			await expect(
-				page.getByRole('group', { name: 'Bananas shopping item' }),
+				page.getByRole('group', { name: 'Bananas Shopping item' }),
 			).toBeVisible()
 			await expect
 				.poll(() =>
@@ -1591,16 +1591,16 @@ test.describe('the Shopping add sheet’s motion', () => {
 				.toBe(1)
 
 			const mounts = (await rowMounts()).filter(
-				(m) => m.name === 'Bananas shopping item',
+				(m) => m.name === 'Bananas Shopping item',
 			)
 			expect(mounts).toEqual([
 				{
-					name: 'Bananas shopping item',
+					name: 'Bananas Shopping item',
 					optimistic: true,
 					transitions:
 						reducedMotion === 'reduce' ? ['opacity'] : ['opacity', 'transform'],
 				},
-				{ name: 'Bananas shopping item', optimistic: false, transitions: [] },
+				{ name: 'Bananas Shopping item', optimistic: false, transitions: [] },
 			])
 		})
 	}

@@ -1,134 +1,18 @@
 // The rows and controls inside each Shopping horizon.
-import { Fragment, type ReactNode, useRef, useState } from 'react'
-import { useFetcher } from 'react-router'
+import { Fragment, type ReactNode } from 'react'
 import { ShoppingListItemCard } from '#app/components/shopping-list-item.tsx'
-import { WarningBanner } from '#app/components/shopping-warning-banner.tsx'
 import { Button } from '#app/components/ui/button.tsx'
-import { Icon } from '#app/components/ui/icon.tsx'
-import { Input } from '#app/components/ui/input.tsx'
 import { RowCollapse } from '#app/components/ui/row-collapse.tsx'
 import {
 	useDeleteWithUndo,
 	useEnteringRows,
 	useHiddenRows,
 } from '#app/components/undo-delete.tsx'
-import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { type useShoppingChecks } from '#app/hooks/use-shopping-checks.tsx'
-import {
-	HouseholdClientInput,
-	getHouseholdClientId,
-} from '#app/utils/household-client.tsx'
 import { LATER, type ShoppingHorizon } from '#app/utils/shopping-horizon.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { type PlacedRow } from '#app/utils/shopping-check-order.ts'
-import { parseTypedItem } from '#app/utils/parse-speech-item.ts'
 import { type PendingShoppingItem } from '#app/hooks/use-pending-shopping-items.ts'
-import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
-
-export function LaterQuickAdd({ listId }: { listId?: string }) {
-	const fetcher = useFetcher<Record<string, unknown>>()
-	const [name, setName] = useState('')
-	const [warningDismissed, setWarningDismissed] = useState(false)
-	const inputRef = useRef<HTMLInputElement>(null)
-
-	useFetcherSettled(fetcher, (data) => {
-		if (data?.status === 'success' || data?.status === 'queued') {
-			setName('')
-			setWarningDismissed(false)
-			inputRef.current?.focus()
-		}
-	})
-
-	const warningData =
-		fetcher.data &&
-		'warningType' in fetcher.data &&
-		fetcher.data.status === 'warning'
-			? fetcher.data
-			: null
-	const showWarning = !warningDismissed && warningData != null
-
-	return (
-		<div className="border-border/40 border-b py-2">
-			{showWarning && (
-				<WarningBanner
-					actionData={warningData}
-					onDismiss={() => setWarningDismissed(true)}
-					onMoved={() => setName('')}
-					addAnywayDisabled={fetcher.state !== 'idle'}
-					onAddAnyway={() => {
-						if (fetcher.state !== 'idle') return
-						const fd = new FormData()
-						fd.set('originClientId', getHouseholdClientId())
-						fd.set('intent', 'add')
-						fd.set('horizon', LATER)
-						fd.set('force', 'true')
-						fd.set('name', name)
-						void fetcher.submit(fd, { method: 'POST' })
-					}}
-				/>
-			)}
-			<fetcher.Form
-				method="POST"
-				onSubmit={(event) => {
-					const trimmed = name.trim()
-					if (!trimmed) {
-						event.preventDefault()
-						return
-					}
-					if (
-						typeof navigator !== 'undefined' &&
-						navigator.onLine === false &&
-						shoppingOutboxManager.getScope()
-					) {
-						event.preventDefault()
-						const parsed = parseTypedItem(trimmed)
-						const parsedName = parsed?.name ? parsed.name : trimmed
-						const parsedQty = parsed?.name ? parsed.quantity || null : null
-						const parsedUnit = parsed?.name ? parsed.unit || null : null
-						setName('')
-						setWarningDismissed(false)
-						inputRef.current?.focus()
-						void shoppingOutboxManager
-							.enqueueAdd({
-								listId: listId ?? '',
-								name: parsedName,
-								quantity: parsedQty,
-								unit: parsedUnit,
-								horizon: LATER,
-							})
-							.catch(() => {})
-					}
-				}}
-				className="flex items-center gap-2"
-			>
-				<HouseholdClientInput />
-				<input type="hidden" name="intent" value="add" />
-				<input type="hidden" name="horizon" value={LATER} />
-				<Input
-					ref={inputRef}
-					name="name"
-					value={name}
-					onChange={(event) => {
-						setName(event.target.value)
-						setWarningDismissed(false)
-					}}
-					placeholder="Add to Later…"
-					enterKeyHint="go"
-					autoCapitalize="none"
-					className="min-w-0 flex-1"
-				/>
-				<button
-					type="submit"
-					disabled={!name.trim() || fetcher.state !== 'idle'}
-					className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50"
-					aria-label="Add to Later"
-				>
-					<Icon name="plus" className="size-5" />
-				</button>
-			</fetcher.Form>
-		</div>
-	)
-}
 
 /** A row placed by its check, and the part of Next shop it shows in. */
 export type ListedRow = PlacedRow<PendingShoppingItem> & {
@@ -144,6 +28,7 @@ export function ShoppingItems({
 	checks,
 	rows,
 	voiceAddedNames,
+	liveAddedIds,
 	moving,
 	focusFollows,
 	onFocusFollowed,
@@ -154,6 +39,7 @@ export function ShoppingItems({
 	rows: ListedRow[]
 	checks: ReturnType<typeof useShoppingChecks>
 	voiceAddedNames: Set<string>
+	liveAddedIds?: ReadonlySet<string>
 	/** Whether a row's check is moving it (useCheckMoves). */
 	moving: (id: string) => boolean
 	/** Rows to give focus back to their check once they have moved. */
@@ -188,6 +74,7 @@ export function ShoppingItems({
 						checks={checks}
 						item={item}
 						isVoiceAdded={voiceAddedNames.has(item.name.toLowerCase().trim())}
+						isLiveAdded={liveAddedIds?.has(item.id)}
 						moving={moving(item.id)}
 						followFocus={focusFollows?.has(item.id)}
 						onFocusFollowed={() => onFocusFollowed?.(item.id)}
@@ -204,6 +91,8 @@ type ClearCheckedProps = {
 	horizon: ShoppingHorizon
 	/** Set at the right of the Checked heading, rather than under the list. */
 	inHeading?: boolean
+	/** Quiet centered button showing the exact count (e.g. "Clear 3 checked items"). */
+	showCount?: boolean
 }
 
 /**
@@ -215,6 +104,7 @@ export function ClearCheckedControl({
 	checked,
 	horizon,
 	inHeading = false,
+	showCount = false,
 }: ClearCheckedProps) {
 	const deleteWithUndo = useDeleteWithUndo()
 	if (checked.length === 0) return null
@@ -245,10 +135,25 @@ export function ClearCheckedControl({
 				aria-label={`Clear checked items from ${sectionLabel}`}
 				onClick={clear}
 				// 44px tall; the negative margin ends the words on the content edge.
-				className="text-primary -mr-3 ml-auto flex min-h-11 items-center px-3 text-[0.84375rem] font-semibold"
+				className="text-primary text-label -mr-3 ml-auto flex min-h-11 items-center px-3 font-semibold"
 			>
 				Clear checked
 			</button>
+		)
+	}
+	if (showCount) {
+		return (
+			<div className="mt-4 flex items-center justify-center">
+				<Button
+					type="button"
+					variant="secondary"
+					size="sm"
+					aria-label={`Clear ${count} checked item${count === 1 ? '' : 's'} from ${sectionLabel}`}
+					onClick={clear}
+				>
+					Clear {count} checked item{count === 1 ? '' : 's'}
+				</Button>
+			</div>
 		)
 	}
 	return (

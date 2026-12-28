@@ -7,8 +7,12 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { useFetcher, useRevalidator } from 'react-router'
+import { toast } from 'sonner'
+import { useIsOnline } from '#app/components/offline-indicator.tsx'
 import { getHouseholdClientId } from '#app/utils/household-client.tsx'
+import { loaderCache } from '#app/utils/loader-cache.ts'
 import { cn } from '#app/utils/misc.tsx'
+import { haptic } from '#app/utils/shell-bridge.ts'
 import { NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
 import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import { BottomSheet, opensAsSheet } from './ui/bottom-sheet.tsx'
@@ -18,6 +22,7 @@ import { Input } from './ui/input.tsx'
 import { RowCollapse } from './ui/row-collapse.tsx'
 import { TabTitle, TitleAddButton, TitleRow } from './ui/title-add-button.tsx'
 import {
+	showUndoToast,
 	useDeleteWithUndo,
 	useEnteringRows,
 	useHiddenRows,
@@ -30,6 +35,7 @@ import {
 } from './staple-row-styles.ts'
 import { ShoppingSwitch, ShoppingTitle } from './shopping-switch.tsx'
 import { StapleSuggestions } from './staple-suggestions.tsx'
+import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { usePinnedHeaderOffset } from '#app/hooks/use-pinned-header-offset.ts'
 import { useSwipeRow } from '#app/hooks/use-swipe-row.ts'
 
@@ -39,6 +45,13 @@ type StaplesResponse = {
 	shoppingEffect?: 'added' | 'moved' | 'resurfaced' | 'already-in-next-shop'
 	action?: 'add-staple' | 'add-staple-to-shop'
 	queued?: boolean
+	item?: {
+		id: string
+		name: string
+		quantity: string | null
+		unit: string | null
+		checkVersion: number
+	}
 }
 
 type Staple = {
@@ -77,6 +90,7 @@ function isPinned(tools: HTMLElement) {
 const SEARCH_FROM = 12
 
 export function ActiveStaples({ staples }: { staples: Staple[] }) {
+	const isOnline = useIsOnline()
 	const addFetcher = useFetcher<StaplesResponse>()
 	const revalidator = useRevalidator()
 	const [search, setSearch] = useState('')
@@ -315,9 +329,16 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 					active="staples"
 					className="mt-3 max-md:hidden print:hidden"
 				/>
-				{staples.length === 0 && (
-					<p className="text-muted-foreground mt-1 max-w-xl text-[0.9375rem] leading-normal">
-						Things you usually have.
+				{!isOnline && (
+					<p
+						role="status"
+						aria-live="polite"
+						data-testid="staples-offline-strip"
+						className="bg-muted text-muted-foreground mt-3 rounded-md px-3 py-2 text-sm print:hidden"
+					>
+						{queuedNextShopNames.size > 0
+							? `Offline · ${queuedNextShopNames.size} ${queuedNextShopNames.size === 1 ? 'change' : 'changes'} waiting to sync. Adding a new Staple needs a connection.`
+							: 'Offline · Need queues until you reconnect. Adding a new Staple needs a connection.'}
 					</p>
 				)}
 
@@ -581,6 +602,7 @@ function StapleRow({
 	// One fetcher per row, so adding three things in a row does not queue
 	// behind a list-wide lock, and a failure belongs to the row that failed.
 	const shopFetcher = useFetcher<StaplesResponse>()
+	const revalidator = useRevalidator()
 	const deleteWithUndo = useDeleteWithUndo()
 	const hidden = useHiddenRows()
 	const entering = useEnteringRows()
@@ -612,6 +634,56 @@ function StapleRow({
 		const message = shopFetcher.data?.message
 		if (message) onAnnounce(message)
 	}, [onAnnounce, shopFetcher.data, shopFetcher.state])
+
+	useFetcherSettled(shopFetcher, (data) => {
+		if (
+			data?.status === 'success' &&
+			data.action === 'add-staple-to-shop' &&
+			data.shoppingEffect === 'added' &&
+			data.item
+		) {
+			const addedItem = data.item
+			showUndoToast({
+				key: `staple-need:${staple.id}:${addedItem.id}`,
+				message: `Added ${staple.displayName} to Next shop`,
+				onUndo: () => {
+					void fetch('/resources/undo-delete', {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						credentials: 'same-origin',
+						body: JSON.stringify({
+							intent: 'take-back-add',
+							itemId: addedItem.id,
+							added: {
+								checkVersion: addedItem.checkVersion,
+								name: addedItem.name,
+								quantity: addedItem.quantity,
+								unit: addedItem.unit,
+							},
+							originClientId: getHouseholdClientId(),
+						}),
+					})
+						.then((response) => {
+							if (!response.ok) throw new Error(`HTTP ${response.status}`)
+							return response.json() as Promise<{ status: string }>
+						})
+						.then((result) => {
+							if (result.status === 'changed') {
+								toast.info('It changed since you added it, so it stays.')
+								return
+							}
+							loaderCache.clear()
+							void revalidator.revalidate()
+						})
+						.catch(() => {
+							toast.error(
+								`Couldn’t undo adding ${staple.displayName}. Try again.`,
+							)
+						})
+				},
+			})
+		}
+	})
 
 	function deleteStaple() {
 		// At once, with Undo: the Staple is only unmarked, never lost.
@@ -653,7 +725,16 @@ function StapleRow({
 					{/* The row itself is not a tap target, only the button is: a
 					    tap that lands while scrolling would put the Staple on Next
 					    shop, and this screen has no Undo for that. */}
-					<span className={stapleNameClassName}>{staple.displayName}</span>
+					<div className="min-w-0 flex-1">
+						<span className={cn(stapleNameClassName, 'block')}>
+							{staple.displayName}
+						</span>
+						{queuedOnline && (
+							<span className="text-muted-foreground block text-xs print:hidden">
+								Waiting to sync
+							</span>
+						)}
+					</div>
 					{/* Enabled even when the row is already on the list: a second tap
 					    writes nothing and answers "is this one done?" out loud. Its
 					    name starts with what it shows, then says which Staple. One
@@ -665,11 +746,16 @@ function StapleRow({
 						aria-label={`${onShoppingList ? 'On list' : 'Need'}, ${staple.displayName}`}
 						aria-busy={isAdding || undefined}
 						onClick={() => {
+							haptic('selection')
 							setOfflineError(null)
 							if (
 								typeof navigator !== 'undefined' &&
 								navigator.onLine === false
 							) {
+								if (staple.onShoppingList || queuedOnline) {
+									onAnnounce(`${staple.displayName} is already on Next shop.`)
+									return
+								}
 								if (!shoppingOutboxManager.getScope()) {
 									setOfflineError(
 										`You’re offline — couldn’t add ${staple.displayName}.`,
@@ -685,10 +771,17 @@ function StapleRow({
 										horizon: NEXT_SHOP,
 										literalName: true,
 									})
-									.then(() => {
+									.then((entry) => {
 										onAnnounce(
 											`${staple.displayName} saved offline. Will add to Next shop when you reconnect.`,
 										)
+										showUndoToast({
+											key: `staple-need-queued:${entry.key}`,
+											message: `Added ${staple.displayName} to Next shop`,
+											onUndo: () => {
+												void shoppingOutboxManager.takeBackQueuedAdd(entry.key)
+											},
+										})
 									})
 									.catch(() => {
 										setOfflineError(

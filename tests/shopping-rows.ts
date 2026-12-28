@@ -24,7 +24,7 @@ export async function seed(
 }
 
 export const row = (page: Page, name: string) =>
-	page.getByRole('group', { name: `${name} shopping item` })
+	page.getByRole('group', { name: `${name} Shopping item` })
 
 /** Next shop's rows in a group, each wrapped in its fold. */
 export const groupRows = (page: Page, which: 'to-buy' | 'checked') =>
@@ -39,9 +39,9 @@ export async function namesIn(page: Page, which: 'to-buy' | 'checked') {
 			.filter((wrapper) => !wrapper.hasAttribute('data-hidden'))
 			.map((wrapper) =>
 				wrapper
-					.querySelector('[aria-label$=" shopping item"]')!
+					.querySelector('[aria-label$=" Shopping item"]')!
 					.getAttribute('aria-label')!
-					.replace(/ shopping item$/, ''),
+					.replace(/ Shopping item$/, ''),
 			),
 	)
 }
@@ -53,7 +53,7 @@ export const wrapperIn = (
 	name: string,
 ) =>
 	groupRows(page, which).filter({
-		has: page.locator(`[aria-label="${name} shopping item"]`),
+		has: page.locator(`[aria-label="${name} Shopping item"]`),
 	})
 
 export const isCheckWrite = (response: Response) =>

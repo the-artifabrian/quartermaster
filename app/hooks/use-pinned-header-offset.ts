@@ -18,8 +18,9 @@ export type PinnedHeaderOffsetOptions = {
 }
 
 /**
- * Measures a phone's sticky header block and publishes its height and resting
- * bottom edge on `:root`, so focus scroll margins and top toasts clear it
+ * Measures a phone's sticky (or non-sticky) header block and publishes its
+ * height and live visible bottom edge on `:root`, so focus scroll margins and
+ * top toasts hug the pinned header when scrolled (including with DemoBanner)
  * without hard-coded `rem` offsets. On desktop (`>= 48rem`), publishes
  * `[data-site-header]`'s bottom edge when present so top toasts clear the
  * sticky desktop nav bar.
@@ -30,7 +31,6 @@ export function usePinnedHeaderOffset(
 ) {
 	const enabled =
 		typeof options === 'boolean' ? options : (options.enabled ?? true)
-	const sticky = typeof options === 'boolean' ? true : (options.sticky ?? true)
 
 	useIsomorphicLayoutEffect(() => {
 		if (
@@ -92,20 +92,9 @@ export function usePinnedHeaderOffset(
 			}
 			const rect = el!.getBoundingClientRect()
 			const height = Math.ceil(rect.height)
-			let bottom: number
-			if (!sticky) {
-				bottom = Math.max(0, rect.bottom)
-			} else if (window.scrollY > 0) {
-				const previousPosition = el!.style.position
-				el!.style.position = 'static'
-				bottom = el!.getBoundingClientRect().bottom + window.scrollY
-				if (previousPosition) el!.style.position = previousPosition
-				else el!.style.removeProperty('position')
-			} else {
-				bottom = rect.bottom
-			}
+			const bottom = Math.max(0, Math.ceil(rect.bottom))
 			setHeight(height)
-			setBottom(Math.ceil(bottom))
+			setBottom(bottom)
 		}
 
 		measure()
@@ -123,21 +112,18 @@ export function usePinnedHeaderOffset(
 		const observer =
 			typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
 		observer?.observe(el)
+		if (el.parentElement) observer?.observe(el.parentElement)
 		if (siteHeader) observer?.observe(siteHeader)
 
 		window.addEventListener('resize', measure)
-		if (!sticky) {
-			window.addEventListener('scroll', scheduleMeasure, { passive: true })
-		}
+		window.addEventListener('scroll', scheduleMeasure, { passive: true })
 		media.addEventListener('change', measure)
 
 		return () => {
 			if (frame) cancelAnimationFrame(frame)
 			observer?.disconnect()
 			window.removeEventListener('resize', measure)
-			if (!sticky) {
-				window.removeEventListener('scroll', scheduleMeasure)
-			}
+			window.removeEventListener('scroll', scheduleMeasure)
 			media.removeEventListener('change', measure)
 			if (!media.matches && document.querySelector('[data-site-header]')) {
 				measureDesktop()
@@ -145,5 +131,5 @@ export function usePinnedHeaderOffset(
 				clear()
 			}
 		}
-	}, [ref, enabled, sticky])
+	}, [ref, enabled])
 }

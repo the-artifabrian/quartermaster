@@ -703,6 +703,34 @@ html {
 	display: none;
 }
 
+/* Shared chrome stacking ladder (lowest -> highest):
+   pinned search/day headers (30) < header (40) < floating pills/bars/timers (45)
+   < bottom-nav (50) < bottom-sheet (60). */
+:root {
+	--z-header: 40;
+	--z-floating: 45;
+	--z-bottom-nav: 50;
+	--z-bottom-sheet: 60;
+}
+
+[data-site-header] {
+	z-index: var(--z-header);
+}
+
+[data-shopping-add-bar],
+[data-floating-ingredients],
+[data-floating-timers] {
+	z-index: var(--z-floating);
+}
+
+[data-bottom-nav] {
+	z-index: var(--z-bottom-nav);
+}
+
+[data-bottom-sheet] {
+	z-index: var(--z-bottom-sheet);
+}
+
 /* Floating bottom chrome (`RecipeIngredientsSheet`, `UndoToaster`,
    `RecipeTimerTray`) shares one set of stacking offsets so controls never
    overlap on phones or tablets. From `md` up there is no tab bar. */
@@ -722,10 +750,6 @@ html {
 		--floating-base-bottom: calc(var(--safe-bottom) + 0.75rem);
 	}
 
-	:root:has([data-floating-ingredients]) {
-		--floating-timers-bottom: calc(var(--floating-ingredients-bottom) + 3.5rem);
-	}
-
 	:root:has([data-shopping-add-bar]) {
 		--undo-toast-bottom: calc(var(--floating-base-bottom) + 3.75rem);
 		--floating-timers-bottom: calc(var(--floating-base-bottom) + 3.75rem);
@@ -733,8 +757,14 @@ html {
 		scroll-padding-bottom: calc(var(--floating-base-bottom) + 3.75rem);
 	}
 
+	/* Keep 2-line Undo toasts clear of both the Ingredients pill and timers. */
 	:root:has(.undo-toaster [data-sonner-toast]) {
-		--floating-timers-bottom: calc(var(--undo-toast-bottom) + 4.25rem);
+		--floating-ingredients-bottom: calc(var(--undo-toast-bottom) + 5.25rem);
+		--floating-timers-bottom: calc(var(--undo-toast-bottom) + 5.25rem);
+	}
+
+	:root:has([data-floating-ingredients]) {
+		--floating-timers-bottom: calc(var(--floating-ingredients-bottom) + 3.5rem);
 	}
 
 	:root:has([data-floating-timers]) {
@@ -752,7 +782,7 @@ html {
 	}
 
 	:root:has(.undo-toaster [data-sonner-toast]) {
-		--floating-timers-bottom: 5.5rem;
+		--floating-timers-bottom: 6.75rem;
 	}
 }
 
@@ -760,6 +790,21 @@ html {
 	padding-bottom: calc(
 		var(--floating-timers-bottom) + var(--floating-timers-clearance)
 	);
+}
+
+/* Recipe detail already reserves bottom-nav + 5.25rem on phones, so add only
+   the extra clearance a timer tray needs above that. */
+@media (width < 48rem) {
+	:root:has([data-floating-timers]):has([data-floating-ingredients])
+		#main-content {
+		padding-bottom: max(
+			0px,
+			calc(
+				var(--floating-timers-bottom) + var(--floating-timers-clearance) -
+					var(--bottom-nav-h) - var(--bottom-nav-inset) - 5.25rem
+			)
+		);
+	}
 }
 
 /* On a phone Sonner makes the toaster as wide as the screen and the toast as

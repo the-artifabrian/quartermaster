@@ -130,7 +130,7 @@ test('measures height and bottom at scrollY 0 and rounds up', () => {
 	).toBe('129px')
 })
 
-test('measures resting bottom using position static when scrolled and restores inline style', () => {
+test('publishes live clamped rect.bottom on scroll for sticky headers without mutating position', () => {
 	const { getByTestId } = render(<TestHeader showHeader />)
 	const el = getByTestId('pinned')
 	el.style.position = 'sticky'
@@ -139,51 +139,43 @@ test('measures resting bottom using position static when scrolled and restores i
 		configurable: true,
 		value: 300,
 	})
-
-	const seenPositions: string[] = []
-	el.getBoundingClientRect = () => {
-		seenPositions.push(el.style.position)
-		if (el.style.position === 'static') {
-			return {
-				x: 0,
-				y: -150,
-				top: -150,
-				left: 0,
-				right: 390,
-				width: 390,
-				height: 80,
-				bottom: -70,
-				toJSON: () => ({}),
-			} as DOMRect
-		}
-		return {
-			x: 0,
-			y: 0,
-			top: 0,
-			left: 0,
-			right: 390,
-			width: 390,
-			height: 80,
-			bottom: 80,
-			toJSON: () => ({}),
-		} as DOMRect
-	}
+	mockRect(el, { height: 80, bottom: 80.2 })
 
 	act(() => {
-		window.dispatchEvent(new Event('resize'))
+		window.dispatchEvent(new Event('scroll'))
 	})
+	return new Promise<void>((resolve) => {
+		requestAnimationFrame(() => {
+			expect(el.style.position).toBe('sticky')
+			expect(
+				document.documentElement.style.getPropertyValue(
+					'--pinned-header-height',
+				),
+			).toBe('80px')
+			expect(
+				document.documentElement.style.getPropertyValue(
+					'--pinned-header-bottom',
+				),
+			).toBe('81px')
 
-	expect(seenPositions).toContain('static')
-	expect(el.style.position).toBe('sticky')
-	expect(
-		document.documentElement.style.getPropertyValue('--pinned-header-height'),
-	).toBe('80px')
-	expect(
-		document.documentElement.style.getPropertyValue('--pinned-header-bottom'),
-	).toBe('230px')
+			// Clamps to 0 if scrolled past.
+			mockRect(el, { height: 80, bottom: -40 })
+			act(() => {
+				window.dispatchEvent(new Event('scroll'))
+			})
+			requestAnimationFrame(() => {
+				expect(
+					document.documentElement.style.getPropertyValue(
+						'--pinned-header-bottom',
+					),
+				).toBe('0px')
+				resolve()
+			})
+		})
+	})
 })
 
-test('removes inline position if none existed when measuring while scrolled', () => {
+test('does not touch inline position when measuring while scrolled', () => {
 	const { getByTestId } = render(<TestHeader showHeader />)
 	const el = getByTestId('pinned')
 	Object.defineProperty(window, 'scrollY', {
@@ -200,7 +192,7 @@ test('removes inline position if none existed when measuring while scrolled', ()
 	expect(el.style.position).toBe('')
 	expect(
 		document.documentElement.style.getPropertyValue('--pinned-header-bottom'),
-	).toBe('150px')
+	).toBe('50px')
 })
 
 test('observes pinned element and site header, updating when ResizeObserver fires', () => {

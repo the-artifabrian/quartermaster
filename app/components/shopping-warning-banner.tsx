@@ -11,12 +11,15 @@ export function WarningBanner({
 	onMoved,
 	onAddAnyway,
 	addAnywayDisabled = false,
+	compact = false,
 }: {
 	actionData: Record<string, unknown>
 	onDismiss: () => void
 	onMoved?: () => void
 	onAddAnyway?: () => void
 	addAnywayDisabled?: boolean
+	/** Compact single-row inline prompt for the mobile add sheet footer. */
+	compact?: boolean
 }) {
 	const moveFetcher = useFetcher()
 	const forceFetcher = useFetcher()
@@ -40,6 +43,44 @@ export function WarningBanner({
 		const targetLabel = targetHorizon === LATER ? 'Later' : 'Next shop'
 		const existingLabel =
 			actionData.existingHorizon === LATER ? 'Later' : 'Next shop'
+		if (compact) {
+			return (
+				<div className="bg-muted mb-2 flex items-center gap-2 rounded-md pr-1 pl-2.5 text-sm">
+					<Icon
+						name="question-mark-circled"
+						className="text-primary size-4 shrink-0"
+					/>
+					<p className="min-w-0 flex-1 truncate font-medium">
+						{actionData.existingName as string} in {existingLabel}
+					</p>
+					<moveFetcher.Form method="POST" className="shrink-0">
+						<HouseholdClientInput />
+						<input type="hidden" name="intent" value="move" />
+						<input
+							type="hidden"
+							name="itemId"
+							value={actionData.itemId as string}
+						/>
+						<input type="hidden" name="horizon" value={targetHorizon} />
+						<button
+							type="submit"
+							disabled={moveFetcher.state !== 'idle'}
+							className="text-primary inline-flex min-h-11 items-center px-1.5 font-medium whitespace-nowrap underline underline-offset-2 disabled:opacity-50"
+						>
+							Move to {targetLabel}
+						</button>
+					</moveFetcher.Form>
+					<button
+						type="button"
+						onClick={onDismiss}
+						aria-label="Cancel"
+						className="text-muted-foreground hover:text-foreground inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full"
+					>
+						<Icon name="cross-1" size="sm" />
+					</button>
+				</div>
+			)
+		}
 		return (
 			<div className="bg-muted mb-3 flex items-start gap-2 rounded-md p-3">
 				<Icon
@@ -85,6 +126,83 @@ export function WarningBanner({
 		const qty = actionData.existingQuantity
 			? `${actionData.existingQuantity}${actionData.existingUnit ? ` ${actionData.existingUnit}` : ''}`
 			: null
+		if (compact) {
+			return (
+				<div className="bg-muted mb-2 flex items-center gap-2 rounded-md pr-1 pl-2.5 text-sm">
+					<Icon
+						name="question-mark-circled"
+						className="text-primary size-4 shrink-0"
+					/>
+					<p className="min-w-0 flex-1 truncate font-medium">
+						{actionData.existingName as string} already on list
+						{qty ? ` (${qty})` : ''}
+					</p>
+					{onAddAnyway ? (
+						<button
+							type="button"
+							disabled={addAnywayDisabled}
+							onClick={() => {
+								if (addAnywayDisabled || addAnywaySentRef.current) return
+								addAnywaySentRef.current = true
+								onAddAnyway()
+							}}
+							className="text-primary inline-flex min-h-11 shrink-0 items-center px-1.5 font-medium whitespace-nowrap underline underline-offset-2 disabled:opacity-50"
+						>
+							Add anyway
+						</button>
+					) : (
+						<forceFetcher.Form method="POST" className="shrink-0">
+							<HouseholdClientInput />
+							<input type="hidden" name="intent" value="add" />
+							<input type="hidden" name="force" value="true" />
+							<input
+								type="hidden"
+								name="horizon"
+								value={(actionData.targetHorizon as string) ?? ''}
+							/>
+							<input
+								type="hidden"
+								name="name"
+								value={
+									(actionData.submittedName as string) ??
+									(actionData.existingName as string) ??
+									''
+								}
+							/>
+							{actionData.submittedQuantity ? (
+								<input
+									type="hidden"
+									name="quantity"
+									value={String(actionData.submittedQuantity)}
+								/>
+							) : null}
+							{actionData.submittedUnit ? (
+								<input
+									type="hidden"
+									name="unit"
+									value={String(actionData.submittedUnit)}
+								/>
+							) : null}
+							<button
+								type="submit"
+								disabled={addAnywayDisabled || forceFetcher.state !== 'idle'}
+								className="text-primary inline-flex min-h-11 items-center px-1.5 font-medium whitespace-nowrap underline underline-offset-2 disabled:opacity-50"
+							>
+								Add anyway
+							</button>
+						</forceFetcher.Form>
+					)}
+					<button
+						type="button"
+						onClick={onDismiss}
+						aria-label="Cancel"
+						className="text-muted-foreground hover:text-foreground inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full"
+					>
+						<Icon name="cross-1" size="sm" />
+					</button>
+				</div>
+			)
+		}
 		return (
 			<div className="bg-muted mb-3 flex items-start gap-2 rounded-md p-3">
 				<Icon

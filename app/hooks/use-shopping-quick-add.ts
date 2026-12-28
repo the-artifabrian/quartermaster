@@ -1,12 +1,14 @@
 import { useCallback, useRef, useState } from 'react'
 import { useFetcher, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
+import { showUndoToast } from '#app/components/undo-delete.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import {
 	useSpeechToText,
 	type TranscribedItem,
 } from '#app/hooks/use-speech-to-text.ts'
 import { getHouseholdClientId } from '#app/utils/household-client.tsx'
+import { loaderCache } from '#app/utils/loader-cache.ts'
 import { NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
 
 export type UseShoppingQuickAddOptions = {
@@ -59,14 +61,47 @@ export function useShoppingQuickAdd({
 	useFetcherSettled(bulkAddFetcher, (answer) => {
 		void revalidator.revalidate()
 		const result = answer as
-			| { addedCount?: number; moveItemIds?: string[]; message?: string }
+			| {
+					addedCount?: number
+					addedItemIds?: string[]
+					moveItemIds?: string[]
+					message?: string
+			  }
 			| undefined
 		if (result?.message) toast.error(result.message)
 		const moveItemIds = result?.moveItemIds ?? []
+		const addedItemIds = result?.addedItemIds ?? []
 		if (typeof result?.addedCount === 'number' && result.addedCount > 0) {
-			toast.success(
-				`Added ${result.addedCount} item${result.addedCount === 1 ? '' : 's'}`,
-			)
+			const count = result.addedCount
+			const label = `Added ${count} item${count === 1 ? '' : 's'}`
+			if (addedItemIds.length > 0) {
+				showUndoToast({
+					key: `voice-add:${addedItemIds.join(',')}`,
+					message: label,
+					onUndo: () => {
+						void fetch('/resources/undo-delete', {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							credentials: 'same-origin',
+							body: JSON.stringify({
+								intent: 'delete-shopping',
+								itemIds: addedItemIds,
+								originClientId: getHouseholdClientId(),
+							}),
+						})
+							.then((response) => {
+								if (!response.ok) throw new Error(`HTTP ${response.status}`)
+								loaderCache.clear()
+								void revalidator.revalidate()
+							})
+							.catch(() => {
+								toast.error('Couldn’t undo adding those items. Try again.')
+							})
+					},
+				})
+			} else {
+				toast.success(label)
+			}
 		}
 		if (moveItemIds.length > 0) {
 			toast.info(

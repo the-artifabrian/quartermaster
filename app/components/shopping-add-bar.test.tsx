@@ -192,7 +192,7 @@ test('disables the voice microphone button while offline', async () => {
 	expect(mic).toBeDisabled()
 })
 
-test('shows "Already sent to Shopping — remove it from the list." when takeBackQueuedAdd returns false', async () => {
+test('shows "Already sent to Shopping. Remove it from the list." when takeBackQueuedAdd returns false', async () => {
 	await using _env = setupOfflineEnv()
 	await shoppingOutboxManager.setScope({ userId: 'u1', householdId: 'h1' })
 	Object.defineProperty(navigator, 'onLine', {
@@ -217,9 +217,7 @@ test('shows "Already sent to Shopping — remove it from the list." when takeBac
 	await userEvent.click(undoButton)
 
 	expect(
-		await screen.findByText(
-			'Already sent to Shopping — remove it from the list.',
-		),
+		await screen.findByText('Already sent to Shopping. Remove it from the list.'),
 	).toBeVisible()
 	expect(
 		screen.queryByRole('button', { name: 'Undo adding Lemons' }),

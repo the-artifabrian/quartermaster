@@ -86,6 +86,8 @@ type ShoppingListItemCardProps = {
 		queuedKey?: string
 	}
 	isVoiceAdded?: boolean
+	/** Briefly highlighted when added by another Household member live. */
+	isLiveAdded?: boolean
 	/**
 	 * Its check moved it and it hasn't reached its new place yet: its menu
 	 * and swipe wait, so nothing opens on a row about to fold away.
@@ -103,6 +105,7 @@ export function ShoppingListItemCard({
 	checks,
 	item,
 	isVoiceAdded,
+	isLiveAdded = false,
 	moving = false,
 	followFocus = false,
 	onFocusFollowed,
@@ -207,11 +210,13 @@ export function ShoppingListItemCard({
 	// Read only inside client-opened overlays so SSR and hydration never drift.
 	const overlayToday = menuOpen || isEditing ? loadedToday(undefined) : ''
 
-	// Swiping a row left reveals Later (or Next shop) and, while unchecked,
-	// Delete: the menu's two most common actions, one gesture away.
-	const swipeWidth = SWIPE_ACTION_WIDTH * (optimisticChecked ? 1 : 2)
+	// Swiping a row left reveals Later (or Next shop) and Delete: the menu's
+	// two most common actions, one gesture away (including on checked items
+	// and queued offline checks).
+	const blocksActions = Boolean(checkState) && checkState !== 'queued'
+	const swipeWidth = SWIPE_ACTION_WIDTH * 2
 	const swipe = useSwipeRow<HTMLDivElement>({
-		enabled: !isEditing && !isOptimistic && !checkState && !moving,
+		enabled: !isEditing && !isOptimistic && !blocksActions && !moving,
 		width: swipeWidth,
 		onSwiped: (open) => {
 			if (open) setMenuOpen(false)
@@ -371,7 +376,7 @@ export function ShoppingListItemCard({
 			<div
 				className="p-3"
 				role="group"
-				aria-label={`${item.name} shopping item`}
+				aria-label={`${item.name} Shopping item`}
 			>
 				{editor}
 			</div>
@@ -384,7 +389,7 @@ export function ShoppingListItemCard({
 			// menu button ends on the content edge, under the list's hairlines.
 			className="group relative -mr-3.5 overflow-hidden"
 			role="group"
-			aria-label={`${item.name} shopping item`}
+			aria-label={`${item.name} Shopping item`}
 			// A row added just now eases in (tailwind.css); the saved row that
 			// replaces it does not.
 			data-optimistic-row={item.id.startsWith('optimistic:') ? '' : undefined}
@@ -415,19 +420,17 @@ export function ShoppingListItemCard({
 					/>
 					{moveTarget === LATER ? 'Later' : 'Next shop'}
 				</button>
-				{!optimisticChecked && (
-					<button
-						type="button"
-						onClick={() => {
-							deleteItem()
-							swipe.closeAfterDelete()
-						}}
-						className="bg-destructive text-destructive-foreground active:bg-destructive/90 flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium"
-					>
-						<Icon name="trash" size="sm" />
-						Delete
-					</button>
-				)}
+				<button
+					type="button"
+					onClick={() => {
+						deleteItem()
+						swipe.closeAfterDelete()
+					}}
+					className="bg-destructive text-destructive-foreground active:bg-destructive/90 flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium"
+				>
+					<Icon name="trash" size="sm" />
+					Delete
+				</button>
 			</div>
 			<div
 				ref={swipe.ref}
@@ -435,7 +438,7 @@ export function ShoppingListItemCard({
 				{...swipe.handlers}
 				className={cn(
 					'relative flex touch-pan-y touch-pinch-zoom flex-wrap items-center gap-3',
-					isVoiceAdded && !optimisticChecked
+					(isVoiceAdded || isLiveAdded) && !optimisticChecked
 						? 'bg-primary-tint'
 						: 'bg-background',
 				)}
@@ -525,9 +528,7 @@ export function ShoppingListItemCard({
 				<DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
 					<DropdownMenuTrigger
 						asChild
-						disabled={
-							Boolean(checkState) || moving || (isOptimistic && !isQueuedAdd)
-						}
+						disabled={blocksActions || moving || (isOptimistic && !isQueuedAdd)}
 					>
 						<button
 							ref={menuTriggerRef}
@@ -581,7 +582,7 @@ export function ShoppingListItemCard({
 										.then((removed) => {
 											if (!removed) {
 												toast.info(
-													'Already sent to Shopping — remove it from the list.',
+													'Already sent to Shopping. Remove it from the list.',
 												)
 											}
 										})
@@ -647,18 +648,11 @@ export function ShoppingListItemCard({
 										/>
 									</>
 								) : null}
-								{!optimisticChecked && (
-									<>
-										<DropdownMenuSeparator />
-										<DropdownMenuItem
-											variant="destructive"
-											onSelect={deleteItem}
-										>
-											<Icon name="trash" size="sm" />
-											Delete
-										</DropdownMenuItem>
-									</>
-								)}
+								<DropdownMenuSeparator />
+								<DropdownMenuItem variant="destructive" onSelect={deleteItem}>
+									<Icon name="trash" size="sm" />
+									Delete
+								</DropdownMenuItem>
 							</>
 						)}
 					</DropdownMenuContent>

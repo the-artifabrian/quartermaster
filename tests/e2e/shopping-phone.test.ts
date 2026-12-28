@@ -29,9 +29,9 @@ async function namesInLater(page: Page) {
 				.filter((wrapper) => !wrapper.hasAttribute('data-hidden'))
 				.map((wrapper) =>
 					wrapper
-						.querySelector('[aria-label$=" shopping item"]')!
+						.querySelector('[aria-label$=" Shopping item"]')!
 						.getAttribute('aria-label')!
-						.replace(/ shopping item$/, ''),
+						.replace(/ Shopping item$/, ''),
 				),
 		)
 }
@@ -119,7 +119,7 @@ test.describe('a row checked off on a phone', () => {
 		// has rendered.
 		await expect(
 			page.locator(
-				'[aria-label="Cheese shopping item"]:not([data-optimistic-row])',
+				'[aria-label="Cheese Shopping item"]:not([data-optimistic-row])',
 			),
 		).toBeAttached()
 		await expect(
@@ -446,7 +446,7 @@ test.describe('a row checked off on a phone', () => {
 		// has rendered.
 		await expect(
 			page.locator(
-				'[aria-label="Cheese shopping item"]:not([data-optimistic-row])',
+				'[aria-label="Cheese Shopping item"]:not([data-optimistic-row])',
 			),
 		).toBeAttached()
 		expect(await namesIn(page, 'to-buy')).toEqual(['Apples', 'Cheese'])
@@ -584,7 +584,7 @@ test.describe('a row checked off on a phone', () => {
 		await page.evaluate(() => {
 			const seen = new WeakSet<Element>()
 			for (const element of document.querySelectorAll(
-				'[aria-label$=" shopping item"]',
+				'[aria-label$=" Shopping item"]',
 			))
 				seen.add(element)
 			Object.assign(window, { __seenRows: seen })
@@ -603,7 +603,7 @@ test.describe('a row checked off on a phone', () => {
 		const remounted = await page.evaluate(() => {
 			const seen = (window as unknown as { __seenRows: WeakSet<Element> })
 				.__seenRows
-			return [...document.querySelectorAll('[aria-label$=" shopping item"]')]
+			return [...document.querySelectorAll('[aria-label$=" Shopping item"]')]
 				.filter((element) => !seen.has(element))
 				.map((element) => element.getAttribute('aria-label'))
 		})
@@ -634,7 +634,7 @@ test.describe('a row checked off on a phone', () => {
 					const target = record.target as HTMLElement
 					if (
 						target.matches('[data-row-collapse][data-hidden]') &&
-						target.querySelector('[aria-label="Rice shopping item"]')
+						target.querySelector('[aria-label="Rice Shopping item"]')
 					)
 						folds.push('Rice')
 				}
@@ -671,7 +671,7 @@ test('with nothing checked yet, the first item sits right under the Shopping hea
 	await seed(user, [{ name: 'Milk' }, { name: 'Bread' }])
 	await openShopping(page)
 	await waitForHydration(page)
-	const header = page.getByRole('navigation', { name: 'Shopping' })
+	const header = page.getByRole('navigation', { name: 'Shopping and Staples' })
 	const first = row(page, 'Bread')
 	await expect(first).toBeVisible()
 	await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
@@ -707,7 +707,7 @@ test('Everything is checked and Nothing in Next shop share one slot: a 20px seri
 	expect(before).toMatchObject({ size: '20px', level: 'H2' })
 	expect(before.family).toMatch(/Newsreader/)
 	expect(
-		(await look(page.getByText('Clear the checked rows when you are home')))
+		(await look(page.getByText('Clear the checked items when you are home')))
 			.size,
 	).toBe('16px')
 
@@ -767,7 +767,7 @@ test('the Checked group counts, clears and leaves "Everything is checked"; Later
 	await expect(page.getByText('Everything is checked')).toBeVisible()
 	await expect(
 		page.getByText(
-			'Clear the checked rows when you are home, or add what you forgot.',
+			'Clear the checked items when you are home, or add what you forgot.',
 		),
 	).toBeVisible()
 	await expect.poll(() => namesIn(page, 'checked')).toEqual(['Bread', 'Milk'])
@@ -835,27 +835,27 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 	).toBe('Search Shopping…')
 	await expect(field).toBeFocused()
 	await field.fill('lime')
-	await expect(page.getByRole('group', { name: /shopping item$/ })).toHaveCount(
+	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
 		3,
 	)
 
 	await page.getByRole('button', { name: 'Done' }).click()
 	await expect(field).toBeHidden()
 	await expect(magnifier).toBeFocused()
-	await expect(page.getByRole('group', { name: /shopping item$/ })).toHaveCount(
+	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
 		15,
 	)
 
 	// Escape puts it away the same way.
 	await magnifier.click()
 	await field.fill('lime')
-	await expect(page.getByRole('group', { name: /shopping item$/ })).toHaveCount(
+	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
 		3,
 	)
 	await page.keyboard.press('Escape')
 	await expect(field).toBeHidden()
 	await expect(magnifier).toBeFocused()
-	await expect(page.getByRole('group', { name: /shopping item$/ })).toHaveCount(
+	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
 		15,
 	)
 
@@ -863,7 +863,7 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 	await magnifier.click()
 	await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
 	await field.fill('lime')
-	await expect(page.getByRole('group', { name: /shopping item$/ })).toHaveCount(
+	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
 		3,
 	)
 	await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
@@ -887,7 +887,7 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 	})
 	await reloaded
 	await expect(field).toHaveCount(0)
-	await expect(page.getByRole('group', { name: /shopping item$/ })).toHaveCount(
+	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
 		14,
 	)
 })
@@ -1177,13 +1177,13 @@ test('the add pill takes its own taps, lets taps beside it reach the row, and le
 	// The row under the pill's middle.
 	const under = await page.evaluate((y) => {
 		const rows = [
-			...document.querySelectorAll('[aria-label$=" shopping item"]'),
+			...document.querySelectorAll('[aria-label$=" Shopping item"]'),
 		]
 		const row = rows.find((element) => {
 			const box = element.getBoundingClientRect()
 			return box.top <= y && box.bottom >= y
 		})
-		return row?.getAttribute('aria-label')?.replace(/ shopping item$/, '')
+		return row?.getAttribute('aria-label')?.replace(/ Shopping item$/, '')
 	}, y)
 	expect(under).toBeTruthy()
 	const checked = async () =>

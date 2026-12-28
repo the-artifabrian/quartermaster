@@ -162,9 +162,9 @@ test('adding says so on the row itself, holds focus, and keeps the row in place'
 	// The live region is fed from the row, so it settles a tick after the
 	// fetcher does.
 	await waitFor(() =>
-		expect(screen.getByRole('status')).toHaveTextContent(
-			'Apples was added to Next shop.',
-		),
+		expect(
+			screen.getAllByRole('status').find((el) => el.classList.contains('sr-only')),
+		).toHaveTextContent('Apples was added to Next shop.'),
 	)
 	expect(appleButton).toHaveFocus()
 })
@@ -215,16 +215,62 @@ test('add keeps its controls visible through pending and failure states', async 
 	await user.click(screen.getByRole('button', { name: 'Cancel' }))
 })
 
-test('an empty list explains what a Staple is for', () => {
+test('an empty list explains what a Staple is for without redundant subtitle', () => {
 	const Stub = createRoutesStub([
 		{ path: '/', Component: () => <ActiveStaples staples={[]} /> },
 	])
 	render(<Stub initialEntries={['/']} />)
 
 	expect(screen.getByRole('heading', { name: 'No Staples yet' })).toBeVisible()
-	expect(screen.getByText('Things you usually have.')).toBeVisible()
+	expect(screen.queryByText('Things you usually have.')).toBeNull()
 	expect(screen.queryByRole('list', { name: 'Staples' })).toBeNull()
 	expect(screen.getByRole('button', { name: 'Add Staple' })).toBeVisible()
+})
+
+test('shows inline offline strip and Waiting to sync cue on queued Staple rows, and guards offline re-taps on onShoppingList rows', async () => {
+	await using _env = setupOfflineEnv()
+	await shoppingOutboxManager.setScope({ userId: 'u1', householdId: 'h1' })
+	Object.defineProperty(navigator, 'onLine', {
+		configurable: true,
+		get: () => false,
+	})
+	const enqueueSpy = vi.spyOn(shoppingOutboxManager, 'enqueueAdd')
+	const Stub = createRoutesStub([
+		{
+			path: '/staples',
+			Component: () => (
+				<ActiveStaples
+					staples={[
+						{ id: 'salt', displayName: 'Salt', onShoppingList: true },
+						{ id: 'pepper', displayName: 'Pepper', onShoppingList: false },
+					]}
+				/>
+			),
+		},
+	])
+	render(<Stub initialEntries={['/staples']} />)
+	const user = userEvent.setup()
+
+	expect(screen.getByTestId('staples-offline-strip')).toHaveTextContent(
+		/Offline · Need queues until you reconnect\. Adding a new Staple needs a connection\./,
+	)
+
+	// Guard offline re-tap on a Staple already onShoppingList.
+	await user.click(screen.getByRole('button', { name: 'On list, Salt' }))
+	expect(enqueueSpy).not.toHaveBeenCalled()
+	expect(screen.getByText('Salt is already on Next shop.')).toBeInTheDocument()
+
+	// Tapping Pepper queues it and shows Waiting to sync.
+	await user.click(screen.getByRole('button', { name: 'Need, Pepper' }))
+	expect(await screen.findByText('Waiting to sync')).toBeVisible()
+	expect(enqueueSpy).toHaveBeenCalledTimes(1)
+	expect(screen.getByTestId('staples-offline-strip')).toHaveTextContent(
+		/Offline · 1 change waiting to sync/,
+	)
+
+	// Re-tapping queued Pepper offline is guarded and does not enqueue again.
+	await user.click(screen.getByRole('button', { name: 'On list, Pepper' }))
+	expect(enqueueSpy).toHaveBeenCalledTimes(1)
 })
 
 test('tapping Need offline queues into outbox with literalName, deduplicates, preserves verbatim name, and shows optimistic On list', async () => {

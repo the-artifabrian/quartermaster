@@ -56,10 +56,10 @@ export function HouseholdActivityNotifier() {
 		const unsubscribe = subscribeToHouseholdEvents((event) => {
 			// Own-device activity refreshes data without announcing ourselves.
 			if (event.userId === userId) return
-			// On /shopping, live refresh updates rows in place without noisy
-			// per-item check toasts.
+			// On /shopping, live refresh updates rows in place without stacking
+			// co-shopping toasts over the list.
 			if (
-				event.type === 'shopping_list_item_toggled' &&
+				event.type.startsWith('shopping_list_') &&
 				pathnameRef.current === '/shopping'
 			) {
 				return

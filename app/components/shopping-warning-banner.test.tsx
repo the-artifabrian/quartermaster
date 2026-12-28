@@ -109,4 +109,39 @@ describe('WarningBanner', () => {
 		await userEvent.click(addAnyway)
 		expect(onAddAnyway).not.toHaveBeenCalled()
 	})
+
+	test('compact mode renders a single-row inline prompt with 44px touch targets', async () => {
+		const onAddAnyway = vi.fn()
+		const onDismiss = vi.fn()
+		const Stub = createRoutesStub([
+			{
+				path: '/shopping',
+				Component: () => (
+					<WarningBanner
+						compact
+						actionData={{
+							status: 'warning',
+							warningType: 'already_on_list',
+							existingName: 'Milk',
+							submittedName: 'Milk',
+							targetHorizon: 'next',
+						}}
+						onDismiss={onDismiss}
+						onAddAnyway={onAddAnyway}
+					/>
+				),
+			},
+		])
+		render(<Stub initialEntries={['/shopping']} />)
+
+		const addAnyway = await screen.findByRole('button', { name: 'Add anyway' })
+		const cancel = screen.getByRole('button', { name: 'Cancel' })
+		expect(screen.getByText('Milk already on list')).toBeVisible()
+		expect(addAnyway).toHaveClass('min-h-11')
+		expect(cancel).toHaveClass('min-h-11')
+		await userEvent.click(addAnyway)
+		expect(onAddAnyway).toHaveBeenCalledTimes(1)
+		await userEvent.click(cancel)
+		expect(onDismiss).toHaveBeenCalledTimes(1)
+	})
 })

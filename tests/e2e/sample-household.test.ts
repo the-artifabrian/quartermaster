@@ -72,7 +72,7 @@ test('the sample Household shows its Recipes, this week’s Plan and its Shoppin
 	// Friday to Sunday items aren't on Shopping until added from From Plan.
 	for (const name of ['feta', 'black beans', 'olive oil']) {
 		await expect(
-			main.getByRole('group', { name: `${name} shopping item`, exact: true }),
+			main.getByRole('group', { name: `${name} Shopping item`, exact: true }),
 		).toHaveCount(0)
 	}
 	const toBuy = await prisma.shoppingListItem.count({

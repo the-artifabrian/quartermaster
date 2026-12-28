@@ -70,7 +70,7 @@ test('tapping a Staple adds it to Next shop from a phone', async ({
 	await expect(saltButton).toBeFocused()
 
 	await page
-		.getByRole('navigation', { name: 'Shopping' })
+		.getByRole('navigation', { name: 'Shopping and Staples' })
 		.getByRole('link', { name: 'Shopping', exact: true })
 		.click()
 	const nextShop = page.getByTestId('next-shopping-items')
@@ -859,7 +859,7 @@ test.describe('the old /inventory address', () => {
 		await answerAsOldPage(page)
 
 		await page
-			.getByRole('navigation', { name: 'Shopping' })
+			.getByRole('navigation', { name: 'Shopping and Staples' })
 			.getByRole('link', { name: 'Staples', exact: true })
 			.click()
 

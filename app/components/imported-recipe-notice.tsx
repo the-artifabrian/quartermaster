@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Form, useNavigation } from 'react-router'
 import {
 	type ImportedFrom,
@@ -6,7 +6,6 @@ import {
 } from '#app/utils/import-recipe-types.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
 import { Button } from './ui/button.tsx'
-import { ConfirmSheet } from './ui/confirm-sheet.tsx'
 import { Icon } from './ui/icon.tsx'
 import { StatusButton } from './ui/status-button.tsx'
 import { PushLink } from './push-link.tsx'
@@ -36,12 +35,13 @@ function fromLabel(from: ImportedFrom, sourceUrl: string | null) {
 }
 
 /**
- * The first thing a just-imported Recipe says: that it is already saved, what
- * the import could not find or had to shorten, and what to do next.
+ * The first thing a just-imported Recipe says: whether AI read it or what the
+ * import could not find or had to shorten, and the quick actions [Edit] [Undo].
  */
 export function ImportedRecipeNotice({
 	recipeId,
 	from,
+	usedAi = false,
 	sourceUrl,
 	shortened,
 	missingIngredients,
@@ -51,6 +51,7 @@ export function ImportedRecipeNotice({
 }: {
 	recipeId: string
 	from: ImportedFrom
+	usedAi?: boolean
 	sourceUrl: string | null
 	shortened: ShortenedPart[]
 	missingIngredients: boolean
@@ -58,7 +59,6 @@ export function ImportedRecipeNotice({
 	sameTitle: { id: string; title: string } | null
 	onDismiss: () => void
 }) {
-	const [confirmingUndo, setConfirmingUndo] = useState(false)
 	const navigation = useNavigation()
 	const undoing =
 		navigation.formAction === `/recipes/${recipeId}/edit` &&
@@ -72,6 +72,9 @@ export function ImportedRecipeNotice({
 					? 'the instructions'
 					: null
 	const needsEdit = Boolean(missing) || shortened.length > 0
+	const heading = usedAi
+		? 'Imported with AI — give it a quick check'
+		: 'Saved to your Recipes'
 
 	useEffect(() => {
 		haptic('success')
@@ -84,12 +87,12 @@ export function ImportedRecipeNotice({
 		>
 			<div className="flex items-start gap-3">
 				<Icon
-					name="check"
+					name={usedAi ? 'sparkles' : 'check'}
 					className="text-primary mt-0.5 size-5 shrink-0 self-start"
 				/>
 				<div className="min-w-0 flex-1 space-y-1" role="status">
 					<h2 id="imported-recipe-notice" className="font-medium">
-						Saved to your Recipes
+						{heading}
 					</h2>
 					<p className="text-muted-foreground text-label">
 						{fromLabel(from, sourceUrl)}
@@ -128,7 +131,7 @@ export function ImportedRecipeNotice({
 					<span className="sr-only">Dismiss</span>
 				</Button>
 			</div>
-			<div className="mt-3 flex flex-wrap gap-2 pl-8">
+			<div className="mt-3 flex flex-wrap items-center gap-3 pl-8">
 				<Button
 					asChild
 					size="sm"
@@ -137,21 +140,18 @@ export function ImportedRecipeNotice({
 				>
 					<PushLink to={`/recipes/${recipeId}/edit`}>Edit</PushLink>
 				</Button>
-				<Button asChild size="sm" variant="outline" className="text-base">
-					<PushLink to="/recipes/import">Import another</PushLink>
-				</Button>
 				{/* Replaces this Recipe in history, so Back cannot return to it. */}
 				<Form
 					method="POST"
 					action={`/recipes/${recipeId}/edit`}
 					replace
 					id="undo-import"
+					className="ml-auto"
 				>
 					<input type="hidden" name="intent" value="delete" />
 					<input type="hidden" name="undo" value="import" />
 					<StatusButton
-						type="button"
-						onClick={() => setConfirmingUndo(true)}
+						type="submit"
 						size="sm"
 						variant="ghost"
 						className="text-base"
@@ -160,15 +160,6 @@ export function ImportedRecipeNotice({
 					>
 						Undo
 					</StatusButton>
-					<ConfirmSheet
-						open={confirmingUndo}
-						onCancel={() => setConfirmingUndo(false)}
-						title="Undo this import?"
-						description="The Recipe you just saved is deleted."
-						confirmLabel="Delete Recipe"
-						formId="undo-import"
-						pending={undoing}
-					/>
 				</Form>
 			</div>
 		</section>

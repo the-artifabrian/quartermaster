@@ -19,6 +19,7 @@ import {
 	RecipeSchema,
 } from '#app/utils/recipe-validation.ts'
 import { DurationHint } from './duration-hint.tsx'
+import { formatDuration } from '#app/utils/format-duration.ts'
 import {
 	ClientLeavesField,
 	DiscardChangesGuard,
@@ -43,6 +44,7 @@ import {
 	RecipeMetadataFields,
 	type RecipeMetadataOption,
 } from './recipe-metadata-fields.tsx'
+import { Button } from './ui/button.tsx'
 import { Icon } from './ui/icon.tsx'
 import { Input } from './ui/input.tsx'
 
@@ -55,7 +57,6 @@ type RecipeFormProps = {
 		totalTime?: number | null
 		yieldAmount?: number | null
 		yieldLabel?: string | null
-		toTry?: boolean
 		sourceUrl?: string | null
 		notes?: string | null
 		image?: { objectKey: string; altText?: string | null } | null
@@ -76,6 +77,31 @@ type RecipeFormProps = {
 		}>
 	}
 	metadataOptions?: RecipeMetadataOption[]
+}
+
+function parseMinutes(value: string): number | null {
+	const trimmed = value.trim()
+	if (!trimmed) return null
+	const parsed = Number(trimmed)
+	return Number.isInteger(parsed) && parsed > 0 ? parsed : null
+}
+
+function detailsSummary(details: {
+	description: string
+	sourceUrl: string
+	notes: string
+	activeTime: string
+	totalTime: string
+}): string {
+	const parts: string[] = []
+	const total = parseMinutes(details.totalTime)
+	const active = parseMinutes(details.activeTime)
+	if (total != null) parts.push(formatDuration(total))
+	else if (active != null) parts.push(`${formatDuration(active)} active`)
+	if (details.description.trim()) parts.push('Description')
+	if (details.sourceUrl.trim()) parts.push('Source')
+	if (details.notes.trim()) parts.push('Notes')
+	return parts.length > 0 ? parts.join(' · ') : 'Optional'
 }
 
 /** A section's heading: the Recipe page's section heading, in the serif. */
@@ -202,7 +228,30 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 		? `/resources/images?objectKey=${encodeURIComponent(recipe.image.objectKey)}`
 		: null
 	const [imagePreview, setImagePreview] = useState<string | null>(savedPhoto)
+	const [removePhoto, setRemovePhoto] = useState(false)
+	const [classificationCount, setClassificationCount] = useState(
+		recipe?.metadataValueIds?.length ?? 0,
+	)
+	const [details, setDetails] = useState({
+		description: recipe?.description ?? '',
+		sourceUrl: recipe?.sourceUrl ?? '',
+		notes: recipe?.notes ?? '',
+		activeTime: recipe?.activeTime?.toString() ?? '',
+		totalTime: recipe?.totalTime?.toString() ?? '',
+	})
 	const photoInput = useRef<HTMLInputElement>(null)
+	const previewStateRef = useRef<{ seq: number; reader: FileReader | null }>({
+		seq: 0,
+		reader: null,
+	})
+	useEffect(() => {
+		const previewState = previewStateRef.current
+		return () => {
+			previewState.seq++
+			previewState.reader?.abort()
+			previewState.reader = null
+		}
+	}, [])
 	// A refused photo comes off the input, so the next Save goes through
 	// without it: iOS gives no way to clear a picked file. The preview goes
 	// back to the saved photo, which the refused Save left in place. A photo
@@ -211,8 +260,12 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 		actionData && 'result' in actionData ? actionData.photoRefusal : undefined
 	useEffect(() => {
 		if (!lastResult?.error?.image || photoRefusal === 'busy') return
+		previewStateRef.current.seq++
+		previewStateRef.current.reader?.abort()
+		previewStateRef.current.reader = null
 		if (photoInput.current) photoInput.current.value = ''
 		setImagePreview(savedPhoto)
+		setRemovePhoto(false)
 		// Once per answer, so a photo picked after it stays.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [actionData])
@@ -308,16 +361,38 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 	useNavBarForm(RECIPE_FORM_ID, { blocked: preparingPhoto || leaving })
 	const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
 		const input = e.currentTarget
+		const seq = ++previewStateRef.current.seq
+		previewStateRef.current.reader?.abort()
+		previewStateRef.current.reader = null
 		// A later pick owns the preview.
 		if (!(await fitPhoto(input))) return
+		if (seq !== previewStateRef.current.seq) return
 		const file = input.files?.[0]
 		if (file) {
+			setRemovePhoto(false)
 			const reader = new FileReader()
+			previewStateRef.current.reader = reader
 			reader.onload = (event) => {
+				if (seq !== previewStateRef.current.seq) return
+				previewStateRef.current.reader = null
 				setImagePreview(event.target?.result as string)
+			}
+			reader.onerror = () => {
+				if (seq === previewStateRef.current.seq) {
+					previewStateRef.current.reader = null
+				}
 			}
 			reader.readAsDataURL(file)
 		}
+	}
+
+	const handleRemovePhoto = () => {
+		previewStateRef.current.seq++
+		previewStateRef.current.reader?.abort()
+		previewStateRef.current.reader = null
+		if (photoInput.current) photoInput.current.value = ''
+		setImagePreview(null)
+		setRemovePhoto(Boolean(savedPhoto))
 	}
 
 	return (
@@ -371,18 +446,6 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 				errors={fields.title.errors}
 			/>
 
-			<label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-base">
-				<input type="hidden" name="toTryField" value="1" />
-				<input
-					type="checkbox"
-					name="toTry"
-					value="true"
-					defaultChecked={Boolean(recipe?.toTry)}
-					className="accent-primary border-control-edge size-4 rounded"
-				/>
-				<span>To try</span>
-			</label>
-
 			<FormSection
 				title="Ingredients"
 				summary={(() => {
@@ -401,7 +464,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 				/>
 				<div className="mt-6 space-y-2">
 					<p className="text-muted-foreground text-label font-semibold">
-						This recipe makes
+						This Recipe makes
 					</p>
 					<div className="flex min-w-0 items-center gap-2">
 						<Input
@@ -431,7 +494,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 					</div>
 					<p className="text-muted-foreground text-label">
 						Optional, like 4 servings or 2 dough balls. Leave both blank if
-						you&apos;re not sure.
+						you’re not sure.
 					</p>
 					<ErrorList
 						id={fields.yieldAmount.errorId}
@@ -556,6 +619,11 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 						)}
 					</div>
 					<div className="space-y-2">
+						<input
+							type="hidden"
+							name="removePhoto"
+							value={removePhoto ? 'true' : ''}
+						/>
 						<Input
 							ref={photoInput}
 							type="file"
@@ -568,12 +636,23 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 						<p className="text-muted-foreground text-label">
 							JPG, PNG or WebP. Large photos are resized.
 						</p>
+						{imagePreview ? (
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="text-muted-foreground hover:text-foreground-destructive -ml-3 text-base"
+								onClick={handleRemovePhoto}
+							>
+								Remove photo
+							</Button>
+						) : null}
 						<ErrorList errors={form.allErrors.image} />
 					</div>
 				</div>
 			</FormSection>
 
-			<FormSection title="Details" summary="Optional">
+			<FormSection title="Details" summary={detailsSummary(details)}>
 				<div className="space-y-4">
 					<TextareaField
 						labelProps={{
@@ -583,6 +662,11 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 							...getInputProps(fields.description, { type: 'text' }),
 							placeholder: 'A line or two about the dish',
 							rows: 3,
+							onChange: (event) =>
+								setDetails((current) => ({
+									...current,
+									description: event.target.value,
+								})),
 						}}
 						errors={fields.description.errors}
 					/>
@@ -594,18 +678,28 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 						inputProps={{
 							...getInputProps(fields.sourceUrl, { type: 'url' }),
 							placeholder: 'https://example.com/recipe',
+							onChange: (event) =>
+								setDetails((current) => ({
+									...current,
+									sourceUrl: event.target.value,
+								})),
 						}}
 						errors={fields.sourceUrl.errors}
 					/>
 
 					<TextareaField
 						labelProps={{
-							children: 'My notes',
+							children: 'Notes',
 						}}
 						textareaProps={{
 							...getInputProps(fields.notes, { type: 'text' }),
 							placeholder: 'What you’d change next time',
 							rows: 3,
+							onChange: (event) =>
+								setDetails((current) => ({
+									...current,
+									notes: event.target.value,
+								})),
 						}}
 						errors={fields.notes.errors}
 					/>
@@ -625,12 +719,17 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 									inputMode: 'numeric',
 									enterKeyHint: 'done',
 									placeholder: '—',
+									onChange: (event) =>
+										setDetails((current) => ({
+											...current,
+											activeTime: event.target.value,
+										})),
 								}}
 								errors={fields.activeTime.errors}
 							/>
 							<DurationHint
 								id={fields.activeTime.descriptionId}
-								minutes={fields.activeTime.value}
+								minutes={details.activeTime}
 								className="text-label mt-1"
 							/>
 						</div>
@@ -648,12 +747,17 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 									inputMode: 'numeric',
 									enterKeyHint: 'done',
 									placeholder: '—',
+									onChange: (event) =>
+										setDetails((current) => ({
+											...current,
+											totalTime: event.target.value,
+										})),
 								}}
 								errors={fields.totalTime.errors}
 							/>
 							<DurationHint
 								id={fields.totalTime.descriptionId}
-								minutes={fields.totalTime.value}
+								minutes={details.totalTime}
 								className="text-label mt-1"
 							/>
 						</div>
@@ -664,8 +768,8 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 			<FormSection
 				title="Classification"
 				summary={
-					recipe?.metadataValueIds?.length
-						? `${recipe.metadataValueIds.length} selected`
+					classificationCount > 0
+						? `${classificationCount} selected`
 						: 'Optional'
 				}
 				errors={Object.entries(form.allErrors).flatMap(([name, errors]) =>
@@ -677,6 +781,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 				<RecipeMetadataFields
 					options={metadataOptions}
 					selectedValueIds={recipe?.metadataValueIds}
+					onSelectionCountChange={setClassificationCount}
 				/>
 			</FormSection>
 		</Form>

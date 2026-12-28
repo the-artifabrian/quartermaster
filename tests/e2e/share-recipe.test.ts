@@ -60,6 +60,12 @@ test('a saved shared Recipe keeps its picture after the source deletes theirs', 
 			where: { householdId: recipient.householdId, title: 'Roast carrots' },
 			select: { id: true, image: { select: { objectKey: true } } },
 		})
+		// Returning to the shared page links directly to the saved Recipe.
+		await page.goto(`/share/${recipe.id}`)
+		const openSaved = page.getByRole('link', { name: 'Open in your Recipes' })
+		await expect(openSaved).toHaveAttribute('href', `/recipes/${saved.id}`)
+		await openSaved.click()
+		await expect(page).toHaveURL(`/recipes/${saved.id}`)
 		// The copy owns its bytes: a key of its own, not the source's.
 		expect(saved.image?.objectKey).toMatch(
 			new RegExp(`^users/${recipient.id}/recipes/${saved.id}/images/`),

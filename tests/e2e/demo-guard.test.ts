@@ -132,7 +132,7 @@ demoTest(
 				mimeType: 'image/png',
 				buffer: screenshot,
 			})
-			await page.getByRole('button', { name: 'Read with AI' }).click()
+			await page.getByRole('button', { name: 'Import', exact: true }).click()
 		}
 
 		await withDemoAiUses(async () => {

@@ -70,9 +70,7 @@ test('convert to heading drops fields, converting back restores them', async () 
 
 	// Expand the collapsed row, then convert it to a heading
 	await user.click(screen.getByText('1 cup flour, sifted'))
-	await user.click(
-		screen.getByRole('button', { name: 'Convert to section heading' }),
-	)
+	await user.click(screen.getByRole('button', { name: 'Make heading' }))
 
 	let state = getState()
 	expect(state[0]).toMatchObject({ name: 'flour', isHeading: true })
@@ -80,9 +78,7 @@ test('convert to heading drops fields, converting back restores them', async () 
 	expect(state[0]!.linkedRecipeId).toBeUndefined()
 
 	// Converting back restores everything the heading couldn't carry
-	await user.click(
-		screen.getByRole('button', { name: 'Convert to regular ingredient' }),
-	)
+	await user.click(screen.getByRole('button', { name: 'Make ingredient' }))
 
 	state = getState()
 	expect(state[0]).toMatchObject({
@@ -103,9 +99,7 @@ test('headings created via Add Heading convert to empty ingredients', async () =
 		{ name: 'salt', sortKey: 'k2' },
 	])
 
-	await user.click(
-		screen.getByRole('button', { name: 'Convert to regular ingredient' }),
-	)
+	await user.click(screen.getByRole('button', { name: 'Make ingredient' }))
 
 	const state = getState()
 	expect(state[0]).toMatchObject({ name: 'Sauce', isHeading: false })

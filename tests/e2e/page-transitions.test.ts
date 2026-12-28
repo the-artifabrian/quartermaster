@@ -620,7 +620,9 @@ test.describe('in the iOS app', () => {
 				'Chickpea lunch\nIngredients\n1 lemon\nInstructions\nSqueeze the lemon.',
 			)
 		await page.getByRole('button', { name: 'Import', exact: true }).tap()
-		const notice = page.getByRole('region', { name: 'Saved to your Recipes' })
+		const notice = page.getByRole('region', {
+			name: /Saved to your Recipes|Imported with AI/,
+		})
 		await expect(notice).toBeVisible()
 		await ui.settled()
 		const saved = await prisma.recipe.findFirstOrThrow({
@@ -646,11 +648,11 @@ test.describe('in the iOS app', () => {
 		await expect(page).toHaveURL(`/recipes/${older.id}`)
 
 		await page.goto(`/recipes/${saved.id}?imported=text`)
-		const another = notice.getByRole('link', { name: 'Import another' })
-		await hydrated(another)
+		const editLink = notice.getByRole('link', { name: 'Edit' })
+		await hydrated(editLink)
 		await ui.settled()
-		await ui.expectSlide('forward', () => another.tap())
-		await expect(page).toHaveURL('/recipes/import')
+		await ui.expectSlide('forward', () => editLink.tap())
+		await expect(page).toHaveURL(`/recipes/${saved.id}/edit`)
 
 		await page.goto(
 			`/recipes/import?url=${encodeURIComponent('https://example.com/chickpea-lunch')}`,

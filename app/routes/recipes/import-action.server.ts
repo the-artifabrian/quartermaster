@@ -57,8 +57,7 @@ export async function importAction(request: Request) {
 	}
 
 	const intent = formData.get('intent')
-	const rawToTry = formData.get('toTry')
-	const toTry = rawToTry === 'true' || rawToTry === 'on'
+	const toTry = false
 
 	if (intent === 'fetch') {
 		return importFromUrl(formData, { userId, householdId, toTry })

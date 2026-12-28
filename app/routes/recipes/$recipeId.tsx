@@ -559,6 +559,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 		return (
 			found && {
 				...found,
+				usedAi: searchParams.get('ai') === '1' || found.from === 'images',
 				recipeId: recipe.id,
 				sameTitle: loaderData.sameTitle,
 			}
@@ -566,16 +567,18 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	})
 	// Its "Open it" link shows another Recipe in this same component.
 	if (imported && imported.recipeId !== recipe.id) setImported(null)
-	// A clean import just opens the Recipe. The notice (with Edit and Undo)
-	// shows only when there is something to look at: a part it could not find
-	// or had to shorten, or an older Recipe with the same title.
+	// A clean non-AI import just opens the Recipe. The notice (with Edit and
+	// Undo) shows when AI read the Recipe, or when there is something to look
+	// at: a part it could not find or had to shorten, or an older Recipe with
+	// the same title.
 	const missingIngredients = !recipe.ingredients.some(
 		(ingredient) => !ingredient.isHeading,
 	)
 	const missingInstructions = recipe.instructions.length === 0
 	const importNeedsLook = Boolean(
 		imported &&
-		(missingIngredients ||
+		(imported.usedAi ||
+			missingIngredients ||
 			missingInstructions ||
 			imported.shortened.length > 0 ||
 			imported.sameTitle),
@@ -587,11 +590,17 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	}, [cleanImportId])
 	const location = useLocation()
 	useEffect(() => {
-		if (!searchParams.has('imported') && !searchParams.has('shortened')) return
+		if (
+			!searchParams.has('imported') &&
+			!searchParams.has('shortened') &&
+			!searchParams.has('ai')
+		)
+			return
 		setSearchParams(
 			(prev) => {
 				prev.delete('imported')
 				prev.delete('shortened')
+				prev.delete('ai')
 				return prev
 			},
 			// Keep the Recipe's OPEN_DETAIL marker, so going back still slides.
@@ -621,14 +630,42 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	// Reset cooking checks shows in the bar's ⋯ while there are some. A layout
 	// effect, so it is there in the frame the first check is.
 	const hasCookingChecks = checkedIngredients.size + checkedSteps.size > 0
+	const [showEnhanceModal, setShowEnhanceModal] = useState(false)
+	const [enhanceResultRecipeId, setEnhanceResultRecipeId] = useState<
+		string | null
+	>(null)
+	const lastEnhanceRequestRecipeIdRef = useRef<string | null>(null)
+	const submittedEnhanceRecipeId = enhanceFetcher.formData?.get('recipeId')
+	useEffect(() => {
+		if (
+			typeof submittedEnhanceRecipeId === 'string' &&
+			submittedEnhanceRecipeId
+		) {
+			lastEnhanceRequestRecipeIdRef.current = submittedEnhanceRecipeId
+		}
+	}, [submittedEnhanceRecipeId])
+	const allEnhanceFieldsExist =
+		Boolean(recipe.description?.trim()) &&
+		recipe.activeTime != null &&
+		recipe.totalTime != null
+	useEffect(() => {
+		setShowEnhanceModal(false)
+	}, [recipe.id])
 	const latest = useRef({
+		recipe,
 		reset,
 		favoriteFetcher,
 		toTryFetcher,
 		enhanceFetcher,
 	})
 	useLayoutEffect(() => {
-		latest.current = { reset, favoriteFetcher, toTryFetcher, enhanceFetcher }
+		latest.current = {
+			recipe,
+			reset,
+			favoriteFetcher,
+			toTryFetcher,
+			enhanceFetcher,
+		}
 	})
 	useLayoutEffect(() => {
 		shareRecipePage(recipe.id, {
@@ -642,16 +679,25 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 					{ intent: 'toggleToTry', toTry: String(toTry) },
 					{ method: 'POST', action: `/recipes/${recipe.id}` },
 				),
-			enhance: () =>
+			enhance: () => {
+				const current = latest.current.recipe
+				if (
+					current.description?.trim() &&
+					current.activeTime != null &&
+					current.totalTime != null
+				) {
+					setShowEnhanceModal(true)
+					return
+				}
 				void latest.current.enhanceFetcher.submit(
 					{ recipeId: recipe.id },
 					{ method: 'POST', action: '/resources/enhance-recipe' },
-				),
+				)
+			},
 			reset: hasCookingChecks ? () => latest.current.reset() : undefined,
 		})
 		return () => shareRecipePage(recipe.id, null)
 	}, [recipe.id, hasCookingChecks])
-	const [showEnhanceModal, setShowEnhanceModal] = useState(false)
 	const [ingredientsExpanded, setIngredientsExpanded] = useState(true)
 	const [useMetric, setUseMetric] = useState(false)
 	useEffect(() => {
@@ -744,12 +790,14 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 
 	// Open enhance modal or show error when enhance fetch completes
 	useFetcherSettled(enhanceFetcher, (data) => {
-		if (data) {
-			if (data.suggestions) {
-				setShowEnhanceModal(true)
-			} else if (data.error) {
-				toast.error(data.error)
-			}
+		if (!data) return
+		const completedFor = lastEnhanceRequestRecipeIdRef.current
+		if (completedFor && completedFor !== recipe.id) return
+		if (data.suggestions) {
+			setEnhanceResultRecipeId(completedFor ?? recipe.id)
+			setShowEnhanceModal(true)
+		} else if (data.error) {
+			toast.error(data.error)
 		}
 	})
 
@@ -878,6 +926,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 					<ImportedRecipeNotice
 						recipeId={recipe.id}
 						from={imported.from}
+						usedAi={imported.usedAi}
 						sourceUrl={recipe.sourceUrl}
 						shortened={imported.shortened}
 						missingIngredients={missingIngredients}
@@ -1087,7 +1136,11 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 			<EnhanceRecipeModal
 				open={showEnhanceModal}
 				recipe={recipe}
-				suggestions={enhanceFetcher.data?.suggestions}
+				suggestions={
+					allEnhanceFieldsExist || enhanceResultRecipeId !== recipe.id
+						? null
+						: enhanceFetcher.data?.suggestions
+				}
 				onClose={() => setShowEnhanceModal(false)}
 			/>
 		</>

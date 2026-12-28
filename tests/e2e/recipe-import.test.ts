@@ -43,7 +43,9 @@ test('pasted text saves at once and opens with a notice; Undo deletes it and ret
 	await expect(
 		page.getByRole('heading', { name: 'Chickpea lunch', level: 1 }),
 	).toBeVisible()
-	const notice = page.getByRole('region', { name: 'Saved to your Recipes' })
+	const notice = page.getByRole('region', {
+		name: 'Imported with AI — give it a quick check',
+	})
 	await expect(notice).toContainText('From your text')
 	await expect(notice).not.toContainText('couldn’t find')
 	await expect(notice.getByRole('link', { name: 'Open it' })).toHaveAttribute(
@@ -69,10 +71,6 @@ test('pasted text saves at once and opens with a notice; Undo deletes it and ret
 	})
 
 	await notice.getByRole('button', { name: 'Undo', exact: true }).click()
-	await page
-		.getByRole('dialog', { name: 'Undo this import?' })
-		.getByRole('button', { name: 'Delete Recipe' })
-		.click()
 	await expect(page).toHaveURL(/\/recipes\/import$/)
 	await expect(page.getByText('Removed Chickpea lunch')).toBeVisible()
 	expect(
@@ -101,7 +99,9 @@ test('the notice shows once: not on the Recipe it links to, after Back, or on a 
 	await page.getByRole('tab', { name: 'From text', exact: true }).click()
 	await page.getByLabel('Recipe text', { exact: true }).fill(original)
 	await page.getByRole('button', { name: 'Import', exact: true }).click()
-	const notice = page.getByRole('region', { name: 'Saved to your Recipes' })
+	const notice = page.getByRole('region', {
+		name: 'Imported with AI — give it a quick check',
+	})
 	await expect(notice).toBeVisible()
 	const saved = await prisma.recipe.findFirstOrThrow({
 		where: { userId: user.id, id: { not: older.id } },
@@ -153,7 +153,9 @@ test('an import missing its steps saves, says so, and Edit adds them; the notice
 	await page.getByRole('button', { name: 'Import', exact: true }).click()
 
 	await expect(page).toHaveURL(savedRecipeUrl)
-	const notice = page.getByRole('region', { name: 'Saved to your Recipes' })
+	const notice = page.getByRole('region', {
+		name: 'Imported with AI — give it a quick check',
+	})
 	await expect(notice).toContainText(
 		'We couldn’t find the instructions. Add them with Edit.',
 	)
@@ -208,6 +210,13 @@ test('a clean import just opens the Recipe: no notice, one saved haptic', async 
 		})
 	})
 	const user = await login()
+	// Exhaust AI quota so this exercises the clean deterministic parser path.
+	await prisma.usageEvent.createMany({
+		data: Array.from({ length: 10 }, () => ({
+			type: 'recipe_extract_llm_call',
+			userId: user.id,
+		})),
+	})
 	await page.goto('/recipes/import')
 	await page.getByRole('tab', { name: 'From text', exact: true }).click()
 	await page
@@ -221,6 +230,11 @@ test('a clean import just opens the Recipe: no notice, one saved haptic', async 
 	).toBeVisible()
 	await expect(
 		page.getByRole('region', { name: 'Saved to your Recipes' }),
+	).toHaveCount(0)
+	await expect(
+		page.getByRole('region', {
+			name: 'Imported with AI — give it a quick check',
+		}),
 	).toHaveCount(0)
 	// The From Text tab ticked as it was picked; the save lands once.
 	await expect
@@ -263,7 +277,9 @@ test('an import that had to shorten its title still shows the notice', async ({
 
 	await expect(page).toHaveURL(savedRecipeUrl)
 	await expect(
-		page.getByRole('region', { name: 'Saved to your Recipes' }),
+		page.getByRole('region', {
+			name: 'Imported with AI — give it a quick check',
+		}),
 	).toContainText('We shortened the title to fit.')
 })
 
@@ -319,7 +335,7 @@ test('a user out of AI imports for the day still imports pasted text by falling 
 	expect(await prisma.usageEvent.count({ where: { userId: user.id } })).toBe(10)
 })
 
-test('a non-JSON-LD page offers Read page with AI and saves the Recipe with its link', async ({
+test('a non-JSON-LD page automatically runs AI, saves the Recipe with its link, and shows the AI notice', async ({
 	page,
 	login,
 }) => {
@@ -328,18 +344,19 @@ test('a non-JSON-LD page offers Read page with AI and saves the Recipe with its 
 	await page.getByLabel('Recipe link', { exact: true }).fill(E2E_NO_JSONLD_URL)
 	await page.getByRole('button', { name: 'Import', exact: true }).click()
 
-	await expect(
-		page.getByText('No standard Recipe found on this page'),
-	).toBeVisible()
-	expect(await prisma.usageEvent.count({ where: { userId: user.id } })).toBe(0)
-
-	await page
-		.getByRole('button', { name: 'Read page with AI', exact: true })
-		.click()
 	await expect(page).toHaveURL(savedRecipeUrl)
 	await expect(
 		page.getByRole('heading', { name: 'Lemon Garlic Pasta', level: 1 }),
 	).toBeVisible()
+	const notice = page.getByRole('region', {
+		name: 'Imported with AI — give it a quick check',
+	})
+	await expect(notice).toBeVisible()
+	await expect(notice.getByRole('link', { name: 'Edit' })).toBeVisible()
+	await expect(notice.getByRole('button', { name: 'Undo' })).toBeVisible()
+	await expect(
+		notice.getByRole('link', { name: 'Import another' }),
+	).toHaveCount(0)
 	const saved = await prisma.recipe.findFirstOrThrow({
 		where: { userId: user.id },
 	})
@@ -347,7 +364,7 @@ test('a non-JSON-LD page offers Read page with AI and saves the Recipe with its 
 	expect(await prisma.usageEvent.count({ where: { userId: user.id } })).toBe(1)
 })
 
-test('a Read page with AI failure stays visibly on the From link tab and saves nothing', async ({
+test('a non-JSON-LD AI failure stays visibly on the From link tab with a Paste text shortcut and saves nothing', async ({
 	page,
 	login,
 }) => {
@@ -364,24 +381,64 @@ test('a Read page with AI failure stays visibly on the From link tab and saves n
 	await page.getByLabel('Recipe link', { exact: true }).fill(E2E_NO_JSONLD_URL)
 	await page.getByRole('button', { name: 'Import', exact: true }).click()
 
-	await expect(
-		page.getByText('No standard Recipe found on this page'),
-	).toBeVisible()
-	await page
-		.getByRole('button', { name: 'Read page with AI', exact: true })
-		.click()
-
 	await expect(page).toHaveURL(/\/recipes\/import$/)
 	await expect(
 		page.getByRole('tab', { name: 'From link', selected: true }),
 	).toBeVisible()
 	await expect(
-		page.getByText('Couldn’t find a Recipe in the text.', { exact: false }),
+		page.getByText('Couldn’t read a Recipe from this page.'),
 	).toBeVisible()
 	await expect(
 		page.getByText('No standard Recipe found on this page'),
 	).toHaveCount(0)
 	expect(await prisma.recipe.count({ where: { userId: user.id } })).toBe(0)
+
+	await page.getByRole('button', { name: 'Paste text', exact: true }).click()
+	await expect(
+		page.getByRole('tab', { name: 'From text', selected: true }),
+	).toBeVisible()
+	await expect(page.getByLabel('Recipe text', { exact: true })).toBeVisible()
+	await expect(page.getByLabel('Recipe text', { exact: true })).toBeFocused()
+})
+
+test('From image shows screenshot previews, allows per-image removal, and notes >5 truncation', async ({
+	page,
+	login,
+}) => {
+	await login()
+	await page.goto('/recipes/import')
+	await page.getByRole('tab', { name: 'From image', exact: true }).click()
+	const tinyPng = Buffer.from(
+		'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEUlEQVQI12N4UGWPFTEMLQkAHGBmQW+NP7cAAAAASUVORK5CYII=',
+		'base64',
+	)
+	const input = page.getByLabel('Upload screenshots (up to 5)')
+	await input.setInputFiles(
+		Array.from({ length: 6 }, (_, index) => ({
+			name: `shot-${index + 1}.png`,
+			mimeType: 'image/png',
+			buffer: tinyPng,
+		})),
+	)
+
+	await expect(
+		page.getByText('Only the first 5 screenshots will be imported.'),
+	).toBeVisible()
+	const list = page.getByRole('list', { name: 'Selected screenshots' })
+	await expect(list.getByRole('listitem')).toHaveCount(5)
+	await expect(list.getByText('shot-6.png')).toHaveCount(0)
+
+	await list.getByRole('button', { name: 'Remove shot-2.png' }).click()
+	await expect(list.getByRole('listitem')).toHaveCount(4)
+	await expect(list.getByText('shot-2.png')).toHaveCount(0)
+	await expect(
+		page.getByText('Only the first 5 screenshots will be imported.'),
+	).toHaveCount(0)
+	expect(
+		await input.evaluate((element: HTMLInputElement) =>
+			Array.from(element.files ?? [], (file) => file.name),
+		),
+	).toEqual(['shot-1.png', 'shot-3.png', 'shot-4.png', 'shot-5.png'])
 })
 
 async function importTab(page: Page, name: string) {

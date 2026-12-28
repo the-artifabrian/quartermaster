@@ -355,10 +355,13 @@ test('Recipe form places + Ingredient, + Heading, and + Add step at the bottom o
 
 	await page.goto(`/recipes/${recipe.id}/edit`)
 	const addIngredient = page.getByRole('button', {
-		name: 'Ingredient',
+		name: 'Add ingredient',
 		exact: true,
 	})
-	const addHeading = page.getByRole('button', { name: 'Heading', exact: true })
+	const addHeading = page.getByRole('button', {
+		name: 'Add heading',
+		exact: true,
+	})
 	const addStep = page.getByRole('button', { name: 'Add step', exact: true })
 	await hydrated(addIngredient)
 

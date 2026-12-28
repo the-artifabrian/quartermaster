@@ -455,17 +455,21 @@ test("a demo user's Save that fails partway leaves the source's photo alone", as
 	using _write = vi
 		.spyOn(prisma, '$transaction')
 		.mockRejectedValueOnce(new Error('the database went away'))
+	using errorLog = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-	await expect(
-		saveRecipe(
-			await args(
-				`/share/${source.recipeId}`,
-				{ recipeId: source.recipeId },
-				{ session: demo, post: true },
-			),
+	const result = await saveRecipe(
+		await args(
+			`/share/${source.recipeId}`,
+			{ recipeId: source.recipeId },
+			{ session: demo, post: true },
 		),
-	).rejects.toThrow('the database went away')
+	)
 
+	expect(result).toMatchObject({
+		data: { error: 'Couldn’t save this Recipe. Try again.' },
+		init: { status: 500 },
+	})
+	expect(errorLog).toHaveBeenCalled()
 	expect(await exists(source.key)).toBe(true)
 	expect(await savedPhotoKeys(source.owner.householdId)).toEqual([source.key])
 })

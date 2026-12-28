@@ -771,7 +771,7 @@ test('image extraction saves the extracted structure and its notes with one prov
 		const result = await importAction(routeArgs)
 		expect(result).toBeInstanceOf(Response)
 		expect((result as Response).headers.get('location')).toMatch(
-			/\?imported=images$/,
+			/\?imported=images&ai=1$/,
 		)
 		// How long the extraction took, in whole milliseconds, so the model
 		// change can be compared in PostHog.
@@ -1117,7 +1117,7 @@ test('extractReadableTextFromHtml strips boilerplate, comments, and scripts whil
 	)
 })
 
-test('non-JSON-LD URL offers Read page with AI fallback when AI is configured and within caps, without spending a use', async () => {
+test('non-JSON-LD URL automatically runs AI extraction inside fetch and redirects with ai=1', async () => {
 	const session = await user()
 	const oldKey = process.env.ANTHROPIC_API_KEY
 	process.env.ANTHROPIC_API_KEY = 'test-key'
@@ -1129,33 +1129,6 @@ test('non-JSON-LD URL offers Read page with AI fallback when AI is configured an
 					`<html><body><nav>Nav</nav><article><h1>Lemon Toast</h1><p>1 slice bread</p><p>1 lemon</p><p>Toast and squeeze.</p></article><footer>Foot</footer></body></html>`,
 				),
 			),
-		)
-
-		const result = (await importAction(
-			await args(session, '/recipes/import', { intent: 'fetch', url }),
-		)) as {
-			init: { status: number }
-			data: {
-				intent: string
-				error: string
-				existing: null
-				aiFallback?: { rawText: string; sourceUrl: string }
-			}
-		}
-
-		expect(result.init.status).toBe(400)
-		expect(result.data.intent).toBe('fetch')
-		expect(result.data.aiFallback?.sourceUrl).toBe(url)
-		expect(result.data.aiFallback?.rawText).toContain('Lemon Toast')
-		expect(result.data.aiFallback?.rawText).not.toContain('Nav')
-		expect(result.data.aiFallback?.rawText).not.toContain('Foot')
-		// Fetch itself never spends an AI usage slot.
-		expect(
-			await prisma.usageEvent.count({ where: { userId: session.userId } }),
-		).toBe(0)
-
-		// Now tap "Read page with AI" (posts extract-text with rawText + sourceUrl)
-		server.use(
 			http.post('https://api.anthropic.com/v1/messages', () =>
 				HttpResponse.json({
 					content: [
@@ -1186,17 +1159,142 @@ test('non-JSON-LD URL offers Read page with AI fallback when AI is configured an
 				}),
 			),
 		)
-		const { id } = await importRecipe(session, {
-			intent: 'extract-text',
-			rawText: result.data.aiFallback!.rawText,
-			sourceUrl: result.data.aiFallback!.sourceUrl,
+
+		const { id, notice } = await importRecipe(session, {
+			intent: 'fetch',
+			url,
+			toTry: 'true',
 		})
+		expect(notice.get('imported')).toBe('url')
+		expect(notice.get('ai')).toBe('1')
 		const saved = await prisma.recipe.findUniqueOrThrow({ where: { id } })
 		expect(saved.title).toBe('Lemon Toast')
 		expect(saved.sourceUrl).toBe(url)
+		expect(saved.toTry).toBe(false)
 		expect(
 			await prisma.usageEvent.count({ where: { userId: session.userId } }),
 		).toBe(1)
+	} finally {
+		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
+		else process.env.ANTHROPIC_API_KEY = oldKey
+	}
+})
+
+test('non-JSON-LD URL refunds AI usage and returns plain failure with no aiFallback when AI fails', async () => {
+	const session = await user()
+	const oldKey = process.env.ANTHROPIC_API_KEY
+	process.env.ANTHROPIC_API_KEY = 'test-key'
+	consoleError.mockImplementation(() => {})
+	try {
+		const url = 'https://recipes.example.test/blog-ai-error'
+		server.use(
+			http.get(`${CHECKED_ORIGIN}/blog-ai-error`, () =>
+				HttpResponse.html(
+					`<html><body><article><h1>Lemon Toast</h1><p>1 slice bread</p><p>Toast it.</p></article></body></html>`,
+				),
+			),
+			http.post(
+				'https://api.anthropic.com/v1/messages',
+				() => new HttpResponse(null, { status: 503 }),
+			),
+		)
+
+		const result = (await importAction(
+			await args(session, '/recipes/import', { intent: 'fetch', url }),
+		)) as {
+			init: { status: number }
+			data: {
+				intent: string
+				error: string
+				existing: null
+				aiFallback?: unknown
+			}
+		}
+
+		expect(result.init.status).toBe(422)
+		expect(result.data.intent).toBe('fetch')
+		expect(result.data.error).toBe('Couldn’t read a Recipe from this page.')
+		expect(result.data.aiFallback).toBeUndefined()
+		expect(
+			await prisma.usageEvent.count({ where: { userId: session.userId } }),
+		).toBe(0)
+		expect(await recipeCount(session.householdId)).toBe(0)
+	} finally {
+		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
+		else process.env.ANTHROPIC_API_KEY = oldKey
+	}
+})
+
+test('non-JSON-LD auto-AI preserves 503 save failures instead of masking them as 400', async () => {
+	const session = await user()
+	const oldKey = process.env.ANTHROPIC_API_KEY
+	process.env.ANTHROPIC_API_KEY = 'test-key'
+	consoleError.mockImplementation(() => {})
+	try {
+		const url = 'https://recipes.example.test/blog-db-503'
+		server.use(
+			http.get(`${CHECKED_ORIGIN}/blog-db-503`, () =>
+				HttpResponse.html(
+					`<html><body><article><h1>Lemon Toast</h1><p>1 slice bread</p><p>Toast it.</p></article></body></html>`,
+				),
+			),
+			http.post('https://api.anthropic.com/v1/messages', () =>
+				HttpResponse.json({
+					content: [
+						{
+							type: 'text',
+							text: JSON.stringify({
+								title: 'Lemon Toast',
+								description: null,
+								notes: null,
+								activeTime: null,
+								totalTime: null,
+								yieldAmount: null,
+								yieldLabel: null,
+								ingredients: [
+									{
+										name: 'bread',
+										amount: '1',
+										unit: 'slice',
+										notes: null,
+										isHeading: false,
+									},
+								],
+								instructions: [{ content: 'Toast it.' }],
+								metadata: { cuisine: [], season: [], course: [] },
+							}),
+						},
+					],
+				}),
+			),
+		)
+		const originalTransaction = prisma.$transaction.bind(prisma)
+		let txCalls = 0
+		// Let claimAiUsage's transaction succeed; fail saveImportedRecipe's.
+		const failure = vi.spyOn(prisma, '$transaction').mockImplementation(((
+			...args: unknown[]
+		) => {
+			txCalls++
+			if (txCalls === 2) {
+				return Promise.reject(new Error('Synthetic persistence failure'))
+			}
+			return (originalTransaction as (...a: unknown[]) => unknown)(...args)
+		}) as typeof prisma.$transaction)
+		try {
+			const result = await importAction(
+				await args(session, '/recipes/import', { intent: 'fetch', url }),
+			)
+			expect(result).toMatchObject({
+				init: { status: 503 },
+				data: {
+					intent: 'fetch',
+					error: 'Nothing was saved. Try again in a moment.',
+					existing: null,
+				},
+			})
+		} finally {
+			failure.mockRestore()
+		}
 	} finally {
 		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
 		else process.env.ANTHROPIC_API_KEY = oldKey
@@ -1276,9 +1374,7 @@ test('non-JSON-LD URL keeps manual paste message with no aiFallback when AI is u
 		const noKey = (await importAction(
 			await args(session, '/recipes/import', { intent: 'fetch', url }),
 		)) as { data: { error: string; aiFallback?: unknown } }
-		expect(noKey.data.error).toBe(
-			'This page has no Recipe Quartermaster can read. Paste the Recipe’s text instead.',
-		)
+		expect(noKey.data.error).toBe('Couldn’t read a Recipe from this page.')
 		expect(noKey.data.aiFallback).toBeUndefined()
 
 		// 2. Configured, but user at daily cap
@@ -1292,9 +1388,7 @@ test('non-JSON-LD URL keeps manual paste message with no aiFallback when AI is u
 		const atCap = (await importAction(
 			await args(session, '/recipes/import', { intent: 'fetch', url }),
 		)) as { data: { error: string; aiFallback?: unknown } }
-		expect(atCap.data.error).toBe(
-			'This page has no Recipe Quartermaster can read. Paste the Recipe’s text instead.',
-		)
+		expect(atCap.data.error).toBe('Couldn’t read a Recipe from this page.')
 		expect(atCap.data.aiFallback).toBeUndefined()
 
 		// 3. Configured and within cap, but page has no readable text
@@ -1305,9 +1399,7 @@ test('non-JSON-LD URL keeps manual paste message with no aiFallback when AI is u
 				url: 'https://recipes.example.test/empty-html',
 			}),
 		)) as { data: { error: string; aiFallback?: unknown } }
-		expect(empty.data.error).toBe(
-			'This page has no Recipe Quartermaster can read. Paste the Recipe’s text instead.',
-		)
+		expect(empty.data.error).toBe('Couldn’t read a Recipe from this page.')
 		expect(empty.data.aiFallback).toBeUndefined()
 	} finally {
 		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
@@ -1354,9 +1446,7 @@ test('non-JSON-LD URL checks demo AI daily cap before offering fallback', async 
 				url: 'https://recipes.example.test/demo-no-jsonld',
 			}),
 		)) as { data: { error: string; aiFallback?: unknown } }
-		expect(result.data.error).toBe(
-			'This page has no Recipe Quartermaster can read. Paste the Recipe’s text instead.',
-		)
+		expect(result.data.error).toBe('Couldn’t read a Recipe from this page.')
 		expect(result.data.aiFallback).toBeUndefined()
 	} finally {
 		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
@@ -1451,11 +1541,17 @@ test('import-text uses AI when configured and within caps', async () => {
 		const { id, notice } = await importRecipe(session, {
 			intent: 'import-text',
 			rawText: source,
+			toTry: 'true',
 		})
 		expect(notice.get('imported')).toBe('text')
+		expect(notice.get('ai')).toBe('1')
 		expect(
 			await prisma.recipe.findUniqueOrThrow({ where: { id } }),
-		).toMatchObject({ title: 'AI Chickpea Lunch', notes: 'Good cold.' })
+		).toMatchObject({
+			title: 'AI Chickpea Lunch',
+			notes: 'Good cold.',
+			toTry: false,
+		})
 		expect(
 			await prisma.usageEvent.count({
 				where: { userId: session.userId, type: 'recipe_extract_llm_call' },
@@ -1474,10 +1570,11 @@ test('import-text falls back cleanly to local parsing when AI is unconfigured, a
 	try {
 		// 1. Unconfigured
 		delete process.env.ANTHROPIC_API_KEY
-		const { id: id1 } = await importRecipe(session, {
+		const { id: id1, notice: notice1 } = await importRecipe(session, {
 			intent: 'import-text',
 			rawText: source,
 		})
+		expect(notice1.get('ai')).toBeNull()
 		expect(
 			(await prisma.recipe.findUniqueOrThrow({ where: { id: id1 } })).title,
 		).toBe(title)

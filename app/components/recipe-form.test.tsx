@@ -157,3 +157,243 @@ test('keeps a photo the server had no turn to check', async () => {
 		screen.getByRole('img', { name: 'Recipe preview' }),
 	).toBeInTheDocument()
 })
+
+test('Remove photo clears the saved preview and posts removePhoto=true; picking a new photo clears the flag', async () => {
+	const user = userEvent.setup()
+	const Stub = createRoutesStub([
+		{
+			path: '/',
+			Component: () => (
+				<RecipeForm
+					recipe={{
+						id: 'recipe-1',
+						title: 'Braided loaf',
+						image: { objectKey: 'users/u1/recipes/r1/images/old.jpg' },
+						ingredients: [{ id: 'i1', name: 'flour' }],
+						instructions: [{ id: 's1', content: 'Knead.' }],
+					}}
+				/>
+			),
+		},
+	])
+	const { container } = render(
+		<TooltipProvider>
+			<Stub />
+		</TooltipProvider>,
+	)
+	const removeInput = container.querySelector<HTMLInputElement>(
+		'input[name="removePhoto"]',
+	)!
+	expect(removeInput).toHaveValue('')
+	await user.click(screen.getByText('Photo', { exact: true }))
+	expect(screen.getByRole('img', { name: 'Recipe preview' })).toBeVisible()
+
+	await user.click(screen.getByRole('button', { name: 'Remove photo' }))
+	expect(screen.queryByRole('img', { name: 'Recipe preview' })).toBeNull()
+	expect(removeInput).toHaveValue('true')
+
+	const fileInput = container.querySelector<HTMLInputElement>(
+		'input[type="file"][name="image"]',
+	)!
+	await user.upload(
+		fileInput,
+		new File(['jpeg bytes'], 'new.jpg', { type: 'image/jpeg' }),
+	)
+	await screen.findByRole('img', { name: 'Recipe preview' })
+	expect(removeInput).toHaveValue('')
+})
+
+test('Classification summary reflects live selections including custom values', async () => {
+	const user = userEvent.setup()
+	const Stub = createRoutesStub([
+		{
+			path: '/',
+			Component: () => (
+				<RecipeForm
+					metadataOptions={[
+						{
+							id: 'c1',
+							dimension: 'cuisine',
+							name: 'Italian',
+							nameKey: 'italian',
+						},
+						{
+							id: 'c2',
+							dimension: 'course',
+							name: 'Dinner',
+							nameKey: 'dinner',
+						},
+					]}
+					recipe={{
+						id: 'recipe-1',
+						title: 'Pasta',
+						metadataValueIds: ['c1'],
+						ingredients: [{ id: 'i1', name: 'pasta' }],
+						instructions: [{ id: 's1', content: 'Boil.' }],
+					}}
+				/>
+			),
+		},
+	])
+	render(
+		<TooltipProvider>
+			<Stub />
+		</TooltipProvider>,
+	)
+	const summary = screen.getByText('Classification').closest('summary')!
+	expect(summary).toHaveTextContent('1 selected')
+
+	await user.click(summary)
+	await user.click(screen.getByRole('button', { name: 'Dinner' }))
+	expect(summary).toHaveTextContent('2 selected')
+
+	await user.click(screen.getByRole('button', { name: 'Italian' }))
+	await user.click(screen.getByRole('button', { name: 'Dinner' }))
+	expect(summary).toHaveTextContent('Optional')
+})
+
+test('Details summary shows factual info when populated and Optional when empty; To try checkbox is removed', () => {
+	const StubPopulated = createRoutesStub([
+		{
+			path: '/',
+			Component: () => (
+				<RecipeForm
+					recipe={{
+						id: 'recipe-1',
+						title: 'Soup',
+						totalTime: 45,
+						sourceUrl: 'https://example.com/soup',
+						notes: 'Needs extra salt',
+						ingredients: [{ id: 'i1', name: 'water' }],
+						instructions: [{ id: 's1', content: 'Boil.' }],
+					}}
+				/>
+			),
+		},
+	])
+	const { unmount } = render(
+		<TooltipProvider>
+			<StubPopulated />
+		</TooltipProvider>,
+	)
+	expect(screen.queryByLabelText('To try')).toBeNull()
+	const details = screen.getByText('Details').closest('summary')!
+	expect(details).toHaveTextContent('45 min')
+	expect(details).toHaveTextContent('Source')
+	expect(details).toHaveTextContent('Notes')
+	expect(details).not.toHaveTextContent('Optional')
+	unmount()
+
+	const StubEmpty = createRoutesStub([
+		{
+			path: '/',
+			Component: () => <RecipeForm />,
+		},
+	])
+	render(
+		<TooltipProvider>
+			<StubEmpty />
+		</TooltipProvider>,
+	)
+	expect(screen.getByText('Details').closest('summary')).toHaveTextContent(
+		'Optional',
+	)
+})
+
+test('Add ingredient, Add heading, and Add step auto-focus the newly appended input', async () => {
+	const user = userEvent.setup()
+	const Stub = createRoutesStub([
+		{
+			path: '/',
+			Component: () => <RecipeForm />,
+		},
+	])
+	render(
+		<TooltipProvider>
+			<Stub />
+		</TooltipProvider>,
+	)
+
+	await user.click(screen.getByRole('button', { name: 'Add ingredient' }))
+	expect(
+		screen.getByRole('textbox', { name: 'Ingredient 2 name' }),
+	).toHaveFocus()
+
+	await user.click(screen.getByRole('button', { name: 'Add heading' }))
+	expect(screen.getByRole('textbox', { name: 'Section heading' })).toHaveFocus()
+
+	await user.click(screen.getByRole('button', { name: 'Add step' }))
+	expect(screen.getByRole('textbox', { name: 'Step 2' })).toHaveFocus()
+})
+
+test('Remove photo aborts or ignores an in-flight FileReader preview read', async () => {
+	const user = userEvent.setup()
+	const originalFileReader = globalThis.FileReader
+	let pendingReader: {
+		onload: ((event: ProgressEvent<FileReader>) => void) | null
+		onerror: ((event: ProgressEvent<FileReader>) => void) | null
+		aborted: boolean
+		result: string | null
+		readAsDataURL: () => void
+		abort: () => void
+	} | null = null
+	class DeferredFileReader {
+		onload: ((event: ProgressEvent<FileReader>) => void) | null = null
+		onerror: ((event: ProgressEvent<FileReader>) => void) | null = null
+		result: string | null = 'data:image/jpeg;base64,ZmFrZQ=='
+		aborted = false
+		readAsDataURL() {
+			pendingReader = this
+		}
+		abort() {
+			this.aborted = true
+		}
+	}
+	vi.stubGlobal('FileReader', DeferredFileReader)
+	try {
+		const Stub = createRoutesStub([
+			{
+				path: '/',
+				Component: () => (
+					<RecipeForm
+						recipe={{
+							id: 'recipe-1',
+							title: 'Braided loaf',
+							image: { objectKey: 'users/u1/recipes/r1/images/old.jpg' },
+							ingredients: [{ id: 'i1', name: 'flour' }],
+							instructions: [{ id: 's1', content: 'Knead.' }],
+						}}
+					/>
+				),
+			},
+		])
+		const { container } = render(
+			<TooltipProvider>
+				<Stub />
+			</TooltipProvider>,
+		)
+		await user.click(screen.getByText('Photo', { exact: true }))
+		const fileInput = container.querySelector<HTMLInputElement>(
+			'input[type="file"][name="image"]',
+		)!
+		await user.upload(
+			fileInput,
+			new File(['jpeg bytes'], 'new.jpg', { type: 'image/jpeg' }),
+		)
+		await waitFor(() => expect(pendingReader).not.toBeNull())
+
+		await user.click(screen.getByRole('button', { name: 'Remove photo' }))
+		expect(pendingReader!.aborted).toBe(true)
+
+		// Even if the stale onload fires afterwards, it must not restore the preview.
+		pendingReader!.onload?.({
+			target: { result: 'data:image/jpeg;base64,ZmFrZQ==' },
+		} as unknown as ProgressEvent<FileReader>)
+		expect(screen.queryByRole('img', { name: 'Recipe preview' })).toBeNull()
+		expect(
+			container.querySelector<HTMLInputElement>('input[name="removePhoto"]')!,
+		).toHaveValue('true')
+	} finally {
+		vi.stubGlobal('FileReader', originalFileReader)
+	}
+})

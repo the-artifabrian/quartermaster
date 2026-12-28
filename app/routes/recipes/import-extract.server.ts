@@ -47,6 +47,24 @@ import {
 export const MAX_IMAGE_SIZE = MAX_IMPORT_IMAGE_SIZE
 export const MAX_IMAGE_COUNT = MAX_IMPORT_IMAGE_COUNT
 export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+export const COULD_NOT_READ_PAGE_ERROR =
+	'Couldn’t read a Recipe from this page.'
+
+/** Marks a successful import redirect as AI-assisted so the notice shows. */
+function withAiFlag<T>(result: T): T {
+	if (!(result instanceof Response)) return result
+	const location = result.headers.get('location')
+	if (!location) return result
+	const url = new URL(location, 'http://local')
+	url.searchParams.set('ai', '1')
+	const headers = new Headers(result.headers)
+	headers.set('location', `${url.pathname}${url.search}${url.hash}`)
+	return new Response(result.body, {
+		status: result.status,
+		statusText: result.statusText,
+		headers,
+	}) as T
+}
 
 /** The names the extraction may choose from, per dimension. */
 function metadataVocabulary(
@@ -213,7 +231,82 @@ export async function importTextAuto(
 		duration_ms: durationMs,
 	})
 
-	return saveImportedRecipe(recipe, 'import-text', user)
+	return withAiFlag(await saveImportedRecipe(recipe, 'import-text', user))
+}
+
+/**
+ * Automatically extracts a Recipe from already-fetched non-JSON-LD page text
+ * inside the same `fetch` request. Returns plain copy on failure/unavailability
+ * and never bounces raw scraped page text back to the client.
+ */
+export async function extractAndSaveUrlText({
+	rawText,
+	sourceUrl,
+	userId,
+	householdId,
+	toTry = false,
+}: {
+	rawText: string
+	sourceUrl: string
+	userId: string
+	householdId: string
+	toTry?: boolean
+}) {
+	if (!rawText.trim() || !isAnthropicConfigured()) {
+		return importFailure('fetch', COULD_NOT_READ_PAGE_ERROR)
+	}
+
+	const limits = await aiUsageLimitsFor(userId, 'recipe_extract_llm_call')
+	const usage = await claimAiUsage(userId, 'recipe_extract_llm_call', limits)
+	if (!usage.allowed) {
+		return importFailure('fetch', COULD_NOT_READ_PAGE_ERROR)
+	}
+
+	const metadataValues = await recipeMetadataOptions(householdId)
+	const vocabulary = metadataVocabulary(metadataValues)
+
+	const startedAt = performance.now()
+	const llmResult = await extractRecipeFromText(rawText, vocabulary)
+	const durationMs = Math.round(performance.now() - startedAt)
+
+	if ('error' in llmResult) {
+		if (llmResult.refundable) await usage.refund()
+		return importFailure('fetch', COULD_NOT_READ_PAGE_ERROR, 422)
+	}
+
+	const recipe = toExtractedRecipe(llmResult, metadataValues, {
+		rawText,
+		sourceUrl,
+	})
+
+	captureServerEvent(userId, AI_FEATURE_USED, {
+		feature: 'recipe_extract',
+		source: 'url_text',
+		duration_ms: durationMs,
+	})
+
+	const saved = await saveImportedRecipe(recipe, 'fetch', {
+		userId,
+		householdId,
+		toTry,
+	})
+	if (saved instanceof Response) return withAiFlag(saved)
+	// Preserve alreadyImported responses and transient 503 save failures;
+	// normalize only empty-recipe failures to plain copy.
+	if (typeof saved === 'object' && saved !== null) {
+		const initStatus =
+			'init' in saved
+				? (saved as { init?: { status?: number } }).init?.status
+				: undefined
+		const existing =
+			'data' in saved
+				? (saved as { data?: { existing?: unknown } }).data?.existing
+				: undefined
+		if (existing || (initStatus !== undefined && initStatus >= 500)) {
+			return saved
+		}
+	}
+	return importFailure('fetch', COULD_NOT_READ_PAGE_ERROR)
 }
 
 /**
@@ -359,5 +452,7 @@ export async function importWithAi(
 		duration_ms: durationMs,
 	})
 
-	return saveImportedRecipe(recipe, intentKey, { userId, householdId, toTry })
+	return withAiFlag(
+		await saveImportedRecipe(recipe, intentKey, { userId, householdId, toTry }),
+	)
 }

@@ -33,6 +33,7 @@ export function SharedRecipeView({
 		recipe: SharedRecipe
 		isLoggedIn: boolean
 		alreadySaved: boolean
+		savedRecipeId?: string | null
 	}
 	menuContext?: {
 		id: string
@@ -41,8 +42,9 @@ export function SharedRecipeView({
 		scaleMultiplier: number
 	}
 }) {
-	const { recipe, isLoggedIn, alreadySaved } = loaderData
-	const saveFetcher = useFetcher()
+	const { recipe, isLoggedIn, alreadySaved, savedRecipeId } = loaderData
+	const saveFetcher = useFetcher<{ error?: string }>()
+	const saveError = saveFetcher.data?.error ?? null
 	const rootData = useRouteLoaderData('root') as
 		{ requestInfo?: { origin?: string } } | undefined
 	const origin = rootData?.requestInfo?.origin
@@ -114,9 +116,9 @@ export function SharedRecipeView({
 					<div className="mb-4">
 						<Link
 							to={`/share/menus/${menuContext.id}`}
-							className="text-primary inline-flex items-center gap-2 text-sm hover:underline"
+							className="text-primary inline-flex items-center gap-1 text-sm hover:underline"
 						>
-							<Icon name="arrow-left" size="sm" />
+							<Icon name="chevron-left" size="sm" />
 							{menuContext.title}
 						</Link>
 						{menuContext.note && (
@@ -147,7 +149,7 @@ export function SharedRecipeView({
 				>
 					<div className="wide:contents flex flex-col md:flex-row md:items-start md:gap-8">
 						<div className="wide:contents min-w-0 flex-1">
-							<h1 className="wide:col-start-1 wide:row-start-1 font-serif text-[2rem] leading-[1.15] tracking-[-0.02em]">
+							<h1 className="text-recipe-title wide:col-start-1 wide:row-start-1 font-serif tracking-[-0.02em]">
 								{recipe.title}
 							</h1>
 							<RecipeMetadataCard
@@ -243,11 +245,19 @@ export function SharedRecipeView({
 									</p>
 									<div className="mt-4 flex justify-center">
 										{alreadySaved ? (
-											<Button disabled variant="outline">
-												<Icon name="check" className="size-3.5">
-													Already saved
-												</Icon>
-											</Button>
+											savedRecipeId ? (
+												<Button asChild variant="outline">
+													<Link to={`/recipes/${savedRecipeId}`}>
+														Open in your Recipes
+													</Link>
+												</Button>
+											) : (
+												<Button disabled variant="outline">
+													<Icon name="check" className="size-3.5">
+														Already saved
+													</Icon>
+												</Button>
+											)
 										) : (
 											<saveFetcher.Form method="POST">
 												<Button
@@ -261,6 +271,14 @@ export function SharedRecipeView({
 											</saveFetcher.Form>
 										)}
 									</div>
+									{saveError ? (
+										<p
+											role="alert"
+											className="text-foreground-destructive text-label mt-3"
+										>
+											{saveError}
+										</p>
+									) : null}
 								</>
 							) : (
 								<>
@@ -271,7 +289,7 @@ export function SharedRecipeView({
 									</p>
 									<div className="mt-4 flex justify-center gap-3">
 										<Button asChild>
-											<Link to="/signup">Sign up free</Link>
+											<Link to="/signup">Sign up</Link>
 										</Button>
 										<Button asChild variant="outline">
 											<Link to="/login">Log in</Link>

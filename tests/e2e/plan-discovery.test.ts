@@ -134,16 +134,16 @@ test('marking a Recipe To try works from detail, filters Recipes, and clears whe
 	await expect(page.getByText('Turn To try off.')).toBeVisible()
 })
 
-test('New/Edit and Import Recipe support optional To try checkbox', async ({
+test('New/Edit and Import omit the To try checkbox while preserving existing To try on Edit', async ({
 	page,
 	login,
 }) => {
 	const user = await login()
 
-	// New Recipe with To try checked
+	// New Recipe has no To try checkbox and defaults to false
 	await page.goto('/recipes/new')
+	await expect(page.getByLabel('To try')).toHaveCount(0)
 	await page.getByLabel('Title').fill('Miso Butter Pasta')
-	await page.getByLabel('To try').check()
 	await page.getByPlaceholder('Ingredient name').fill('pasta')
 	await page.getByPlaceholder('Step 1').fill('Boil pasta.')
 	await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -154,13 +154,15 @@ test('New/Edit and Import Recipe support optional To try checkbox', async ({
 		where: { householdId: user.householdId, title: 'Miso Butter Pasta' },
 		select: { id: true, toTry: true },
 	})
-	expect(created.toTry).toBe(true)
+	expect(created.toTry).toBe(false)
 
-	// Edit Recipe to uncheck To try
+	// Edit Recipe preserves existing toTry: true when saved without a checkbox
+	await prisma.recipe.update({
+		where: { id: created.id },
+		data: { toTry: true },
+	})
 	await page.goto(`/recipes/${created.id}/edit`)
-	const editCheckbox = page.getByLabel('To try')
-	await expect(editCheckbox).toBeChecked()
-	await editCheckbox.uncheck()
+	await expect(page.getByLabel('To try')).toHaveCount(0)
 	await page.getByRole('button', { name: 'Save', exact: true }).click()
 	await expect(
 		page.getByRole('heading', { name: 'Miso Butter Pasta' }),
@@ -172,13 +174,15 @@ test('New/Edit and Import Recipe support optional To try checkbox', async ({
 				select: { toTry: true },
 			})
 		).toTry,
-	).toBe(false)
+	).toBe(true)
 
-	// Import from text with To try checked
+	// Import from text has no To try checkbox and defaults to false
 	await page.goto('/recipes/import')
+	await expect(page.getByLabel('To try')).toHaveCount(0)
 	const textTab = page.getByRole('tab', { name: 'From text' })
 	await hydrated(textTab)
 	await textTab.click()
+	await expect(page.getByLabel('To try')).toHaveCount(0)
 	await page
 		.getByLabel('Recipe text')
 		.fill(
@@ -193,14 +197,13 @@ test('New/Edit and Import Recipe support optional To try checkbox', async ({
 				'1. Simmer tomatoes and poach eggs.',
 			].join('\n'),
 		)
-	await page.getByLabel('To try').check()
 	await page.getByRole('button', { name: 'Import' }).click()
 	await expect(page.getByRole('heading', { name: 'Shakshuka' })).toBeVisible()
 	const imported = await prisma.recipe.findFirstOrThrow({
 		where: { householdId: user.householdId, title: 'Shakshuka' },
 		select: { toTry: true },
 	})
-	expect(imported.toTry).toBe(true)
+	expect(imported.toTry).toBe(false)
 })
 
 test('Plan Add Meal supports To try, time, course, season, ingredient search, and factual cues excluding Staples', async ({

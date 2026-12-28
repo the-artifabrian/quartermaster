@@ -247,6 +247,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 	const { submission, ingredients, instructions } = parseRecipeForm(formData)
 	// Preserve existing toTry when a pre-deploy cached Edit tab omits the field.
 	const hasToTryField = formData.has('toTryField') || formData.has('toTry')
+	const wantsRemovePhoto = formData.get('removePhoto') === 'true'
 
 	// Checked before anything is saved, so a refused file leaves the Recipe
 	// and its photo as they were.
@@ -385,6 +386,23 @@ export async function action({ request, params }: Route.ActionArgs) {
 				console.error('Failed to delete old recipe image from storage:', error)
 			}
 		}
+	} else if (wantsRemovePhoto) {
+		const removedKey = await writeTransaction(prisma, async (tx) => {
+			const existingImage = await tx.recipeImage.findUnique({
+				where: { recipeId },
+				select: { objectKey: true },
+			})
+			if (!existingImage) return null
+			const deleted = await tx.recipeImage.deleteMany({ where: { recipeId } })
+			return deleted.count > 0 ? existingImage.objectKey : null
+		})
+		if (removedKey) {
+			try {
+				await deleteRecipeImageUnlessShared(removedKey)
+			} catch (error) {
+				console.error('Failed to delete old recipe image from storage:', error)
+			}
+		}
 	}
 
 	if (clientLeaves(formData)) {
@@ -402,7 +420,7 @@ export default function EditRecipe({ loaderData }: Route.ComponentProps) {
 	const { recipe, metadataOptions } = loaderData
 
 	return (
-		<div className="container-form py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
+		<div className="container-form py-6 pb-[calc(1rem+var(--safe-bottom))] md:pb-6">
 			<h1 className="text-edit-title mb-6 font-serif">Edit Recipe</h1>
 			<RecipeForm recipe={recipe} metadataOptions={metadataOptions} />
 			<div className="mt-8 border-t pt-8">

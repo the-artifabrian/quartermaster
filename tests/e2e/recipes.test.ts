@@ -272,7 +272,9 @@ test('a Pro user can import from text and extract with AI from an image', async 
 	).toBeVisible()
 	await page.getByRole('tab', { name: 'From image' }).click()
 	await expect(page.getByLabel('Upload screenshots (up to 5)')).toBeVisible()
-	await expect(page.getByRole('button', { name: 'Read with AI' })).toBeVisible()
+	await expect(
+		page.getByRole('button', { name: 'Import', exact: true }),
+	).toBeVisible()
 })
 
 test('Recipe search and filter', async ({ page, login }) => {

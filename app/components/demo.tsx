@@ -207,7 +207,7 @@ export function DemoSignUpLink({
 						onClick={() => setConfirming(true)}
 						className={
 							className ??
-							'text-primary ring-ring ring-offset-background rounded-sm font-medium underline underline-offset-2 outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-60'
+							'text-primary ring-ring ring-offset-background -my-3 inline-flex items-center rounded-sm py-3 font-medium underline underline-offset-2 outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-60'
 						}
 					>
 						Sign up

@@ -140,7 +140,7 @@ export default function SharedMenu({ loaderData }: Route.ComponentProps) {
 				'container max-w-2xl py-6 md:pb-6',
 				isLoggedIn
 					? 'pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))]'
-					: 'pb-12',
+					: 'pb-[calc(3rem+var(--safe-bottom))]',
 			)}
 		>
 			<p className="text-muted-foreground mb-2 text-sm">

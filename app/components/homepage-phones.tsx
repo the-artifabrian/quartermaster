@@ -86,7 +86,6 @@ const saturdayMeals: MockMeal[] = [
 		label: 'Dinner',
 		time: '7:30 PM',
 		guests: 6,
-		photo: lemonChickenPhoto,
 		dishes: [
 			{ name: 'Roast chicken', multiplier: 2 },
 			{ name: 'Focaccia' },

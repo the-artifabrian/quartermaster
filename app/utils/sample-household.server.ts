@@ -233,10 +233,10 @@ export async function planSampleWeek(
 	}> = []
 	for (const meal of content.plan) {
 		const date = addDaysUTC(weekStart, meal.day)
-		const servingAt = meal.servingTime
-			? servingInstantFromWallTime(date, meal.servingTime, 'UTC')
-			: null
 		if ('text' in meal) {
+			const servingAt = meal.servingTime
+				? servingInstantFromWallTime(date, meal.servingTime, 'UTC')
+				: null
 			const existing = await db.meal.findFirst({
 				where: { mealPlanId: plan.id, date, genericText: meal.text },
 				select: { id: true },
@@ -257,6 +257,9 @@ export async function planSampleWeek(
 			continue
 		}
 		if ('menu' in meal) {
+			const servingAt = meal.servingTime
+				? servingInstantFromWallTime(date, meal.servingTime, 'UTC')
+				: null
 			const menu = await db.menu.findUnique({
 				where: {
 					householdId_titleKey: {

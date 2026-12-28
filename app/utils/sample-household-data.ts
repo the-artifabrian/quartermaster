@@ -72,11 +72,23 @@ export type SampleMeal = {
 	/** Days after the Monday the week starts on: 0 is Monday, 6 is Sunday. */
 	day: number
 	label: (typeof MealLabelSchema)['options'][number]
-	/** Optional wall-clock serving time ("HH:MM"), stored in UTC for consistent display. */
-	servingTime?: string
-	/** Optional guest count override. */
-	guestCount?: number
-} & ({ recipes: string[] } | { menu: string } | { text: string })
+} & (
+	| { recipes: string[] }
+	| {
+			menu: string
+			/** Optional wall-clock serving time ("HH:MM"), stored in UTC for consistent display. */
+			servingTime?: string
+			/** Optional guest count override. */
+			guestCount?: number
+	  }
+	| {
+			text: string
+			/** Optional wall-clock serving time ("HH:MM"), stored in UTC for consistent display. */
+			servingTime?: string
+			/** Optional guest count override. */
+			guestCount?: number
+	  }
+)
 
 export type SampleShoppingRow = {
 	name: string

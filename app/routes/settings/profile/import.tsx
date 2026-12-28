@@ -255,7 +255,7 @@ export default function ImportData() {
 							{(results.recipeMetadataValues.created > 0 ||
 								results.recipeMetadataValues.skipped > 0) && (
 								<ResultRow
-									label="Recipe classification"
+									label="Recipe classifications"
 									created={results.recipeMetadataValues.created}
 									skipped={results.recipeMetadataValues.skipped}
 								/>
@@ -381,7 +381,7 @@ export default function ImportData() {
 									)}
 									{preview.recipeClassifications > 0 && (
 										<PreviewRow
-											label="Recipe classification"
+											label="Recipe classifications"
 											count={preview.recipeClassifications}
 										/>
 									)}

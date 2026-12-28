@@ -16,7 +16,6 @@ import {
 	useEnteringRows,
 	useHiddenRows,
 } from '#app/components/undo-delete.tsx'
-import { BottomSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { CheckCircle } from '#app/components/ui/check-circle.tsx'
 import { Chip } from '#app/components/ui/chip.tsx'
@@ -34,10 +33,11 @@ import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
 import { RowCollapse } from '#app/components/ui/row-collapse.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import {
+	addDaysUTC,
 	formatShortDay,
-	isToday,
 	MEAL_TYPE_LABELS,
 	type MealType,
+	parseDate,
 	serializeDate,
 } from '#app/utils/date.ts'
 import { buildMealMoveFields, isMealMoveNoOp } from '#app/utils/meal-move.ts'
@@ -124,6 +124,54 @@ export type MealLayout = 'day' | 'agenda'
 const DAY_LINE_BUTTON =
 	'text-muted-foreground hover:text-foreground active:text-foreground flex size-11 shrink-0 items-center justify-center transition-colors'
 
+/**
+ * Builds the 7 rolling day chips starting from `today` (matching AddToPlanPicker)
+ * for `Move to…`. Falls back to the rendered `weekDays` if `today` is absent.
+ */
+export type RollingMoveDay = {
+	dateStr: string
+	label: string
+	isCurrent: boolean
+	hasMeals: boolean
+}
+
+export function getRollingMoveDays({
+	today,
+	currentDateStr,
+	fallbackWeekDays = [],
+	daysWithMeals,
+}: {
+	today?: string
+	currentDateStr: string
+	fallbackWeekDays?: Date[]
+	daysWithMeals?: ReadonlySet<string>
+}): RollingMoveDay[] {
+	if (today) {
+		const todayUTC = parseDate(today)
+		return Array.from({ length: 7 }, (_, i) => {
+			const date = addDaysUTC(todayUTC, i)
+			const dateStr = serializeDate(date)
+			const label =
+				i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatShortDay(date)
+			return {
+				dateStr,
+				label,
+				isCurrent: dateStr === currentDateStr,
+				hasMeals: daysWithMeals?.has(dateStr) ?? false,
+			}
+		})
+	}
+	return fallbackWeekDays.map((date) => {
+		const dateStr = serializeDate(date)
+		return {
+			dateStr,
+			label: formatShortDay(date),
+			isCurrent: dateStr === currentDateStr,
+			hasMeals: daysWithMeals?.has(dateStr) ?? false,
+		}
+	})
+}
+
 export function MealCard({
 	meal,
 	choices,
@@ -134,6 +182,7 @@ export function MealCard({
 	daysWithMeals,
 	today,
 	onMoveMeal,
+	onSubmitMealDetailsMove,
 }: {
 	meal: PlanMeal
 	choices: PlanChoices
@@ -144,6 +193,11 @@ export function MealCard({
 	daysWithMeals?: ReadonlySet<string>
 	today?: string
 	onMoveMeal?: (meal: PlanMeal, mealName: string, targetDateStr: string) => void
+	onSubmitMealDetailsMove?: (
+		meal: PlanMeal,
+		mealName: string,
+		formData: FormData,
+	) => boolean
 }) {
 	const day = layout === 'day'
 	const moveFetcher = useFetcher()
@@ -234,24 +288,24 @@ export function MealCard({
 				hidden,
 			)
 		: null
-	// In the agenda a Meal with nothing for its label line and one dish has no
-	// line: its + and dots end the dish's row, or a typed Meal's row. A Meal
-	// of several dishes, or with a section heading or a note, keeps the line.
-	const hasLabelText = Boolean(
+	// A Meal with nothing for its label line and one dish has no separate
+	// label row: its + and dots end the dish's row, or a typed Meal's row.
+	// This keeps both phone and desktop compact and free of an empty 44px row.
+	const hasOtherLabelText = Boolean(
 		meal.label || timeText || meal.guestCount != null || meal.sourceMenu,
 	)
+	const hasLabelText = hasOtherLabelText || meal.addedToShopping
 	const shownRows = rows.filter(
 		(row) => !(row.kind === 'recipe' && hidden.has(row.item.id)),
 	)
 	const onlyRow = shownRows.length === 1 ? shownRows[0] : undefined
-	const controlsRowKey =
-		day || hasLabelText
-			? null
-			: isText
-				? 'text'
-				: onlyRow?.kind === 'recipe'
-					? onlyRow.key
-					: null
+	const controlsRowKey = hasLabelText
+		? null
+		: isText
+			? 'text'
+			: onlyRow?.kind === 'recipe'
+				? onlyRow.key
+				: null
 	const visibleItemCount = meal.items.filter(
 		(item) => !hidden.has(item.id),
 	).length
@@ -349,6 +403,7 @@ export function MealCard({
 				onCancel={closeRecipePicker}
 				// A sheet has its own Close.
 				showClose={!inSheet}
+				autoFocus={!inSheet}
 				onPick={(recipe) => {
 					void addRecipeFetcher.submit(
 						{
@@ -602,32 +657,49 @@ export function MealCard({
 		</>
 	)
 
+	const dayControls = (
+		<>
+			{isText ? null : (
+				<button {...addRecipeButtonProps} className={DAY_LINE_BUTTON}>
+					<Icon name="plus" className="size-5" />
+				</button>
+			)}
+			{actions}
+		</>
+	)
+
+	const moveDays = getRollingMoveDays({
+		today,
+		currentDateStr: meal.dateStr,
+		fallbackWeekDays: weekDays,
+		daysWithMeals,
+	})
+
 	const cookedCircle = (
 		<button
 			type="button"
 			onClick={() => submitMealCooked(!isComplete)}
-			className={day ? DAY_COOKED_TOGGLE : COOKED_TOGGLE}
+			className={cn(
+				day ? DAY_COOKED_TOGGLE : COOKED_TOGGLE,
+				day && controlsRowKey === 'text' && 'mr-0',
+			)}
 			aria-label={
 				isComplete
 					? `Mark ${mealActionName} not cooked`
 					: `Mark ${mealActionName} cooked`
 			}
 		>
-			{day ? (
-				<CheckCircle
-					checked={isComplete}
-					className={cn(
-						'group-active/cooked:scale-[0.97]',
-						!isComplete && 'group-hover/cooked:border-primary',
-					)}
-				/>
-			) : isComplete ? (
-				<span className="border-primary-fill bg-primary-fill text-primary-foreground flex size-5 items-center justify-center rounded-full border-2 transition-colors">
-					<Icon name="check" className="size-3" />
-				</span>
-			) : (
-				<span className="border-control-edge hover:border-primary flex size-5 items-center justify-center rounded-full border-2 transition-colors" />
-			)}
+			<CheckCircle
+				checked={isComplete}
+				className={cn(
+					'group-active/cooked:scale-[0.97]',
+					!day && 'size-5',
+					!isComplete &&
+						(day
+							? 'group-hover/cooked:border-primary'
+							: 'hover:border-primary'),
+				)}
+			/>
 		</button>
 	)
 
@@ -673,18 +745,18 @@ export function MealCard({
 								<span className="truncate">{meal.sourceMenu.title}</span>
 							</PushLink>
 						)}
+						{meal.addedToShopping && (
+							<span className="inline-flex shrink-0 items-center gap-1 font-normal">
+								{hasOtherLabelText ? <span aria-hidden="true">·</span> : null}
+								<Icon name="cart" className="size-3 shrink-0" />
+								On Shopping
+							</span>
+						)}
 					</div>
 
 					{/* Add Recipe is a + beside the dots. */}
 					{day ? (
-						<>
-							{isText ? null : (
-								<button {...addRecipeButtonProps} className={DAY_LINE_BUTTON}>
-									<Icon name="plus" className="size-5" />
-								</button>
-							)}
-							{actions}
-						</>
+						dayControls
 					) : (
 						<div className={AGENDA_CONTROLS}>{agendaControls}</div>
 					)}
@@ -709,6 +781,16 @@ export function MealCard({
 							meal={meal}
 							inSheet
 							onDone={close}
+							onSubmitMove={
+								onSubmitMealDetailsMove
+									? (formData) =>
+											onSubmitMealDetailsMove(
+												meal,
+												mealToastName ?? 'the Meal',
+												formData,
+											)
+									: undefined
+							}
 						/>
 					) : (
 						// Opened in place, it keeps a sideways drag from stepping the day.
@@ -716,96 +798,133 @@ export function MealCard({
 							data-no-day-swipe=""
 							className="border-border/50 bg-background mt-1 rounded-md border p-3 print:hidden"
 						>
-							<MealDetailsForm key={detailsOpens} meal={meal} onDone={close} />
+							<MealDetailsForm
+								key={detailsOpens}
+								meal={meal}
+								onDone={close}
+								onSubmitMove={
+									onSubmitMealDetailsMove
+										? (formData) =>
+												onSubmitMealDetailsMove(
+													meal,
+													mealToastName ?? 'the Meal',
+													formData,
+												)
+										: undefined
+								}
+							/>
 						</div>
 					)
 				}
 			</ResponsiveOverlay>
 
-			<BottomSheet
+			<ResponsiveOverlay
 				open={movingToDay}
-				onClose={() => setMovingToDay(false)}
+				onOpenChange={(nextOpen) => {
+					if (!nextOpen) setMovingToDay(false)
+				}}
+				anchor={<span aria-hidden="true" className="block size-0" />}
+				anchorClassName={cn(
+					'pointer-events-none absolute right-0',
+					day ? 'top-11' : 'top-7',
+				)}
+				align="end"
+				popoverClassName="w-80 p-4"
+				popoverAriaLabelledBy={`meal-move-${meal.id}-title`}
 				labelledBy={`meal-move-${meal.id}-title`}
 				title="Move to…"
 				description={mealActionName}
 				returnFocusRef={menuTriggerRef}
 			>
-				<div className="space-y-4">
-					{weekDays.length > 0 ? (
-						<div>
-							<p
-								id={`meal-move-${meal.id}-day-label`}
-								className="text-muted-foreground text-label mb-1.5 font-semibold"
-							>
-								Day
-							</p>
-							<div
-								role="group"
-								aria-labelledby={`meal-move-${meal.id}-day-label`}
-								className="flex flex-wrap gap-2"
-							>
-								{weekDays.map((date) => {
-									const dateStr = serializeDate(date)
-									const isCurrent = dateStr === meal.dateStr
-									const hasMeals = daysWithMeals?.has(dateStr) ?? false
-									const label =
-										today && isToday(date, today)
-											? 'Today'
-											: formatShortDay(date)
-									return (
+				{({ inSheet }) => (
+					<div className="space-y-4">
+						{!inSheet ? (
+							<div className="space-y-0.5">
+								<h3
+									id={`meal-move-${meal.id}-title`}
+									className="font-serif text-lg leading-tight"
+								>
+									Move to…
+								</h3>
+								<p className="text-muted-foreground text-sm">
+									{mealActionName}
+								</p>
+							</div>
+						) : null}
+						{moveDays.length > 0 ? (
+							<div>
+								<p
+									id={`meal-move-${meal.id}-day-label`}
+									className="text-muted-foreground text-label mb-1.5 font-semibold"
+								>
+									Day
+								</p>
+								<div
+									role="group"
+									aria-labelledby={`meal-move-${meal.id}-day-label`}
+									className="flex flex-wrap gap-2"
+								>
+									{moveDays.map((dayOption) => (
 										<Chip
-											key={dateStr}
-											pressed={isCurrent}
-											aria-label={hasMeals ? `${label}, has Meals` : label}
-											onClick={() => moveToDate(dateStr)}
+											key={dayOption.dateStr}
+											pressed={dayOption.isCurrent}
+											disabled={dayOption.isCurrent}
+											aria-label={
+												dayOption.hasMeals
+													? `${dayOption.label}, has Meals`
+													: dayOption.label
+											}
+											onClick={() => moveToDate(dayOption.dateStr)}
 										>
-											<span>{label}</span>
-											{hasMeals ? (
+											<span>{dayOption.label}</span>
+											{dayOption.hasMeals ? (
 												<span
 													aria-hidden="true"
 													data-meal-dot=""
 													className={cn(
 														'size-[5px] shrink-0 rounded-full',
-														isCurrent ? 'bg-primary-foreground' : 'bg-primary',
+														dayOption.isCurrent
+															? 'bg-primary-foreground'
+															: 'bg-primary',
 													)}
 												/>
 											) : null}
 										</Chip>
-									)
-								})}
+									))}
+								</div>
 							</div>
-						</div>
-					) : null}
+						) : null}
 
-					<form
-						onSubmit={(event) => {
-							event.preventDefault()
-							moveToDate(moveOtherDate)
-						}}
-						className="space-y-2"
-					>
-						<Label htmlFor={`move-date-${meal.id}`} className="block">
-							Another date
-						</Label>
-						<div className="flex gap-2">
-							<Input
-								id={`move-date-${meal.id}`}
-								type="date"
-								required
-								value={moveOtherDate}
-								onChange={(event) => setMoveOtherDate(event.target.value)}
-								className="min-w-0 flex-1"
-							/>
-							<Button
-								type="submit"
-								disabled={isMealMoveNoOp(meal.dateStr, moveOtherDate)}
-							>
-								Move
-							</Button>
-						</div>
-					</form>
-				</div>
-			</BottomSheet>
+						<form
+							onSubmit={(event) => {
+								event.preventDefault()
+								moveToDate(moveOtherDate)
+							}}
+							className="space-y-2"
+						>
+							<Label htmlFor={`move-date-${meal.id}`} className="block">
+								Another date
+							</Label>
+							<div className="flex gap-2">
+								<Input
+									id={`move-date-${meal.id}`}
+									type="date"
+									required
+									value={moveOtherDate}
+									onChange={(event) => setMoveOtherDate(event.target.value)}
+									className="min-w-0 flex-1"
+								/>
+								<Button
+									type="submit"
+									disabled={isMealMoveNoOp(meal.dateStr, moveOtherDate)}
+								>
+									Move
+								</Button>
+							</div>
+						</form>
+					</div>
+				)}
+			</ResponsiveOverlay>
 
 			{photo ? (
 				// Decorative: the dish names beside it say what it is.
@@ -833,6 +952,7 @@ export function MealCard({
 							{meal.genericText}
 						</p>
 						{cookedCircle}
+						{controlsRowKey === 'text' ? dayControls : null}
 					</div>
 				) : (
 					<div className="flex items-center gap-2">
@@ -910,7 +1030,14 @@ export function MealCard({
 											visibleItemCount > 1 || meal.noteItems.length > 0
 										}
 										controls={
-											row.key === controlsRowKey ? agendaControls : undefined
+											!day && row.key === controlsRowKey
+												? agendaControls
+												: undefined
+										}
+										dayControls={
+											day && row.key === controlsRowKey
+												? dayControls
+												: undefined
 										}
 										onRemove={day ? undefined : focusDotsAfterRemove}
 									/>

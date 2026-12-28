@@ -208,11 +208,16 @@ export function showUndoToast({
 	key,
 	message,
 	onUndo,
+	secondaryAction,
 	duration = UNDO_MS,
 }: {
 	key: string
 	message: string
 	onUndo: () => void
+	secondaryAction?: {
+		label: string
+		onClick: () => void
+	}
 	duration?: number
 }) {
 	if (current) {
@@ -226,8 +231,11 @@ export function showUndoToast({
 		toasterId: UNDO_TOASTER_ID,
 		duration,
 		classNames: {
-			actionButton:
-				'!bg-transparent !text-primary !-my-2 !-mr-2 !h-11 !px-3 !text-sm !font-semibold',
+			actionButton: secondaryAction
+				? '!bg-transparent !text-primary !-my-2 !h-11 !px-3 !text-sm !font-semibold'
+				: '!bg-transparent !text-primary !-my-2 !-mr-2 !h-11 !px-3 !text-sm !font-semibold',
+			cancelButton:
+				'!bg-transparent !text-primary hover:!text-primary/80 !-my-2 !-mr-2 !h-11 !px-3 !text-sm !font-semibold',
 		},
 		action: {
 			label: 'Undo',
@@ -237,6 +245,17 @@ export function showUndoToast({
 				onUndo()
 			},
 		},
+		...(secondaryAction
+			? {
+					cancel: {
+						label: secondaryAction.label,
+						onClick: () => {
+							closed(key, toastId)
+							secondaryAction.onClick()
+						},
+					},
+				}
+			: {}),
 		onAutoClose: () => closed(key, toastId),
 		onDismiss: () => closed(key, toastId),
 	})

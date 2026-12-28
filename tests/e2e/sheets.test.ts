@@ -255,7 +255,7 @@ test('Add Meal as text saves from the sheet’s full-width Add', async ({
 		expect(sheet).toBeVisible({ timeout: 1000 }),
 	)
 	await expectBottomSheet(page, sheet)
-	await sheet.getByRole('button', { name: /^Add text instead/ }).tap()
+	await sheet.getByRole('tab', { name: 'Text', exact: true }).tap()
 	const textInput = sheet.getByRole('textbox', { name: 'Meal text' })
 	await textInput.fill('Leftovers')
 	const add = sheet.getByRole('button', { name: 'Add', exact: true })
@@ -932,7 +932,7 @@ test.describe('sheets while they come and go', () => {
 		)
 		await expectBottomSheet(page, sheet)
 		await sheet.getByRole('button', { name: 'Lunch' }).tap()
-		await sheet.getByRole('button', { name: /^Add text instead/ }).tap()
+		await sheet.getByRole('tab', { name: 'Text', exact: true }).tap()
 		await sheet.getByRole('textbox', { name: 'Meal text' }).fill('Leftovers')
 		// What the sheet holds the moment it starts to leave.
 		await page.evaluate(() => {
@@ -1077,8 +1077,6 @@ test.describe('sheets while they come and go', () => {
 		await sheet.getByLabel('Date', { exact: true }).fill(serializeDate(other))
 		await sheet.getByRole('button', { name: 'Save' }).tap()
 		await expect(sheet).toBeHidden(ROUND_TRIP)
-		const moved = mobile.locator(`[data-meal-id="${meal.id}"]`)
-		await expect(moved).toBeFocused(ROUND_TRIP)
 		await expect
 			.poll(
 				fromDb(async () =>
@@ -1090,9 +1088,13 @@ test.describe('sheets while they come and go', () => {
 				ROUND_TRIP,
 			)
 			.toBe(serializeDate(other))
-		// Still focused once the sheet is long gone.
-		await page.waitForTimeout(600)
-		await expect(moved).toBeFocused()
+		// Same-week moves stay on the current day; View jumps to the moved Meal.
+		const viewButton = page.getByRole('button', { name: 'View', exact: true })
+		await expect(viewButton).toBeVisible(ROUND_TRIP)
+		await viewButton.tap()
+		const moved = mobile.locator(`[data-meal-id="${meal.id}"]`)
+		await expect(moved).toBeVisible(ROUND_TRIP)
+		await expect(moved).toBeFocused(ROUND_TRIP)
 	})
 })
 

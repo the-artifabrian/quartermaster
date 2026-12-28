@@ -274,9 +274,7 @@ test('Plan meal and Add Meal controls take taps around their drawn edges', async
 	await expect(
 		composer.getByRole('textbox', { name: 'Search Recipes and Menus' }),
 	).toBeVisible()
-	await expectThumbSized(
-		composer.getByRole('button', { name: /^Add text instead/ }),
-	)
+	await expectThumbSized(composer.getByRole('tab', { name: 'Text' }))
 })
 
 test('a Meal with two Recipes gives each remove button a thumb-sized target', async ({

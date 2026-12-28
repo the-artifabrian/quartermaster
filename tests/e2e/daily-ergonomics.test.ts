@@ -15,16 +15,28 @@ import {
 
 test.use({ viewport: { width: 390, height: 844 } })
 
-test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo', async ({
+test('Plan Move to… offers rolling 7-day chips from Today with meal dots, date fallback, View action, and Undo', async ({
 	page,
 	login,
 }) => {
 	const user = await login()
-	const weekStart = parseDate('2026-11-16') // Monday
-	const monday = serializeDate(weekStart)
-	const wednesday = serializeDate(addDaysUTC(weekStart, 2))
-	const friday = serializeDate(addDaysUTC(weekStart, 4))
-	const nextTuesday = serializeDate(addDaysUTC(weekStart, 8))
+	const today = browserToday()
+	const weekStart = getWeekStart(today)
+	const todayStr = serializeDate(today)
+	const tomorrow = addDaysUTC(today, 1)
+	const tomorrowStr = serializeDate(tomorrow)
+	const inTwoDays = addDaysUTC(today, 2)
+	const inTwoDaysLabel = formatShortDay(inTwoDays)
+	const nextWeekDay = addDaysUTC(weekStart, 8)
+	const nextWeekDayStr = serializeDate(nextWeekDay)
+	const weekStartStr = serializeDate(weekStart)
+	const nextWeekStartStr = serializeDate(addDaysUTC(weekStart, 7))
+	// A different day guaranteed to be inside `weekStart` (works even on Sunday).
+	const sameWeekOtherDay =
+		serializeDate(addDaysUTC(weekStart, 0)) !== todayStr
+			? addDaysUTC(weekStart, 0)
+			: addDaysUTC(weekStart, 2)
+	const sameWeekOtherDayStr = serializeDate(sameWeekOtherDay)
 
 	const recipe = await prisma.recipe.create({
 		data: {
@@ -42,7 +54,7 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 	const meal = await prisma.meal.create({
 		data: {
 			mealPlanId: plan.id,
-			date: weekStart,
+			date: today,
 			order: 0,
 			label: 'dinner',
 			guestCount: 4,
@@ -58,13 +70,13 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 	await prisma.meal.create({
 		data: {
 			mealPlanId: plan.id,
-			date: parseDate(wednesday),
+			date: sameWeekOtherDay,
 			order: 0,
 			genericText: 'Leftovers',
 		},
 	})
 
-	await page.goto(`/plan?weekStart=${monday}&day=${monday}`)
+	await page.goto(`/plan?weekStart=${weekStartStr}&day=${todayStr}`)
 	const mobile = page.getByTestId('mobile-plan')
 	const actions = mobile.getByRole('button', {
 		name: 'Meal actions for Roast Chicken',
@@ -76,15 +88,24 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 	const sheet = page.getByRole('dialog', { name: 'Move to…' })
 	await expect(sheet).toBeVisible()
 
-	// Monday and Wednesday already have Meals -> dots on both chips.
-	const wedChip = sheet.getByRole('button', { name: /Wed 18, has Meals/ })
-	await expect(wedChip.locator('[data-meal-dot]')).toHaveCount(1)
-	const friChip = sheet.getByRole('button', { name: 'Fri 20', exact: true })
-	await expect(friChip.locator('[data-meal-dot]')).toHaveCount(0)
+	// Rolling 7 days start at Today, the current day chip is disabled, and its dot shows.
+	const dayChips = sheet.getByRole('group', { name: 'Day' }).getByRole('button')
+	await expect(dayChips).toHaveCount(7)
+	await expect(dayChips.nth(0)).toContainText('Today')
+	await expect(dayChips.nth(0)).toBeDisabled()
+	await expect(dayChips.nth(0).locator('[data-meal-dot]')).toHaveCount(1)
+	await expect(dayChips.nth(1)).toContainText('Tomorrow')
+	await expect(dayChips.nth(2)).toContainText(inTwoDaysLabel)
 
-	// 1-tap move to Friday.
-	await friChip.click()
+	// Same-week move (via Another date so it works on all 7 days including Sunday)
+	// stays on the current day and offers Undo + View.
+	await sheet.getByLabel('Another date').fill(sameWeekOtherDayStr)
+	await sheet.getByRole('button', { name: 'Move', exact: true }).click()
 	await expect(sheet).toBeHidden()
+	await expect(page).toHaveURL(new RegExp(`day=${todayStr}`))
+	await expect(
+		page.getByRole('button', { name: 'View', exact: true }),
+	).toBeVisible()
 	await expect
 		.poll(() =>
 			prisma.meal.findUniqueOrThrow({ where: { id: meal.id } }).then((m) => ({
@@ -93,9 +114,9 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 				guestCount: m.guestCount,
 			})),
 		)
-		.toEqual({ date: friday, label: 'dinner', guestCount: 4 })
+		.toEqual({ date: sameWeekOtherDayStr, label: 'dinner', guestCount: 4 })
 
-	// Undo restores Monday while preserving metadata.
+	// Undo restores Today while preserving metadata.
 	const undoButton = page.getByRole('button', { name: 'Undo', exact: true })
 	await expect(undoButton).toBeVisible()
 	await undoButton.click()
@@ -107,15 +128,41 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 				guestCount: m.guestCount,
 			})),
 		)
-		.toEqual({ date: monday, label: 'dinner', guestCount: 4 })
+		.toEqual({ date: todayStr, label: 'dinner', guestCount: 4 })
 
-	// Date picker fallback moves to another week, and cross-week Undo moves it back.
-	await page.goto(`/plan?weekStart=${monday}&day=${monday}`)
+	// 1-tap rolling chip move to Tomorrow works cleanly and Undo restores Today.
+	await hydrated(actions)
+	await actions.click()
+	await page.getByRole('menuitem', { name: 'Move to…' }).click()
+	await page
+		.getByRole('dialog', { name: 'Move to…' })
+		.getByRole('button', { name: /^Tomorrow\b/ })
+		.click()
+	await expect
+		.poll(() =>
+			prisma.meal
+				.findUniqueOrThrow({ where: { id: meal.id } })
+				.then((m) => serializeDate(m.date)),
+		)
+		.toBe(tomorrowStr)
+	const tomorrowUndo = page.getByRole('button', { name: 'Undo', exact: true })
+	await expect(tomorrowUndo).toBeVisible()
+	await tomorrowUndo.click()
+	await expect
+		.poll(() =>
+			prisma.meal
+				.findUniqueOrThrow({ where: { id: meal.id } })
+				.then((m) => serializeDate(m.date)),
+		)
+		.toBe(todayStr)
+
+	// Date picker fallback moves to another week (jumps), and cross-week Undo moves it back.
+	await page.goto(`/plan?weekStart=${weekStartStr}&day=${todayStr}`)
 	await hydrated(actions)
 	await actions.click()
 	await page.getByRole('menuitem', { name: 'Move to…' }).click()
 	const sheet2 = page.getByRole('dialog', { name: 'Move to…' })
-	await sheet2.getByLabel('Another date').fill(nextTuesday)
+	await sheet2.getByLabel('Another date').fill(nextWeekDayStr)
 	await sheet2.getByRole('button', { name: 'Move', exact: true }).click()
 	await expect
 		.poll(() =>
@@ -123,8 +170,8 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 				.findUniqueOrThrow({ where: { id: meal.id } })
 				.then((m) => serializeDate(m.date)),
 		)
-		.toBe(nextTuesday)
-	await expect(page).toHaveURL(/weekStart=2026-11-23/)
+		.toBe(nextWeekDayStr)
+	await expect(page).toHaveURL(new RegExp(`weekStart=${nextWeekStartStr}`))
 
 	const crossWeekUndo = page.getByRole('button', { name: 'Undo', exact: true })
 	await expect(crossWeekUndo).toBeVisible()
@@ -135,8 +182,8 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 				.findUniqueOrThrow({ where: { id: meal.id } })
 				.then((m) => serializeDate(m.date)),
 		)
-		.toBe(monday)
-	await expect(page).toHaveURL(/weekStart=2026-11-16/)
+		.toBe(todayStr)
+	await expect(page).toHaveURL(new RegExp(`weekStart=${weekStartStr}`))
 
 	// Move again, then delete the Meal externally before clicking Undo:
 	// shows a graceful toast and never triggers the ErrorBoundary.
@@ -145,7 +192,7 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 	await page.getByRole('menuitem', { name: 'Move to…' }).click()
 	await page
 		.getByRole('dialog', { name: 'Move to…' })
-		.getByRole('button', { name: 'Fri 20', exact: true })
+		.getByRole('button', { name: /^Tomorrow\b/ })
 		.click()
 	const staleUndo = page.getByRole('button', { name: 'Undo', exact: true })
 	await expect(staleUndo).toBeVisible()
@@ -153,6 +200,124 @@ test('Plan Move to… offers 7-day chips with meal dots, date fallback, and Undo
 	await staleUndo.click()
 	await expect(page.getByText('That Meal was just deleted.')).toBeVisible()
 	await expect(page.getByTestId('mobile-plan')).toBeVisible()
+})
+
+test('Move Undo toast dismisses on sheet open, phone Add Meal avoids autoFocus, On Shopping shows on MealCard, and invalid Edit details keeps the form open', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const today = browserToday()
+	const weekStart = getWeekStart(today)
+	const todayStr = serializeDate(today)
+	const weekStartStr = serializeDate(weekStart)
+	const tomorrowStr = serializeDate(addDaysUTC(today, 1))
+
+	const recipe = await prisma.recipe.create({
+		data: {
+			title: 'Garlic Pasta',
+			userId: user.id,
+			householdId: user.householdId,
+			ingredients: {
+				create: [{ name: 'spaghetti', amount: '200', unit: 'g', order: 0 }],
+			},
+		},
+	})
+	const plan = await prisma.mealPlan.create({
+		data: { householdId: user.householdId, weekStart },
+	})
+	const meal = await prisma.meal.create({
+		data: {
+			mealPlanId: plan.id,
+			date: today,
+			order: 0,
+			label: 'dinner',
+			guestCount: 2,
+			recipeItems: {
+				create: { recipeId: recipe.id, recipeTitle: recipe.title, order: 0 },
+			},
+		},
+	})
+	const list = await prisma.shoppingList.create({
+		data: { userId: user.id, householdId: user.householdId, name: 'Shopping' },
+	})
+	const shopItem = await prisma.shoppingListItem.create({
+		data: {
+			listId: list.id,
+			name: 'spaghetti',
+			quantity: '200',
+			unit: 'g',
+			source: 'plan',
+			horizon: 'next',
+		},
+	})
+	await prisma.mealShoppingContribution.create({
+		data: {
+			mealId: meal.id,
+			itemId: shopItem.id,
+			name: 'spaghetti',
+			canonicalName: 'spaghetti',
+			quantity: '200',
+			unit: 'g',
+		},
+	})
+
+	await page.goto(`/plan?weekStart=${weekStartStr}&day=${todayStr}`)
+	const mobile = page.getByTestId('mobile-plan')
+	await expect(mobile.getByText('On Shopping')).toBeVisible()
+
+	// Phone Add Meal sheet does not autoFocus the search input.
+	const addBtn = page.getByRole('button', { name: /^Add Meal to/ })
+	await hydrated(addBtn)
+	await addBtn.click()
+	const addSheet = page.getByRole('dialog', { name: 'Add Meal' })
+	const search = addSheet.getByPlaceholder('Search Recipes and Menus…')
+	await expect(search).toBeVisible()
+	await expect(search).not.toBeFocused()
+	await page.keyboard.press('Escape')
+	await expect(addSheet).toBeHidden()
+
+	// Edit details with a changed date + invalid guests fails Zod validation
+	// without closing the form or losing edits.
+	const actions = mobile.getByRole('button', {
+		name: 'Meal actions for Garlic Pasta',
+	})
+	await actions.click()
+	await page.getByRole('menuitem', { name: 'Edit details' }).click()
+	const editSheet = page.getByRole('dialog', { name: 'Edit details' })
+	await expect(editSheet).toBeVisible()
+	await editSheet.locator('form').evaluate((form) => {
+		;(form as HTMLFormElement).noValidate = true
+	})
+	await editSheet.getByLabel('Date').fill(tomorrowStr)
+	await editSheet.getByLabel('Guests').fill('1000')
+	await editSheet.getByRole('button', { name: 'Save' }).click()
+	await expect(editSheet).toBeVisible()
+	await expect(editSheet.getByRole('alert')).not.toBeEmpty()
+	await expect(editSheet.getByLabel('Guests')).toHaveValue('1000')
+	await expect(editSheet.getByLabel('Date')).toHaveValue(tomorrowStr)
+	await page.keyboard.press('Escape')
+	await expect(editSheet).toBeHidden()
+
+	// Opening a sheet dismisses an active Move Undo toast.
+	await actions.click()
+	await page.getByRole('menuitem', { name: 'Move to…' }).click()
+	await page
+		.getByRole('dialog', { name: 'Move to…' })
+		.getByRole('button', { name: /^Tomorrow\b/ })
+		.click()
+	const undoButton = page.getByRole('button', { name: 'Undo', exact: true })
+	await expect(undoButton).toBeVisible()
+	await expect
+		.poll(() =>
+			prisma.meal
+				.findUniqueOrThrow({ where: { id: meal.id } })
+				.then((m) => serializeDate(m.date)),
+		)
+		.toBe(tomorrowStr)
+	await addBtn.click()
+	await expect(addSheet).toBeVisible()
+	await expect(undoButton).toBeHidden()
 })
 
 test('Unified Add to Plan uses chips and date fallback on both Recipe and Menu detail', async ({

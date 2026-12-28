@@ -638,6 +638,91 @@ describe('moving a Meal through Edit details', () => {
 			).toBe(instant)
 		}
 	})
+
+	test('noRedirect returns structured move metadata for same-week and cross-week moves, and omits moved on unchanged dates', async () => {
+		const { session, meal } = await setupTextMeal('2026-02-02')
+
+		// Unchanged date with noRedirect returns plain success (no move toast).
+		const unchanged = await act(session, {
+			intent: 'updateMealDetails',
+			mealId: meal.id,
+			date: '2026-02-02',
+			label: 'lunch',
+			noRedirect: 'true',
+		})
+		expect(unchanged).toEqual({ status: 'success' })
+
+		// Same-week move with noRedirect returns moved=true, sameWeek=true, and saves updated details.
+		const sameWeekMove = await act(session, {
+			intent: 'updateMealDetails',
+			mealId: meal.id,
+			date: '2026-02-05',
+			label: 'dinner',
+			guestCount: '5',
+			text: 'Updated leftovers',
+			noRedirect: 'true',
+		})
+		expect(sameWeekMove).toEqual({
+			status: 'success',
+			moved: true,
+			sameWeek: true,
+			targetDate: '2026-02-05',
+			targetWeekStart: '2026-02-02',
+			mealHref: `/plan?weekStart=2026-02-02&mealId=${meal.id}`,
+		})
+		expect(
+			await prisma.meal.findUniqueOrThrow({ where: { id: meal.id } }),
+		).toMatchObject({
+			date: new Date('2026-02-05'),
+			label: 'dinner',
+			guestCount: 5,
+			genericText: 'Updated leftovers',
+		})
+
+		// Cross-week move with noRedirect returns moved=true, sameWeek=false.
+		const crossWeekMove = await act(session, {
+			intent: 'updateMealDetails',
+			mealId: meal.id,
+			date: '2026-02-13',
+			label: 'dinner',
+			noRedirect: 'true',
+		})
+		expect(crossWeekMove).toEqual({
+			status: 'success',
+			moved: true,
+			sameWeek: false,
+			targetDate: '2026-02-13',
+			targetWeekStart: '2026-02-09',
+			mealHref: `/plan?weekStart=2026-02-09&mealId=${meal.id}`,
+		})
+	})
+
+	test('noRedirect rejects unauthorized or invalid Edit details moves without creating a plan', async () => {
+		const { session, meal } = await setupTextMeal('2026-02-02')
+		const outsider = await setupUser()
+
+		await expect(
+			act(outsider, {
+				intent: 'updateMealDetails',
+				mealId: meal.id,
+				date: '2026-02-13',
+				noRedirect: 'true',
+			}),
+		).rejects.toMatchObject({ status: 404 })
+
+		const invalid = await act(session, {
+			intent: 'updateMealDetails',
+			mealId: meal.id,
+			date: '2026-02-30',
+			noRedirect: 'true',
+		})
+		expect(invalid).toMatchObject({ status: 'error' })
+		expect(
+			await prisma.mealPlan.count({
+				where: { householdId: session.householdId },
+			}),
+		).toBe(1)
+	})
 })
 
 describe('meal plan actions', () => {

@@ -52,6 +52,7 @@ import { Chip } from './ui/chip.tsx'
 import { Icon } from './ui/icon.tsx'
 import { Input } from './ui/input.tsx'
 import { ResponsiveOverlay } from './ui/responsive-overlay.tsx'
+import { SegmentedControl, tabPanelProps } from './ui/segmented-control.tsx'
 import { TitleAddButton } from './ui/title-add-button.tsx'
 
 type MealPlanCalendarProps = {
@@ -63,6 +64,12 @@ type MealPlanCalendarProps = {
 	onSwipeWeek?: (direction: 'previous' | 'next') => void
 	/** Moves a Meal to another date and offers an Undo toast. */
 	onMoveMeal?: (meal: PlanMeal, mealName: string, targetDateStr: string) => void
+	/** Submits a date-changing Edit details save on the route-level fetcher. */
+	onSubmitMealDetailsMove?: (
+		meal: PlanMeal,
+		mealName: string,
+		formData: FormData,
+	) => boolean
 	/**
 	 * The page's title and week navigation, given the phone's + (Add Meal to
 	 * the day showing) to place beside the title. The day is chosen in here,
@@ -113,8 +120,10 @@ function AddMealControl({
 	const [mode, setMode] = useState<'item' | 'text'>('item')
 	const [label, setLabel] = useState<MealType | null>(null)
 	const [text, setText] = useState('')
-	const [pendingMenuSubmission, setPendingMenuSubmission] = useState(false)
+	const [pendingMenuId, setPendingMenuId] = useState<string | null>(null)
+	const [errorMenuId, setErrorMenuId] = useState<string | null>(null)
 	const [menuError, setMenuError] = useState<string | null>(null)
+	const pendingMenuSubmission = pendingMenuId != null
 	const menuSubmissionStarted = useRef(false)
 	// Recipe quick-add closes optimistically, so its result is reported after
 	// the fact; the submitted label is captured because `close()` clears it.
@@ -125,7 +134,7 @@ function AddMealControl({
 	const dateLabel = `${formatWeekdayName(date)}, ${formatMonthDay(date)}`
 
 	useEffect(() => {
-		if (!pendingMenuSubmission) return
+		if (!pendingMenuId) return
 		if (fetcher.state !== 'idle') {
 			menuSubmissionStarted.current = true
 			return
@@ -134,17 +143,19 @@ function AddMealControl({
 		// submission. This also keeps a previous error from winning a retry race.
 		if (!menuSubmissionStarted.current) return
 
+		const failedMenuId = pendingMenuId
 		menuSubmissionStarted.current = false
-		setPendingMenuSubmission(false)
+		setPendingMenuId(null)
 		if (fetcher.data?.status === 'success') {
 			setOpen(false)
 		} else {
+			setErrorMenuId(failedMenuId)
 			setMenuError(
 				fetcher.data?.menuError ??
 					'Could not add this Menu. Check it and try again.',
 			)
 		}
-	}, [fetcher.data, fetcher.state, pendingMenuSubmission])
+	}, [fetcher.data, fetcher.state, pendingMenuId])
 
 	useEffect(() => {
 		if (!pendingRecipeAdd) return
@@ -182,20 +193,22 @@ function AddMealControl({
 		setMode('item')
 		setLabel(null)
 		setText('')
+		setErrorMenuId(null)
 		setMenuError(null)
 		setOpen(true)
 	}
 
 	function close() {
 		setOpen(false)
-		setPendingMenuSubmission(false)
+		setPendingMenuId(null)
 		menuSubmissionStarted.current = false
 	}
 
 	function submitChoice(choice: PlanItemChoice) {
 		if (choice.kind === 'menu') {
+			setErrorMenuId(null)
 			setMenuError(null)
-			setPendingMenuSubmission(true)
+			setPendingMenuId(choice.menu.id)
 		} else {
 			submittedLabel.current = label
 			submittedRecipeTitle.current = choice.recipe.title
@@ -258,62 +271,75 @@ function AddMealControl({
 			</fieldset>
 		)
 
+		const modeIdPrefix = `add-meal-${presentation}-${serializeDate(date)}`
+		const modeToggle = asSheet ? (
+			<div
+				aria-disabled={pendingMenuSubmission || undefined}
+				className={cn(
+					'mb-3',
+					pendingMenuSubmission && 'pointer-events-none opacity-60',
+				)}
+			>
+				<SegmentedControl
+					role="tablist"
+					idPrefix={modeIdPrefix}
+					aria-label="Add Meal mode"
+					value={mode}
+					onValueChange={(nextMode) => {
+						if (pendingMenuSubmission) return
+						if (nextMode === 'item') choices.load()
+						setMode(nextMode)
+					}}
+					options={[
+						{ value: 'item', label: 'Recipe / Menu' },
+						{ value: 'text', label: 'Text' },
+					]}
+				/>
+			</div>
+		) : null
+
 		const entryControls =
 			mode === 'item' ? (
 				<>
-					<fieldset
-						disabled={pendingMenuSubmission}
-						aria-busy={pendingMenuSubmission || undefined}
-						className="min-w-0 border-0 p-0 disabled:opacity-60"
-					>
-						{choices.state.status === 'success' ? (
-							<PlanItemSelector
-								recipes={choices.state.recipes}
-								menus={choices.state.menus}
-								metadataOptions={choices.state.metadataOptions}
-								weekStart={choices.state.weekStart}
-								date={date}
-								onCancel={close}
-								onPick={submitChoice}
-								showClose={!asSheet}
-							/>
-						) : (
-							<PlanChoiceRequestState
-								state={choices.state.status}
-								onRetry={choices.load}
-								onCancel={asSheet ? undefined : close}
-								subject="Recipes and Menus"
-							/>
-						)}
-					</fieldset>
-					<button
-						type="button"
-						onClick={() => setMode('text')}
-						className={cn(
-							'text-muted-foreground hover:text-foreground mt-0.5 flex min-h-11 items-center text-xs underline-offset-2 hover:underline',
-							!asSheet && '-mb-3',
-						)}
-					>
-						Add text instead
-					</button>
-					{pendingMenuSubmission ? (
-						<p role="status" className="text-muted-foreground mt-2 text-xs">
-							Adding Menu…
-						</p>
-					) : menuError ? (
-						<p
-							role="alert"
-							className="text-foreground-destructive mt-2 text-sm"
+					{choices.state.status === 'success' ? (
+						<PlanItemSelector
+							recipes={choices.state.recipes}
+							menus={choices.state.menus}
+							metadataOptions={choices.state.metadataOptions}
+							weekStart={choices.state.weekStart}
+							date={date}
+							onCancel={close}
+							onPick={submitChoice}
+							showClose={!asSheet}
+							autoFocus={!asSheet}
+							pendingMenuId={pendingMenuId}
+							errorMenuId={errorMenuId}
+							menuError={menuError}
+						/>
+					) : (
+						<PlanChoiceRequestState
+							state={choices.state.status}
+							onRetry={choices.load}
+							onCancel={asSheet ? undefined : close}
+							subject="Recipes and Menus"
+						/>
+					)}
+					{!asSheet ? (
+						<button
+							type="button"
+							disabled={pendingMenuSubmission}
+							onClick={() => setMode('text')}
+							className="text-muted-foreground hover:text-foreground mt-0.5 -mb-3 flex min-h-11 items-center text-xs underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-50"
 						>
-							{menuError}
-						</p>
+							Add text instead
+						</button>
 					) : null}
 				</>
 			) : (
 				<div className="space-y-3">
 					<div className="flex items-center gap-2">
 						<Input
-							autoFocus
+							autoFocus={!asSheet}
 							value={text}
 							onChange={(event) => setText(event.target.value)}
 							onKeyDown={(event) => {
@@ -344,19 +370,18 @@ function AddMealControl({
 							asSheet && 'flex-col items-stretch',
 						)}
 					>
-						<button
-							type="button"
-							onClick={() => {
-								choices.load()
-								setMode('item')
-							}}
-							className={cn(
-								'text-muted-foreground hover:text-foreground flex min-h-11 items-center text-xs underline-offset-2 hover:underline',
-								!asSheet && '-my-3.5',
-							)}
-						>
-							Pick a Recipe or Menu instead
-						</button>
+						{!asSheet ? (
+							<button
+								type="button"
+								onClick={() => {
+									choices.load()
+									setMode('item')
+								}}
+								className="text-muted-foreground hover:text-foreground -my-3.5 flex min-h-11 items-center text-xs underline-offset-2 hover:underline"
+							>
+								Pick a Recipe or Menu instead
+							</button>
+						) : null}
 						<Button
 							size={asSheet ? 'default' : 'sm'}
 							className={cn(asSheet && 'w-full')}
@@ -369,14 +394,25 @@ function AddMealControl({
 				</div>
 			)
 
-		// On a phone sheet in item mode, put search and Recipes/Menus first so
-		// more fit above the software keyboard, with optional Label chips tucked
-		// below. Text mode keeps Label above the full-width Add button.
+		// On a phone sheet, surface the Recipe / Menu vs Text toggle at the top
+		// so Text entries are one tap with no scrolling. In item mode keep
+		// search and results right below, with optional Label chips tucked under.
 		return asSheet && mode === 'item' ? (
 			<>
-				{entryControls}
-				<div className="border-border/50 mt-2 border-t pt-2.5 [&>fieldset]:mb-0">
+				{modeToggle}
+				<div {...tabPanelProps(modeIdPrefix, 'item')}>
+					{entryControls}
+					<div className="border-border/50 mt-2 border-t pt-2.5 [&>fieldset]:mb-0">
+						{labelFieldset}
+					</div>
+				</div>
+			</>
+		) : asSheet ? (
+			<>
+				{modeToggle}
+				<div {...tabPanelProps(modeIdPrefix, 'text')}>
 					{labelFieldset}
+					{entryControls}
 				</div>
 			</>
 		) : (
@@ -457,6 +493,7 @@ function MealCards({
 	daysWithMeals,
 	today,
 	onMoveMeal,
+	onSubmitMealDetailsMove,
 }: {
 	meals: PlanMeal[]
 	choices: PlanChoices
@@ -465,6 +502,11 @@ function MealCards({
 	daysWithMeals: ReadonlySet<string>
 	today: string
 	onMoveMeal?: (meal: PlanMeal, mealName: string, targetDateStr: string) => void
+	onSubmitMealDetailsMove?: (
+		meal: PlanMeal,
+		mealName: string,
+		formData: FormData,
+	) => boolean
 }) {
 	const hidden = useHiddenRows()
 	const entering = useEnteringRows()
@@ -498,6 +540,7 @@ function MealCards({
 					daysWithMeals={daysWithMeals}
 					today={today}
 					onMoveMeal={onMoveMeal}
+					onSubmitMealDetailsMove={onSubmitMealDetailsMove}
 				/>
 			</RowCollapse>
 		)
@@ -510,6 +553,7 @@ export function MealPlanCalendar({
 	today: todayDate,
 	onSwipeWeek,
 	onMoveMeal,
+	onSubmitMealDetailsMove,
 	renderHeader,
 	belowStrip,
 }: MealPlanCalendarProps) {
@@ -734,7 +778,7 @@ export function MealPlanCalendar({
 					ref={weekSwipe.ref}
 					{...weekSwipe.handlers}
 					data-slot="mobile-week-days"
-					className="grid touch-pan-y touch-pinch-zoom grid-cols-7 pt-[18px] pb-2 md:hidden"
+					className="grid touch-pan-y touch-pinch-zoom grid-cols-7 pt-2 pb-2 md:hidden"
 				>
 					{weekDays.map((date) => {
 						const dateStr = serializeDate(date)
@@ -819,29 +863,33 @@ export function MealPlanCalendar({
 				</div>
 
 				{shownCount(selectedMeals) > 0 ? (
-					<div>
-						<MealCards
-							meals={selectedMeals}
+					<>
+						<div>
+							<MealCards
+								meals={selectedMeals}
+								choices={choices}
+								layout="day"
+								weekDays={weekDays}
+								daysWithMeals={daysWithMeals}
+								today={todayDate}
+								onMoveMeal={onMoveMeal}
+								onSubmitMealDetailsMove={onSubmitMealDetailsMove}
+							/>
+						</div>
+						<AddMealControl
+							key={selectedDate}
+							date={selectedDay}
 							choices={choices}
-							layout="day"
-							weekDays={weekDays}
-							daysWithMeals={daysWithMeals}
-							today={todayDate}
-							onMoveMeal={onMoveMeal}
+							presentation="foot"
 						/>
-					</div>
+					</>
 				) : (
-					// Flat, like the Meals it stands in for.
+					// Flat, like the Meals it stands in for. Empty days keep only the
+					// header's + button so there is no redundant Add Meal pair.
 					<div className="border-border border-t pt-[22px] pb-5">
 						<p className="text-xl leading-tight font-medium">Nothing planned</p>
 					</div>
 				)}
-				<AddMealControl
-					key={selectedDate}
-					date={selectedDay}
-					choices={choices}
-					presentation="foot"
-				/>
 			</div>
 
 			{/* Desktop: the whole week as one compact chronological agenda, a
@@ -896,6 +944,7 @@ export function MealPlanCalendar({
 											daysWithMeals={daysWithMeals}
 											today={todayDate}
 											onMoveMeal={onMoveMeal}
+											onSubmitMealDetailsMove={onSubmitMealDetailsMove}
 										/>
 									</div>
 								) : null}

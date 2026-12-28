@@ -1,7 +1,7 @@
 import { Img } from 'openimg/react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '#app/components/ui/button.tsx'
-import { Chip, chipClassName } from '#app/components/ui/chip.tsx'
+import { Chip, ChipSelect } from '#app/components/ui/chip.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
 import { formatDuration } from '#app/utils/format-duration.ts'
@@ -55,7 +55,6 @@ type PlanItemSelectorProps = {
 	menus: PlanSelectorMenu[]
 	metadataOptions?: PlanSelectorMetadataOptions
 	weekStart?: string
-	/** Weeknights (Mon-Thu) sort by total time; the date only drives that. */
 	date: Date
 	excludeRecipeIds?: string[]
 	onCancel: () => void
@@ -63,6 +62,11 @@ type PlanItemSelectorProps = {
 	onPick: (choice: PlanItemChoice) => void
 	/** Off inside a sheet, which has its own Close. */
 	showClose?: boolean
+	/** Disabled on phone sheets so opening doesn't pop the keyboard over results. */
+	autoFocus?: boolean
+	pendingMenuId?: string | null
+	errorMenuId?: string | null
+	menuError?: string | null
 }
 
 type RecipeSelectorProps = {
@@ -73,6 +77,7 @@ type RecipeSelectorProps = {
 	onCancel: () => void
 	onPick: (recipe: RecipeSelectorRecipe) => void
 	showClose?: boolean
+	autoFocus?: boolean
 }
 
 /**
@@ -136,16 +141,52 @@ export function getRecipeTotalTime(recipe: {
 	return recipe.totalTime
 }
 
-function sortByTime(a: RecipeSelectorRecipe, b: RecipeSelectorRecipe): number {
-	const aTime = getRecipeTotalTime(a) ?? 45
-	const bTime = getRecipeTotalTime(b) ?? 45
-	return aTime - bTime
+export function sortRecipeMatchesAlphabetically<
+	T extends { recipe: { title: string } },
+>(matches: readonly T[]): T[] {
+	return [...matches].sort((a, b) =>
+		a.recipe.title.localeCompare(b.recipe.title, undefined, {
+			sensitivity: 'base',
+		}),
+	)
+}
+
+/**
+ * Returns at most one highest-priority factual cue for a Recipe row:
+ * `Matches …` > `On this week’s Plan` > `Shares <1 ingredient>` > `Last planned …`.
+ */
+export function pickRecipeRowCue({
+	recipe,
+	matchedIngredients,
+	referenceDate,
+}: {
+	recipe: Pick<
+		RecipeSelectorRecipe,
+		'onThisWeekPlan' | 'sharedIngredients' | 'lastPlannedDate'
+	>
+	matchedIngredients: readonly string[]
+	referenceDate: string
+}): string | null {
+	if (matchedIngredients.length > 0) {
+		return `Matches ${matchedIngredients.slice(0, 2).join(', ')}`
+	}
+	if (recipe.onThisWeekPlan) {
+		return 'On this week’s Plan'
+	}
+	const firstShared = recipe.sharedIngredients?.find(Boolean)
+	if (firstShared) {
+		return `Shares ${firstShared}`
+	}
+	if (recipe.lastPlannedDate) {
+		return `Last planned ${formatLastPlannedDate(recipe.lastPlannedDate, referenceDate)}`
+	}
+	return null
 }
 
 /**
  * Unified Plan picker for the two reusable things that can start a Meal. Saved
  * Menus stay visually distinct and can be found by their own title or by a
- * Recipe title inside them; Recipes retain favorite and weeknight ordering.
+ * Recipe title inside them; Recipes keep favorites first and alphabetical order.
  */
 export function PlanItemSelector({ ...props }: PlanItemSelectorProps) {
 	return (
@@ -167,6 +208,7 @@ export function RecipeSelector({
 	onCancel,
 	onPick,
 	showClose,
+	autoFocus,
 }: RecipeSelectorProps) {
 	return (
 		<ItemSelector
@@ -177,6 +219,7 @@ export function RecipeSelector({
 			excludeRecipeIds={excludeRecipeIds}
 			onCancel={onCancel}
 			showClose={showClose}
+			autoFocus={autoFocus}
 			onPick={(choice) => {
 				if (choice.kind === 'recipe') onPick(choice.recipe)
 			}}
@@ -189,7 +232,7 @@ export function RecipeSelector({
 const discoveryChipClass =
 	'shrink-0 px-2.5 desktop:min-h-8 desktop:gap-1 desktop:px-2.5'
 const discoverySelectClass =
-	'h-11 max-w-full min-w-0 shrink-0 px-2.5 text-base desktop:h-8 desktop:min-h-8 desktop:px-2.5 desktop:text-sm'
+	'h-11 max-w-full min-w-0 shrink-0 px-2.5 pr-8 text-base desktop:h-8 desktop:min-h-8 desktop:px-2.5 desktop:pr-8 desktop:text-sm'
 
 function ItemSelector({
 	recipes,
@@ -201,6 +244,10 @@ function ItemSelector({
 	onCancel,
 	onPick,
 	showClose = true,
+	autoFocus = true,
+	pendingMenuId = null,
+	errorMenuId = null,
+	menuError = null,
 	enableDiscoveryFilters = false,
 	placeholder,
 	emptyMessage,
@@ -215,17 +262,8 @@ function ItemSelector({
 	const [maxTime, setMaxTime] = useState<number | null>(null)
 	const [course, setCourse] = useState<string | null>(null)
 	const [season, setSeason] = useState<string | null>(null)
-	const listRef = useRef<HTMLDivElement>(null)
 	const filterToggleRef = useRef<HTMLButtonElement>(null)
-
-	// Keep the list at the height it opened with. A narrowing search would
-	// otherwise shrink the page under an open phone keyboard, and iOS Safari
-	// then clamps the scroll it used to lift the input above the keyboard,
-	// leaving the input hidden behind it.
-	useLayoutEffect(() => {
-		const list = listRef.current
-		if (list) list.style.minHeight = `${list.offsetHeight}px`
-	}, [])
+	const isPendingMenu = pendingMenuId != null
 
 	const activeFilterCount =
 		(toTryOnly ? 1 : 0) +
@@ -252,23 +290,25 @@ function ItemSelector({
 			)
 	const isSearching = search.trim().length > 0
 	const isFlatList = isSearching || hasActiveDiscoveryFilter
+	const menusHiddenByFilters =
+		enableDiscoveryFilters && hasActiveDiscoveryFilter && menus.length > 0
+	const errorMenuVisible =
+		errorMenuId != null && filteredMenus.some((menu) => menu.id === errorMenuId)
 
-	// Mon=1..Thu=4 are weeknights, so sort by total time
-	const isWeeknight = date.getUTCDay() >= 1 && date.getUTCDay() <= 4
-	const applySorting = (list: typeof filteredMatches) =>
-		isWeeknight
-			? [...list].sort((a, b) => sortByTime(a.recipe, b.recipe))
-			: list
-
-	// Partition into favorites first, then the rest
+	// Partition into favorites first, then the rest, sorted alphabetically when
+	// not searching.
 	const favorites = isFlatList
 		? []
-		: applySorting(filteredMatches.filter((match) => match.recipe.isFavorite))
+		: sortRecipeMatchesAlphabetically(
+				filteredMatches.filter((match) => match.recipe.isFavorite),
+			)
 	const rest = isFlatList
 		? isSearching
 			? filteredMatches
-			: applySorting(filteredMatches)
-		: applySorting(filteredMatches.filter((match) => !match.recipe.isFavorite))
+			: sortRecipeMatchesAlphabetically(filteredMatches)
+		: sortRecipeMatchesAlphabetically(
+				filteredMatches.filter((match) => !match.recipe.isFavorite),
+			)
 	const hasAnyChoice =
 		filteredMenus.length > 0 || favorites.length > 0 || rest.length > 0
 	const hasMenus = filteredMenus.length > 0
@@ -279,6 +319,9 @@ function ItemSelector({
 				<MenuOption
 					key={menu.id}
 					menu={menu}
+					disabled={isPendingMenu}
+					pending={pendingMenuId === menu.id}
+					error={errorMenuId === menu.id ? menuError : null}
 					onPick={(pickedMenu) => onPick({ kind: 'menu', menu: pickedMenu })}
 				/>
 			))}
@@ -318,12 +361,14 @@ function ItemSelector({
 					enterKeyHint="search"
 					value={search}
 					onChange={(e) => setSearch(e.target.value)}
-					autoFocus
+					autoFocus={autoFocus}
+					disabled={isPendingMenu}
 				/>
 				{enableDiscoveryFilters ? (
 					<button
 						ref={filterToggleRef}
 						type="button"
+						disabled={isPendingMenu}
 						onClick={() => setFiltersOpen((open) => !open)}
 						aria-expanded={filtersOpen}
 						aria-label={
@@ -332,7 +377,7 @@ function ItemSelector({
 								: 'Toggle filters'
 						}
 						className={cn(
-							'focus-visible:border-primary focus-visible:ring-ring/20 relative flex size-11 shrink-0 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden',
+							'focus-visible:border-primary focus-visible:ring-ring/20 relative flex size-11 shrink-0 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50',
 							filtersOpen || activeFilterCount > 0
 								? 'border-primary/30 bg-primary-tint text-primary'
 								: 'border-input bg-background text-muted-foreground hover:text-foreground',
@@ -376,6 +421,7 @@ function ItemSelector({
 					<Chip
 						pressed={toTryOnly}
 						tone="tint"
+						disabled={isPendingMenu}
 						icon={toTryOnly ? 'bookmark-filled' : 'bookmark'}
 						onClick={() => setToTryOnly((prev) => !prev)}
 						className={discoveryChipClass}
@@ -385,20 +431,21 @@ function ItemSelector({
 					<Chip
 						pressed={maxTime === 30}
 						tone="tint"
+						disabled={isPendingMenu}
 						onClick={() => setMaxTime((prev) => (prev === 30 ? null : 30))}
 						className={discoveryChipClass}
 					>
 						≤ 30 min
 					</Chip>
 					{courseOptions.length > 0 ? (
-						<select
+						<ChipSelect
 							aria-label="Filter by course"
 							value={course ?? ''}
+							active={Boolean(course)}
+							tone="tint"
+							disabled={isPendingMenu}
 							onChange={(e) => setCourse(e.target.value || null)}
-							className={cn(
-								chipClassName(Boolean(course), 'tint'),
-								discoverySelectClass,
-							)}
+							className={discoverySelectClass}
 						>
 							<option value="">Course</option>
 							{courseOptions.map((option) => (
@@ -406,17 +453,17 @@ function ItemSelector({
 									{option.name}
 								</option>
 							))}
-						</select>
+						</ChipSelect>
 					) : null}
 					{seasonOptions.length > 0 ? (
-						<select
+						<ChipSelect
 							aria-label="Filter by season"
 							value={season ?? ''}
+							active={Boolean(season)}
+							tone="tint"
+							disabled={isPendingMenu}
 							onChange={(e) => setSeason(e.target.value || null)}
-							className={cn(
-								chipClassName(Boolean(season), 'tint'),
-								discoverySelectClass,
-							)}
+							className={discoverySelectClass}
 						>
 							<option value="">Season</option>
 							{seasonOptions.map((option) => (
@@ -424,13 +471,14 @@ function ItemSelector({
 									{option.name}
 								</option>
 							))}
-						</select>
+						</ChipSelect>
 					) : null}
 					{activeFilterCount > 0 ? (
 						<button
 							type="button"
+							disabled={isPendingMenu}
 							onClick={clearFilters}
-							className="text-muted-foreground hover:text-foreground desktop:min-h-8 flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm font-medium underline-offset-2 hover:underline"
+							className="text-muted-foreground hover:text-foreground desktop:min-h-8 flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm font-medium underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-50"
 						>
 							Clear
 						</button>
@@ -443,33 +491,67 @@ function ItemSelector({
 					aria-label="Active filters"
 					className="text-muted-foreground flex items-center justify-between gap-2 text-xs"
 				>
-					<span className="min-w-0 truncate">
-						{activeFilterSummary.join(' · ')}
-					</span>
 					<button
 						type="button"
+						disabled={isPendingMenu}
+						onClick={() => setFiltersOpen(true)}
+						className="hover:text-foreground desktop:min-h-8 flex min-h-11 min-w-0 flex-1 items-center text-left underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-50"
+					>
+						<span className="truncate">{activeFilterSummary.join(' · ')}</span>
+					</button>
+					<button
+						type="button"
+						disabled={isPendingMenu}
 						onClick={clearFilters}
-						className="text-foreground desktop:min-h-8 flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm font-medium underline-offset-2 hover:underline"
+						className="text-foreground desktop:min-h-8 flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm font-medium underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-50"
 					>
 						Clear
 					</button>
 				</div>
 			) : null}
+			{menuError && !errorMenuVisible ? (
+				<p role="alert" className="text-foreground-destructive text-sm">
+					{menuError}
+				</p>
+			) : null}
+			{menusHiddenByFilters ? (
+				<p className="text-muted-foreground text-xs">
+					Menus hidden while filtering
+				</p>
+			) : null}
 			<div
-				ref={listRef}
 				// Rows keep their hover padding; their thumbnails line up with the
 				// search field above.
 				className="-mx-2 max-h-[300px] scrollbar-thin space-y-0.5 overflow-y-auto"
 			>
 				{!hasAnyChoice ? (
 					<div className="py-4 text-center">
-						<p className="text-muted-foreground text-sm">{emptyMessage}</p>
-						<PushLink
-							to="/recipes/new"
-							className="text-primary mt-1 inline-block text-sm hover:underline"
-						>
-							New Recipe
-						</PushLink>
+						{hasActiveDiscoveryFilter ? (
+							<>
+								<p className="text-muted-foreground text-sm">
+									No Recipes match these filters
+								</p>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									className="mt-2"
+									onClick={clearFilters}
+								>
+									Clear filters
+								</Button>
+							</>
+						) : (
+							<>
+								<p className="text-muted-foreground text-sm">{emptyMessage}</p>
+								<PushLink
+									to="/recipes/new"
+									className="text-primary mt-1 inline-block text-sm hover:underline"
+								>
+									New Recipe
+								</PushLink>
+							</>
+						)}
 					</div>
 				) : (
 					<>
@@ -483,6 +565,7 @@ function ItemSelector({
 									<RecipeOption
 										key={recipe.id}
 										recipe={recipe}
+										disabled={isPendingMenu}
 										matchedIngredients={matchedIngredients}
 										referenceDate={referenceDate}
 										onPick={(pickedRecipe) =>
@@ -503,6 +586,7 @@ function ItemSelector({
 									<RecipeOption
 										key={recipe.id}
 										recipe={recipe}
+										disabled={isPendingMenu}
 										matchedIngredients={matchedIngredients}
 										referenceDate={referenceDate}
 										onPick={(pickedRecipe) =>
@@ -530,9 +614,15 @@ function PickerGroupLabel({ children }: { children: React.ReactNode }) {
 
 function MenuOption({
 	menu,
+	disabled = false,
+	pending = false,
+	error = null,
 	onPick,
 }: {
 	menu: PlanSelectorMenu
+	disabled?: boolean
+	pending?: boolean
+	error?: string | null
 	onPick: (menu: PlanSelectorMenu) => void
 }) {
 	const recipeSummary = `${menu.recipeCount} ${menu.recipeCount === 1 ? 'Recipe' : 'Recipes'}`
@@ -545,58 +635,69 @@ function MenuOption({
 		.join(' · ')
 
 	return (
-		<button
-			type="button"
-			onClick={() => onPick(menu)}
-			className="hover:bg-muted/50 flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors"
-		>
-			<span className="bg-muted/70 flex size-9 shrink-0 items-center justify-center rounded-md">
-				<Icon name="rows" className="text-muted-foreground size-4" />
-			</span>
-			<div className="min-w-0 flex-1">
-				<p className="truncate text-sm font-medium">{menu.title}</p>
-				<p className="text-muted-foreground truncate text-xs">
-					Menu · {summary}
+		<div>
+			<button
+				type="button"
+				disabled={disabled}
+				aria-busy={pending || undefined}
+				onClick={() => onPick(menu)}
+				className={cn(
+					'hover:bg-muted/50 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors disabled:pointer-events-none',
+					!pending && 'disabled:opacity-70',
+				)}
+			>
+				<span className="bg-muted/70 flex size-9 shrink-0 items-center justify-center rounded-md">
+					<Icon name="rows" className="text-muted-foreground size-4" />
+				</span>
+				<div className="min-w-0 flex-1">
+					<p className="text-list-name truncate font-medium">{menu.title}</p>
+					{pending ? (
+						<p role="status" className="text-muted-foreground truncate text-xs">
+							Adding Menu…
+						</p>
+					) : (
+						<p className="text-muted-foreground truncate text-xs">
+							Menu · {summary}
+						</p>
+					)}
+				</div>
+			</button>
+			{error ? (
+				<p
+					role="alert"
+					className="text-foreground-destructive px-2 pb-1.5 pl-[3.375rem] text-sm"
+				>
+					{error}
 				</p>
-			</div>
-		</button>
+			) : null}
+		</div>
 	)
 }
 
 function RecipeOption({
 	recipe,
+	disabled = false,
 	matchedIngredients,
 	referenceDate,
 	onPick,
 }: {
 	recipe: RecipeSelectorRecipe
+	disabled?: boolean
 	matchedIngredients: string[]
 	referenceDate: string
 	onPick: (recipe: RecipeSelectorRecipe) => void
 }) {
 	const totalTime = getRecipeTotalTime(recipe)
-	const cues: string[] = []
-	if (matchedIngredients.length > 0) {
-		cues.push(`Matches ${matchedIngredients.slice(0, 2).join(', ')}`)
-	}
-	if (recipe.onThisWeekPlan) {
-		cues.push('On this week’s Plan')
-	} else if (recipe.lastPlannedDate) {
-		cues.push(
-			`Last planned ${formatLastPlannedDate(recipe.lastPlannedDate, referenceDate)}`,
-		)
-	}
-	if (!recipe.onThisWeekPlan && recipe.sharedIngredients?.length) {
-		cues.push(`Shares ${recipe.sharedIngredients.slice(0, 2).join(', ')}`)
-	}
+	const cue = pickRecipeRowCue({ recipe, matchedIngredients, referenceDate })
 
 	// On a phone the photo ends the row, and a Recipe without one shows
 	// none; wider, the thumbnail (or its placeholder) leads it.
 	return (
 		<button
 			type="button"
+			disabled={disabled}
 			onClick={() => onPick(recipe)}
-			className="hover:bg-muted/50 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors"
+			className="hover:bg-muted/50 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-70"
 		>
 			<RecipeThumb
 				title={recipe.title}
@@ -605,7 +706,7 @@ function RecipeOption({
 			/>
 			<div className="min-w-0 flex-1">
 				<div className="flex items-center justify-between gap-2">
-					<p className="min-w-0 truncate text-sm font-medium">
+					<p className="text-list-name min-w-0 truncate font-medium">
 						{recipe.isFavorite && (
 							<Icon
 								name="heart-filled"
@@ -633,10 +734,8 @@ function RecipeOption({
 						)}
 					</span>
 				</div>
-				{cues.length > 0 ? (
-					<p className="text-muted-foreground truncate text-xs">
-						{cues.join(' · ')}
-					</p>
+				{cue ? (
+					<p className="text-muted-foreground truncate text-xs">{cue}</p>
 				) : null}
 			</div>
 			{recipe.image ? (

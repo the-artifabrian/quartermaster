@@ -286,14 +286,15 @@ export function createPlanAction(
 			}
 			const { mealId, date, label, time, timeZone, guestCount, text } =
 				submission.value
-			const moved = await writeTransaction(db, async (tx) => {
+			const moveResult = await writeTransaction(db, async (tx) => {
 				const meal = await requireMeal(mealId, tx)
 				const moved = date.getTime() !== meal.date.getTime()
 				const weekStart = getWeekStart(date)
-				const mealPlanId =
+				const sameWeek =
 					getWeekStart(meal.date).getTime() === weekStart.getTime()
-						? meal.mealPlanId
-						: (await ensureMealPlan(tx, { householdId, weekStart })).id
+				const mealPlanId = sameWeek
+					? meal.mealPlanId
+					: (await ensureMealPlan(tx, { householdId, weekStart })).id
 				let order = meal.order
 				if (moved) {
 					// Compare semantic dates after reading: recovered SQLite data can
@@ -339,14 +340,21 @@ export function createPlanAction(
 							: {}),
 					},
 				})
-				return moved
+				return { moved, sameWeek, weekStart }
 			})
-			if (moved) {
+			if (moveResult.moved) {
 				const mealHref = mealPlanHref({ date, mealId })
-				// Move to… submits via a route fetcher that needs a settled success
-				// response before showing its Undo toast and navigating.
+				// Move to… and Edit details submit via a route fetcher that needs a
+				// settled success response before showing the Undo toast.
 				if (formData.get('noRedirect') === 'true') {
-					return { status: 'success' as const, mealHref }
+					return {
+						status: 'success' as const,
+						moved: true,
+						sameWeek: moveResult.sameWeek,
+						targetDate: serializeDate(date),
+						targetWeekStart: serializeDate(moveResult.weekStart),
+						mealHref,
+					}
 				}
 				return redirect(mealHref)
 			}

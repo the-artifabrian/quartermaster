@@ -211,7 +211,7 @@ test('a demo started from the homepage hero or closing CTA lands on Plan and Fro
 	).toBeVisible()
 
 	const addButton = page.getByRole('button', {
-		name: /^Add \d+ from \d+ meal/i,
+		name: /^Add \d+ to Next shop$/i,
 	})
 	await expect(addButton).toBeVisible()
 	await addButton.click()

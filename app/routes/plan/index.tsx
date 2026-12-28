@@ -199,11 +199,24 @@ export async function clientAction({
 			return { status: 'error' as const, offline: isNetworkFailure(error) }
 		}
 		if (
-			intent === 'updateMealDetails' &&
+			(intent === 'updateMealDetails' || intent === 'refreshMealShopping') &&
 			((isRouteErrorResponse(error) && error.status === 404) ||
 				(error instanceof Response && error.status === 404))
 		) {
 			return { status: 'gone' as const }
+		}
+		if (intent === 'refreshMealShopping') {
+			const status =
+				isRouteErrorResponse(error) || error instanceof Response
+					? error.status
+					: null
+			if (status !== null && status < 500) {
+				throw error
+			}
+			return {
+				status: 'error' as const,
+				offline: isNetworkFailure(error),
+			}
 		}
 		if (error instanceof Response) {
 			// A redirect, such as to log in after the session expired, still goes.
@@ -249,6 +262,10 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 	// still has a mounted fetcher after moving a Meal to another week.
 	const moveMealFetcher = useFetcher<{
 		status: 'success' | 'gone' | 'error'
+		moved?: boolean
+		sameWeek?: boolean
+		targetDate?: string
+		targetWeekStart?: string
 		mealHref?: string
 		offline?: boolean
 	}>()
@@ -272,48 +289,96 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 		[],
 	)
 
+	const showMoveUndoToast = useCallback(
+		({
+			mealId,
+			mealName,
+			targetDateStr,
+			undoFields,
+			mealHref,
+			sameWeek,
+		}: {
+			mealId: string
+			mealName: string
+			targetDateStr: string
+			undoFields: Record<string, string>
+			mealHref?: string
+			sameWeek: boolean
+		}) => {
+			dismissMoveUndoRef.current?.()
+			moveToastCount.current += 1
+			const key = `meal-move:${mealId}:${moveToastCount.current}`
+			const message = formatMoveToastMessage({
+				mealName,
+				targetDateStr,
+				today,
+			})
+			dismissMoveUndoRef.current = showUndoToast({
+				key,
+				message,
+				onUndo: () => {
+					dismissMoveUndoRef.current = null
+					if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+						toast.error(`You’re offline, so ${mealName} couldn’t move back.`)
+						return
+					}
+					if (moveMealFetcher.state !== 'idle') return
+					pendingMoveRef.current = {
+						kind: 'undo',
+						mealId,
+						mealName,
+						targetDateStr,
+						undoFields,
+					}
+					void moveMealFetcher.submit(
+						{ ...undoFields, noRedirect: 'true' },
+						{
+							method: 'POST',
+							action: '/plan',
+						},
+					)
+				},
+				...(sameWeek && mealHref
+					? {
+							secondaryAction: {
+								label: 'View',
+								onClick: () => {
+									dismissMoveUndoRef.current = null
+									void navigate(mealHref)
+								},
+							},
+						}
+					: {}),
+			})
+		},
+		[moveMealFetcher, navigate, today],
+	)
+
 	useFetcherSettled(moveMealFetcher, (data) => {
 		const pending = pendingMoveRef.current
 		pendingMoveRef.current = null
 		if (!pending) return
 
 		if (data?.status === 'success') {
+			const sameWeek =
+				data.sameWeek ??
+				(data.targetWeekStart
+					? data.targetWeekStart === weekStart
+					: serializeDate(getWeekStart(parseDate(pending.targetDateStr))) ===
+						weekStart)
 			if (pending.kind === 'move') {
-				moveToastCount.current += 1
-				const key = `meal-move:${pending.mealId}:${moveToastCount.current}`
-				dismissMoveUndoRef.current = showUndoToast({
-					key,
-					message: formatMoveToastMessage({
-						mealName: pending.mealName,
-						targetDateStr: pending.targetDateStr,
-						today,
-					}),
-					onUndo: () => {
-						dismissMoveUndoRef.current = null
-						if (
-							typeof navigator !== 'undefined' &&
-							navigator.onLine === false
-						) {
-							toast.error(
-								`You’re offline, so ${pending.mealName} couldn’t move back.`,
-							)
-							return
-						}
-						pendingMoveRef.current = {
-							...pending,
-							kind: 'undo',
-						}
-						void moveMealFetcher.submit(
-							{ ...pending.undoFields, noRedirect: 'true' },
-							{
-								method: 'POST',
-								action: '/plan',
-							},
-						)
-					},
+				showMoveUndoToast({
+					mealId: pending.mealId,
+					mealName: pending.mealName,
+					targetDateStr: pending.targetDateStr,
+					undoFields: pending.undoFields,
+					mealHref: data.mealHref,
+					sameWeek,
 				})
 			}
-			if (data.mealHref) {
+			// Stay on the current day for same-week moves (user can tap View on
+			// the toast). Jump only when moving out of the viewed week.
+			if (data.mealHref && !sameWeek) {
 				void navigate(data.mealHref, { replace: true })
 			}
 			return
@@ -344,6 +409,10 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 	const moveMealToDate = useCallback(
 		(meal: PlanMeal, mealName: string, targetDateStr: string) => {
 			if (isMealMoveNoOp(meal.dateStr, targetDateStr)) return
+			if (moveMealFetcher.state !== 'idle') {
+				toast.info('Wait for the current move to finish.')
+				return
+			}
 			if (typeof navigator !== 'undefined' && navigator.onLine === false) {
 				toast.error(`You’re offline, so ${mealName} wasn’t moved.`)
 				return
@@ -364,6 +433,50 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 					action: '/plan',
 				},
 			)
+		},
+		[moveMealFetcher],
+	)
+
+	const submitMealDetailsMove = useCallback(
+		(meal: PlanMeal, mealName: string, formData: FormData): boolean => {
+			const targetDateStr = String(formData.get('date') ?? '')
+			if (isMealMoveNoOp(meal.dateStr, targetDateStr)) return false
+			if (moveMealFetcher.state !== 'idle') {
+				toast.info('Wait for the current move to finish.')
+				return false
+			}
+			if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+				toast.error(`You’re offline, so ${mealName} wasn’t moved.`)
+				return false
+			}
+			const undoFields: Record<string, string> = {
+				intent: 'updateMealDetails',
+				mealId: meal.id,
+				date: meal.dateStr,
+			}
+			for (const field of [
+				'label',
+				'time',
+				'timeZone',
+				'guestCount',
+				'text',
+			] as const) {
+				const val = formData.get(field)
+				if (typeof val === 'string' && val) undoFields[field] = val
+			}
+			formData.set('noRedirect', 'true')
+			pendingMoveRef.current = {
+				kind: 'move',
+				mealId: meal.id,
+				mealName,
+				targetDateStr,
+				undoFields,
+			}
+			void moveMealFetcher.submit(formData, {
+				method: 'POST',
+				action: '/plan',
+			})
+			return true
 		},
 		[moveMealFetcher],
 	)
@@ -403,36 +516,39 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 					meals={meals}
 					today={today}
 					onMoveMeal={moveMealToDate}
+					onSubmitMealDetailsMove={submitMealDetailsMove}
 					onSwipeWeek={(direction) =>
 						void navigate(
 							`/plan?weekStart=${direction === 'previous' ? prevWeek : nextWeek}`,
 						)
 					}
-					// On a phone "This week" heads the day, under the strip.
-					belowStrip={
-						thisWeek ? <div className="-mb-3 -ml-3">{thisWeek}</div> : null
-					}
 					renderHeader={(titleAction) => (
-						// One row: the title, then the week at the right end. On a
-						// phone the round + follows the week; wider, "This week"
-						// goes before the chevrons on another week. A printed week
-						// keeps the title and the range, without the buttons.
-						<div className="flex items-center pt-4 md:py-4">
-							<TabTitle className="mr-auto shrink-0">Plan</TabTitle>
+						// Desktop: one row with Plan on the left, optional "This week"
+						// and < range > on the right.
+						// Mobile: clean two-row pinned header — Plan (+ optional
+						// "This week") with the round + on row 1, and spacious
+						// < range > with no overlapping negative margins on row 2.
+						<div className="pt-4 md:flex md:items-center md:py-4">
+							<div className="flex items-center gap-2 md:mr-auto">
+								<TabTitle className="shrink-0">Plan</TabTitle>
+								{thisWeek ? (
+									<div className="md:hidden print:hidden">{thisWeek}</div>
+								) : null}
+								<div className="ml-auto md:hidden">{titleAction}</div>
+							</div>
+
 							{thisWeek ? (
 								<div className="max-md:hidden md:mr-1 print:hidden">
 									{thisWeek}
 								</div>
 							) : null}
 
-							{/* On a phone the chevrons' tap areas reach under the range,
-							    which lets taps through, and a long range wraps. */}
-							<div className="flex min-w-0 items-center max-md:-ml-1 md:gap-1">
+							<div className="mt-1 flex min-w-0 items-center justify-between gap-2 md:mt-0 md:justify-start md:gap-1">
 								<Button
 									asChild
 									variant="ghost"
 									size="icon"
-									className="max-md:text-muted-foreground -mr-2 shrink-0 rounded-full md:mr-0 print:md:hidden"
+									className="max-md:text-muted-foreground shrink-0 rounded-full print:md:hidden"
 								>
 									<Link
 										to={`/plan?weekStart=${prevWeek}`}
@@ -443,8 +559,8 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 									</Link>
 								</Button>
 
-								<div className="min-w-0 text-center">
-									<p className="text-[15px] font-semibold max-md:pointer-events-none max-md:leading-tight max-md:text-balance max-md:tabular-nums md:font-serif md:text-xl md:font-medium">
+								<div className="min-w-0 flex-1 text-center md:flex-initial">
+									<p className="text-[15px] font-semibold max-md:leading-tight max-md:text-balance max-md:tabular-nums md:font-serif md:text-xl md:font-medium">
 										{/* A range too long for a narrow phone breaks after its
 										    dash, never inside a date. */}
 										{formatWeekRange(parseDate(weekStart), today)
@@ -469,7 +585,7 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 									asChild
 									variant="ghost"
 									size="icon"
-									className="max-md:text-muted-foreground -ml-2 shrink-0 rounded-full md:-mr-3 md:ml-0 print:md:hidden"
+									className="max-md:text-muted-foreground shrink-0 rounded-full md:-mr-3 print:md:hidden"
 								>
 									<Link
 										to={`/plan?weekStart=${nextWeek}`}
@@ -480,7 +596,6 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 									</Link>
 								</Button>
 							</div>
-							<div className="ml-1 md:hidden">{titleAction}</div>
 						</div>
 					)}
 				/>

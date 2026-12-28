@@ -1,25 +1,36 @@
 import { type SubmissionResult } from '@conform-to/react'
-import { useState } from 'react'
+import { parseWithZod } from '@conform-to/zod/v4'
+import { useId, useState } from 'react'
 import { useFetcher } from 'react-router'
 import { ErrorList } from '#app/components/forms.tsx'
 import { Button } from '#app/components/ui/button.tsx'
+import { Chip } from '#app/components/ui/chip.tsx'
 import { Input } from '#app/components/ui/input.tsx'
 import { Label } from '#app/components/ui/label.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
-import { MEAL_TYPES, MEAL_TYPE_LABELS } from '#app/utils/date.ts'
+import { MEAL_TYPES, MEAL_TYPE_LABELS, type MealType } from '#app/utils/date.ts'
+import { MealDetailsSchema } from '#app/utils/meal-plan-validation.ts'
 import { servingWallTime } from '#app/utils/serving-time.ts'
 import { type PlanMeal } from './meal-card.tsx'
 
 export function MealDetailsForm({
 	meal,
 	onDone,
+	onSubmitMove,
 	inSheet = false,
 }: {
 	meal: PlanMeal
 	onDone: () => void
+	/** Submits a valid date-changing save via a route-level fetcher so cross-week moves survive unmount. */
+	onSubmitMove?: (formData: FormData) => boolean
 	/** A sheet closes by its own Close and puts Save full width. */
 	inSheet?: boolean
 }) {
+	const labelGroupId = useId()
+	const [label, setLabel] = useState<MealType | null>(
+		(meal.label as MealType | null) ?? null,
+	)
+	const [clientErrors, setClientErrors] = useState<string[]>([])
 	const fetcher = useFetcher<{
 		status: string
 		submission?: SubmissionResult
@@ -39,11 +50,49 @@ export function MealDetailsForm({
 			? servingWallTime(new Date(meal.servingAt), meal.servingTimeZone)
 			: ''
 
+	const errors =
+		clientErrors.length > 0
+			? clientErrors
+			: Object.values(fetcher.data?.submission?.error ?? {}).flat()
+
 	return (
-		<fetcher.Form method="POST" className="space-y-3">
+		<fetcher.Form
+			method="POST"
+			className="space-y-3"
+			onSubmit={(event) => {
+				const formData = new FormData(event.currentTarget)
+				const nextDate = formData.get('date')
+				if (
+					onSubmitMove &&
+					typeof nextDate === 'string' &&
+					nextDate &&
+					nextDate !== meal.dateStr
+				) {
+					const submission = parseWithZod(formData, {
+						schema: MealDetailsSchema,
+					})
+					if (submission.status !== 'success') {
+						event.preventDefault()
+						const reply = submission.reply()
+						setClientErrors(
+							Object.values(reply.error ?? {})
+								.flat()
+								.filter((msg): msg is string => typeof msg === 'string'),
+						)
+						return
+					}
+					setClientErrors([])
+					event.preventDefault()
+					if (onSubmitMove(formData)) onDone()
+					return
+				}
+				setClientErrors([])
+			}}
+		>
 			<input type="hidden" name="intent" value="updateMealDetails" />
 			<input type="hidden" name="mealId" value={meal.id} />
 			<input type="hidden" name="timeZone" value={timeZone} />
+			<input type="hidden" name="label" value={label ?? ''} />
 
 			<div>
 				<Label htmlFor={`date-${meal.id}`} className="mb-1 block">
@@ -60,22 +109,27 @@ export function MealDetailsForm({
 			</div>
 
 			<div>
-				<Label htmlFor={`label-${meal.id}`} className="mb-1 block">
-					Label
-				</Label>
-				<select
-					id={`label-${meal.id}`}
-					name="label"
-					defaultValue={meal.label ?? ''}
-					className="border-input bg-background desktop:h-9 h-11 w-full rounded-md border px-2 text-base"
+				<p
+					id={labelGroupId}
+					className="text-muted-foreground text-label mb-1.5 font-semibold"
 				>
-					<option value="">No label</option>
+					Label <span className="font-normal">(optional)</span>
+				</p>
+				<div
+					role="group"
+					aria-labelledby={labelGroupId}
+					className="flex flex-wrap gap-2"
+				>
 					{MEAL_TYPES.map((type) => (
-						<option key={type} value={type}>
+						<Chip
+							key={type}
+							pressed={label === type}
+							onClick={() => setLabel(label === type ? null : type)}
+						>
 							{MEAL_TYPE_LABELS[type]}
-						</option>
+						</Chip>
 					))}
-				</select>
+				</div>
 			</div>
 
 			<div>
@@ -125,9 +179,7 @@ export function MealDetailsForm({
 
 			{/* The Meal editor keeps its 14px error line. */}
 			<div role="alert" className="[&_li]:text-sm">
-				<ErrorList
-					errors={Object.values(fetcher.data?.submission?.error ?? {}).flat()}
-				/>
+				<ErrorList errors={errors} />
 			</div>
 			{inSheet ? (
 				<Button

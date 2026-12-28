@@ -95,38 +95,34 @@ export function AddToPlanPicker({
 				<input type="hidden" name="timeZone" value={timeZone} />
 			) : null}
 
-			<div>
-				<p id={dayGroupLabelId} className={sectionLabelClass}>
-					Day
-				</p>
-				<div
-					role="group"
-					aria-labelledby={dayGroupLabelId}
-					className="flex flex-wrap gap-2"
-				>
-					{Array.from({ length: 7 }, (_, i) => {
-						const d = addDaysUTC(todayUTC, i)
-						const val = serializeDate(d)
-						const chipText =
-							i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatShortDay(d)
-						return (
-							<Chip
-								key={val}
-								onClick={() => onDateChange(val)}
-								pressed={date === val}
-							>
-								{chipText}
-							</Chip>
-						)
-					})}
+			<div className="space-y-2.5">
+				<div>
+					<p id={dayGroupLabelId} className={sectionLabelClass}>
+						Day
+					</p>
+					<div
+						role="group"
+						aria-labelledby={dayGroupLabelId}
+						className="flex flex-wrap gap-2"
+					>
+						{Array.from({ length: 7 }, (_, i) => {
+							const d = addDaysUTC(todayUTC, i)
+							const val = serializeDate(d)
+							const chipText =
+								i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatShortDay(d)
+							return (
+								<Chip
+									key={val}
+									onClick={() => onDateChange(val)}
+									pressed={date === val}
+								>
+									{chipText}
+								</Chip>
+							)
+						})}
+					</div>
 				</div>
-			</div>
 
-			<div
-				className={
-					showMenuOptions ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : undefined
-				}
-			>
 				<div>
 					<label htmlFor={dateInputId} className={sectionLabelClass}>
 						Date
@@ -140,33 +136,33 @@ export function AddToPlanPicker({
 						onChange={(event) => onDateChange(event.target.value)}
 					/>
 				</div>
-
-				{showMenuOptions ? (
-					<>
-						<div>
-							<label htmlFor={timeInputId} className={sectionLabelClass}>
-								Serving time
-							</label>
-							<Input id={timeInputId} type="time" name="time" />
-						</div>
-						<div>
-							<label htmlFor={guestsInputId} className={sectionLabelClass}>
-								Guests
-							</label>
-							<Input
-								id={guestsInputId}
-								type="number"
-								inputMode="numeric"
-								enterKeyHint="done"
-								name="guestCount"
-								min={1}
-								max={999}
-								defaultValue={defaultGuestCount ?? ''}
-							/>
-						</div>
-					</>
-				) : null}
 			</div>
+
+			{showMenuOptions ? (
+				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					<div>
+						<label htmlFor={timeInputId} className={sectionLabelClass}>
+							Serving time
+						</label>
+						<Input id={timeInputId} type="time" name="time" />
+					</div>
+					<div>
+						<label htmlFor={guestsInputId} className={sectionLabelClass}>
+							Guests
+						</label>
+						<Input
+							id={guestsInputId}
+							type="number"
+							inputMode="numeric"
+							enterKeyHint="done"
+							name="guestCount"
+							min={1}
+							max={999}
+							defaultValue={defaultGuestCount ?? ''}
+						/>
+					</div>
+				</div>
+			) : null}
 
 			<div>
 				<p id={labelGroupLabelId} className={sectionLabelClass}>

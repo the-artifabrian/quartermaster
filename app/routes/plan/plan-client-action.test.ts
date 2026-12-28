@@ -95,3 +95,47 @@ test('a Single Fetch 404 ErrorResponse from updateMealDetails resolves as gone',
 		),
 	).toEqual({ status: 'gone' })
 })
+
+test('refreshMealShopping maps 404 to gone, 5xx/network to error, and propagates redirects/auth errors', async () => {
+	expect(
+		await clientAction(
+			args('refreshMealShopping', () =>
+				Promise.reject(errorResponse(404, 'Not Found', 'Meal not found')),
+			),
+		),
+	).toEqual({ status: 'gone' })
+
+	expect(
+		await clientAction(
+			args('refreshMealShopping', () =>
+				Promise.reject(new Response('Not Found', { status: 404 })),
+			),
+		),
+	).toEqual({ status: 'gone' })
+
+	expect(
+		await clientAction(
+			args('refreshMealShopping', () =>
+				Promise.reject(errorResponse(500, 'Internal Server Error')),
+			),
+		),
+	).toEqual({ status: 'error', offline: false })
+
+	expect(
+		await clientAction(
+			args('refreshMealShopping', () =>
+				Promise.reject(new TypeError('Failed to fetch')),
+			),
+		),
+	).toEqual({ status: 'error', offline: true })
+
+	const login = redirect('/login?redirectTo=%2Fplan')
+	await expect(
+		clientAction(args('refreshMealShopping', () => Promise.reject(login))),
+	).rejects.toBe(login)
+
+	const forbidden = errorResponse(403, 'Forbidden')
+	await expect(
+		clientAction(args('refreshMealShopping', () => Promise.reject(forbidden))),
+	).rejects.toBe(forbidden)
+})

@@ -86,6 +86,7 @@ export function ItemRow({
 	withPhoto,
 	mealId,
 	controls,
+	dayControls,
 	onRemove,
 }: {
 	item: PlanMealItem
@@ -97,6 +98,8 @@ export function ItemRow({
 	mealId?: string
 	/** In the agenda: the Meal's + and dots, on its first dish row. */
 	controls?: ReactNode
+	/** On a phone's day: inline + and dots for a single-dish unlabeled Meal. */
+	dayControls?: ReactNode
 	/** In the agenda: called once the trash has removed the dish. */
 	onRemove?: () => void
 }) {
@@ -127,28 +130,27 @@ export function ItemRow({
 			<input type="hidden" name="cooked" value={String(!isCooked)} />
 			<button
 				type="submit"
-				className={day ? DAY_COOKED_TOGGLE : COOKED_TOGGLE}
+				className={cn(
+					day ? DAY_COOKED_TOGGLE : COOKED_TOGGLE,
+					day && dayControls && 'mr-0',
+				)}
 				aria-label={
 					isCooked
 						? `Mark ${item.recipeTitle} not cooked`
 						: `Mark ${item.recipeTitle} cooked`
 				}
 			>
-				{day ? (
-					<CheckCircle
-						checked={isCooked}
-						className={cn(
-							'group-active/cooked:scale-[0.97]',
-							!isCooked && 'group-hover/cooked:border-primary',
-						)}
-					/>
-				) : isCooked ? (
-					<span className="border-primary-fill bg-primary-fill text-primary-foreground flex size-5 items-center justify-center rounded-full border-2 transition-colors">
-						<Icon name="check" className="size-3" />
-					</span>
-				) : (
-					<span className="border-control-edge hover:border-primary flex size-5 items-center justify-center rounded-full border-2 transition-colors" />
-				)}
+				<CheckCircle
+					checked={isCooked}
+					className={cn(
+						'group-active/cooked:scale-[0.97]',
+						!day && 'size-5',
+						!isCooked &&
+							(day
+								? 'group-hover/cooked:border-primary'
+								: 'hover:border-primary'),
+					)}
+				/>
 			</button>
 		</cookedFetcher.Form>
 	)
@@ -254,9 +256,9 @@ export function ItemRow({
 	) : null
 
 	if (day) {
-		// The name, then the trash when there is one, the scale field and the
-		// cooked circle on the right edge. The circles and the scale fields of
-		// a day each form a column.
+		// The name, then the trash when there is one, the scale field, the
+		// cooked circle, and (when collapsed onto a single unlabeled dish row)
+		// the inline + and dots.
 		return (
 			<div>
 				<div className="flex items-center gap-1">
@@ -264,6 +266,7 @@ export function ItemRow({
 					{remove}
 					{scale}
 					{cookedToggle}
+					{dayControls}
 				</div>
 				{note}
 			</div>

@@ -432,7 +432,7 @@ test('Shopping list flow: pick from Plan → verify items → add manual → che
 	}
 	await expectLocalPendingFeedback({
 		page,
-		button: page.getByRole('button', { name: /add 2 from 1 meal/i }),
+		button: page.getByRole('button', { name: /add 2 to next shop/i }),
 		statusName: 'Adding picked Meals to Shopping',
 	})
 
@@ -653,7 +653,7 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 		name: /every line in Chicken traybake/,
 	})
 	await expect(mealBox).toHaveAttribute('aria-pressed', 'mixed')
-	await expect(addButton).toHaveText('Add 1 from 1 Meal')
+	await expect(addButton).toHaveText('Add 1 to Next shop')
 	await addButton.click()
 	await expect(picker).toBeHidden()
 	await expect.poll(saved).toEqual([
@@ -689,7 +689,7 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 	await expect(lineButton('salt')).toHaveAttribute('aria-pressed', 'true')
 	await expect(mealBoxes).toHaveAttribute('aria-pressed', 'true')
 	await expect(disclosure).toHaveAccessibleDescription('')
-	await expect(addButton).toHaveText('Add 1 from 1 Meal')
+	await expect(addButton).toHaveText('Add 1 to Next shop')
 	await lineButton('salt').click()
 	await expect(mealBoxes).toHaveCount(0)
 	await expect(addButton).toBeDisabled()
@@ -742,6 +742,128 @@ test('From Plan shows what a Meal already put on Shopping as on the list, and th
 			['chicken thighs', 'next'],
 			['lemon', 'next'],
 		])
+})
+
+test('From Plan Meal-level Update Meal refreshes changed lines while preserving other Meals state', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const today = browserToday()
+	const weekStart = getWeekStart(today)
+	const [roast, pasta] = await Promise.all([
+		prisma.recipe.create({
+			data: {
+				title: 'Herb Roast',
+				userId: user.id,
+				householdId: user.householdId,
+				ingredients: {
+					create: [{ name: 'potatoes', amount: '2', unit: 'kg', order: 0 }],
+				},
+			},
+		}),
+		prisma.recipe.create({
+			data: {
+				title: 'Simple Pasta',
+				userId: user.id,
+				householdId: user.householdId,
+				ingredients: {
+					create: [
+						{ name: 'penne', amount: '250', unit: 'g', order: 0 },
+						{ name: 'basil', amount: '1', unit: 'bunch', order: 1 },
+					],
+				},
+			},
+		}),
+	])
+	const plan = await prisma.mealPlan.create({
+		data: { householdId: user.householdId, weekStart },
+	})
+	const roastMeal = await prisma.meal.create({
+		data: {
+			mealPlanId: plan.id,
+			date: today,
+			order: 0,
+			recipeItems: {
+				create: {
+					recipeId: roast.id,
+					recipeTitle: roast.title,
+					scaleMultiplier: 2,
+					order: 0,
+				},
+			},
+		},
+	})
+	await prisma.meal.create({
+		data: {
+			mealPlanId: plan.id,
+			date: today,
+			order: 1,
+			recipeItems: {
+				create: { recipeId: pasta.id, recipeTitle: pasta.title, order: 0 },
+			},
+		},
+	})
+	const list = await prisma.shoppingList.create({
+		data: { userId: user.id, householdId: user.householdId, name: 'Shopping' },
+	})
+	// Old amount (2 kg) is on Shopping; Meal is now scaled 2x (needs 4 kg) -> changed!
+	const item = await prisma.shoppingListItem.create({
+		data: {
+			listId: list.id,
+			name: 'potatoes',
+			quantity: '2',
+			unit: 'kg',
+			source: 'plan',
+			horizon: 'next',
+		},
+	})
+	await prisma.mealShoppingContribution.create({
+		data: {
+			mealId: roastMeal.id,
+			itemId: item.id,
+			name: 'potatoes',
+			canonicalName: 'potato',
+			quantity: '2',
+			unit: 'kg',
+		},
+	})
+
+	await page.goto('/shopping')
+	const fromPlan = page.getByRole('button', { name: /^From Plan/ })
+	await hydrated(fromPlan)
+	await fromPlan.click()
+	const picker = page.getByRole('dialog')
+	await expect(picker.getByText(/2 kg on Shopping · Changed/)).toBeVisible()
+
+	// Customize the second Meal: untick basil and collapse it.
+	const basilButton = picker.getByRole('button', { name: /^basil/ })
+	await basilButton.click()
+	await expect(basilButton).toHaveAttribute('aria-pressed', 'false')
+	const pastaDisclosure = picker
+		.locator('[aria-controls^="plan-picker-"]')
+		.filter({ hasText: 'Simple Pasta' })
+	await pastaDisclosure.click()
+	await expect(pastaDisclosure).toHaveAttribute('aria-expanded', 'false')
+
+	// Click Meal-level Update Meal for Herb Roast.
+	await picker
+		.getByRole('button', { name: 'Update Herb Roast on Shopping' })
+		.click()
+	await expect(page.getByText('Shopping updated')).toBeVisible()
+	await expect(picker.getByText(/2 kg on Shopping · Changed/)).toHaveCount(0)
+
+	// Other Meal's collapse state and unticked basil stayed preserved.
+	await expect(pastaDisclosure).toHaveAttribute('aria-expanded', 'false')
+	await pastaDisclosure.click()
+	await expect(picker.getByRole('button', { name: /^basil/ })).toHaveAttribute(
+		'aria-pressed',
+		'false',
+	)
+	await expect(picker.getByRole('button', { name: /^penne/ })).toHaveAttribute(
+		'aria-pressed',
+		'true',
+	)
 })
 
 test('From Staples is removed; switching to Staples lets Need add, move from Later, and resurface checked items', async ({
@@ -1046,7 +1168,7 @@ test('a comma decimal reads as one number on the Recipe, when scaled, and in the
 	await expect(flourLine).toContainText('On Shopping, not this Meal’s amount')
 	await flourLine.click()
 	await expect(flourLine).toHaveAttribute('aria-pressed', 'true')
-	await page.getByRole('button', { name: /add 1 from 1 meal/i }).click()
+	await page.getByRole('button', { name: /add 1 to next shop/i }).click()
 	await expect.poll(savedFlour).toEqual([
 		{
 			name: 'flour',

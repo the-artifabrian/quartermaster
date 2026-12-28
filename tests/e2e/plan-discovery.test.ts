@@ -355,9 +355,12 @@ test('Plan Add Meal supports To try, time, course, season, ingredient search, an
 
 	const search = desktop.getByPlaceholder('Search Recipes and Menus…')
 	await expect(search).toBeVisible()
-	const picker = search.locator('xpath=ancestor::fieldset[1]')
+	const picker = search.locator(
+		'xpath=ancestor::div[contains(@class,"space-y-2")][1]',
+	)
 
-	// Factual cues: On this week's Plan, Last planned, and Shares (excluding Staple olive oil)
+	// Factual cues are capped to at most 1 highest-priority cue:
+	// Matches > On this week's Plan > Shares <1 ingredient> > Last planned.
 	await expect(
 		picker.getByRole('button', { name: /Herb Taco Bowl/ }),
 	).toContainText('On this week’s Plan')
@@ -366,8 +369,10 @@ test('Plan Add Meal supports To try, time, course, season, ingredient search, an
 		serializeDate(weekStart),
 	)
 	const salsaOption = picker.getByRole('button', { name: /Avocado Salsa/ })
-	await expect(salsaOption).toContainText(`Last planned ${expectedLastPlanned}`)
 	await expect(salsaOption).toContainText('Shares coriander')
+	await expect(salsaOption).not.toContainText(
+		`Last planned ${expectedLastPlanned}`,
+	)
 	await expect(salsaOption).not.toContainText('olive oil')
 	await expect(
 		picker.getByRole('button', { name: /Slow Winter Stew/ }),
@@ -521,6 +526,54 @@ test('on a phone, To try toggles from the Recipe menu and filters work inside th
 	await expect(
 		sheet.getByRole('button', { name: /Sunday Roast/ }),
 	).toBeVisible()
+
+	// Menus hidden note + 0-result empty state with Clear filters button.
+	const menu = await prisma.menu.create({
+		data: {
+			title: 'Weekend Feast',
+			titleKey: 'weekend feast',
+			householdId: user.householdId,
+			sections: {
+				create: {
+					name: null,
+					order: 0,
+					items: {
+						create: {
+							kind: 'recipe',
+							order: 0,
+							recipeId: target.id,
+							recipeTitle: target.title,
+							scaleMultiplier: 1,
+						},
+					},
+				},
+			},
+		},
+	})
+	await page.goto('/plan')
+	const addMealAgain = page.getByRole('button', { name: /^Add Meal to/ })
+	await hydrated(addMealAgain)
+	await addMealAgain.click()
+	const sheetAgain = page.getByRole('dialog', { name: 'Add Meal' })
+	await expect(
+		sheetAgain.getByRole('button', { name: /Weekend Feast/ }),
+	).toBeVisible()
+	await sheetAgain.getByRole('button', { name: /^Toggle filters/ }).click()
+	await sheetAgain.getByRole('button', { name: 'To try', exact: true }).click()
+	await expect(
+		sheetAgain.getByText('Menus hidden while filtering'),
+	).toBeVisible()
+	await sheetAgain.getByPlaceholder('Search Recipes and Menus…').fill('zzzzzz')
+	await expect(
+		sheetAgain.getByText('No Recipes match these filters'),
+	).toBeVisible()
+	await sheetAgain
+		.getByRole('button', { name: 'Clear filters', exact: true })
+		.click()
+	await expect(
+		sheetAgain.getByText('Menus hidden while filtering'),
+	).toHaveCount(0)
+	await prisma.menu.delete({ where: { id: menu.id } })
 
 	// Toggle back off via the phone ⋯ menu
 	await page.goto(`/recipes/${target.id}`)

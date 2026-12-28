@@ -47,6 +47,7 @@ import {
 import { Button } from './ui/button.tsx'
 import { Icon } from './ui/icon.tsx'
 import { Input } from './ui/input.tsx'
+import { Switch } from './ui/switch.tsx'
 
 type RecipeFormProps = {
 	recipe?: {
@@ -57,6 +58,7 @@ type RecipeFormProps = {
 		totalTime?: number | null
 		yieldAmount?: number | null
 		yieldLabel?: string | null
+		toTry?: boolean | null
 		sourceUrl?: string | null
 		notes?: string | null
 		image?: { objectKey: string; altText?: string | null } | null
@@ -92,12 +94,18 @@ function detailsSummary(details: {
 	notes: string
 	activeTime: string
 	totalTime: string
+	yieldAmount: string
+	yieldLabel: string
 }): string {
 	const parts: string[] = []
 	const total = parseMinutes(details.totalTime)
 	const active = parseMinutes(details.activeTime)
 	if (total != null) parts.push(formatDuration(total))
 	else if (active != null) parts.push(`${formatDuration(active)} active`)
+	const yieldText = [details.yieldAmount.trim(), details.yieldLabel.trim()]
+		.filter(Boolean)
+		.join(' ')
+	if (yieldText) parts.push(yieldText)
 	if (details.description.trim()) parts.push('Description')
 	if (details.sourceUrl.trim()) parts.push('Source')
 	if (details.notes.trim()) parts.push('Notes')
@@ -130,17 +138,17 @@ function FormSection({
 			className="group/section border-border/50 border-t [&>summary]:list-none [&>summary::-webkit-details-marker]:hidden"
 		>
 			<summary className="phone:pt-5 phone:pb-3 flex cursor-pointer items-center gap-2 py-3.5 select-none">
-				<Icon
-					name="chevron-down"
-					size="sm"
-					className="text-muted-foreground transition-transform group-not-open/section:-rotate-90"
-				/>
 				<h3 className={sectionHeadingClass}>{title}</h3>
 				{summary && (
 					<span className="text-muted-foreground text-label self-baseline">
 						{summary}
 					</span>
 				)}
+				<Icon
+					name="chevron-down"
+					size="sm"
+					className="text-muted-foreground ml-auto shrink-0 transition-transform group-not-open/section:-rotate-90"
+				/>
 			</summary>
 			<div className="pb-6">
 				{errors?.length ? (
@@ -232,12 +240,16 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 	const [classificationCount, setClassificationCount] = useState(
 		recipe?.metadataValueIds?.length ?? 0,
 	)
+	const [toTry, setToTry] = useState(Boolean(recipe?.toTry))
+	const toTryId = useId()
 	const [details, setDetails] = useState({
 		description: recipe?.description ?? '',
 		sourceUrl: recipe?.sourceUrl ?? '',
 		notes: recipe?.notes ?? '',
 		activeTime: recipe?.activeTime?.toString() ?? '',
 		totalTime: recipe?.totalTime?.toString() ?? '',
+		yieldAmount: recipe?.yieldAmount?.toString() ?? '',
+		yieldLabel: recipe?.yieldLabel ?? '',
 	})
 	const photoInput = useRef<HTMLInputElement>(null)
 	const previewStateRef = useRef<{ seq: number; reader: FileReader | null }>({
@@ -462,56 +474,6 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 					excludeRecipeId={recipe?.id}
 					rowErrors={ingredientErrors.rows}
 				/>
-				<div className="mt-6 space-y-2">
-					<p className="text-muted-foreground text-label font-semibold">
-						This Recipe makes
-					</p>
-					<div className="flex min-w-0 items-center gap-2">
-						<Input
-							key={yieldAmountKey}
-							{...yieldAmountProps}
-							step="any"
-							inputMode="decimal"
-							enterKeyHint="done"
-							placeholder="4"
-							aria-label="Amount this Recipe makes"
-							aria-invalid={
-								fields.yieldAmount.errors?.length ? true : undefined
-							}
-							aria-describedby={fields.yieldAmount.errorId}
-							className="w-24 shrink-0 tabular-nums"
-						/>
-						<Input
-							key={yieldLabelKey}
-							{...yieldLabelProps}
-							list="yield-label-suggestions"
-							placeholder="servings, dough balls, loaves…"
-							aria-label="What this Recipe makes"
-							aria-invalid={fields.yieldLabel.errors?.length ? true : undefined}
-							aria-describedby={fields.yieldLabel.errorId}
-							className="min-w-0 flex-1"
-						/>
-					</div>
-					<p className="text-muted-foreground text-label">
-						Optional, like 4 servings or 2 dough balls. Leave both blank if
-						you’re not sure.
-					</p>
-					<ErrorList
-						id={fields.yieldAmount.errorId}
-						errors={fields.yieldAmount.errors}
-					/>
-					<ErrorList
-						id={fields.yieldLabel.errorId}
-						errors={fields.yieldLabel.errors}
-					/>
-					<datalist id="yield-label-suggestions">
-						{['servings', 'pieces', 'batch', 'cake', 'loaf'].map(
-							(suggestion) => (
-								<option key={suggestion} value={suggestion} />
-							),
-						)}
-					</datalist>
-				</div>
 			</FormSection>
 			{ingredients.map((ingredient, index) => (
 				<div key={ingredient.id ?? index}>
@@ -762,6 +724,71 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 							/>
 						</div>
 					</div>
+
+					<div className="space-y-2">
+						<p className="text-muted-foreground text-label font-semibold">
+							This Recipe makes
+						</p>
+						<div className="flex min-w-0 items-center gap-2">
+							<Input
+								key={yieldAmountKey}
+								{...yieldAmountProps}
+								step="any"
+								inputMode="decimal"
+								enterKeyHint="done"
+								placeholder="4"
+								aria-label="Amount this Recipe makes"
+								aria-invalid={
+									fields.yieldAmount.errors?.length ? true : undefined
+								}
+								aria-describedby={fields.yieldAmount.errorId}
+								onChange={(event) =>
+									setDetails((current) => ({
+										...current,
+										yieldAmount: event.target.value,
+									}))
+								}
+								className="w-24 shrink-0 tabular-nums"
+							/>
+							<Input
+								key={yieldLabelKey}
+								{...yieldLabelProps}
+								list="yield-label-suggestions"
+								placeholder="servings, dough balls, loaves…"
+								aria-label="What this Recipe makes"
+								aria-invalid={
+									fields.yieldLabel.errors?.length ? true : undefined
+								}
+								aria-describedby={fields.yieldLabel.errorId}
+								onChange={(event) =>
+									setDetails((current) => ({
+										...current,
+										yieldLabel: event.target.value,
+									}))
+								}
+								className="min-w-0 flex-1"
+							/>
+						</div>
+						<p className="text-muted-foreground text-label">
+							Optional, like 4 servings or 2 dough balls. Leave both blank if
+							you’re not sure.
+						</p>
+						<ErrorList
+							id={fields.yieldAmount.errorId}
+							errors={fields.yieldAmount.errors}
+						/>
+						<ErrorList
+							id={fields.yieldLabel.errorId}
+							errors={fields.yieldLabel.errors}
+						/>
+						<datalist id="yield-label-suggestions">
+							{['servings', 'pieces', 'batch', 'cake', 'loaf'].map(
+								(suggestion) => (
+									<option key={suggestion} value={suggestion} />
+								),
+							)}
+						</datalist>
+					</div>
 				</div>
 			</FormSection>
 
@@ -784,6 +811,20 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 					onSelectionCountChange={setClassificationCount}
 				/>
 			</FormSection>
+
+			<div className="border-border/50 flex min-h-11 items-center justify-between gap-4 border-t pt-4">
+				<input type="hidden" name="toTryField" value="1" />
+				<input type="hidden" name="toTry" value={toTry ? 'true' : 'false'} />
+				<label htmlFor={toTryId} className="min-w-0 flex-1">
+					<span className="text-foreground block text-base font-medium">
+						Save to try
+					</span>
+					<span className="text-muted-foreground text-label block">
+						Keeps it easy to find until you cook it.
+					</span>
+				</label>
+				<Switch id={toTryId} checked={toTry} onCheckedChange={setToTry} />
+			</div>
 		</Form>
 	)
 }

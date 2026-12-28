@@ -99,7 +99,7 @@ export function LibraryTitle({
 						className={cn(
 							'flex min-h-11 items-center',
 							current
-								? 'text-foreground transition-opacity active:opacity-60'
+								? 'text-foreground after:bg-primary relative transition-opacity after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-full active:opacity-60'
 								: 'text-faint hover:text-muted-foreground active:text-muted-foreground',
 						)}
 					>

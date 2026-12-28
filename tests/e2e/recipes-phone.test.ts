@@ -19,6 +19,7 @@ type RecipeSeed = {
 	description?: string
 	totalTime?: number
 	isFavorite?: boolean
+	toTry?: boolean
 	photo?: boolean
 	cuisine?: string
 }
@@ -50,6 +51,7 @@ async function seedRecipes(
 				description: recipe.description ?? null,
 				totalTime: recipe.totalTime ?? null,
 				isFavorite: recipe.isFavorite ?? false,
+				toTry: recipe.toTry ?? false,
 				userId: user.id,
 				householdId: user.householdId,
 				createdAt: at,
@@ -288,9 +290,10 @@ test.describe('the search row', () => {
 		await expect.poll(scrollY).toBe(1500)
 		await toggle.focus()
 		for (const control of [
+			page.getByRole('button', { name: 'Show favorites only' }),
+			page.getByRole('button', { name: 'Show To try only' }),
 			sort,
 			page.getByRole('combobox', { name: 'Filter by cook time' }),
-			page.getByRole('button', { name: 'Show favorites only' }),
 		]) {
 			await page.keyboard.press('Tab')
 			await expect(control).toBeFocused()
@@ -492,7 +495,7 @@ test.describe('the search row', () => {
 test.describe('the filters', () => {
 	async function openWithChoices(page: Page, url: string) {
 		await page.goto(url)
-		const toggle = page.getByRole('button', { name: 'Toggle filters' })
+		const toggle = page.getByRole('button', { name: /^Toggle filters/ })
 		await hydrated(toggle)
 		if ((await toggle.getAttribute('aria-expanded')) === 'false') {
 			await toggle.tap()
@@ -502,7 +505,7 @@ test.describe('the filters', () => {
 		return row
 	}
 
-	test('open as one row that scrolls sideways, with a chosen chip tinted and ringed', async ({
+	test('keeps Favorites and To try reachable in 1 tap under search, wraps secondary chips, and reports active count in toggle aria-label', async ({
 		page,
 		login,
 	}) => {
@@ -510,27 +513,18 @@ test.describe('the filters', () => {
 		await seedRecipes(user, [
 			{ title: 'Hummus', isFavorite: true, cuisine: 'Levantine' },
 		])
-		const row = await openWithChoices(page, '/recipes?favorites=true')
-		await expect(
-			page.getByRole('button', { name: 'Toggle filters' }),
-		).toContainText('1')
-		const chips = row.locator(':scope > *')
-		const tops = await chips.evaluateAll((elements) =>
-			elements.map((element) =>
-				Math.round(element.getBoundingClientRect().top),
-			),
-		)
-		expect(tops.length).toBe(7)
-		expect(new Set(tops).size).toBe(1)
-		// The row scrolls rather than squeezing a chip.
-		for (const chip of await chips.all()) await expectThumbSized(chip)
-		expect(
-			await row.evaluate(
-				(element) => element.scrollWidth > element.clientWidth,
-			),
-		).toBe(true)
+		await page.goto('/recipes?favorites=true')
+		const toggle = page.getByRole('button', {
+			name: 'Toggle filters (1 active)',
+		})
+		await expect(toggle).toBeVisible()
+		await expect(toggle).toContainText('1')
+
 		const favorites = page.getByRole('button', { name: 'Show all Recipes' })
+		await expect(favorites).toBeVisible()
 		await expect(favorites).toHaveAttribute('aria-pressed', 'true')
+		const toTry = page.getByRole('button', { name: 'Show To try only' })
+		await expect(toTry).toBeVisible()
 		const look = await favorites.evaluate((element) => {
 			const probe = document.createElement('div')
 			probe.style.background = 'var(--primary-tint)'
@@ -542,71 +536,60 @@ test.describe('the filters', () => {
 				tint: got.backgroundColor === want.backgroundColor,
 				text: got.color === want.color,
 				edge: got.borderTopColor === want.color,
-				// The ring is drawn inside the edge, so the two make it thicker.
 				ring: got.boxShadow.includes(`${want.color} 0px 0px 0px 0.5px inset`),
 			}
 			probe.remove()
 			return result
 		})
 		expect(look).toEqual({ tint: true, text: true, edge: true, ring: true })
+
+		const row = page.locator('[data-recipes-chips]')
+		await expect(row).toBeVisible()
+		// Secondary controls wrap cleanly instead of overflowing horizontally.
+		expect(
+			await row.evaluate(
+				(element) => element.scrollWidth <= element.clientWidth + 1,
+			),
+		).toBe(true)
+		const visibleChips = row.locator(':scope > *:visible')
+		expect(await visibleChips.count()).toBe(5)
+		for (const chip of await visibleChips.all()) {
+			await expectThumbSized(chip)
+		}
 	})
 
-	test('a chip reached from the keyboard comes fully into the row, both ways, without moving the page', async ({
+	test('phone quick pills work with the filter drawer closed', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
 		await seedRecipes(user, [
-			...many(30),
-			{ title: 'Hummus', cuisine: 'Levantine' },
+			{ title: 'Hummus', isFavorite: true },
+			{ title: 'Toast' },
 		])
-		const row = await openWithChoices(page, '/recipes')
-		const scrollY = () => page.evaluate(() => window.scrollY)
-		await page.evaluate(() => window.scrollTo(0, 900))
-		await expect.poll(scrollY).toBe(900)
-		const chips = await row.locator(':scope > *').all()
-		expect(chips).toHaveLength(7)
-		const fullyInRow = (chip: Locator) =>
-			chip.evaluate((element) => {
-				const chip = element.getBoundingClientRect()
-				const row = element.parentElement!.getBoundingClientRect()
-				return chip.left >= row.left && chip.right <= row.right
-			})
-		await page.getByRole('button', { name: 'Toggle filters' }).focus()
-		for (const chip of chips) {
-			await page.keyboard.press('Tab')
-			await expect(chip).toBeFocused()
-			expect(await fullyInRow(chip)).toBe(true)
-			expect(await scrollY()).toBe(900)
-		}
-		for (const chip of [...chips].reverse().slice(1)) {
-			await page.keyboard.press('Shift+Tab')
-			await expect(chip).toBeFocused()
-			expect(await fullyInRow(chip)).toBe(true)
-			expect(await scrollY()).toBe(900)
-		}
+		await page.goto('/recipes')
+		const toggle = page.getByRole('button', { name: 'Toggle filters' })
+		await hydrated(toggle)
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+		const fav = page.getByRole('button', { name: 'Show favorites only' })
+		const toTry = page.getByRole('button', { name: 'Show To try only' })
+		await expect(fav).toBeVisible()
+		await expect(toTry).toBeVisible()
+		await fav.tap()
+		await expect(page).toHaveURL(/favorites=true/)
+		await expect(recipeLink(page, 'Hummus')).toBeVisible()
+		await expect(recipeLink(page, 'Toast')).toHaveCount(0)
 	})
 
-	test('a menu opened from a chip half off the screen opens on the screen', async ({
+	test('a menu opened from a secondary chip opens on the screen', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
 		await seedRecipes(user, [{ title: 'Hummus', cuisine: 'Levantine' }])
-		const row = await openWithChoices(page, '/recipes')
+		await openWithChoices(page, '/recipes')
 		const course = page.getByRole('button', { name: /^Course/ })
-		// Scroll the row so the chip straddles the right edge of the screen.
-		await row.evaluate((element) => {
-			const chip = [...element.querySelectorAll('button')].find((button) =>
-				button.textContent?.startsWith('Course'),
-			)!
-			element.scrollLeft =
-				chip.offsetLeft - element.clientWidth + chip.offsetWidth / 2
-		})
-		const chipBox = await box(course)
-		expect(chipBox.x).toBeLessThan(390)
-		expect(chipBox.x + chipBox.width).toBeGreaterThan(390)
-		await page.touchscreen.tap(chipBox.x + 12, chipBox.y + chipBox.height / 2)
+		await course.tap()
 		const menu = page.getByRole('menu')
 		await expect(menu).toBeVisible()
 		const menuBox = await box(menu)
@@ -808,7 +791,7 @@ test.describe('a row', () => {
 			},
 			{ title: 'Lentil soup', description: 'Red lentils and cumin.' },
 			{ title: 'Toast' },
-			{ title: 'Banana bread', totalTime: 75 },
+			{ title: 'Banana bread', totalTime: 75, toTry: true },
 		])
 		await page.goto('/recipes')
 		const shakshuka = recipeLink(page, 'Shakshuka')
@@ -860,7 +843,13 @@ test.describe('a row', () => {
 		).toHaveText('Red lentils and cumin.')
 		await expect(
 			recipeLink(page, 'Banana bread').locator('[data-recipe-meta]'),
-		).toHaveText('1 hr 15 min')
+		).toHaveText('To try · 1 hr 15 min')
+		// No second inline icon in the phone title row for To try.
+		await expect(
+			recipeLink(page, 'Banana bread')
+				.getByRole('heading')
+				.locator('[data-to-try]'),
+		).toHaveCount(0)
 
 		// A cook-time filter says when the time is unknown.
 		await page.goto('/recipes?maxTime=60')

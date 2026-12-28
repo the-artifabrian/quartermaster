@@ -105,3 +105,35 @@ test('headings created via Add Heading convert to empty ingredients', async () =
 	expect(state[0]).toMatchObject({ name: 'Sauce', isHeading: false })
 	expect(state[0]!.amount).toBeUndefined()
 })
+
+test('tucks notes and link behind + Note / link toggle, supports Up/Down reorder, and appends on Enter', async () => {
+	const user = userEvent.setup()
+	renderFields([
+		{ name: 'flour', amount: '200', unit: 'g', sortKey: 'k1' },
+		{ name: 'sugar', amount: '50', unit: 'g', sortKey: 'k2' },
+	])
+
+	await user.click(screen.getByText('200 g flour'))
+	expect(screen.queryByRole('textbox', { name: 'Ingredient 1 notes' })).toBeNull()
+	expect(screen.queryByRole('button', { name: 'Link Recipe' })).toBeNull()
+
+	await user.click(screen.getByRole('button', { name: 'Note / link' }))
+	expect(
+		screen.getByRole('textbox', { name: 'Ingredient 1 notes' }),
+	).toBeVisible()
+	expect(screen.getByRole('button', { name: 'Link Recipe' })).toBeVisible()
+
+	expect(
+		screen.getByRole('button', { name: 'Move ingredient 1 up' }),
+	).toBeDisabled()
+	await user.click(
+		screen.getByRole('button', { name: 'Move ingredient 1 down' }),
+	)
+	expect(getState().map((row) => row.name)).toEqual(['sugar', 'flour'])
+
+	const nameInput = screen.getByRole('textbox', { name: 'Ingredient 2 name' })
+	await user.click(nameInput)
+	await user.keyboard('{Enter}')
+	expect(getState()).toHaveLength(3)
+	expect(screen.getByRole('textbox', { name: 'Ingredient 3 name' })).toHaveFocus()
+})

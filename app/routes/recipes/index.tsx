@@ -3,7 +3,7 @@ import { useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { LibrarySwitch, LibraryTitle } from '#app/components/library-switch.tsx'
 import { RecipeCard, RecipeCardGrid } from '#app/components/recipe-card.tsx'
 import { Button } from '#app/components/ui/button.tsx'
-import { Chip, chipClassName } from '#app/components/ui/chip.tsx'
+import { Chip, ChipSelect, chipClassName } from '#app/components/ui/chip.tsx'
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -263,7 +263,8 @@ export function shouldOpenRecipeFiltersOnLoad(
 // mouse on a wide screen, where the row sits beside the search field. Their
 // labels keep the chips' 14px.
 const filterCompact = 'desktop:min-h-8 desktop:gap-1 desktop:px-2.5'
-const filterSelect = 'h-11 shrink-0 desktop:h-8 desktop:min-h-8 desktop:px-2.5'
+const filterSelect =
+	'h-11 shrink-0 desktop:h-8 desktop:min-h-8 desktop:pl-2.5 desktop:pr-7'
 
 export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData)
@@ -562,11 +563,15 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								type="button"
 								onClick={() => setFiltersOpen((o) => !o)}
 								aria-expanded={filtersOpen}
-								aria-label="Toggle filters"
+								aria-label={
+									activeFilterCount > 0
+										? `Toggle filters (${activeFilterCount} active)`
+										: 'Toggle filters'
+								}
 								className={cn(
 									// The field's shape and height, so the two read as one row.
 									'relative flex size-11 shrink-0 items-center justify-center rounded-md border transition-colors md:hidden',
-									filtersOpen
+									filtersOpen || activeFilterCount > 0
 										? 'border-primary/30 bg-primary-tint text-primary'
 										: 'border-input bg-background text-muted-foreground',
 								)}
@@ -580,52 +585,9 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 							</button>
 						</div>
 
-						{/* On a phone one row that scrolls sideways, edge to edge, with
-						    room inside for the focus ring; wider, the row wraps. */}
-						<div
-							data-recipes-chips=""
-							// A chip reached from the keyboard comes fully into the row.
-							// A tap leaves the row where it is, so the chip stays under
-							// the finger.
-							onFocus={(e) => {
-								if (e.target.matches(':focus-visible')) {
-									e.target.scrollIntoView({
-										block: 'nearest',
-										inline: 'nearest',
-									})
-								}
-							}}
-							className={cn(
-								'items-center gap-2 max-md:-mx-4 max-md:mt-0.5 max-md:-mb-1 max-md:scroll-px-4 max-md:[scrollbar-width:none] max-md:flex-nowrap max-md:overflow-x-auto max-md:overscroll-x-contain max-md:px-4 max-md:py-1 sm:max-md:-mx-8 sm:max-md:scroll-px-8 sm:max-md:px-8 md:flex md:flex-wrap md:gap-1.5 max-md:[&::-webkit-scrollbar]:hidden',
-								filtersOpen ? 'flex' : 'hidden',
-							)}
-						>
-							<select
-								value={sort}
-								onChange={(e) => handleSortChange(e.target.value)}
-								aria-label="Sort Recipes"
-								className={cn(chipClassName(), filterSelect)}
-							>
-								{SORT_OPTIONS.map((option) => (
-									<option key={option.value} value={option.value}>
-										{option.label}
-									</option>
-								))}
-							</select>
-							<select
-								value={maxTime?.toString() ?? ''}
-								onChange={(e) => handleMaxTimeChange(e.target.value)}
-								aria-label="Filter by cook time"
-								className={cn(
-									chipClassName(Boolean(maxTime), 'tint'),
-									filterSelect,
-								)}
-							>
-								<option value="">Any time</option>
-								<option value="30">30 min or less</option>
-								<option value="60">1 hour or less</option>
-								<option value="120">2 hours or less</option>
-							</select>
+						{/* Mobile 1-tap quick pills for Favorites and To try, always
+						    visible under the search bar. */}
+						<div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
 							<Chip
 								onClick={handleFavoritesToggle}
 								aria-label={
@@ -634,7 +596,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								pressed={favoritesOnly}
 								tone="tint"
 								icon={favoritesOnly ? 'heart-filled' : 'heart'}
-								className={cn('shrink-0', filterCompact)}
+								className="shrink-0"
 							>
 								Favorites
 							</Chip>
@@ -644,7 +606,68 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								pressed={toTryOnly}
 								tone="tint"
 								icon={toTryOnly ? 'bookmark-filled' : 'bookmark'}
-								className={cn('shrink-0', filterCompact)}
+								className="shrink-0"
+							>
+								To try
+							</Chip>
+						</div>
+
+						{/* Secondary filters wrap cleanly on both phone (when open)
+						    and desktop. On desktop Favorites and To try live inline
+						    here too. */}
+						<div
+							data-recipes-chips=""
+							className={cn(
+								'flex-wrap items-center gap-2 max-md:mt-2 md:flex md:gap-1.5',
+								filtersOpen ? 'flex' : 'hidden',
+							)}
+						>
+							<ChipSelect
+								value={sort}
+								onChange={(e) => handleSortChange(e.target.value)}
+								aria-label="Sort Recipes"
+								active={sort !== 'recent'}
+								tone="tint"
+								className={filterSelect}
+							>
+								{SORT_OPTIONS.map((option) => (
+									<option key={option.value} value={option.value}>
+										{option.label}
+									</option>
+								))}
+							</ChipSelect>
+							<ChipSelect
+								value={maxTime?.toString() ?? ''}
+								onChange={(e) => handleMaxTimeChange(e.target.value)}
+								aria-label="Filter by cook time"
+								active={Boolean(maxTime)}
+								tone="tint"
+								className={filterSelect}
+							>
+								<option value="">Any time</option>
+								<option value="30">30 min or less</option>
+								<option value="60">1 hour or less</option>
+								<option value="120">2 hours or less</option>
+							</ChipSelect>
+							<Chip
+								onClick={handleFavoritesToggle}
+								aria-label={
+									favoritesOnly ? 'Show all Recipes' : 'Show favorites only'
+								}
+								pressed={favoritesOnly}
+								tone="tint"
+								icon={favoritesOnly ? 'heart-filled' : 'heart'}
+								className={cn('hidden shrink-0 md:inline-flex', filterCompact)}
+							>
+								Favorites
+							</Chip>
+							<Chip
+								onClick={handleToTryToggle}
+								aria-label={toTryOnly ? 'Show all Recipes' : 'Show To try only'}
+								pressed={toTryOnly}
+								tone="tint"
+								icon={toTryOnly ? 'bookmark-filled' : 'bookmark'}
+								className={cn('hidden shrink-0 md:inline-flex', filterCompact)}
 							>
 								To try
 							</Chip>

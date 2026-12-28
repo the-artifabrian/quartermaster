@@ -33,7 +33,7 @@ export function RecipeCard({
 	// between the card and the page.
 	const isTransitioning = useViewTransitionState(to)
 	const nameRef = useRef<HTMLSpanElement>(null)
-	const hasStatusIcon = Boolean(isFavorite || toTry)
+	const hasStatusIcon = Boolean(isFavorite)
 	const iconsClipped = useClipped(nameRef, hasStatusIcon)
 	const phoneTime =
 		totalTime != null
@@ -41,6 +41,7 @@ export function RecipeCard({
 			: showUnknownTime
 				? 'Time unknown'
 				: null
+	const hasPhoneMeta = Boolean(toTry || phoneTime || description)
 
 	return (
 		<PushLink
@@ -130,10 +131,11 @@ export function RecipeCard({
 							{/* Its own element, so the name reads as itself apart from the
 							    status icons' words. */}
 							<span>{title}</span>
-							{hasStatusIcon && (
+							{(isFavorite || toTry) && (
 								<>
-									{/* On a phone the heart and bookmark follow the name. On
-									    desktop they sit in the card slot above, so only the
+									{/* On a phone only the heart follows the name; To try sits
+									    in the metadata row below to keep the title wide. On
+									    desktop both sit in the card slot above, so only the
 									    screen-reader labels stay here after the title. */}
 									{isFavorite && (
 										<>
@@ -147,50 +149,44 @@ export function RecipeCard({
 										</>
 									)}
 									{toTry && (
-										<>
-											<Icon
-												name="bookmark-filled"
-												data-to-try=""
-												aria-hidden="true"
-												className={cn(
-													'text-primary inline-block size-3.5 align-baseline md:hidden',
-													isFavorite ? 'ml-1' : 'ml-2',
-												)}
-											/>
-											<span className="sr-only"> To try</span>
-										</>
+										<span className="sr-only hidden md:inline"> To try</span>
 									)}
 								</>
 							)}
 						</span>
 						{iconsClipped ? (
 							<span className="mb-1.5 ml-1 inline-flex shrink-0 items-center gap-1 self-end md:hidden">
-								{isFavorite ? (
-									<Icon
-										name="heart-filled"
-										data-favorite="end"
-										className="text-primary size-3.5 shrink-0"
-									/>
-								) : null}
-								{toTry ? (
-									<Icon
-										name="bookmark-filled"
-										data-to-try="end"
-										className="text-primary size-3.5 shrink-0"
-									/>
-								) : null}
+								<Icon
+									name="heart-filled"
+									data-favorite="end"
+									className="text-primary size-3.5 shrink-0"
+								/>
 							</span>
 						) : null}
 					</h3>
 				</div>
 
-				{phoneTime || description ? (
+				{hasPhoneMeta ? (
 					<p
 						data-recipe-meta=""
 						className="text-muted-foreground mt-[3px] flex min-w-0 items-center gap-2.5 text-[0.90625rem] leading-snug md:hidden"
 					>
-						{phoneTime ? (
-							<span className="shrink-0 font-semibold">{phoneTime}</span>
+						{toTry || phoneTime ? (
+							<span className={cn('shrink-0', !toTry && 'font-semibold')}>
+								{toTry ? (
+									<>
+										<span data-to-try="" className="font-normal">
+											To try
+										</span>
+										{phoneTime ? <span aria-hidden="true"> · </span> : null}
+									</>
+								) : null}
+								{phoneTime ? (
+									<span className={cn(toTry && 'font-semibold')}>
+										{phoneTime}
+									</span>
+								) : null}
+							</span>
 						) : null}
 						{description ? (
 							<span className="min-w-0 truncate">{description}</span>

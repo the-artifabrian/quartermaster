@@ -1170,7 +1170,7 @@ test('non-JSON-LD URL automatically runs AI extraction inside fetch and redirect
 		const saved = await prisma.recipe.findUniqueOrThrow({ where: { id } })
 		expect(saved.title).toBe('Lemon Toast')
 		expect(saved.sourceUrl).toBe(url)
-		expect(saved.toTry).toBe(false)
+		expect(saved.toTry).toBe(true)
 		expect(
 			await prisma.usageEvent.count({ where: { userId: session.userId } }),
 		).toBe(1)
@@ -1550,7 +1550,7 @@ test('import-text uses AI when configured and within caps', async () => {
 		).toMatchObject({
 			title: 'AI Chickpea Lunch',
 			notes: 'Good cold.',
-			toTry: false,
+			toTry: true,
 		})
 		expect(
 			await prisma.usageEvent.count({
@@ -1561,6 +1561,66 @@ test('import-text uses AI when configured and within caps', async () => {
 		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
 		else process.env.ANTHROPIC_API_KEY = oldKey
 	}
+})
+
+test('imports default toTry ON when omitted, honor toTry=false and unchecked toTryField=1', async () => {
+	const session = await user()
+	const { id: defaultId } = await importRecipe(session, {
+		intent: 'parse-text',
+		rawText: source,
+	})
+	expect(
+		(await prisma.recipe.findUniqueOrThrow({ where: { id: defaultId } })).toTry,
+	).toBe(true)
+
+	const { id: explicitFalseId } = await importRecipe(session, {
+		intent: 'parse-text',
+		rawText: source,
+		toTry: 'false',
+	})
+	expect(
+		(await prisma.recipe.findUniqueOrThrow({ where: { id: explicitFalseId } }))
+			.toTry,
+	).toBe(false)
+
+	const { id: uncheckedId } = await importRecipe(session, {
+		intent: 'parse-text',
+		rawText: source,
+		toTryField: '1',
+	})
+	expect(
+		(await prisma.recipe.findUniqueOrThrow({ where: { id: uncheckedId } }))
+			.toTry,
+	).toBe(false)
+})
+
+test('import-text automatically routes a bare http(s) URL to URL import', async () => {
+	const session = await user()
+	const url = 'https://recipes.example.test/smart-capture'
+	server.use(
+		http.get(`${CHECKED_ORIGIN}/smart-capture`, () =>
+			HttpResponse.html(
+				`<script type="application/ld+json">${JSON.stringify({
+					'@type': 'Recipe',
+					name: 'Smart Captured Soup',
+					recipeIngredient: ['2 carrots'],
+					recipeInstructions: ['Simmer.'],
+				})}</script>`,
+			),
+		),
+	)
+	const { id, notice } = await importRecipe(session, {
+		intent: 'import-text',
+		rawText: `  ${url}  `,
+	})
+	expect(notice.get('imported')).toBe('url')
+	expect(await prisma.recipe.findUniqueOrThrow({ where: { id } })).toMatchObject(
+		{
+			title: 'Smart Captured Soup',
+			sourceUrl: url,
+			toTry: true,
+		},
+	)
 })
 
 test('import-text falls back cleanly to local parsing when AI is unconfigured, at cap, or fails', async () => {

@@ -238,7 +238,9 @@ test('a link opened any other way waits for the tap and saves nothing', async ({
 	await offerReady(page)
 	await settle(page)
 	await expect(offer(page)).toBeVisible()
-	await expect(page.getByText(sharedUrl, { exact: true })).toBeVisible()
+	await expect(
+		page.getByRole('paragraph').filter({ hasText: sharedUrl }),
+	).toBeVisible()
 	expect(count.fetches).toBe(0)
 	expect(await recipesIn(user.householdId)).toHaveLength(0)
 })
@@ -257,9 +259,9 @@ test('a shared link that fails shows the error on the filled URL tab, and coming
 	await expect(
 		page.getByText('Couldn’t open that page (error 404)'),
 	).toBeVisible()
-	await expect(page.getByLabel('Recipe link', { exact: true })).toHaveValue(
-		E2E_MISSING_URL,
-	)
+	await expect(
+		page.getByLabel('Link or Recipe text', { exact: true }),
+	).toHaveValue(E2E_MISSING_URL)
 	await expect(page).toHaveURL(/\/recipes\/import$/)
 	expect(count.fetches).toBe(1)
 	expect(await recipesIn(user.householdId)).toHaveLength(0)
@@ -298,9 +300,9 @@ test('a link shared with no connection says so and stays filled in for one tap',
 	expect(await deliverShare(page, sharedUrl)).toBe(true)
 
 	await expect(page.getByText(OFFLINE_MESSAGE)).toBeVisible()
-	await expect(page.getByLabel('Recipe link', { exact: true })).toHaveValue(
-		sharedUrl,
-	)
+	await expect(
+		page.getByLabel('Link or Recipe text', { exact: true }),
+	).toHaveValue(sharedUrl)
 	expect(count.fetches).toBe(1)
 	expect(await recipesIn(user.householdId)).toHaveLength(0)
 
@@ -320,14 +322,16 @@ test('a typed link with no connection says so and stays typed for one tap', asyn
 	const user = await login()
 	await page.goto('/recipes/import')
 	await hydrated(importButton(page))
-	await page.getByLabel('Recipe link', { exact: true }).fill(E2E_RECIPE_URL)
+	await page
+		.getByLabel('Link or Recipe text', { exact: true })
+		.fill(E2E_RECIPE_URL)
 	await page.context().setOffline(true)
 	await importButton(page).tap()
 
 	await expect(page.getByText(OFFLINE_MESSAGE)).toBeVisible()
-	await expect(page.getByLabel('Recipe link', { exact: true })).toHaveValue(
-		E2E_RECIPE_URL,
-	)
+	await expect(
+		page.getByLabel('Link or Recipe text', { exact: true }),
+	).toHaveValue(E2E_RECIPE_URL)
 	expect(await recipesIn(user.householdId)).toHaveLength(0)
 
 	await page.context().setOffline(false)
@@ -774,9 +778,7 @@ test.describe('shared screenshots', () => {
 			}),
 		).toBeVisible()
 		await expect(page).toHaveURL(/\/recipes\/import$/)
-		await expect(
-			page.getByRole('tab', { name: 'From image', selected: true }),
-		).toBeVisible()
+		await expect(page.locator('[data-screenshot-preview]')).toHaveCount(2)
 		const input = page.getByLabel('Upload screenshots (up to 5)')
 		expect(
 			await input.evaluate((element: HTMLInputElement) =>
@@ -818,9 +820,7 @@ test.describe('shared screenshots', () => {
 		expect(await deliverScreenshots(page, await screenshots(2))).toBe(true)
 
 		await expect(page.getByText(OFFLINE_MESSAGE)).toBeVisible()
-		await expect(
-			page.getByRole('tab', { name: 'From image', selected: true }),
-		).toBeVisible()
+		await expect(page.locator('[data-screenshot-preview]')).toHaveCount(2)
 		const input = page.getByLabel('Upload screenshots (up to 5)')
 		expect(
 			await input.evaluate((element: HTMLInputElement) =>
@@ -898,11 +898,8 @@ test.describe('shared plain text', () => {
 
 		await expect(page.getByText(/Couldn’t find a Recipe/)).toBeVisible()
 		await expect(
-			page.getByRole('tab', { name: 'From text', selected: true }),
-		).toBeVisible()
-		await expect(page.getByLabel('Recipe text', { exact: true })).toHaveValue(
-			notesOnly,
-		)
+			page.getByLabel('Link or Recipe text', { exact: true }),
+		).toHaveValue(notesOnly)
 		expect(await recipesIn(user.householdId)).toHaveLength(0)
 	})
 

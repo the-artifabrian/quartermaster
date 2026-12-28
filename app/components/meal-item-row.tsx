@@ -94,7 +94,7 @@ export function ItemRow({
 	layout: MealLayout
 	/** On a phone's day: the dish of a Dinner showing its photo. */
 	withPhoto: boolean
-	/** Present when the parent Meal has 2+ linked Recipes, to open the dish switcher. */
+	/** Present for every linked Meal item, to hand off to the Recipe view / switcher. */
 	mealId?: string
 	/** In the agenda: the Meal's + and dots, on its first dish row. */
 	controls?: ReactNode
@@ -130,10 +130,7 @@ export function ItemRow({
 			<input type="hidden" name="cooked" value={String(!isCooked)} />
 			<button
 				type="submit"
-				className={cn(
-					day ? DAY_COOKED_TOGGLE : COOKED_TOGGLE,
-					day && dayControls && 'mr-0',
-				)}
+				className={day ? DAY_COOKED_TOGGLE : COOKED_TOGGLE}
 				aria-label={
 					isCooked
 						? `Mark ${item.recipeTitle} not cooked`
@@ -256,19 +253,29 @@ export function ItemRow({
 	) : null
 
 	if (day) {
-		// The name, then the trash when there is one, the scale field, the
-		// cooked circle, and (when collapsed onto a single unlabeled dish row)
-		// the inline + and dots.
+		const hasSubRow = missing || Boolean(remove) || Boolean(dayControls)
+		// On phone, give the dish title the full row width (beside only the
+		// cooked circle at the right edge under the thumb). Secondary controls
+		// (scale, destructive remove, single-dish + / dots) sit in a quiet row
+		// underneath with Remove pushed away from the scale input.
 		return (
 			<div>
-				<div className="flex items-center gap-1">
+				<div className="flex items-center gap-2">
 					{title}
-					{remove}
-					{scale}
 					{cookedToggle}
-					{dayControls}
 				</div>
 				{note}
+				{hasSubRow ? (
+					<div className="mt-0.5 flex min-h-11 items-center gap-2">
+						{scale}
+						<div className="ml-auto flex items-center gap-1">
+							{remove}
+							{dayControls}
+						</div>
+					</div>
+				) : (
+					<div className="mt-0.5 flex min-h-11 items-center">{scale}</div>
+				)}
 			</div>
 		)
 	}

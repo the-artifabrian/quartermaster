@@ -245,34 +245,34 @@ describe('household Staple annotation at explicit Shopping actions', () => {
 		const meal = await setupMeal(session, recipe)
 		await runShoppingAction(session, {
 			intent: 'add',
-			name: 'salt',
+			name: 'chicken',
 			quantity: '1',
-			unit: 'box',
+			unit: 'pack',
 		})
 		await runPlanAction(session, {
 			intent: 'addMealToShopping',
 			mealId: meal.id,
 		})
 
-		const manualSalt = await prisma.shoppingListItem.findFirstOrThrow({
-			where: { list: { householdId: session.householdId }, name: 'salt' },
+		const manualChicken = await prisma.shoppingListItem.findFirstOrThrow({
+			where: { list: { householdId: session.householdId }, name: 'chicken' },
 		})
-		expect(manualSalt).toMatchObject({
+		expect(manualChicken).toMatchObject({
 			source: 'manual',
 			quantity: '1',
-			unit: 'box',
+			unit: 'pack',
 		})
 		expect(
 			await prisma.mealShoppingContribution.count({
-				where: { mealId: meal.id, canonicalName: 'salt' },
+				where: { mealId: meal.id, canonicalName: 'chicken' },
 			}),
 		).toBe(1)
 
 		await prisma.householdIngredient.create({
 			data: {
 				householdId: session.householdId,
-				displayName: 'salt',
-				canonicalKey: 'salt',
+				displayName: 'chicken',
+				canonicalKey: 'chicken',
 				isStaple: true,
 			},
 		})
@@ -280,12 +280,12 @@ describe('household Staple annotation at explicit Shopping actions', () => {
 		// present until an explicit update.
 		expect(
 			await prisma.shoppingListItem.findUniqueOrThrow({
-				where: { id: manualSalt.id },
+				where: { id: manualChicken.id },
 			}),
-		).toEqual(manualSalt)
+		).toEqual(manualChicken)
 		expect(
 			await prisma.mealShoppingContribution.count({
-				where: { mealId: meal.id, canonicalName: 'salt' },
+				where: { mealId: meal.id, canonicalName: 'chicken' },
 			}),
 		).toBe(1)
 
@@ -295,12 +295,15 @@ describe('household Staple annotation at explicit Shopping actions', () => {
 		})
 		expect(
 			await prisma.shoppingListItem.findUniqueOrThrow({
-				where: { id: manualSalt.id },
+				where: { id: manualChicken.id },
 			}),
-		).toEqual({ ...manualSalt, checkVersion: manualSalt.checkVersion + 1 })
+		).toEqual({
+			...manualChicken,
+			checkVersion: manualChicken.checkVersion + 1,
+		})
 		expect(
 			await prisma.mealShoppingContribution.count({
-				where: { mealId: meal.id, canonicalName: 'salt' },
+				where: { mealId: meal.id, canonicalName: 'chicken' },
 			}),
 		).toBe(0)
 
@@ -308,14 +311,14 @@ describe('household Staple annotation at explicit Shopping actions', () => {
 			where: {
 				householdId_canonicalKey: {
 					householdId: session.householdId,
-					canonicalKey: 'salt',
+					canonicalKey: 'chicken',
 				},
 			},
 			data: { isStaple: false },
 		})
 		expect(
 			await prisma.mealShoppingContribution.count({
-				where: { mealId: meal.id, canonicalName: 'salt' },
+				where: { mealId: meal.id, canonicalName: 'chicken' },
 			}),
 		).toBe(0)
 
@@ -325,12 +328,15 @@ describe('household Staple annotation at explicit Shopping actions', () => {
 		})
 		expect(
 			await prisma.shoppingListItem.findUniqueOrThrow({
-				where: { id: manualSalt.id },
+				where: { id: manualChicken.id },
 			}),
-		).toEqual({ ...manualSalt, checkVersion: manualSalt.checkVersion + 2 })
+		).toEqual({
+			...manualChicken,
+			checkVersion: manualChicken.checkVersion + 2,
+		})
 		expect(
 			await prisma.mealShoppingContribution.count({
-				where: { mealId: meal.id, canonicalName: 'salt' },
+				where: { mealId: meal.id, canonicalName: 'chicken' },
 			}),
 		).toBe(1)
 	})

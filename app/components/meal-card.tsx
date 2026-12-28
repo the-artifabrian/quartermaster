@@ -107,6 +107,8 @@ export type PlanMeal = {
 	noteItems: PlanMealNote[]
 	/// True once the Meal has been added to Shopping.
 	addedToShopping: boolean
+	/// True when the Meal's Shopping contributions are stale/changed vs current demand.
+	shoppingNeedsUpdate?: boolean
 	items: PlanMealItem[]
 }
 
@@ -178,6 +180,7 @@ export function MealCard({
 	canMoveUp,
 	canMoveDown,
 	layout,
+	heroPhotoKey,
 	weekDays = [],
 	daysWithMeals,
 	today,
@@ -189,6 +192,8 @@ export function MealCard({
 	canMoveUp: boolean
 	canMoveDown: boolean
 	layout: MealLayout
+	/** When set by the day view, overrides whether this Meal renders the day hero photo. */
+	heroPhotoKey?: string | null
 	weekDays?: Date[]
 	daysWithMeals?: ReadonlySet<string>
 	today?: string
@@ -216,7 +221,8 @@ export function MealCard({
 	const deleteWithUndo = useDeleteWithUndo()
 	const addRecipeFetcher = useFetcher()
 	const addToShoppingFetcher = useFetcher<{
-		status: string
+		status: 'success' | 'gone' | 'error'
+		offline?: boolean
 		refreshed?: boolean
 		shopping?: {
 			createdRowCount: number
@@ -276,17 +282,20 @@ export function MealCard({
 	const rows = isText ? [] : buildMealRows(meal)
 	const hidden = useHiddenRows()
 	const entering = useEnteringRows()
-	// On a phone's day a Dinner shows its first Recipe's photo.
+	// On a phone's day, MealPlanCalendar picks the single hero photo across the
+	// day (preferring Dinner, otherwise the first photo-bearing Meal).
 	const photo = day
-		? mealPhoto(
-				{
-					label: meal.label,
-					items: rows.flatMap((row) =>
-						row.kind === 'recipe' ? [row.item] : [],
-					),
-				},
-				hidden,
-			)
+		? heroPhotoKey !== undefined
+			? heroPhotoKey
+			: mealPhoto(
+					{
+						label: meal.label,
+						items: rows.flatMap((row) =>
+							row.kind === 'recipe' ? [row.item] : [],
+						),
+					},
+					hidden,
+				)
 		: null
 	// A Meal with nothing for its label line and one dish has no separate
 	// label row: its + and dots end the dish's row, or a typed Meal's row.
@@ -309,9 +318,6 @@ export function MealCard({
 	const visibleItemCount = meal.items.filter(
 		(item) => !hidden.has(item.id),
 	).length
-	const distinctLinkedRecipeCount = new Set(
-		meal.items.flatMap((item) => item.recipe?.id ?? []),
-	).size
 	// The toast names the Meal as a person would: its text, its one Recipe or
 	// its label; anything else is "the Meal".
 	const mealToastName = isText
@@ -355,7 +361,18 @@ export function MealCard({
 	useFetcherSettled(addToShoppingFetcher, (data) => {
 		// Someone deleted the Meal while this add ran; the Plan reloads
 		// without it.
-		if (data?.status === 'gone') toast.info('That Meal was just deleted.')
+		if (data?.status === 'gone') {
+			toast.info('That Meal was just deleted.')
+			return
+		}
+		if (data?.status === 'error') {
+			toast.error(
+				data.offline
+					? 'You’re offline, so Shopping wasn’t updated.'
+					: 'Couldn’t update Shopping. Try again.',
+			)
+			return
+		}
 		if (data?.status === 'success' && data.shopping) {
 			if (data.refreshed) {
 				const changed =
@@ -379,15 +396,15 @@ export function MealCard({
 				data.shopping
 			if (createdRowCount > 0) {
 				toast.success(
-					`Added ${createdRowCount} item${createdRowCount === 1 ? '' : 's'} to Shopping`,
+					`Added ${createdRowCount} item${createdRowCount === 1 ? '' : 's'} to Next shop`,
 				)
 			} else if ((attachedCount ?? 0) > 0) {
 				// The amounts joined rows already there, which now show more.
 				toast.success(addedToExistingMessage(attachedCount ?? 0))
 			} else if ((alreadyContributedCount ?? 0) > 0) {
-				toast.info('This Meal is already on Shopping')
+				toast.info('This Meal is already on Next shop')
 			} else {
-				toast.info('Nothing to add to Shopping')
+				toast.info('Nothing to add to Next shop')
 			}
 		}
 	})
@@ -404,6 +421,7 @@ export function MealCard({
 				// A sheet has its own Close.
 				showClose={!inSheet}
 				autoFocus={!inSheet}
+				inSheet={inSheet}
 				onPick={(recipe) => {
 					void addRecipeFetcher.submit(
 						{
@@ -745,13 +763,45 @@ export function MealCard({
 								<span className="truncate">{meal.sourceMenu.title}</span>
 							</PushLink>
 						)}
-						{meal.addedToShopping && (
-							<span className="inline-flex shrink-0 items-center gap-1 font-normal">
-								{hasOtherLabelText ? <span aria-hidden="true">·</span> : null}
-								<Icon name="cart" className="size-3 shrink-0" />
-								On Shopping
-							</span>
-						)}
+						{meal.addedToShopping &&
+							(meal.shoppingNeedsUpdate ? (
+								<span className="inline-flex shrink-0 items-center gap-1">
+									{hasOtherLabelText ? (
+										<span aria-hidden="true" className="font-normal">
+											·
+										</span>
+									) : null}
+									<button
+										type="button"
+										disabled={addToShoppingFetcher.state !== 'idle'}
+										onClick={() => {
+											void addToShoppingFetcher.submit(
+												{
+													intent: 'refreshMealShopping',
+													mealId: meal.id,
+													originClientId: getHouseholdClientId(),
+												},
+												{ method: 'POST' },
+											)
+										}}
+										className="text-primary hover:text-primary/80 relative inline-flex items-center gap-1 font-semibold underline-offset-2 before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:underline disabled:opacity-50"
+									>
+										<Icon name="update" className="size-3 shrink-0" />
+										Update Shopping
+									</button>
+								</span>
+							) : (
+								<span className="inline-flex shrink-0 items-center gap-1 font-normal">
+									{hasOtherLabelText ? <span aria-hidden="true">·</span> : null}
+									<PushLink
+										to="/shopping"
+										className="hover:text-foreground relative inline-flex items-center gap-1 underline-offset-2 transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:underline"
+									>
+										<Icon name="cart" className="size-3 shrink-0" />
+										On Shopping
+									</PushLink>
+								</span>
+							))}
 					</div>
 
 					{/* Add Recipe is a + beside the dots. */}
@@ -868,25 +918,32 @@ export function MealCard({
 										<Chip
 											key={dayOption.dateStr}
 											pressed={dayOption.isCurrent}
+											tone={dayOption.isCurrent ? 'tint' : undefined}
 											disabled={dayOption.isCurrent}
-											aria-label={
-												dayOption.hasMeals
-													? `${dayOption.label}, has Meals`
-													: dayOption.label
+											aria-current={dayOption.isCurrent ? 'date' : undefined}
+											className={
+												dayOption.isCurrent ? 'disabled:opacity-100' : undefined
 											}
-											onClick={() => moveToDate(dayOption.dateStr)}
+											aria-label={
+												[
+													dayOption.label,
+													dayOption.isCurrent ? 'current day' : null,
+													dayOption.hasMeals ? 'has Meals' : null,
+												]
+													.filter(Boolean)
+													.join(', ')
+											}
+											onClick={() => {
+												haptic('selection')
+												moveToDate(dayOption.dateStr)
+											}}
 										>
 											<span>{dayOption.label}</span>
 											{dayOption.hasMeals ? (
 												<span
 													aria-hidden="true"
 													data-meal-dot=""
-													className={cn(
-														'size-[5px] shrink-0 rounded-full',
-														dayOption.isCurrent
-															? 'bg-primary-foreground'
-															: 'bg-primary',
-													)}
+													className="bg-primary size-[5px] shrink-0 rounded-full"
 												/>
 											) : null}
 										</Chip>
@@ -903,19 +960,20 @@ export function MealCard({
 							className="space-y-2"
 						>
 							<Label htmlFor={`move-date-${meal.id}`} className="block">
-								Another date
+								Date
 							</Label>
-							<div className="flex gap-2">
+							<div className={inSheet ? 'space-y-3' : 'flex gap-2'}>
 								<Input
 									id={`move-date-${meal.id}`}
 									type="date"
 									required
 									value={moveOtherDate}
 									onChange={(event) => setMoveOtherDate(event.target.value)}
-									className="min-w-0 flex-1"
+									className={inSheet ? 'w-full' : 'min-w-0 flex-1'}
 								/>
 								<Button
 									type="submit"
+									className={inSheet ? 'w-full' : undefined}
 									disabled={isMealMoveNoOp(meal.dateStr, moveOtherDate)}
 								>
 									Move
@@ -1022,9 +1080,7 @@ export function MealCard({
 										item={row.item}
 										layout={layout}
 										withPhoto={photo != null}
-										mealId={
-											distinctLinkedRecipeCount >= 2 ? meal.id : undefined
-										}
+										mealId={meal.id}
 										// The last Recipe goes with its Meal: Delete in its menu.
 										showRemove={
 											visibleItemCount > 1 || meal.noteItems.length > 0

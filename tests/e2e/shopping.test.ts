@@ -418,7 +418,7 @@ test('Shopping list flow: pick from Plan → verify items → add manual → che
 	await page.setViewportSize({ width: 1280, height: 800 })
 	await page.getByRole('button', { name: /from plan/i }).click()
 	await expect(
-		page.getByRole('heading', { name: /add from the plan/i }),
+		page.getByRole('heading', { name: 'From Plan', exact: true }),
 	).toBeVisible()
 	for (const name of [/^broccoli/i, /^jasmine rice/i]) {
 		const line = page.getByRole('button', { name })
@@ -434,7 +434,7 @@ test('Shopping list flow: pick from Plan → verify items → add manual → che
 
 	// 3. Only the picked lines land on the list.
 	await expect(
-		page.getByRole('heading', { name: /add from the plan/i }),
+		page.getByRole('heading', { name: 'From Plan', exact: true }),
 	).toBeHidden()
 	await expect(page.getByText('chicken breast')).toBeVisible()
 	await expect(page.getByText('spring onions')).toBeVisible()
@@ -842,7 +842,7 @@ test('From Plan Meal-level Update Meal refreshes changed lines while preserving 
 	await pastaDisclosure.click()
 	await expect(pastaDisclosure).toHaveAttribute('aria-expanded', 'false')
 
-	// Click Meal-level Update Meal for Herb Roast.
+	// Click Meal-level Update Shopping for Herb Roast.
 	await picker
 		.getByRole('button', { name: 'Update Herb Roast on Shopping' })
 		.click()
@@ -1767,7 +1767,7 @@ test.describe('controls on a phone', () => {
 		const previous = page.getByRole('button', { name: 'Previous week' })
 		// Measure once the sheet has finished sliding in: mid-slide its transform
 		// leaves the chevrons a fraction of a pixel short of 44.
-		const sheet = page.getByRole('dialog', { name: 'Add from the Plan' })
+		const sheet = page.getByRole('dialog', { name: 'From Plan' })
 		await sheet.evaluate((element) =>
 			Promise.all(element.getAnimations().map((a) => a.finished)),
 		)

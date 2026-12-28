@@ -35,7 +35,7 @@ import {
 } from '#app/utils/date.ts'
 import { formatScaleMultiplier } from '#app/utils/menu-validation.ts'
 import { cn } from '#app/utils/misc.tsx'
-import { stepDay } from '#app/utils/plan-day-swipe.ts'
+import { pickDayHeroPhoto, stepDay } from '#app/utils/plan-day-swipe.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
 import { settleCommit } from '#app/utils/swipe.ts'
 import {
@@ -55,11 +55,20 @@ import { ResponsiveOverlay } from './ui/responsive-overlay.tsx'
 import { SegmentedControl, tabPanelProps } from './ui/segmented-control.tsx'
 import { TitleAddButton } from './ui/title-add-button.tsx'
 
+export type QuickPickRecipe = {
+	id: string
+	title: string
+	totalTime: number | null
+	toTry: boolean
+}
+
 type MealPlanCalendarProps = {
 	weekDays: Date[]
 	meals: PlanMeal[]
 	/** The user's today, `yyyy-MM-dd`, from the loader (see `getRequestToday`). */
 	today: string
+	/** Deterministic 2–3 quick-pick Recipes shown on empty days on phone. */
+	quickPickRecipes?: QuickPickRecipe[]
 	/** Swiping the phone's day strip sideways turns the week. */
 	onSwipeWeek?: (direction: 'previous' | 'next') => void
 	/** Moves a Meal to another date and offers an Undo toast. */
@@ -70,6 +79,14 @@ type MealPlanCalendarProps = {
 		mealName: string,
 		formData: FormData,
 	) => boolean
+	/**
+	 * Optional scrolling phone header rendered above the sticky day strip so
+	 * the tab title row scrolls away on phone instead of staying pinned.
+	 */
+	renderScrollHeader?: (titleAction: ReactNode) => ReactNode
+	/** Compact previous/next week links folded onto the mobile pinned strip edges. */
+	mobileStripLeading?: ReactNode
+	mobileStripTrailing?: ReactNode
 	/**
 	 * The page's title and week navigation, given the phone's + (Add Meal to
 	 * the day showing) to place beside the title. The day is chosen in here,
@@ -90,10 +107,11 @@ let weekStripEntry: { side: -1 | 1; from: string } | null = null
 /** A week slower than this to load brings its old strip back meanwhile. */
 const WEEK_LOAD_GRACE_MS = 300
 
-type AddMealPresentation = 'title' | 'foot' | 'row'
+type AddMealPresentation = 'title' | 'foot' | 'empty' | 'row'
 
 type AddMealActionData = {
 	status: 'success' | 'error'
+	offline?: boolean
 	menuError?: string
 	meal?: PlannedMealResult
 }
@@ -151,8 +169,10 @@ function AddMealControl({
 		} else {
 			setErrorMenuId(failedMenuId)
 			setMenuError(
-				fetcher.data?.menuError ??
-					'Could not add this Menu. Check it and try again.',
+				fetcher.data?.offline
+					? 'You’re offline, so this Menu wasn’t added.'
+					: (fetcher.data?.menuError ??
+							'Could not add this Menu. Check it and try again.'),
 			)
 		}
 	}, [fetcher.data, fetcher.state, pendingMenuId])
@@ -169,7 +189,11 @@ function AddMealControl({
 		setPendingRecipeAdd(false)
 		const meal = fetcher.data?.meal
 		if (fetcher.data?.status !== 'success') {
-			toast.error(`Could not add ${submittedRecipeTitle.current} to Plan`)
+			toast.error(
+				fetcher.data?.offline
+					? `You’re offline, so ${submittedRecipeTitle.current} wasn’t added.`
+					: `Could not add ${submittedRecipeTitle.current} to Plan`,
+			)
 			return
 		}
 		// A semantic match keeps its own multiplier, so say what is planned and
@@ -248,13 +272,8 @@ function AddMealControl({
 	const renderFields = (asSheet: boolean) => {
 		const labelFieldset = (
 			<fieldset className="mb-3">
-				<legend
-					className={cn(
-						'text-muted-foreground text-label font-semibold',
-						asSheet ? 'mb-1' : 'mb-1.5',
-					)}
-				>
-					Label <span className="font-normal">(optional)</span>
+				<legend className="text-muted-foreground text-label mb-1.5 block font-semibold">
+					Label (optional)
 				</legend>
 				<div className={cn('flex flex-wrap', asSheet ? 'gap-1.5' : 'gap-2')}>
 					{MEAL_TYPES.map((type) => (
@@ -312,6 +331,7 @@ function AddMealControl({
 							onPick={submitChoice}
 							showClose={!asSheet}
 							autoFocus={!asSheet}
+							inSheet={asSheet}
 							pendingMenuId={pendingMenuId}
 							errorMenuId={errorMenuId}
 							menuError={menuError}
@@ -429,6 +449,11 @@ function AddMealControl({
 				onClick={openComposer}
 				aria-label={`Add Meal to ${dateLabel}`}
 			/>
+		) : presentation === 'empty' ? (
+			<Button type="button" onClick={openComposer} className="w-full">
+				<Icon name="plus" size="sm" />
+				Add Meal
+			</Button>
 		) : presentation === 'foot' ? (
 			// Its name is what it shows, so Voice Control taps it by "Add Meal";
 			// the day heading above names the day.
@@ -464,7 +489,11 @@ function AddMealControl({
 			}}
 			trigger={trigger}
 			widePresentation="inline"
-			alwaysSheet={presentation === 'title' || presentation === 'foot'}
+			alwaysSheet={
+				presentation === 'title' ||
+				presentation === 'foot' ||
+				presentation === 'empty'
+			}
 			labelledBy={`add-meal-${presentation}-${serializeDate(date)}-title`}
 			title="Add Meal"
 			description={`${formatWeekdayName(date)} · ${formatMonthDay(date)}`}
@@ -513,6 +542,7 @@ function MealCards({
 	// A Meal deleted with Undo still waiting stays here, collapsed, so Undo can
 	// open it again; order and moves count only the ones showing.
 	const shown = meals.filter((meal) => !hidden.has(meal.id))
+	const heroPhoto = layout === 'day' ? pickDayHeroPhoto(shown, hidden) : null
 	return meals.map((meal) => {
 		const index = shown.indexOf(meal)
 		return (
@@ -534,6 +564,13 @@ function MealCards({
 					meal={meal}
 					choices={choices}
 					layout={layout}
+					heroPhotoKey={
+						layout === 'day'
+							? heroPhoto?.mealId === meal.id
+								? heroPhoto.objectKey
+								: null
+							: undefined
+					}
 					canMoveUp={index > 0}
 					canMoveDown={index !== -1 && index < shown.length - 1}
 					weekDays={weekDays}
@@ -551,12 +588,34 @@ export function MealPlanCalendar({
 	weekDays,
 	meals,
 	today: todayDate,
+	quickPickRecipes = [],
 	onSwipeWeek,
 	onMoveMeal,
 	onSubmitMealDetailsMove,
+	renderScrollHeader,
+	mobileStripLeading,
+	mobileStripTrailing,
 	renderHeader,
 	belowStrip,
 }: MealPlanCalendarProps) {
+	const quickPickFetcher = useFetcher<AddMealActionData>()
+	const lastQuickPickTitle = useRef('')
+	const quickPickSubmitted = useRef(false)
+	useEffect(() => {
+		if (quickPickFetcher.state !== 'idle') {
+			quickPickSubmitted.current = true
+			return
+		}
+		if (!quickPickSubmitted.current) return
+		quickPickSubmitted.current = false
+		if (quickPickFetcher.data?.status === 'error') {
+			toast.error(
+				quickPickFetcher.data.offline
+					? `You’re offline, so ${lastQuickPickTitle.current} wasn’t added.`
+					: `Could not add ${lastQuickPickTitle.current} to Plan`,
+			)
+		}
+	}, [quickPickFetcher.data, quickPickFetcher.state])
 	// The strip follows the finger and turns the week past a quarter of its
 	// width or on a flick: right for the week before, left for the week after.
 	// It waits while a week is loading, so a second swipe can't go from the
@@ -752,34 +811,59 @@ export function MealPlanCalendar({
 	const headerRef = useRef<HTMLDivElement>(null)
 	usePinnedHeaderOffset(headerRef)
 
+	const titleAction = (
+		// Phones only, like the day it adds to; the desktop agenda has an
+		// Add Meal in each day.
+		<div className="md:hidden">
+			<AddMealControl
+				key={selectedDate}
+				date={selectedDay}
+				choices={choices}
+				presentation="title"
+			/>
+		</div>
+	)
+
+	const hasMobileEdgeNav = Boolean(mobileStripLeading || mobileStripTrailing)
+
 	return (
 		<>
-			{/* On a phone the title row and the strip stay pinned under the
-			    status bar, opaque, edge to edge; wider, they scroll as before. */}
+			{/* When provided, the phone tab title + week range scroll away above
+			    the compact pinned day strip. */}
+			{renderScrollHeader ? (
+				<div className="md:hidden">{renderScrollHeader(titleAction)}</div>
+			) : null}
+
+			{/* On a phone only the compact day strip (with optional < > edge
+			    buttons) stays pinned under the status bar; wider, the header
+			    scrolls as before. */}
 			<div
 				ref={headerRef}
 				data-pinned-header=""
 				data-plan-header=""
 				className="max-md:bg-background max-md:border-border max-md:sticky max-md:top-(--safe-top) max-md:z-30 max-md:-mx-4 max-md:border-b max-md:px-4 sm:max-md:-mx-8 sm:max-md:px-8"
 			>
-				{renderHeader?.(
-					// Phones only, like the day it adds to; the desktop agenda has an
-					// Add Meal in each day.
-					<div className="md:hidden">
-						<AddMealControl
-							key={selectedDate}
-							date={selectedDay}
-							choices={choices}
-							presentation="title"
-						/>
-					</div>,
-				)}
+				{renderHeader?.(renderScrollHeader ? null : titleAction)}
 				<div
-					ref={weekSwipe.ref}
-					{...weekSwipe.handlers}
-					data-slot="mobile-week-days"
-					className="grid touch-pan-y touch-pinch-zoom grid-cols-7 pt-2 pb-2 md:hidden"
+					className={cn(
+						'py-1.5 md:hidden',
+						hasMobileEdgeNav && 'flex items-center gap-0.5',
+					)}
 				>
+					{mobileStripLeading ? (
+						<div className="-ml-3 shrink-0 max-[359px]:-ml-3.5">
+							{mobileStripLeading}
+						</div>
+					) : null}
+					<div
+						ref={weekSwipe.ref}
+						{...weekSwipe.handlers}
+						data-slot="mobile-week-days"
+						className={cn(
+							'grid touch-pan-y touch-pinch-zoom grid-cols-7',
+							hasMobileEdgeNav && 'min-w-0 flex-1',
+						)}
+					>
 					{weekDays.map((date) => {
 						const dateStr = serializeDate(date)
 						const selected = dateStr === selectedDate
@@ -808,7 +892,7 @@ export function MealPlanCalendar({
 								    turns them muted. */}
 								<span
 									className={cn(
-										'flex size-[38px] items-center justify-center rounded-full text-[17px] font-medium tabular-nums transition-colors',
+										'flex size-[38px] items-center justify-center rounded-full text-[17px] font-medium tabular-nums transition-colors max-[359px]:size-8 max-[359px]:text-[15px]',
 										selected
 											? 'bg-primary-fill text-primary-foreground font-semibold'
 											: cn(
@@ -837,6 +921,12 @@ export function MealPlanCalendar({
 							</button>
 						)
 					})}
+					</div>
+					{mobileStripTrailing ? (
+						<div className="-mr-3 shrink-0 max-[359px]:-mr-3.5">
+							{mobileStripTrailing}
+						</div>
+					) : null}
 				</div>
 			</div>
 
@@ -884,10 +974,51 @@ export function MealPlanCalendar({
 						/>
 					</>
 				) : (
-					// Flat, like the Meals it stands in for. Empty days keep only the
-					// header's + button so there is no redundant Add Meal pair.
-					<div className="border-border border-t pt-[22px] pb-5">
-						<p className="text-xl leading-tight font-medium">Nothing planned</p>
+					// Flat, warm empty state with Newsreader heading, optional quick-pick
+					// chips, and a thumb-zone Add Meal button.
+					<div className="border-border flex flex-1 flex-col border-t pt-6 pb-5">
+						<div>
+							<h3 className="font-serif text-2xl leading-tight">
+								Nothing planned
+							</h3>
+							<p className="text-muted-foreground mt-1.5 text-sm">
+								Pick a Recipe, Menu, or quick note for this day.
+							</p>
+							{quickPickRecipes.length > 0 ? (
+								<div className="mt-4 flex flex-wrap gap-2">
+									{quickPickRecipes.map((recipe) => (
+										<Chip
+											key={recipe.id}
+											icon="plus"
+											disabled={quickPickFetcher.state !== 'idle'}
+											onClick={() => {
+												haptic('selection')
+												lastQuickPickTitle.current = recipe.title
+												quickPickSubmitted.current = false
+												void quickPickFetcher.submit(
+													{
+														intent: 'addMeal',
+														date: selectedDate,
+														recipeId: recipe.id,
+													},
+													{ method: 'POST' },
+												)
+											}}
+										>
+											{recipe.title}
+										</Chip>
+									))}
+								</div>
+							) : null}
+						</div>
+						<div className="mt-auto pt-8">
+							<AddMealControl
+								key={selectedDate}
+								date={selectedDay}
+								choices={choices}
+								presentation="empty"
+							/>
+						</div>
 					</div>
 				)}
 			</div>

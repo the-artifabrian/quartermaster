@@ -23,11 +23,20 @@ import {
 } from '#app/utils/meal.server.ts'
 import { ScaleMultiplierSchema } from '#app/utils/menu-validation.ts'
 import { EMPTY_MENU_MESSAGE, planMenu } from '#app/utils/plan-menu.server.ts'
+import { isPlainBasicIngredient } from '#app/utils/ingredient-identity.server.ts'
+import { loadMealShoppingDemand } from '#app/utils/meal-shopping.server.ts'
 import {
 	servingInstantFromWallTime,
 	servingWallTime,
 } from '#app/utils/serving-time.ts'
-import { addMealToShopping } from '#app/utils/shopping-adds.server.ts'
+import {
+	reconcileMealShoppingContributionsInTransaction,
+	replaceMealShoppingContributionsInTransaction,
+} from '#app/utils/shopping-contribution.server.ts'
+import {
+	annotateShoppingDemand,
+	loadShoppingAvailability,
+} from '#app/utils/shopping-list.server.ts'
 import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.ts'
 import { writeTransaction } from '#app/utils/write-transaction.server.ts'
 
@@ -231,11 +240,38 @@ export function createPlanAction(
 				userId,
 				householdId,
 			})
-			const result = await addMealToShopping(db, {
-				mealId: meal.id,
-				householdId,
-				listId: shoppingList.id,
-				refresh: intent === 'refreshMealShopping',
+			const refresh = intent === 'refreshMealShopping'
+			const result = await writeTransaction(db, async (tx) => {
+				const currentMeal = await tx.meal.findFirst({
+					where: { id: meal.id, mealPlan: { householdId }, genericText: null },
+					select: { id: true },
+				})
+				if (!currentMeal) return null
+				const demand = (
+					await loadMealShoppingDemand(tx, { mealIds: [meal.id] })
+				).get(meal.id)!
+				const availability = await loadShoppingAvailability(tx, householdId)
+				// Match From Plan: skip plain pantry basics unless explicitly
+				// written as a Shopping line on a note card.
+				const lines = annotateShoppingDemand(
+					demand.lines,
+					availability,
+				).lines.filter(
+					(line) => line.fromNote || !isPlainBasicIngredient({ name: line.name }),
+				)
+				return refresh
+					? await replaceMealShoppingContributionsInTransaction(tx, {
+							mealId: meal.id,
+							listId: shoppingList.id,
+							lines,
+							keepIdentities: demand.cookedIdentities,
+							neverLower: demand.cookedRecipeGone,
+						})
+					: await reconcileMealShoppingContributionsInTransaction(tx, {
+							mealId: meal.id,
+							listId: shoppingList.id,
+							lines,
+						})
 			})
 			// Deleted, or made text-only, by someone else since it was found
 			// above. The Plan reloads after this answer and shows it gone.

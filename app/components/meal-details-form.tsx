@@ -2,6 +2,7 @@ import { type SubmissionResult } from '@conform-to/react'
 import { parseWithZod } from '@conform-to/zod/v4'
 import { useId, useState } from 'react'
 import { useFetcher } from 'react-router'
+import { toast } from 'sonner'
 import { ErrorList } from '#app/components/forms.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Chip } from '#app/components/ui/chip.tsx'
@@ -33,6 +34,7 @@ export function MealDetailsForm({
 	const [clientErrors, setClientErrors] = useState<string[]>([])
 	const fetcher = useFetcher<{
 		status: string
+		offline?: boolean
 		submission?: SubmissionResult
 	}>()
 	// Use the stored zone for an existing time; the browser names a new time.
@@ -42,7 +44,14 @@ export function MealDetailsForm({
 	)
 
 	useFetcherSettled(fetcher, (data) => {
-		if (data?.status === 'success') onDone()
+		if (data?.status === 'success') {
+			onDone()
+			return
+		}
+		if (data?.status === 'gone') {
+			toast.info('That Meal was just deleted.')
+			onDone()
+		}
 	})
 
 	const defaultTime =
@@ -50,10 +59,23 @@ export function MealDetailsForm({
 			? servingWallTime(new Date(meal.servingAt), meal.servingTimeZone)
 			: ''
 
+	const submissionErrors = Object.values(
+		fetcher.data?.submission?.error ?? {},
+	).flat()
+	const fallbackError =
+		fetcher.data?.status === 'error' && submissionErrors.length === 0
+			? fetcher.data.offline
+				? 'You’re offline, so changes weren’t saved.'
+				: 'Couldn’t save changes. Try again.'
+			: null
 	const errors =
 		clientErrors.length > 0
 			? clientErrors
-			: Object.values(fetcher.data?.submission?.error ?? {}).flat()
+			: submissionErrors.length > 0
+				? submissionErrors
+				: fallbackError
+					? [fallbackError]
+					: []
 
 	return (
 		<fetcher.Form
@@ -111,9 +133,9 @@ export function MealDetailsForm({
 			<div>
 				<p
 					id={labelGroupId}
-					className="text-muted-foreground text-label mb-1.5 font-semibold"
+					className="text-muted-foreground text-label mb-1.5 block font-semibold"
 				>
-					Label <span className="font-normal">(optional)</span>
+					Label (optional)
 				</p>
 				<div
 					role="group"

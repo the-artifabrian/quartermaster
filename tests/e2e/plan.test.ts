@@ -112,7 +112,7 @@ test.describe('Move a Meal', () => {
 				where: { list: { householdId: user.householdId } },
 				include: { mealContributions: true },
 			})
-		await expect(page.getByText('Added 1 item to Shopping')).toBeVisible()
+		await expect(page.getByText('Added 1 item to Next shop')).toBeVisible()
 		const shopping = await readShopping()
 		expect(shopping).toHaveLength(1)
 		// Cooked after its Shopping was added, since a cooked item adds
@@ -240,7 +240,7 @@ test('Update Shopping puts a rescaled Meal on Shopping at its new amount', async
 	}
 
 	await chooseMenuItem('Add to Shopping')
-	await expect(page.getByText('Added 1 item to Shopping')).toBeVisible()
+	await expect(page.getByText('Added 1 item to Next shop')).toBeVisible()
 	expect(await readPasta()).toMatchObject({ quantity: '200', unit: 'g' })
 	// The closed menu hands focus back to its trigger; reopening before then
 	// lets that late focus close the new menu as a click outside.
@@ -1228,8 +1228,8 @@ test.describe('in the iOS app on a phone', () => {
 			.tap()
 		const plus = page.getByRole('button', { name: `Add Meal to ${otherName}` })
 		await expect(plus).toBeVisible()
-		// The title's + is the one named for the day; empty days omit the
-		// redundant bottom Add Meal row.
+		// The title's + is the one named for the day; empty days also show a
+		// thumb-zone Add Meal button at the foot of the empty state.
 		await expect(
 			page.getByRole('button', { name: /^Add Meal to/ }),
 		).toHaveCount(1)
@@ -1237,7 +1237,7 @@ test.describe('in the iOS app on a phone', () => {
 			page
 				.getByTestId('mobile-plan')
 				.getByRole('button', { name: 'Add Meal', exact: true }),
-		).toHaveCount(0)
+		).toBeVisible()
 
 		await plus.tap()
 		const sheet = page.getByRole('dialog', { name: 'Add Meal' })
@@ -1717,16 +1717,15 @@ test.describe('on a phone', () => {
 			await expectThumbSized(dots)
 			await expectThumbSized(plus)
 		}
+		// Single-dish unlabeled Meals give the dish title the full row width
+		// above, with + and dots in the quiet controls row underneath.
 		const pastaLine = await box(
 			mobile.getByRole('button', { name: 'Meal actions for Pasta alla Norma' }),
 		)
 		const pastaTitle = await box(
 			mobile.getByRole('link', { name: 'Pasta alla Norma' }),
 		)
-		expectNear(
-			(pastaLine.top + pastaLine.bottom) / 2,
-			(pastaTitle.top + pastaTitle.bottom) / 2,
-		)
+		expect(pastaLine.top).toBeGreaterThanOrEqual(pastaTitle.bottom - 1)
 
 		// Each Meal sits under a hairline, the first one too.
 		const groups = mobile.locator('[data-slot="meal-group"]')
@@ -1861,7 +1860,7 @@ test.describe('on a phone', () => {
 		).toBeVisible()
 		await expect(
 			mobile.getByRole('button', { name: 'Add Meal', exact: true }),
-		).toHaveCount(0)
+		).toBeVisible()
 		const addMeal = page.getByRole('button', { name: /^Add Meal to / })
 		await expectThumbTall(addMeal)
 		const sheet = page.getByRole('dialog', { name: 'Add Meal' })
@@ -1938,26 +1937,28 @@ test.describe('on a phone', () => {
 		const header = page.locator('[data-plan-header]')
 		const strip = page.locator('[data-slot="mobile-week-days"]')
 		// Before hydration the day is barely taller than the window, so a
-		// scroll then stops short.
+		// scroll then stops short. The title row scrolls away while the
+		// compact day strip pins at top: 0.
 		await hydrated(header)
 		const before = await box(header)
-		expect(before.top).toBe(0)
+		expect(before.top).toBeGreaterThan(0)
+		expect(before.bottom - before.top).toBeLessThan(100)
 
 		await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
 		await expect
 			.poll(() => page.evaluate(() => window.scrollY))
 			.toBeGreaterThan(50)
-		expect(await box(header)).toEqual(before)
+		expect((await box(header)).top).toBe(0)
 		await expect(strip).toBeInViewport()
 		await expect(
 			page.getByRole('heading', { name: 'Plan', level: 1 }),
-		).toBeInViewport()
+		).not.toBeInViewport()
 
-		// What the header and the tab bar leave for the day.
+		// What the compact pinned strip and the tab bar leave for the day.
 		const tabBar = await box(
 			page.getByRole('navigation', { name: 'Main' }).last(),
 		)
-		expect(tabBar.top - before.bottom).toBeGreaterThanOrEqual(540)
+		expect(tabBar.top - (await box(header)).bottom).toBeGreaterThanOrEqual(620)
 		// The last Meal and the day's Add Meal clear the tab bar.
 		const foot = await box(
 			page
@@ -1984,21 +1985,20 @@ test.describe('on a phone', () => {
 		await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 	})
 
-	test('“This week” stays pinned inside the header only on another week', async ({
+	test('“This week” shows in the scrolling header only on another week', async ({
 		page,
 		login,
 	}) => {
 		await login()
 		const weekStart = getWeekStart(browserToday())
 		await page.goto(planWeek(browserToday()))
-		const header = page.locator('[data-plan-header]')
 		await expect(
 			page.getByRole('heading', { name: 'Plan', level: 1 }),
 		).toBeVisible()
-		await expect(header.getByRole('link', { name: 'This week' })).toHaveCount(0)
+		await expect(page.getByRole('link', { name: 'This week' })).toHaveCount(0)
 
 		await page.getByRole('link', { name: 'Next week' }).tap()
-		const thisWeek = header.getByRole('link', { name: 'This week' })
+		const thisWeek = page.getByRole('link', { name: 'This week' })
 		await expect(thisWeek).toBeVisible()
 		const strip = await box(page.locator('[data-slot="mobile-week-days"]'))
 		const link = await box(thisWeek)
@@ -2007,26 +2007,28 @@ test.describe('on a phone', () => {
 		await thisWeek.tap()
 		await expect(page).toHaveURL(/\/plan$/)
 		await expect(
-			page.getByText(formatWeekRange(weekStart, serializeDate(browserToday()))),
+			page
+				.getByText(formatWeekRange(weekStart, serializeDate(browserToday())))
+				.first(),
 		).toBeVisible()
 	})
 
-	test('focusing Next week or a strip day from the keyboard while a long day scrolls moves nothing', async ({
+	test('focusing Previous week or a strip day from the keyboard while a long day scrolls moves nothing', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
 		const weekStart = await seedLongDay(user)
 		await page.goto(`/plan?weekStart=${serializeDate(weekStart)}`)
-		const next = page.getByRole('link', { name: 'Next week' })
-		await hydrated(next)
+		const previous = page.getByRole('link', { name: 'Previous week' })
+		await hydrated(previous)
 		const scrollY = () => page.evaluate(() => window.scrollY)
 		await page.evaluate(() => window.scrollTo(0, 933))
 		await expect.poll(scrollY).toBe(933)
 
-		await next.focus()
+		await previous.focus()
 		expect(await scrollY()).toBe(933)
-		// In the two-row mobile header the strip immediately follows Next week.
+		// In the compact pinned strip, the days immediately follow Previous week.
 		const days = page
 			.locator('[data-slot="mobile-week-days"]')
 			.getByRole('button')
@@ -2193,18 +2195,21 @@ test.describe('a 320px phone', () => {
 		})
 		await page.goto('/plan?weekStart=2026-12-28&day=2027-01-01')
 		const header = page.locator('[data-plan-header]')
-		await expect(header.getByText('Dec 28 – Jan 3, 2027')).toBeVisible()
+		await expect(
+			page.getByText('Dec 28 – Jan 3, 2027').first(),
+		).toBeVisible()
 		expect(
 			await page.evaluate(() => document.documentElement.scrollWidth),
 		).toBeLessThanOrEqual(320)
 
-		// Two-row mobile header: Plan and + on row 1, spacious < range > on row 2.
+		// Scrolling title row with Plan, +, and week range above the compact
+		// pinned strip with < and > folded onto its edges.
 		const title = await box(
 			page.getByRole('heading', { name: 'Plan', level: 1 }),
 		)
 		const previous = header.getByRole('link', { name: 'Previous week' })
 		const next = header.getByRole('link', { name: 'Next week' })
-		const plus = header.getByRole('button', { name: /^Add Meal to/ })
+		const plus = page.getByRole('button', { name: /^Add Meal to/ })
 		for (const control of [previous, next, plus]) {
 			await expectThumbSized(control)
 		}
@@ -2220,9 +2225,11 @@ test.describe('a 320px phone', () => {
 		expect(nxt.left).toBeGreaterThan(prev.right)
 		expect(add.right).toBeLessThanOrEqual(320)
 		expect(add.right).toBeLessThanOrEqual(320 - 16 + 1)
-		// The range sits between the chevrons' glyphs, whole, on two lines at
-		// most.
-		const range = header.locator('p').filter({ hasText: '–' })
+		// The week range sits whole on one line in the scrolling header.
+		const range = page
+			.locator('p')
+			.filter({ hasText: 'Dec 28 – Jan 3, 2027' })
+			.first()
 		const fit = await range.evaluate((element) => ({
 			clipped: element.scrollWidth > element.clientWidth + 1,
 			lines: Math.round(
@@ -2231,13 +2238,6 @@ test.describe('a 320px phone', () => {
 			),
 		}))
 		expect(fit).toEqual({ clipped: false, lines: 1 })
-		const rangeBox = await box(range)
-		expect(rangeBox.left).toBeGreaterThanOrEqual(
-			(await box(previous.locator('svg'))).right,
-		)
-		expect(rangeBox.right).toBeLessThanOrEqual(
-			(await box(next.locator('svg'))).left,
-		)
 
 		// The strip: seven columns, each wide enough for its 38px circle.
 		const cells = page
@@ -2247,7 +2247,7 @@ test.describe('a 320px phone', () => {
 		for (const cell of await cells.all()) {
 			const cellBox = await box(cell)
 			const circle = await box(cell.locator('span').nth(1))
-			expect(circle.right - circle.left).toBe(38)
+			expect(circle.right - circle.left).toBe(32)
 			expect(circle.left).toBeGreaterThanOrEqual(cellBox.left)
 			expect(circle.right).toBeLessThanOrEqual(cellBox.right)
 		}
@@ -2263,7 +2263,7 @@ test.describe('a 320px phone', () => {
 				await hitArea(
 					mobile
 						.locator('h4', { hasText: name })
-						.locator('xpath=..')
+						.locator('xpath=../..')
 						.getByRole('textbox', { name: 'Scale multiplier' }),
 				),
 				await hitArea(
@@ -2274,12 +2274,20 @@ test.describe('a 320px phone', () => {
 				expect(area.width).toBeGreaterThanOrEqual(44)
 				expect(area.height).toBeGreaterThanOrEqual(44)
 			}
+			// Two-row phone dish layout: [title, cooked] above [scale, remove].
+			// Nothing clips off-screen and no two tap areas overlap in 2D.
 			const parts = [await box(mobile.getByRole('link', { name })), ...areas]
-			for (const [i, part] of parts.entries()) {
-				expect(part.left).toBeGreaterThanOrEqual(0)
-				expect(part.right).toBeLessThanOrEqual(320)
-				const following = parts[i + 1]
-				if (following) expect(part.right).toBeLessThanOrEqual(following.left)
+			for (const [i, a] of parts.entries()) {
+				expect(a.left).toBeGreaterThanOrEqual(0)
+				expect(a.right).toBeLessThanOrEqual(320)
+				for (const b of parts.slice(i + 1)) {
+					const overlap =
+						a.left < b.right &&
+						b.left < a.right &&
+						a.top < b.bottom &&
+						b.top < a.bottom
+					expect(overlap, `overlap ${name} [${i}]=${JSON.stringify(a)} vs [${parts.indexOf(b)}]=${JSON.stringify(b)}`).toBe(false)
+				}
 			}
 			const circle = await box(
 				mobile

@@ -207,7 +207,7 @@ test('a demo started from the homepage hero or closing CTA lands on Plan and Fro
 	await hydrated(page.getByRole('button', { name: /^From Plan/ }))
 	await page.getByRole('button', { name: /^From Plan/ }).click()
 	await expect(
-		page.getByRole('heading', { name: /add from the plan/i }),
+		page.getByRole('heading', { name: 'From Plan', exact: true }),
 	).toBeVisible()
 
 	const addButton = page.getByRole('button', {
@@ -216,7 +216,7 @@ test('a demo started from the homepage hero or closing CTA lands on Plan and Fro
 	await expect(addButton).toBeVisible()
 	await addButton.click()
 	await expect(
-		page.getByRole('heading', { name: /add from the plan/i }),
+		page.getByRole('heading', { name: 'From Plan', exact: true }),
 	).toBeHidden()
 
 	const today = browserToday()

@@ -779,7 +779,20 @@ function StapleRow({
 											key: `staple-need-queued:${entry.key}`,
 											message: `Added ${staple.displayName} to Next shop`,
 											onUndo: () => {
-												void shoppingOutboxManager.takeBackQueuedAdd(entry.key)
+												void shoppingOutboxManager
+													.takeBackQueuedAdd(entry.key)
+													.then((removed) => {
+														if (!removed) {
+															toast.info(
+																'Already sent to Shopping. Remove it from the list.',
+															)
+														}
+													})
+													.catch(() => {
+														toast.error(
+															`Couldn’t undo adding ${staple.displayName}. Try again.`,
+														)
+													})
 											},
 										})
 									})

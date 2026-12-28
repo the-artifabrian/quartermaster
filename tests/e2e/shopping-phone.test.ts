@@ -261,12 +261,12 @@ test.describe('a row checked off on a phone', () => {
 
 			const saved = page.waitForResponse(isCheckWrite)
 			await page
-				.getByRole('group', { name: `${row} shopping item` })
+				.getByRole('group', { name: `${row} Shopping item` })
 				.getByRole('button', { name: `${first} ${row}` })
 				.click()
 			await saved
 			await page
-				.getByRole('group', { name: `${row} shopping item` })
+				.getByRole('group', { name: `${row} Shopping item` })
 				.getByRole('button', { name: `${second} ${row}` })
 				.click()
 			await expect.poll(() => held !== null).toBe(true)
@@ -778,7 +778,7 @@ test('the Checked group counts, clears and leaves "Everything is checked"; Later
 	await expect(
 		page
 			.locator('#later-shopping-items')
-			.getByRole('group', { name: 'Tent pegs shopping item' }),
+			.getByRole('group', { name: 'Tent pegs Shopping item' }),
 	).toBeVisible()
 	expect(await namesIn(page, 'checked')).toEqual(['Bread', 'Milk'])
 
@@ -868,8 +868,8 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 	)
 	await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
 
-	// The other phone deletes a row, leaving 14: the field goes, and so does
-	// its query, rather than narrowing a list with no field to clear it.
+	// The other phone deletes a row, leaving 14 (still above the unified 12
+	// threshold, and kept by searchKept for the visit).
 	const pear = await prisma.shoppingListItem.findFirstOrThrow({
 		where: { name: 'pear 4', list: { householdId: user.householdId } },
 	})
@@ -886,10 +886,34 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 		},
 	})
 	await reloaded
-	await expect(field).toHaveCount(0)
+	await expect(field).toBeVisible()
 	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
-		14,
+		3,
 	)
+
+	// Clearing the entire list hides the field and resets the query so the
+	// empty state shows instead of "No items matching".
+	const allRows = await prisma.shoppingListItem.findMany({
+		where: { list: { householdId: user.householdId } },
+		select: { id: true },
+	})
+	const emptied = page.waitForResponse(
+		(response) =>
+			response.request().method() === 'GET' &&
+			response.url().includes('/shopping.data'),
+	)
+	await page.request.post('/resources/undo-delete', {
+		data: {
+			intent: 'delete-shopping',
+			itemIds: allRows.map((item) => item.id),
+			originClientId: 'other-phone',
+		},
+	})
+	await emptied
+	await expect(field).toHaveCount(0)
+	await expect(
+		page.getByRole('heading', { name: 'Nothing in Next shop' }),
+	).toBeVisible()
 })
 
 test('the floating Add an item pill opens a compact bottom sheet with focus in the tap; it lists each add with an Undo', async ({
@@ -1043,7 +1067,7 @@ for (const width of [1280, 390]) {
 		const editor =
 			width < 768
 				? page.getByRole('dialog', { name: 'Edit item' })
-				: page.getByRole('group', { name: 'Rice shopping item' })
+				: page.getByRole('group', { name: 'Rice Shopping item' })
 		const quantity = editor.getByPlaceholder('Qty')
 		await quantity.fill('750')
 
@@ -1164,12 +1188,12 @@ test('the add pill takes its own taps, lets taps beside it reach the row, and le
 	login,
 }) => {
 	const user = await login()
-	await seed(
-		user,
-		Array.from({ length: 20 }, (_, index) => ({
+	await seed(user, [
+		...Array.from({ length: 20 }, (_, index) => ({
 			name: `item ${String(index + 1).padStart(2, '0')}`,
 		})),
-	)
+		{ name: 'Camp stove', horizon: 'later' as const },
+	])
 	await openShopping(page)
 	const pill = page.getByRole('button', { name: 'Add an item' })
 	const pillBox = (await pill.boundingBox())!

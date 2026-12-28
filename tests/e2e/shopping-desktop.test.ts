@@ -113,7 +113,7 @@ for (const screen of SCREENS) {
 			await expect.poll(() => titleText(page)).toBe('Shopping')
 			await expect(
 				page.getByText(
-					'Clear the checked rows when you are home, or add what you forgot.',
+					'Clear the checked items when you are home, or add what you forgot.',
 				),
 			).toBeVisible()
 			await expect(heading.getByText('4 of 4', { exact: true })).toBeVisible()
@@ -221,7 +221,7 @@ for (const screen of SCREENS) {
 				.toEqual({ quantity: '3' })
 		})
 
-		test('from 15 rows the search field waits behind a magnifier, opens focused with Done, and Escape puts it away', async ({
+		test('from 12 rows the search field waits behind a magnifier, opens focused with Done, and Escape puts it away', async ({
 			page,
 			login,
 		}) => {

@@ -108,12 +108,12 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	useEffect(() => {
 		const nextIds = new Set(shoppingList.items.map((item) => item.id))
 		if (liveAddEventPendingRef.current) {
+			liveAddEventPendingRef.current = false
 			const added: string[] = []
 			for (const id of nextIds) {
 				if (!knownServerIdsRef.current.has(id)) added.push(id)
 			}
 			if (added.length > 0) {
-				liveAddEventPendingRef.current = false
 				setLiveAddedIds((prev) => new Set([...prev, ...added]))
 			}
 		}
@@ -205,6 +205,12 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const [searchKept, setSearchKept] = useState(totalItems >= SEARCH_FROM)
 	if (totalItems >= SEARCH_FROM && !searchKept) setSearchKept(true)
 	const showSearch = searchKept && totalItems > 0
+	// Clear any active query once the list empties so the empty state shows
+	// instead of "No items matching" and newly added items aren't hidden.
+	if (totalItems === 0 && (search || searchOpen)) {
+		setSearch('')
+		setSearchOpen(false)
+	}
 	const stickySearchActive = searchOpen && showSearch
 	usePinnedHeaderOffset(stickySearchActive ? searchBarRef : titleRowRef, {
 		sticky: stickySearchActive,

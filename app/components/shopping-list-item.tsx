@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useFetcher, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
 import { useSpinDelay } from 'spin-delay'
+import { useIsOnline } from '#app/components/offline-indicator.tsx'
 import { BottomSheet, opensAsSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { CheckCircle } from '#app/components/ui/check-circle.tsx'
@@ -147,6 +148,7 @@ export function ShoppingListItemCard({
 	const deleteWithUndo = useDeleteWithUndo()
 	const moveFetcher = useFetcher()
 	const removeGeneratedFetcher = useFetcher<RowWriteData>()
+	const isOnline = useIsOnline()
 	const menuPointer = useRef<string | null>(null)
 
 	// Close edit mode when a save settles. One the server refused stays open
@@ -211,12 +213,19 @@ export function ShoppingListItemCard({
 	const overlayToday = menuOpen || isEditing ? loadedToday(undefined) : ''
 
 	// Swiping a row left reveals Later (or Next shop) and Delete: the menu's
-	// two most common actions, one gesture away (including on checked items
-	// and queued offline checks).
+	// two most common actions, one gesture away (including on checked items).
+	// Online-only mutations stay disabled while offline or while this row's
+	// check is still queued so they never fail silently or race with sync.
 	const blocksActions = Boolean(checkState) && checkState !== 'queued'
+	const onlineMutationsBlocked = !isOnline || isQueuedCheck
 	const swipeWidth = SWIPE_ACTION_WIDTH * 2
 	const swipe = useSwipeRow<HTMLDivElement>({
-		enabled: !isEditing && !isOptimistic && !blocksActions && !moving,
+		enabled:
+			!isEditing &&
+			!isOptimistic &&
+			!blocksActions &&
+			!onlineMutationsBlocked &&
+			!moving,
 		width: swipeWidth,
 		onSwiped: (open) => {
 			if (open) setMenuOpen(false)
@@ -593,8 +602,23 @@ export function ShoppingListItemCard({
 							</DropdownMenuItem>
 						) : (
 							<>
+								{onlineMutationsBlocked && (
+									<>
+										<p
+											role="status"
+											className="text-muted-foreground px-2 py-1.5 text-xs"
+										>
+											{!isOnline
+												? 'Offline · reconnect to edit, move, or delete'
+												: 'Waiting to sync · try again once synced'}
+										</p>
+										<DropdownMenuSeparator />
+									</>
+								)}
 								<DropdownMenuItem
-									disabled={moveFetcher.state !== 'idle'}
+									disabled={
+										onlineMutationsBlocked || moveFetcher.state !== 'idle'
+									}
 									onSelect={() =>
 										submitRowIntent(moveFetcher, {
 											intent: 'move',
@@ -611,6 +635,7 @@ export function ShoppingListItemCard({
 								{!optimisticChecked && (
 									<>
 										<DropdownMenuItem
+											disabled={onlineMutationsBlocked}
 											onSelect={() => {
 												openingEdit.current = true
 												setEditInSheet(opensAsSheet())
@@ -625,6 +650,7 @@ export function ShoppingListItemCard({
 										</DropdownMenuItem>
 										{keepsOwnAmount(item.source) && display.combined && (
 											<DropdownMenuItem
+												disabled={onlineMutationsBlocked}
 												onSelect={() =>
 													submitRowIntent(removeGeneratedFetcher, {
 														intent: 'removeGeneratedAmount',
@@ -649,7 +675,11 @@ export function ShoppingListItemCard({
 									</>
 								) : null}
 								<DropdownMenuSeparator />
-								<DropdownMenuItem variant="destructive" onSelect={deleteItem}>
+								<DropdownMenuItem
+									variant="destructive"
+									disabled={onlineMutationsBlocked}
+									onSelect={deleteItem}
+								>
 									<Icon name="trash" size="sm" />
 									Delete
 								</DropdownMenuItem>

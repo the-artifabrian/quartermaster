@@ -1018,7 +1018,7 @@ test('Next shop and Later stay usable and search-revealable on phone and desktop
 		await expect(laterToggle).toHaveAttribute('aria-expanded', 'true')
 		await expect(page.getByPlaceholder('Add to Later…')).toHaveCount(0)
 		const laterGroup = page.getByRole('group', {
-			name: `${itemName} shopping item`,
+			name: `${itemName} Shopping item`,
 		})
 		await expect(
 			laterGroup.getByRole('button', { name: /^Uncheck / }),
@@ -1035,7 +1035,7 @@ test('Next shop and Later stay usable and search-revealable on phone and desktop
 
 		const nextSection = page.getByTestId('next-shopping-items')
 		const movedGroup = nextSection.getByRole('group', {
-			name: `${itemName} shopping item`,
+			name: `${itemName} Shopping item`,
 		})
 		await expect(movedGroup).toBeVisible({ timeout: 10_000 })
 		await expect(

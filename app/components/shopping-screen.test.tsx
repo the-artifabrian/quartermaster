@@ -288,4 +288,53 @@ describe('ShoppingListRoute', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'Shrink list' }))
 		expect(screen.getByPlaceholderText('Search Shopping…')).toBeVisible()
 	})
+
+	test('clears search and searchOpen when totalItems drops to 0 so empty state shows', async () => {
+		await using _env = setupEnv()
+		const twelve = Array.from({ length: 12 }, (_, i) =>
+			makeItem(`i-${i}`, `Item ${i + 1}`),
+		)
+		const { useState } = await import('react')
+		function Host() {
+			const [items, updateItems] = useState(twelve)
+			return (
+				<>
+					<button type="button" onClick={() => updateItems([])}>
+						Clear all
+					</button>
+					<ShoppingListRoute
+						{...({
+							loaderData: {
+								shoppingList: { id: 'list-1', items },
+								hasMealPlan: false,
+								weeksWithPlans: [],
+							},
+						} as unknown as Parameters<typeof ShoppingListRoute>[0])}
+					/>
+				</>
+			)
+		}
+		const Stub = createRoutesStub([
+			{
+				id: 'root',
+				path: '/',
+				loader: () => ({ demoExpiresAt: null }),
+				HydrateFallback: () => null,
+				children: [{ path: '/shopping', Component: Host }],
+			},
+		])
+		render(<Stub initialEntries={['/shopping']} />)
+		await userEvent.click(
+			await screen.findByRole('button', { name: 'Search Shopping' }),
+		)
+		await userEvent.type(screen.getByPlaceholderText('Search Shopping…'), 'zzz')
+		expect(screen.getByRole('heading', { name: /No items matching/i })).toBeVisible()
+
+		await userEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+		expect(
+			screen.getByRole('heading', { name: 'Nothing in Next shop' }),
+		).toBeVisible()
+		expect(screen.queryByRole('heading', { name: /No items matching/i })).toBeNull()
+		expect(screen.queryByPlaceholderText('Search Shopping…')).toBeNull()
+	})
 })

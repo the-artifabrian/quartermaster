@@ -10,9 +10,9 @@ const BOTTOM_VAR = '--pinned-header-bottom'
 export type PinnedHeaderOffsetOptions = {
 	enabled?: boolean
 	/**
-	 * When false (e.g. non-sticky phone title rows on Shopping or short Staples),
-	 * publish the element's visible bottom (`Math.max(0, rect.bottom)`) on scroll
-	 * so top toasts never float frozen mid-list.
+	 * Retained for caller compatibility. Both sticky and non-sticky headers
+	 * now publish the live visible bottom (`Math.max(0, Math.ceil(rect.bottom))`)
+	 * on scroll so top toasts hug pinned headers and never float frozen mid-list.
 	 */
 	sticky?: boolean
 }

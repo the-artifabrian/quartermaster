@@ -255,7 +255,7 @@ test('Add Meal as text saves from the sheet’s full-width Add', async ({
 		expect(sheet).toBeVisible({ timeout: 1000 }),
 	)
 	await expectBottomSheet(page, sheet)
-	await sheet.getByRole('button', { name: /^Add text instead/ }).tap()
+	await sheet.getByRole('tab', { name: 'Text', exact: true }).tap()
 	const textInput = sheet.getByRole('textbox', { name: 'Meal text' })
 	await textInput.fill('Leftovers')
 	const add = sheet.getByRole('button', { name: 'Add', exact: true })
@@ -932,7 +932,7 @@ test.describe('sheets while they come and go', () => {
 		)
 		await expectBottomSheet(page, sheet)
 		await sheet.getByRole('button', { name: 'Lunch' }).tap()
-		await sheet.getByRole('button', { name: /^Add text instead/ }).tap()
+		await sheet.getByRole('tab', { name: 'Text', exact: true }).tap()
 		await sheet.getByRole('textbox', { name: 'Meal text' }).fill('Leftovers')
 		// What the sheet holds the moment it starts to leave.
 		await page.evaluate(() => {

@@ -327,9 +327,12 @@ test.describe('the desktop agenda with a mouse', () => {
 		await dotsOf(typed).click()
 		await page.getByRole('menuitem', { name: 'Edit details' }).click()
 		const labelGroup = typed.getByRole('group', { name: /Label/ })
-		expect((await rect(labelGroup)).y).toBeLessThan(
-			(await rect(cookedOf(typed))).y,
-		)
+		await expect(labelGroup).toBeVisible()
+		await expect(async () => {
+			expect((await rect(labelGroup)).y).toBeLessThan(
+				(await rect(cookedOf(typed))).y,
+			)
+		}).toPass()
 		await labelGroup.getByRole('button', { name: 'Lunch' }).click()
 		await typed.getByRole('button', { name: 'Save' }).click()
 		await expect(labelGroup).toHaveCount(0)

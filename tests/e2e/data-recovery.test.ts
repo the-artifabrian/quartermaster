@@ -108,7 +108,7 @@ test('a Recipe restored from its export keeps its heading out of checks and Shop
 	await expect(page.getByRole('button', { name: /salsa verde/i })).toHaveCount(
 		0,
 	)
-	await page.getByRole('button', { name: 'Add 2 from 1 Meal' }).click()
+	await page.getByRole('button', { name: 'Add 2 to Next shop' }).click()
 	await expect(page.getByText('capers', { exact: true })).toBeVisible()
 
 	const shoppingNames = await prisma.shoppingListItem.findMany({

@@ -217,9 +217,16 @@ export function MealCard({
 			card.scrollIntoView({ block: 'center' })
 		}
 	}, [targetMealId, meal.id, meal.dateStr])
-	const mealCookedFetcher = useFetcher()
+	const mealCookedFetcher = useFetcher<{
+		status: 'success' | 'gone' | 'error'
+		offline?: boolean
+	}>()
 	const deleteWithUndo = useDeleteWithUndo()
-	const addRecipeFetcher = useFetcher()
+	const addRecipeFetcher = useFetcher<{
+		status: 'success' | 'gone' | 'error'
+		offline?: boolean
+	}>()
+	const lastAddedRecipeTitle = useRef('')
 	const addToShoppingFetcher = useFetcher<{
 		status: 'success' | 'gone' | 'error'
 		offline?: boolean
@@ -356,8 +363,36 @@ export function MealCard({
 		meal.items.length > 0 ||
 		meal.noteItems.some((note) => note.shoppingLines.length > 0)
 
-	// Toast once Add to Shopping settles. The planner shows no other sign of
-	// the result.
+	// Toast once Add to Shopping, Add Recipe, or Mark cooked fails/loses its Meal.
+	useFetcherSettled(mealCookedFetcher, (data) => {
+		if (data?.status === 'gone') {
+			toast.info('That Meal was just deleted.')
+			return
+		}
+		if (data?.status === 'error') {
+			toast.error(
+				data.offline
+					? `You’re offline, so ${mealActionName} wasn’t updated.`
+					: `Couldn’t update ${mealActionName}. Try again.`,
+			)
+		}
+	})
+
+	useFetcherSettled(addRecipeFetcher, (data) => {
+		if (data?.status === 'gone') {
+			toast.info('That Meal was just deleted.')
+			return
+		}
+		if (data?.status === 'error') {
+			const name = lastAddedRecipeTitle.current || 'that Recipe'
+			toast.error(
+				data.offline
+					? `You’re offline, so ${name} wasn’t added.`
+					: `Couldn’t add ${name}. Try again.`,
+			)
+		}
+	})
+
 	useFetcherSettled(addToShoppingFetcher, (data) => {
 		// Someone deleted the Meal while this add ran; the Plan reloads
 		// without it.
@@ -423,6 +458,7 @@ export function MealCard({
 				autoFocus={!inSheet}
 				inSheet={inSheet}
 				onPick={(recipe) => {
+					lastAddedRecipeTitle.current = recipe.title
 					void addRecipeFetcher.submit(
 						{
 							intent: 'addRecipeToMeal',
@@ -784,7 +820,7 @@ export function MealCard({
 												{ method: 'POST' },
 											)
 										}}
-										className="text-primary hover:text-primary/80 relative inline-flex items-center gap-1 font-semibold underline-offset-2 before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:underline disabled:opacity-50"
+										className="text-primary hover:text-primary/80 desktop:min-h-0 desktop:py-0 -my-2 inline-flex min-h-11 items-center gap-1 py-2 font-semibold underline-offset-2 hover:underline disabled:opacity-50"
 									>
 										<Icon name="update" className="size-3 shrink-0" />
 										Update Shopping
@@ -795,7 +831,7 @@ export function MealCard({
 									{hasOtherLabelText ? <span aria-hidden="true">·</span> : null}
 									<PushLink
 										to="/shopping"
-										className="hover:text-foreground relative inline-flex items-center gap-1 underline-offset-2 transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] hover:underline"
+										className="hover:text-foreground desktop:min-h-0 desktop:py-0 -my-2 inline-flex min-h-11 items-center gap-1 py-2 underline-offset-2 transition-colors hover:underline"
 									>
 										<Icon name="cart" className="size-3 shrink-0" />
 										On Shopping

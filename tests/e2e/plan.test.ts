@@ -475,15 +475,28 @@ test('Meal plan: view Meals, add one fast, and mark as cooked', async ({
 		.getByRole('button', { name: 'Mark Test Stir Fry cooked' })
 		.click()
 
-	// 6. Verify cooked state (toggle label flips optimistically)
+	// 6. Verify cooked state (toggle label flips optimistically), then wait
+	// for the server write before reloading to confirm persistence.
 	await expect(
 		desktopPlan.getByRole('button', {
 			name: 'Mark Test Stir Fry not cooked',
 		}),
 	).toBeVisible()
+	await expect
+		.poll(() =>
+			prisma.mealRecipeItem
+				.findFirstOrThrow({
+					where: {
+						meal: { mealPlan: { householdId: user.householdId } },
+						recipeTitle: 'Test Stir Fry',
+					},
+					select: { cooked: true },
+				})
+				.then((item) => item.cooked),
+		)
+		.toBe(true)
 
-	// 7. Reload to confirm the state persisted — the optimistic flip above
-	// would pass even if the server action failed
+	// 7. Reload to confirm the persisted state survives a full load
 	await page.reload()
 	await expect(
 		desktopPlan.getByRole('button', {
@@ -2239,7 +2252,7 @@ test.describe('a 320px phone', () => {
 		}))
 		expect(fit).toEqual({ clipped: false, lines: 1 })
 
-		// The strip: seven columns, each wide enough for its 38px circle.
+		// The strip: seven columns, each wide enough for its 32px circle at 320px.
 		const cells = page
 			.locator('[data-slot="mobile-week-days"]')
 			.getByRole('button')

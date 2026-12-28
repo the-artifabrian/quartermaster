@@ -232,10 +232,15 @@ export function ShoppingPlanPicker({
 	const [refreshingMealId, setRefreshingMealId] = useState<string | null>(null)
 	const choiceRequest = useRef<AbortController>(null)
 	const [open, setOpen] = useState(false)
+	const openRef = useRef(open)
+	openRef.current = open
 	const [weekIndex, setWeekIndex] = useState(() => {
 		const current = weeks.findIndex((week) => week.isCurrent)
 		return current === -1 ? 0 : current
 	})
+	const refreshOriginRef = useRef<{ weekStart: string; mealId: string } | null>(
+		null,
+	)
 	const [choiceState, setChoiceState] = useState<ChoiceState>({
 		status: 'idle',
 	})
@@ -252,6 +257,8 @@ export function ShoppingPlanPicker({
 	collapsedMealsRef.current = collapsedMeals
 
 	const week = weeks[weekIndex]
+	const currentWeekStartRef = useRef<string | undefined>(week?.weekStart)
+	currentWeekStartRef.current = week?.weekStart
 
 	const loadWeek = useCallback(
 		async (weekStart: string, options?: { preserveForMealId?: string }) => {
@@ -290,7 +297,9 @@ export function ShoppingPlanPicker({
 				setCollapsedMeals(next.collapsedMeals)
 			} catch {
 				if (controller.signal.aborted) return
-				if (!options?.preserveForMealId) {
+				if (options?.preserveForMealId) {
+					toast.error('Couldn’t refresh the Plan picker. Reopen it to check.')
+				} else {
 					setChoiceState({ status: 'error' })
 				}
 			}
@@ -368,12 +377,18 @@ export function ShoppingPlanPicker({
 	})
 
 	useFetcherSettled(refreshFetcher, (data) => {
-		const refreshedMealId = refreshingMealId ?? undefined
+		const origin = refreshOriginRef.current
+		refreshOriginRef.current = null
+		const refreshedMealId = origin?.mealId ?? refreshingMealId ?? undefined
 		setRefreshingMealId(null)
+		const shouldReloadOrigin =
+			origin != null &&
+			openRef.current &&
+			currentWeekStartRef.current === origin.weekStart
 		if (data?.status === 'gone') {
 			toast.info('That Meal was just deleted.')
-			if (week) {
-				void loadWeek(week.weekStart, { preserveForMealId: refreshedMealId })
+			if (shouldReloadOrigin) {
+				void loadWeek(origin.weekStart, { preserveForMealId: refreshedMealId })
 			}
 			return
 		}
@@ -381,8 +396,8 @@ export function ShoppingPlanPicker({
 			const notice = formatChangedLineUpdateToast(data.shopping)
 			if (notice.level === 'success') toast.success(notice.message)
 			else toast.info(notice.message)
-			if (week) {
-				void loadWeek(week.weekStart, { preserveForMealId: refreshedMealId })
+			if (shouldReloadOrigin) {
+				void loadWeek(origin.weekStart, { preserveForMealId: refreshedMealId })
 			}
 			return
 		}
@@ -396,7 +411,8 @@ export function ShoppingPlanPicker({
 	})
 
 	function refreshChangedMeal(mealId: string) {
-		if (refreshFetcher.state !== 'idle') return
+		if (refreshFetcher.state !== 'idle' || !week) return
+		refreshOriginRef.current = { weekStart: week.weekStart, mealId }
 		setRefreshingMealId(mealId)
 		void refreshFetcher.submit(
 			{
@@ -578,7 +594,7 @@ export function ShoppingPlanPicker({
 									{/* The Meal heading is what has to stay put while its
 									    lines scroll, and it carries the day so the calendar
 									    orientation scrolls with it. */}
-									<div className="bg-popover border-border/60 sticky top-0 z-10 flex items-center gap-3 border-b">
+									<div className="bg-popover border-border/60 sticky top-0 z-10 flex flex-wrap items-center gap-x-3 border-b">
 										{pickState === 'done' ? (
 											// Nothing left to buy, so no button: a tap that ticked
 											// the salt would make the done check mean "add salt".
@@ -654,17 +670,19 @@ export function ShoppingPlanPicker({
 											/>
 										</button>
 										{hasChangedLine ? (
-											<Button
-												type="button"
-												variant="outline"
-												size="sm"
-												disabled={isRefreshing}
-												onClick={() => refreshChangedMeal(meal.id)}
-												aria-label={`Update ${meal.title} on Shopping`}
-												className="shrink-0"
-											>
-												{isUpdatingMeal ? 'Updating…' : 'Update Shopping'}
-											</Button>
+											<div className="basis-full pb-2 pl-8 sm:basis-auto sm:p-0">
+												<Button
+													type="button"
+													variant="outline"
+													size="sm"
+													disabled={isRefreshing}
+													onClick={() => refreshChangedMeal(meal.id)}
+													aria-label={`Update ${meal.title} on Shopping`}
+													className="shrink-0"
+												>
+													{isUpdatingMeal ? 'Updating…' : 'Update Shopping'}
+												</Button>
+											</div>
 										) : null}
 										{pickState === 'done' && (
 											// The muted check says it to the eye; this says it

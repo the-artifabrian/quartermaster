@@ -1,10 +1,12 @@
 import { type ReactNode } from 'react'
 import { useFetcher } from 'react-router'
+import { toast } from 'sonner'
 import { RecipeScaleControl } from '#app/components/recipe-scale-control.tsx'
 import { useDeleteWithUndo } from '#app/components/undo-delete.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { CheckCircle } from '#app/components/ui/check-circle.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
+import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { groupSnapshotEntries } from '#app/utils/menu-snapshot.ts'
 import { formatScaleMultiplier } from '#app/utils/menu-validation.ts'
 import { cn } from '#app/utils/misc.tsx'
@@ -103,9 +105,26 @@ export function ItemRow({
 	/** In the agenda: called once the trash has removed the dish. */
 	onRemove?: () => void
 }) {
-	const cookedFetcher = useFetcher()
+	const cookedFetcher = useFetcher<{
+		status: 'success' | 'gone' | 'error'
+		offline?: boolean
+	}>()
 	const deleteWithUndo = useDeleteWithUndo()
 	const day = layout === 'day'
+
+	useFetcherSettled(cookedFetcher, (data) => {
+		if (data?.status === 'gone') {
+			toast.info('That dish was just removed.')
+			return
+		}
+		if (data?.status === 'error') {
+			toast.error(
+				data.offline
+					? `You’re offline, so ${item.recipeTitle} wasn’t updated.`
+					: `Couldn’t update ${item.recipeTitle}. Try again.`,
+			)
+		}
+	})
 
 	// Optimistic cooked state while the toggle is in flight. It reads the
 	// submitted target value, so repeat taps each show their own state.

@@ -45,7 +45,7 @@ import {
 	loadMealShoppingDemand,
 	type MealShoppingDemand,
 } from '#app/utils/meal-shopping.server.ts'
-import { holdsSameAmount } from '#app/utils/shopping-contribution.server.ts'
+import { shouldRefreshContribution } from '#app/utils/shopping-contribution.server.ts'
 import {
 	getRequestToday,
 	getRequestWeekStart,
@@ -158,8 +158,9 @@ export async function loader({ request }: Route.LoaderArgs) {
 				shoppingNeedsUpdate = meal.shoppingContributions.some((c) => {
 					if (demand.cookedIdentities.has(c.canonicalName)) return false
 					const line = demandByCanonical.get(c.canonicalName)
-					if (!line) return !demand.cookedRecipeGone
-					return !holdsSameAmount(c, line)
+					return shouldRefreshContribution(c, line, {
+						neverLower: demand.cookedRecipeGone,
+					})
 				})
 			}
 		}

@@ -159,6 +159,22 @@ function isLarger(
 	return after != null && before != null && after > before
 }
 
+/**
+ * Whether a Meal's contribution needs refreshing for its current demand line.
+ * When `neverLower` is set (a cooked item's Recipe was deleted), only new or
+ * plainly larger amounts qualify so existing amounts are never withdrawn.
+ */
+export function shouldRefreshContribution(
+	contribution: { name: string; quantity: string | null; unit: string | null },
+	line: { name: string; quantity: string | null; unit: string | null } | undefined,
+	{ neverLower = false }: { neverLower?: boolean } = {},
+) {
+	const changed = !line || !holdsSameAmount(contribution, line)
+	if (!changed) return false
+	if (neverLower) return Boolean(line && isLarger(line, contribution))
+	return true
+}
+
 /** Move an unchecked Later row to Next shop once, for new generated demand. */
 function promoter(tx: Tx) {
 	const promotedIds = new Set<string>()
@@ -354,7 +370,10 @@ export async function replaceMealShoppingContributionsInTransaction(
 		const line = freshByCanonical.get(contribution.canonicalName)
 		const row = rowById.get(contribution.itemId)
 		const changed = !line || !holdsSameAmount(contribution, line)
-		if (neverLower && changed && !(line && isLarger(line, contribution))) {
+		if (
+			changed &&
+			!shouldRefreshContribution(contribution, line, { neverLower })
+		) {
 			continue
 		}
 

@@ -149,6 +149,9 @@ function AddMealControl({
 	const recipeSubmissionStarted = useRef(false)
 	const submittedLabel = useRef<MealType | null>(null)
 	const submittedRecipeTitle = useRef('')
+	const [pendingTextAdd, setPendingTextAdd] = useState(false)
+	const textSubmissionStarted = useRef(false)
+	const [textError, setTextError] = useState<string | null>(null)
 	const dateLabel = `${formatWeekdayName(date)}, ${formatMonthDay(date)}`
 
 	useEffect(() => {
@@ -210,6 +213,28 @@ function AddMealControl({
 		}
 	}, [dateLabel, fetcher.data, fetcher.state, navigate, pendingRecipeAdd])
 
+	useEffect(() => {
+		if (!pendingTextAdd) return
+		if (fetcher.state !== 'idle') {
+			textSubmissionStarted.current = true
+			return
+		}
+		if (!textSubmissionStarted.current) return
+
+		textSubmissionStarted.current = false
+		setPendingTextAdd(false)
+		if (fetcher.data?.status === 'success') {
+			setTextError(null)
+			setOpen(false)
+		} else {
+			setTextError(
+				fetcher.data?.offline
+					? 'You’re offline, so this Meal wasn’t added.'
+					: 'Could not add this Meal. Try again.',
+			)
+		}
+	}, [fetcher.data, fetcher.state, pendingTextAdd])
+
 	// What the last open left behind clears on the next open, not on close,
 	// so a sheet leaves showing what it showed.
 	function openComposer() {
@@ -217,6 +242,7 @@ function AddMealControl({
 		setMode('item')
 		setLabel(null)
 		setText('')
+		setTextError(null)
 		setErrorMenuId(null)
 		setMenuError(null)
 		setOpen(true)
@@ -226,6 +252,8 @@ function AddMealControl({
 		setOpen(false)
 		setPendingMenuId(null)
 		menuSubmissionStarted.current = false
+		setPendingTextAdd(false)
+		textSubmissionStarted.current = false
 	}
 
 	function submitChoice(choice: PlanItemChoice) {
@@ -256,7 +284,10 @@ function AddMealControl({
 	}
 
 	function submitText() {
-		if (!text.trim()) return
+		if (!text.trim() || pendingTextAdd) return
+		setTextError(null)
+		textSubmissionStarted.current = false
+		setPendingTextAdd(true)
 		void fetcher.submit(
 			{
 				intent: 'addTextMeal',
@@ -266,7 +297,6 @@ function AddMealControl({
 			},
 			{ method: 'POST' },
 		)
-		close()
 	}
 
 	const renderFields = (asSheet: boolean) => {
@@ -361,7 +391,11 @@ function AddMealControl({
 						<Input
 							autoFocus={!asSheet}
 							value={text}
-							onChange={(event) => setText(event.target.value)}
+							disabled={pendingTextAdd}
+							onChange={(event) => {
+								setText(event.target.value)
+								if (textError) setTextError(null)
+							}}
 							onKeyDown={(event) => {
 								if (event.key === 'Enter') submitText()
 								if (event.key === 'Escape') close()
@@ -383,6 +417,11 @@ function AddMealControl({
 							</Button>
 						)}
 					</div>
+					{textError ? (
+						<p role="alert" className="text-foreground-destructive text-sm">
+							{textError}
+						</p>
+					) : null}
 					<div
 						className={cn(
 							'flex items-center justify-between gap-3',
@@ -393,11 +432,12 @@ function AddMealControl({
 						{!asSheet ? (
 							<button
 								type="button"
+								disabled={pendingTextAdd}
 								onClick={() => {
 									choices.load()
 									setMode('item')
 								}}
-								className="text-muted-foreground hover:text-foreground -my-3.5 flex min-h-11 items-center text-xs underline-offset-2 hover:underline"
+								className="text-muted-foreground hover:text-foreground -my-3.5 flex min-h-11 items-center text-xs underline-offset-2 hover:underline disabled:opacity-50"
 							>
 								Pick a Recipe or Menu instead
 							</button>
@@ -406,9 +446,9 @@ function AddMealControl({
 							size={asSheet ? 'default' : 'sm'}
 							className={cn(asSheet && 'w-full')}
 							onClick={submitText}
-							disabled={!text.trim()}
+							disabled={!text.trim() || pendingTextAdd}
 						>
-							Add
+							{pendingTextAdd ? 'Adding…' : 'Add'}
 						</Button>
 					</div>
 				</div>
@@ -847,13 +887,11 @@ export function MealPlanCalendar({
 				<div
 					className={cn(
 						'py-1.5 md:hidden',
-						hasMobileEdgeNav && 'flex items-center gap-0.5',
+						hasMobileEdgeNav && 'flex items-center gap-0',
 					)}
 				>
 					{mobileStripLeading ? (
-						<div className="-ml-3 shrink-0 max-[359px]:-ml-3.5">
-							{mobileStripLeading}
-						</div>
+						<div className="-ml-3.5 shrink-0">{mobileStripLeading}</div>
 					) : null}
 					<div
 						ref={weekSwipe.ref}
@@ -892,7 +930,7 @@ export function MealPlanCalendar({
 								    turns them muted. */}
 								<span
 									className={cn(
-										'flex size-[38px] items-center justify-center rounded-full text-[17px] font-medium tabular-nums transition-colors max-[359px]:size-8 max-[359px]:text-[15px]',
+										'flex size-[38px] items-center justify-center rounded-full text-[17px] font-medium tabular-nums transition-colors max-[389px]:size-8 max-[389px]:text-[15px]',
 										selected
 											? 'bg-primary-fill text-primary-foreground font-semibold'
 											: cn(
@@ -923,9 +961,7 @@ export function MealPlanCalendar({
 					})}
 					</div>
 					{mobileStripTrailing ? (
-						<div className="-mr-3 shrink-0 max-[359px]:-mr-3.5">
-							{mobileStripTrailing}
-						</div>
+						<div className="-mr-3.5 shrink-0">{mobileStripTrailing}</div>
 					) : null}
 				</div>
 			</div>

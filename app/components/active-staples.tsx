@@ -1,8 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from 'react'
 import { flushSync } from 'react-dom'
-import { useFetcher } from 'react-router'
+import { useFetcher, useRevalidator } from 'react-router'
 import { getHouseholdClientId } from '#app/utils/household-client.tsx'
 import { cn } from '#app/utils/misc.tsx'
+import { NEXT_SHOP } from '#app/utils/shopping-horizon.ts'
+import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import { BottomSheet, opensAsSheet } from './ui/bottom-sheet.tsx'
 import { Button } from './ui/button.tsx'
 import { Icon } from './ui/icon.tsx'
@@ -30,6 +38,7 @@ type StaplesResponse = {
 	message?: string
 	shoppingEffect?: 'added' | 'moved' | 'resurfaced' | 'already-in-next-shop'
 	action?: 'add-staple' | 'add-staple-to-shop'
+	queued?: boolean
 }
 
 type Staple = {
@@ -69,11 +78,48 @@ const SEARCH_FROM = 12
 
 export function ActiveStaples({ staples }: { staples: Staple[] }) {
 	const addFetcher = useFetcher<StaplesResponse>()
+	const revalidator = useRevalidator()
 	const [search, setSearch] = useState('')
 	const [newStaple, setNewStaple] = useState('')
 	const [addOpen, setAddOpen] = useState(false)
 	const [addInSheet, setAddInSheet] = useState(false)
+	const [addOfflineError, setAddOfflineError] = useState<string | null>(null)
 	const [announcement, setAnnouncement] = useState('')
+
+	useSyncExternalStore(
+		shoppingOutboxManager.subscribe,
+		shoppingOutboxManager.getVersion,
+		shoppingOutboxManager.getVersion,
+	)
+
+	const queuedNextShopNames = new Set(
+		shoppingOutboxManager
+			.getQueuedAdds('')
+			.filter((entry) => entry.horizon === NEXT_SHOP)
+			.map((entry) => entry.name.trim().toLowerCase()),
+	)
+
+	const pendingAddRevalidateRef = useRef(false)
+	const revalidatorRef = useRef(revalidator)
+
+	useEffect(() => {
+		revalidatorRef.current = revalidator
+		if (pendingAddRevalidateRef.current && revalidator.state === 'idle') {
+			pendingAddRevalidateRef.current = false
+			void revalidator.revalidate()
+		}
+	}, [revalidator])
+
+	useEffect(() => {
+		return shoppingOutboxManager.onAddFlushed(() => {
+			if (revalidatorRef.current.state === 'idle') {
+				pendingAddRevalidateRef.current = false
+				void revalidatorRef.current.revalidate()
+			} else {
+				pendingAddRevalidateRef.current = true
+			}
+		})
+	}, [])
 	// Counts the add form's closes, so focus goes back to a + once each one
 	// has rendered.
 	const [addClosed, setAddClosed] = useState(0)
@@ -95,8 +141,11 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 	const showSearch = searchKept && staples.length > 0
 	const toolsShown = showSearch && (!addOpen || addInSheet)
 	// When the search row is absent (< 12 staples), measure the phone title row
-	// so top toasts (including "You're offline") still clear Shopping | Staples.
-	usePinnedHeaderOffset(toolsShown ? toolsRef : titleRowRef)
+	// non-stickily so top toasts clear Shopping | Staples at scroll 0 and track
+	// back to the top when scrolled past.
+	usePinnedHeaderOffset(toolsShown ? toolsRef : titleRowRef, {
+		sticky: toolsShown,
+	})
 	const heldNames = staples.map((staple) => staple.displayName)
 
 	const filteredStaples = useMemo(() => {
@@ -185,6 +234,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 		// Clear any previous draft on open so closing sheets leave showing what they showed.
 		flushSync(() => {
 			setNewStaple('')
+			setAddOfflineError(null)
 			if (!asSheet) setSearch('')
 			setAddInSheet(asSheet)
 			setAddOpen(true)
@@ -200,9 +250,25 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 
 	function cancelAdd() {
 		if (addFetcher.state !== 'idle') return
+		setAddOfflineError(null)
 		setAddOpen(false)
 		setAddClosed((count) => count + 1)
 	}
+
+	function handleAddStapleSubmit(event: React.FormEvent<HTMLFormElement>) {
+		if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+			event.preventDefault()
+			setAddOfflineError('You’re offline — couldn’t add Staple.')
+			return
+		}
+		setAddOfflineError(null)
+	}
+
+	const addErrorMessage =
+		addOfflineError ??
+		(addFetcher.data?.status === 'error'
+			? (addFetcher.data.message ?? 'Could not add Staple')
+			: null)
 
 	/**
 	 * After the add form closes, focus goes to the + on the screen. Scrolled
@@ -249,14 +315,17 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 					active="staples"
 					className="mt-3 max-md:hidden print:hidden"
 				/>
-				<p className="text-muted-foreground mt-1 max-w-xl text-[0.9375rem] leading-normal">
-					Things you usually have.
-				</p>
+				{staples.length === 0 && (
+					<p className="text-muted-foreground mt-1 max-w-xl text-[0.9375rem] leading-normal">
+						Things you usually have.
+					</p>
+				)}
 
 				{addOpen && !addInSheet ? (
 					<addFetcher.Form
 						id="add-staple-form"
 						method="post"
+						onSubmit={handleAddStapleSubmit}
 						className="mt-4 flex max-w-2xl flex-wrap items-center gap-2"
 						onKeyDown={(event) => {
 							if (event.key === 'Escape' && addFetcher.state === 'idle') {
@@ -275,7 +344,10 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 								id="new-staple"
 								name="displayName"
 								value={newStaple}
-								onChange={(event) => setNewStaple(event.currentTarget.value)}
+								onChange={(event) => {
+									setNewStaple(event.currentTarget.value)
+									setAddOfflineError(null)
+								}}
 								placeholder="Staple name"
 								enterKeyHint="done"
 								autoCapitalize="none"
@@ -299,12 +371,12 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 						>
 							Cancel
 						</Button>
-						{addFetcher.data?.status === 'error' && (
+						{addErrorMessage && (
 							<p
 								className="text-foreground-destructive basis-full text-sm"
 								role="alert"
 							>
-								{addFetcher.data.message ?? 'Could not add Staple'}
+								{addErrorMessage}
 							</p>
 						)}
 					</addFetcher.Form>
@@ -403,6 +475,9 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 						<StapleRow
 							key={staple.id}
 							staple={staple}
+							queuedOnline={queuedNextShopNames.has(
+								staple.displayName.trim().toLowerCase(),
+							)}
 							onAnnounce={setAnnouncement}
 						/>
 					))}
@@ -438,14 +513,18 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 					title="Add Staple"
 					initialFocusRef={newStapleInputRef}
 					footer={
-						<addFetcher.Form id="add-staple-form" method="post">
+						<addFetcher.Form
+							id="add-staple-form"
+							method="post"
+							onSubmit={handleAddStapleSubmit}
+						>
 							<input type="hidden" name="intent" value="add-staple" />
-							{addFetcher.data?.status === 'error' && (
+							{addErrorMessage && (
 								<p
 									className="text-foreground-destructive mb-2 text-sm"
 									role="alert"
 								>
-									{addFetcher.data.message ?? 'Could not add Staple'}
+									{addErrorMessage}
 								</p>
 							)}
 							<div className="flex items-center gap-2">
@@ -457,7 +536,10 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 									id="new-staple"
 									name="displayName"
 									value={newStaple}
-									onChange={(event) => setNewStaple(event.currentTarget.value)}
+									onChange={(event) => {
+										setNewStaple(event.currentTarget.value)
+										setAddOfflineError(null)
+									}}
 									placeholder="Staple name"
 									enterKeyHint="done"
 									autoCapitalize="none"
@@ -489,9 +571,11 @@ const FINE_POINTER = '(pointer: fine)'
 
 function StapleRow({
 	staple,
+	queuedOnline,
 	onAnnounce,
 }: {
 	staple: Staple
+	queuedOnline: boolean
 	onAnnounce: (message: string) => void
 }) {
 	// One fetcher per row, so adding three things in a row does not queue
@@ -500,11 +584,17 @@ function StapleRow({
 	const deleteWithUndo = useDeleteWithUndo()
 	const hidden = useHiddenRows()
 	const entering = useEnteringRows()
+	const [offlineError, setOfflineError] = useState<string | null>(null)
 	const isAdding = shopFetcher.state !== 'idle'
 	// The loader is revalidated by the time the fetcher is idle, so this only
-	// covers the request itself.
-	const onShoppingList = staple.onShoppingList || isAdding
-	const shopFailed = !isAdding && shopFetcher.data?.status === 'error'
+	// covers the request itself (or an offline add still waiting in the outbox).
+	const onShoppingList = staple.onShoppingList || isAdding || queuedOnline
+	const shopErrorMessage =
+		offlineError ??
+		(!isAdding && shopFetcher.data?.status === 'error'
+			? (shopFetcher.data?.message ??
+				`Could not add ${staple.displayName} to Next shop`)
+			: null)
 	// Focus on Delete opened the row, so focus leaving it shuts it. A swipe
 	// since then hands the row back to the finger.
 	const openedByFocus = useRef(false)
@@ -574,16 +664,49 @@ function StapleRow({
 						className={stapleNeedClassName(onShoppingList)}
 						aria-label={`${onShoppingList ? 'On list' : 'Need'}, ${staple.displayName}`}
 						aria-busy={isAdding || undefined}
-						onClick={() =>
+						onClick={() => {
+							setOfflineError(null)
+							if (
+								typeof navigator !== 'undefined' &&
+								navigator.onLine === false
+							) {
+								if (!shoppingOutboxManager.getScope()) {
+									setOfflineError(
+										`You’re offline — couldn’t add ${staple.displayName}.`,
+									)
+									return
+								}
+								void shoppingOutboxManager
+									.enqueueAdd({
+										listId: '',
+										name: staple.displayName,
+										quantity: null,
+										unit: null,
+										horizon: NEXT_SHOP,
+										literalName: true,
+									})
+									.then(() => {
+										onAnnounce(
+											`${staple.displayName} saved offline. Will add to Next shop when you reconnect.`,
+										)
+									})
+									.catch(() => {
+										setOfflineError(
+											`Couldn’t save ${staple.displayName} offline. Try again.`,
+										)
+									})
+								return
+							}
 							void shopFetcher.submit(
 								{
 									intent: 'add-staple-to-shop',
 									itemId: staple.id,
+									displayName: staple.displayName,
 									originClientId: getHouseholdClientId(),
 								},
 								{ method: 'POST' },
 							)
-						}
+						}}
 					>
 						{onShoppingList ? (
 							<>
@@ -636,13 +759,12 @@ function StapleRow({
 					Delete
 				</button>
 			</div>
-			{shopFailed && (
+			{shopErrorMessage && (
 				<p
 					className="text-foreground-destructive -mt-1 pb-2 text-sm"
 					role="alert"
 				>
-					{shopFetcher.data?.message ??
-						`Could not add ${staple.displayName} to Next shop`}
+					{shopErrorMessage}
 				</p>
 			)}
 		</RowCollapse>

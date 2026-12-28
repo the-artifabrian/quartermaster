@@ -1130,10 +1130,13 @@ test('the phone add sheet opens empty after each way of closing it, and still ad
 		await unit.fill('kg')
 		await close()
 		await expect(sheet, `closed with ${way}`).toBeHidden()
-		// Leaving, the sheet showed what was typed; it clears on the next open.
+		// Leaving, the sheet showed what was typed; it clears and collapses
+		// Qty & unit on the next open.
 		await addItem.click()
 		await expect(name).toBeFocused()
 		await expect(name, `reopened after ${way}`).toHaveValue('')
+		await expect(quantity, `reopened qty collapsed after ${way}`).toBeHidden()
+		await sheet.getByRole('button', { name: '+ Qty & unit' }).click()
 		await expect(quantity, `reopened after ${way}`).toHaveValue('')
 		await expect(unit, `reopened after ${way}`).toHaveValue('')
 	}
@@ -1698,4 +1701,54 @@ test.describe('controls on a phone', () => {
 		)
 		expectNear(dots.right, row.right)
 	})
+})
+
+test('Checked section in Next shop collapses rows out of view on screen and expands them again', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	await prisma.shoppingList.create({
+		data: {
+			userId: user.id,
+			householdId: user.householdId,
+			items: {
+				create: [
+					{ name: 'Milk', checked: false },
+					{ name: 'Eggs', checked: true },
+					{ name: 'Bread', checked: true },
+				],
+			},
+		},
+	})
+
+	await openShopping(page)
+	const toggle = page.getByRole('button', { name: 'Checked', exact: true })
+	const eggs = page.getByRole('group', { name: 'Eggs shopping item' })
+	const bread = page.getByRole('group', { name: 'Bread shopping item' })
+
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+	await expect(eggs).toBeVisible()
+	await expect(bread).toBeVisible()
+
+	await toggle.click()
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+	await expect(eggs).toBeHidden()
+	await expect(bread).toBeHidden()
+
+	await page.reload()
+	const reloadedToggle = page.getByRole('button', {
+		name: 'Checked',
+		exact: true,
+	})
+	await expect(reloadedToggle).toHaveAttribute('aria-expanded', 'false')
+	await expect(
+		page.getByRole('group', { name: 'Eggs shopping item' }),
+	).toBeHidden()
+
+	await reloadedToggle.click()
+	await expect(reloadedToggle).toHaveAttribute('aria-expanded', 'true')
+	await expect(
+		page.getByRole('group', { name: 'Eggs shopping item' }),
+	).toBeVisible()
 })

@@ -8,12 +8,16 @@ import {
 } from '#app/utils/shopping-optimistic.ts'
 import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 
+export type PendingShoppingItem = DisplayShoppingItem & {
+	queuedKey?: string
+}
+
 /**
  * Optimistically render items from in-flight `add` / `bulk-add` submissions and
  * durable queued offline quick-adds so newly added items appear instantly and
  * survive tab switches until synced.
  */
-export function usePendingShoppingItems(listId: string): DisplayShoppingItem[] {
+export function usePendingShoppingItems(listId: string): PendingShoppingItem[] {
 	useSyncExternalStore(
 		shoppingOutboxManager.subscribe,
 		shoppingOutboxManager.getVersion,
@@ -21,18 +25,19 @@ export function usePendingShoppingItems(listId: string): DisplayShoppingItem[] {
 	)
 
 	const fetchers = useFetchers()
-	const pending: DisplayShoppingItem[] = []
+	const pending: PendingShoppingItem[] = []
 
 	for (const queued of shoppingOutboxManager.getQueuedAdds(listId)) {
-		pending.push(
-			makeOptimisticShoppingItem({
+		pending.push({
+			...makeOptimisticShoppingItem({
 				name: queued.name,
 				quantity: queued.quantity,
 				unit: queued.unit,
 				listId,
 				horizon: queued.horizon,
 			}),
-		)
+			queuedKey: queued.key,
+		})
 	}
 
 	for (const fetcher of fetchers) {

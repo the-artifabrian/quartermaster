@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useFetcher } from 'react-router'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
@@ -8,13 +9,26 @@ export function WarningBanner({
 	actionData,
 	onDismiss,
 	onMoved,
+	onAddAnyway,
+	addAnywayDisabled = false,
 }: {
 	actionData: Record<string, unknown>
 	onDismiss: () => void
 	onMoved?: () => void
+	onAddAnyway?: () => void
+	addAnywayDisabled?: boolean
 }) {
 	const moveFetcher = useFetcher()
+	const forceFetcher = useFetcher()
+	const addAnywaySentRef = useRef(false)
+	if (!addAnywayDisabled) addAnywaySentRef.current = false
 	useFetcherSettled(moveFetcher, (data) => {
+		if (data?.status === 'success') {
+			onMoved?.()
+			onDismiss()
+		}
+	})
+	useFetcherSettled(forceFetcher, (data) => {
 		if (data?.status === 'success') {
 			onMoved?.()
 			onDismiss()
@@ -36,7 +50,7 @@ export function WarningBanner({
 					<p className="font-medium">
 						{actionData.existingName as string} is already in {existingLabel}.
 					</p>
-					<div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+					<div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3">
 						<moveFetcher.Form method="POST">
 							<HouseholdClientInput />
 							<input type="hidden" name="intent" value="move" />
@@ -49,7 +63,7 @@ export function WarningBanner({
 							<button
 								type="submit"
 								disabled={moveFetcher.state !== 'idle'}
-								className="text-primary font-medium underline underline-offset-2 disabled:opacity-50"
+								className="text-primary inline-flex min-h-11 items-center font-medium underline underline-offset-2 disabled:opacity-50"
 							>
 								Move to {targetLabel}
 							</button>
@@ -57,7 +71,7 @@ export function WarningBanner({
 						<button
 							type="button"
 							onClick={onDismiss}
-							className="underline underline-offset-2"
+							className="inline-flex min-h-11 items-center underline underline-offset-2"
 						>
 							Cancel
 						</button>
@@ -82,17 +96,70 @@ export function WarningBanner({
 						{actionData.existingName as string} is already on Shopping
 						{qty ? ` (${qty})` : ''}.
 					</p>
-					<p className="text-muted-foreground mt-0.5">
-						Tap + to add anyway, or{' '}
+					<div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3">
+						{onAddAnyway ? (
+							<button
+								type="button"
+								disabled={addAnywayDisabled}
+								onClick={() => {
+									if (addAnywayDisabled || addAnywaySentRef.current) return
+									addAnywaySentRef.current = true
+									onAddAnyway()
+								}}
+								className="text-primary inline-flex min-h-11 items-center font-medium underline underline-offset-2 disabled:opacity-50"
+							>
+								Add anyway
+							</button>
+						) : (
+							<forceFetcher.Form method="POST">
+								<HouseholdClientInput />
+								<input type="hidden" name="intent" value="add" />
+								<input type="hidden" name="force" value="true" />
+								<input
+									type="hidden"
+									name="horizon"
+									value={(actionData.targetHorizon as string) ?? ''}
+								/>
+								<input
+									type="hidden"
+									name="name"
+									value={
+										(actionData.submittedName as string) ??
+										(actionData.existingName as string) ??
+										''
+									}
+								/>
+								{actionData.submittedQuantity ? (
+									<input
+										type="hidden"
+										name="quantity"
+										value={String(actionData.submittedQuantity)}
+									/>
+								) : null}
+								{actionData.submittedUnit ? (
+									<input
+										type="hidden"
+										name="unit"
+										value={String(actionData.submittedUnit)}
+									/>
+								) : null}
+								<button
+									type="submit"
+									disabled={addAnywayDisabled || forceFetcher.state !== 'idle'}
+									className="text-primary inline-flex min-h-11 items-center font-medium underline underline-offset-2 disabled:opacity-50"
+								>
+									Add anyway
+								</button>
+							</forceFetcher.Form>
+						)}
 						<button
 							type="button"
 							onClick={onDismiss}
-							className="text-primary underline underline-offset-2"
+							className="inline-flex min-h-11 items-center underline underline-offset-2"
 						>
-							cancel
+							Cancel
 						</button>
-						.
-					</p>
+					</div>
 				</div>
 			</div>
 		)

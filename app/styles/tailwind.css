@@ -814,6 +814,13 @@ html {
 	padding-block: 0;
 }
 
+/* Collapsed Checked rows stay hidden on screen while wide print keeps them. */
+@media screen, (width < 48rem) {
+	[data-row-collapse][data-checked-collapsed] {
+		display: none;
+	}
+}
+
 [data-row-collapse][data-instant] {
 	transition: none;
 }

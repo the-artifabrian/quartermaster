@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { useLocation } from 'react-router'
 import { toast } from 'sonner'
 
 function subscribe(callback: () => void) {
@@ -18,37 +19,49 @@ function getServerSnapshot() {
 	return true
 }
 
-const TOAST_ID = 'offline-indicator'
+let toastSeq = 0
 /**
- * Whether this component showed the notice and has not dismissed it since,
- * even if the × closed it. Outside the component, so a remount knows.
+ * ID of the offline notice currently shown, if any. Rotating IDs ensures a
+ * delayed Sonner dismiss from leaving one route cannot close a fresh toast
+ * opened immediately afterward on rapid route switches.
  */
-let shown = false
+let activeToastId: string | null = null
 
 /** Whether the browser reports a network; true during server rendering. */
 export function useIsOnline() {
 	return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }
 
+function isShoppingPath(pathname: string) {
+	const normalized =
+		pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+	return normalized === '/shopping'
+}
+
 export function OfflineIndicator() {
 	const isOnline = useIsOnline()
+	const { pathname } = useLocation()
+	const suppressToast = isShoppingPath(pathname)
 
 	useEffect(() => {
-		if (!isOnline) {
-			toast.warning("You're offline", {
-				id: TOAST_ID,
-				description: 'Changes won’t save while you’re offline.',
-				duration: Infinity,
-			})
-			shown = true
-		} else if (shown) {
-			// Only a notice that was shown: Sonner applies a dismiss a frame or
-			// two later, so one sent as the page hydrates online would close a
-			// notice opened right after it.
-			toast.dismiss(TOAST_ID)
-			shown = false
+		if (!isOnline && !suppressToast) {
+			if (!activeToastId) {
+				activeToastId = `offline-indicator-${++toastSeq}`
+				toast.warning("You're offline", {
+					id: activeToastId,
+					description:
+						'Shopping checks and adds will sync when you reconnect. Other changes won’t save.',
+					duration: Infinity,
+				})
+			}
+		} else if (activeToastId) {
+			// Only dismiss a notice that was actually shown: Sonner applies a
+			// dismiss a frame or two later.
+			const idToDismiss = activeToastId
+			activeToastId = null
+			toast.dismiss(idToDismiss)
 		}
-	}, [isOnline])
+	}, [isOnline, suppressToast])
 
 	return null
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useRouteLoaderData } from 'react-router'
 import { type loader as rootLoader } from '#app/root.tsx'
+import { useIsOnline } from '#app/components/offline-indicator.tsx'
 import { useHiddenRows } from '#app/components/undo-delete.tsx'
 import { ShoppingListLiveRefresh } from '#app/components/shopping-live-refresh.tsx'
 import { ShoppingAddBar } from '#app/components/shopping-add-bar.tsx'
@@ -21,11 +22,17 @@ import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
 import { TabTitle } from '#app/components/ui/title-add-button.tsx'
 import { useCheckMoves } from '#app/hooks/use-check-moves.ts'
-import { usePendingShoppingItems } from '#app/hooks/use-pending-shopping-items.ts'
+import {
+	type PendingShoppingItem,
+	usePendingShoppingItems,
+} from '#app/hooks/use-pending-shopping-items.ts'
 import { usePinnedHeaderOffset } from '#app/hooks/use-pinned-header-offset.ts'
 import { useShoppingChecks } from '#app/hooks/use-shopping-checks.tsx'
 import { useShoppingQuickAdd } from '#app/hooks/use-shopping-quick-add.ts'
-import { HouseholdClientInput } from '#app/utils/household-client.tsx'
+import {
+	getHouseholdClientId,
+	HouseholdClientInput,
+} from '#app/utils/household-client.tsx'
 import { cn } from '#app/utils/misc.tsx'
 import { parseTypedItem } from '#app/utils/parse-speech-item.ts'
 import {
@@ -38,10 +45,13 @@ import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from '../routes/+types/shopping.ts'
 
+const CHECKED_EXPANDED_KEY = 'qm:shopping:checked-expanded'
+
 export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData)
 	const rootData = useRouteLoaderData<typeof rootLoader>('root')
 	const isDemo = rootData?.demoExpiresAt != null
+	const isOnline = useIsOnline()
 	const { shoppingList, hasMealPlan, weeksWithPlans } = loaderData
 	const checks = useShoppingChecks(shoppingList.items, shoppingList.id)
 
@@ -49,13 +59,36 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	// On a screen the search field waits behind the magnifier.
 	const [searchOpen, setSearchOpen] = useState(false)
 	const searchRef = useRef<HTMLInputElement>(null)
+	const searchBarRef = useRef<HTMLDivElement>(null)
+	const checkedToggleRef = useRef<HTMLButtonElement>(null)
 	const magnifierRef = useRef<HTMLButtonElement>(null)
 	const titleRowRef = useRef<HTMLDivElement>(null)
-	usePinnedHeaderOffset(titleRowRef)
 	const [laterExpanded, setLaterExpanded] = useState(false)
+	const [checkedExpanded, setCheckedExpanded] = useState(true)
 	const [quickAddOpen, setQuickAddOpen] = useState(false)
 	const [addSheetOpen, setAddSheetOpen] = useState(false)
 	const [voiceAddedNames, setVoiceAddedNames] = useState<Set<string>>(new Set())
+
+	useEffect(() => {
+		try {
+			const stored = sessionStorage.getItem(CHECKED_EXPANDED_KEY)
+			if (stored === 'false') setCheckedExpanded(false)
+		} catch {
+			// Ignore blocked sessionStorage.
+		}
+	}, [])
+
+	function toggleCheckedExpanded() {
+		setCheckedExpanded((prev) => {
+			const next = !prev
+			try {
+				sessionStorage.setItem(CHECKED_EXPANDED_KEY, String(next))
+			} catch {
+				// Ignore blocked sessionStorage.
+			}
+			return next
+		})
+	}
 
 	// Auto-clear voice highlights after 60 seconds
 	useEffect(() => {
@@ -91,10 +124,14 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	})
 
 	const pendingAddedItems = usePendingShoppingItems(shoppingList.id)
+	const queuedAddsCount = shoppingOutboxManager.getQueuedAdds(
+		shoppingList.id,
+	).length
+	const waitingToSyncCount = checks.pendingIds.length + queuedAddsCount
 	// Rows deleted with Undo still waiting stay in the lists, collapsed, so
 	// Undo can open them again; nothing counts them.
 	const hidden = useHiddenRows()
-	const listedItems = mergeOptimisticShoppingItems(
+	const listedItems = mergeOptimisticShoppingItems<PendingShoppingItem>(
 		checks.items,
 		pendingAddedItems,
 	)
@@ -103,6 +140,10 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 	const nextItems = allItems.filter((item) => item.horizon === NEXT_SHOP)
 	const laterItems = allItems.filter((item) => item.horizon === LATER)
 	const pendingIds = new Set(checks.pendingIds)
+	const stickySearchActive = searchOpen && totalItems >= 15
+	usePinnedHeaderOffset(stickySearchActive ? searchBarRef : titleRowRef, {
+		sticky: stickySearchActive,
+	})
 
 	// A checked row holds its place for half a second, then folds into
 	// Checked (useCheckMoves).
@@ -144,6 +185,8 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 		openNextShowing || doneNextShowing || filteredLaterItems.length > 0
 	const showLaterContents =
 		laterExpanded || (Boolean(search) && filteredLaterItems.length > 0)
+	const showCheckedContents =
+		checkedExpanded || (Boolean(search) && doneNextShowing)
 
 	// Counted over every row, whatever the search shows.
 	const clearable = (horizon: typeof NEXT_SHOP | typeof LATER) =>
@@ -179,8 +222,31 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			const focusedRow = document.activeElement
 				?.closest('[role="group"]')
 				?.getAttribute('aria-label')
-			if (focusedRow === `${item.name} shopping item`)
-				setFocusFollows((ids) => new Set(ids).add(item.id))
+			if (focusedRow === `${item.name} shopping item`) {
+				if (
+					!item.checked &&
+					!showCheckedContents &&
+					item.horizon === NEXT_SHOP
+				) {
+					const nextUnchecked = next.open.find(
+						(row) => row.item.id !== item.id && !hidden.has(row.item.id),
+					)
+					requestAnimationFrame(() => {
+						if (nextUnchecked) {
+							const nextBtn = document.querySelector<HTMLButtonElement>(
+								`[aria-label="Check off ${CSS.escape(nextUnchecked.item.name)}"]`,
+							)
+							if (nextBtn) {
+								nextBtn.focus({ preventScroll: true })
+								return
+							}
+						}
+						checkedToggleRef.current?.focus({ preventScroll: true })
+					})
+				} else {
+					setFocusFollows((ids) => new Set(ids).add(item.id))
+				}
+			}
 			checks.toggle(item)
 		},
 	}
@@ -210,8 +276,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			? quickAddFetcher.data
 			: null
 	const showWarning = !warningDismissed && warningData != null
-	const canForceQuickAdd =
-		showWarning && warningData.warningType !== 'move_to_section'
 
 	const pickerTrigger =
 		'max-md:bg-muted max-md:hover:bg-muted whitespace-nowrap max-md:border-transparent max-md:px-3'
@@ -223,13 +287,25 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 		<div className="pb-[calc(var(--bottom-nav-h)+var(--bottom-nav-inset)+5rem)] md:pb-6">
 			{!isDemo && <ShoppingListLiveRefresh />}
 			{checks.notices.length > 0 && (
-				<div
-					role="alert"
-					className="container-narrow md:container-form py-3 text-sm"
-				>
-					{checks.notices.map((message) => (
-						<p key={message}>{message}</p>
-					))}
+				<div className="container-narrow md:container-form pt-3">
+					<div
+						role="alert"
+						className="bg-muted flex items-start gap-2 rounded-lg py-1.5 pr-1 pl-3 text-sm"
+					>
+						<div className="min-w-0 flex-1 space-y-1 py-2">
+							{checks.notices.map((message) => (
+								<p key={message}>{message}</p>
+							))}
+						</div>
+						<button
+							type="button"
+							onClick={checks.dismissNotices}
+							aria-label="Dismiss notices"
+							className="text-muted-foreground hover:bg-background/60 hover:text-foreground flex size-11 shrink-0 items-center justify-center rounded-full transition-colors"
+						>
+							<Icon name="cross-1" size="sm" />
+						</button>
+					</div>
 				</div>
 			)}
 			<div>
@@ -278,6 +354,18 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 						active="shopping"
 						className="mt-3 mb-0 max-md:hidden print:hidden"
 					/>
+					{!isOnline && (
+						<p
+							role="status"
+							aria-live="polite"
+							data-testid="shopping-offline-strip"
+							className="bg-muted text-muted-foreground mt-3 rounded-md px-3 py-2 text-sm print:hidden"
+						>
+							{waitingToSyncCount > 0
+								? `Offline · ${waitingToSyncCount} ${waitingToSyncCount === 1 ? 'change' : 'changes'} waiting to sync`
+								: 'Offline · changes sync when you reconnect'}
+						</p>
+					)}
 				</div>
 			</div>
 
@@ -295,6 +383,19 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								setQaName('')
 								setQaQuantity('')
 								setQaUnit('')
+							}}
+							addAnywayDisabled={quickAddFetcher.state !== 'idle'}
+							onAddAnyway={() => {
+								if (quickAddFetcher.state !== 'idle') return
+								const fd = new FormData()
+								fd.set('originClientId', getHouseholdClientId())
+								fd.set('intent', 'add')
+								fd.set('horizon', NEXT_SHOP)
+								fd.set('force', 'true')
+								fd.set('name', qaName)
+								if (qaQuantity) fd.set('quantity', qaQuantity)
+								if (qaUnit) fd.set('unit', qaUnit)
+								void quickAddFetcher.submit(fd, { method: 'POST' })
 							}}
 						/>
 					)}
@@ -344,9 +445,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 						<HouseholdClientInput />
 						<input type="hidden" name="intent" value="add" />
 						<input type="hidden" name="horizon" value={NEXT_SHOP} />
-						{canForceQuickAdd && (
-							<input type="hidden" name="force" value="true" />
-						)}
 						<div className="flex items-center gap-2">
 							<div className="min-w-0 flex-1">
 								<Input
@@ -375,7 +473,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 							<button
 								type="button"
 								onClick={isRecording ? stopRecording : startRecording}
-								disabled={isTranscribing}
+								disabled={isTranscribing || (!isOnline && !isRecording)}
 								className={cn(
 									'wide:pointer-coarse:size-11 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50',
 									isRecording
@@ -387,7 +485,9 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 										? 'Stop recording'
 										: isTranscribing
 											? 'Transcribing…'
-											: 'Voice input'
+											: !isOnline
+												? 'Voice input (offline)'
+												: 'Voice input'
 								}
 							>
 								{isTranscribing ? (
@@ -400,9 +500,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								type="submit"
 								disabled={!qaName.trim() || quickAddFetcher.state !== 'idle'}
 								className="text-muted-foreground hover:bg-muted hover:text-foreground wide:pointer-coarse:size-11 wide:pointer-coarse:-mr-3 wide:pointer-fine:-mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-50"
-								aria-label={
-									canForceQuickAdd ? 'Add anyway' : 'Add to Next shop'
-								}
+								aria-label="Add to Next shop"
 							>
 								<Icon name="plus" className="size-5" />
 							</button>
@@ -445,9 +543,11 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 
 				{totalItems >= 15 && (
 					<div
+						ref={searchBarRef}
 						id="shopping-search"
+						data-pinned-header={stickySearchActive ? '' : undefined}
 						className={cn(
-							'mt-2 flex items-center gap-1',
+							'bg-background border-border/50 sticky top-(--safe-top) z-30 -mx-4 mt-2 flex items-center gap-1 border-b px-4 py-2 sm:max-md:-mx-8 sm:max-md:px-8 md:top-[var(--pinned-header-bottom,0px)] md:mx-0 md:border-b-0 md:px-0',
 							// A wide printed page shows it from 15 rows.
 							!searchOpen && 'wide:hidden max-md:hidden',
 						)}
@@ -560,14 +660,32 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 								moving={isMoving}
 								focusFollows={focusFollows}
 								onFocusFollowed={focusFollowed}
+								checkedCollapsed={!showCheckedContents}
 								checkedHeading={
 									doneNextShowing && (
 										<div
 											data-shopping-checked-heading=""
 											className="border-border mt-6 flex min-h-11 items-center gap-2 border-b print:md:hidden"
 										>
-											<h2 className="text-label/normal font-semibold">
-												Checked
+											<h2 className="flex min-w-0">
+												<button
+													ref={checkedToggleRef}
+													type="button"
+													onClick={toggleCheckedExpanded}
+													aria-expanded={showCheckedContents}
+													className="text-label/normal hover:bg-muted/50 -mx-2 flex min-h-11 items-center gap-1.5 rounded-md px-2 text-left font-semibold"
+												>
+													<span>Checked</span>
+													<Icon
+														name="chevron-down"
+														size="sm"
+														aria-hidden
+														className={cn(
+															'text-muted-foreground transition-transform',
+															showCheckedContents && 'rotate-180',
+														)}
+													/>
+												</button>
 											</h2>
 											<span className="text-muted-foreground text-label/normal tabular-nums">
 												{nextItems.length - toBuy} of {nextItems.length}

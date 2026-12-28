@@ -46,6 +46,8 @@ export type QueuedShoppingAdd = {
 	quantity: string | null
 	unit: string | null
 	horizon: ShoppingHorizon
+	/** Preserve names starting with numbers verbatim (e.g. Staples like "5 spice powder"). */
+	literalName?: boolean
 	attempts: number
 	nextRetryAt: number
 	createdAt: number
@@ -435,6 +437,7 @@ export async function enqueueAddInOutbox(
 		quantity = null,
 		unit = null,
 		horizon,
+		literalName = false,
 		now = Date.now(),
 		makeId = defaultMakeId,
 	}: {
@@ -443,6 +446,7 @@ export async function enqueueAddInOutbox(
 		quantity?: string | null
 		unit?: string | null
 		horizon: ShoppingHorizon
+		literalName?: boolean
 		now?: number
 		makeId?: () => string
 	},
@@ -460,6 +464,7 @@ export async function enqueueAddInOutbox(
 			name: trimmedName,
 			quantity: trimmedQuantity ?? existing.quantity,
 			unit: trimmedUnit ?? existing.unit,
+			...(literalName ? { literalName: true } : {}),
 			updatedAt: now,
 		}
 		await storage.put(updated)
@@ -478,6 +483,7 @@ export async function enqueueAddInOutbox(
 		quantity: trimmedQuantity,
 		unit: trimmedUnit,
 		horizon,
+		...(literalName ? { literalName: true } : {}),
 		attempts: 0,
 		nextRetryAt: 0,
 		createdAt: now,

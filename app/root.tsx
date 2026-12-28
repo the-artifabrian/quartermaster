@@ -1,5 +1,5 @@
 import { OpenImgContextProvider } from 'openimg/react'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import {
 	data,
 	Link,
@@ -274,6 +274,9 @@ export const middleware: Route.MiddlewareFunction[] = [
 // included, sets its first text in these two faces, so both are preloaded.
 const preloadedFonts = [schibstedGroteskFontUrl, newsreaderFontUrl]
 
+const useIsomorphicLayoutEffect =
+	typeof document !== 'undefined' ? useLayoutEffect : useEffect
+
 function Document({
 	children,
 	nonce,
@@ -434,9 +437,58 @@ function App() {
 	// out. Its error page keeps it, an error after load included. The server
 	// knows both, so the first paint has no tab bar to lose.
 	const editScreen = useEditFormOnScreen(navBar?.form, navBar?.loaded ?? false)
+	const headerRef = useRef<HTMLElement>(null)
 	const toastTop = navBar
 		? 'var(--nav-bar-bottom, calc(var(--safe-top) + 44px))'
-		: 'var(--pinned-header-bottom, var(--safe-top))'
+		: 'max(var(--safe-top), var(--pinned-header-bottom, var(--safe-top)))'
+
+	// On desktop (>= 48rem), keep --pinned-header-bottom synced to the sticky
+	// site header so top-center toasts always clear the desktop nav bar.
+	useIsomorphicLayoutEffect(() => {
+		if (
+			typeof window === 'undefined' ||
+			typeof window.matchMedia !== 'function'
+		) {
+			return
+		}
+		const header = headerRef.current
+		if (!header) return
+		const desktopMedia = window.matchMedia('(width >= 48rem)')
+		const rootStyle = document.documentElement.style
+
+		function measure() {
+			if (!desktopMedia.matches) {
+				// Leave phone values owned by usePinnedHeaderOffset intact.
+				if (!rootStyle.getPropertyValue('--pinned-header-height')) {
+					rootStyle.removeProperty('--pinned-header-bottom')
+				}
+				return
+			}
+			const current = headerRef.current
+			if (!current) return
+			const bottom = Math.max(
+				0,
+				Math.ceil(current.getBoundingClientRect().bottom),
+			)
+			rootStyle.setProperty('--pinned-header-bottom', `${bottom}px`)
+		}
+
+		measure()
+		const observer =
+			typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+		observer?.observe(header)
+		window.addEventListener('resize', measure)
+		desktopMedia.addEventListener('change', measure)
+
+		return () => {
+			observer?.disconnect()
+			window.removeEventListener('resize', measure)
+			desktopMedia.removeEventListener('change', measure)
+			if (desktopMedia.matches) {
+				rootStyle.removeProperty('--pinned-header-bottom')
+			}
+		}
+	}, [])
 
 	return (
 		<NavTiming>
@@ -487,6 +539,7 @@ function App() {
 									/>
 								) : null}
 								<header
+									ref={headerRef}
 									data-site-header=""
 									data-pushed={navBar ? '' : undefined}
 									data-edit-screen={editScreen ? '' : undefined}
@@ -533,9 +586,29 @@ function App() {
 																		to={item.to}
 																		prefetch="intent"
 																		aria-current={isActive ? 'page' : undefined}
+																		aria-label={
+																			item.to === '/shopping' && showShoppingDot
+																				? 'Shopping, new changes'
+																				: undefined
+																		}
 																		className={headerNavLinkClass({ isActive })}
 																	>
-																		{item.label}
+																		<span className="relative">
+																			{item.label}
+																			{item.to === '/shopping' &&
+																				showShoppingDot && (
+																					<>
+																						<span
+																							aria-hidden="true"
+																							data-testid="desktop-nav-shopping-activity-dot"
+																							className="bg-primary absolute -top-0.5 -right-2.5 size-2 rounded-full"
+																						/>
+																						<span className="sr-only">
+																							, new changes
+																						</span>
+																					</>
+																				)}
+																		</span>
 																	</Link>
 																)
 															})}

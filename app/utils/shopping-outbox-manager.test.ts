@@ -318,4 +318,58 @@ describe('shopping-outbox-manager', () => {
 		expect(manager.getQueuedAdds('list-1')).toEqual([])
 		expect(fetchImpl).not.toHaveBeenCalled()
 	})
+
+	test('clearNotices clears only notices for the target list and lets future notices appear', async () => {
+		const storage = createMemoryOutboxStorage()
+		const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+			const url = String(input)
+			if (url.includes('item-1')) {
+				return makeJsonResponse({ status: 'missing' })
+			}
+			return makeJsonResponse({ status: 'missing' })
+		})
+		const manager = createShoppingOutboxManager({
+			storage,
+			fetchImpl,
+			clearLoaderCache: vi.fn(),
+			isOnline: () => true,
+			isHidden: () => false,
+		})
+		await manager.setScope(SCOPE)
+		manager.setActiveListId('list-1')
+		manager.toggleCheck(makeItem({ id: 'item-1', listId: 'list-1' }))
+		await vi.waitFor(() => {
+			expect(manager.getNotices('list-1')).toHaveLength(1)
+		})
+
+		manager.clearNotices('list-2')
+		expect(manager.getNotices('list-1')).toHaveLength(1)
+
+		manager.clearNotices('list-1')
+		expect(manager.getNotices('list-1')).toEqual([])
+
+		// A fresh notice for another item still appears after dismissal.
+		manager.toggleCheck(
+			makeItem({ id: 'item-2', listId: 'list-1', name: 'Beans' }),
+		)
+		await vi.waitFor(() => {
+			expect(manager.getNotices('list-1')).toHaveLength(1)
+		})
+		expect(manager.getNotices('list-1')[0]).toContain('Beans')
+	})
+
+	test('toggleCheck ignores queued: IDs without persisting an outbox check entry', async () => {
+		const storage = createMemoryOutboxStorage()
+		const manager = createShoppingOutboxManager({
+			storage,
+			fetchImpl: vi.fn<typeof fetch>(),
+			clearLoaderCache: vi.fn(),
+			isOnline: () => false,
+			isHidden: () => false,
+		})
+		await manager.setScope(SCOPE)
+		manager.toggleCheck(makeItem({ id: 'queued:u1:h1:add:next:milk' }))
+		expect(manager.getPendingCheckIds('list-1')).toEqual([])
+		expect(await listOutboxEntries(storage, SCOPE)).toEqual([])
+	})
 })

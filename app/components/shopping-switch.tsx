@@ -49,14 +49,17 @@ export function ShoppingSwitch({
 				{
 					to: PATHS.shopping,
 					label: (
-						<span className="relative inline-flex items-center">
+						<span className="relative">
 							Shopping
 							{active === 'staples' && showShoppingDot && (
-								<span
-									aria-hidden="true"
-									data-testid="shopping-switch-activity-dot"
-									className="bg-primary absolute -top-0.5 -right-2.5 size-2 rounded-full"
-								/>
+								<>
+									<span
+										aria-hidden="true"
+										data-testid="shopping-switch-activity-dot"
+										className="bg-primary absolute -top-0.5 -right-2.5 size-2 rounded-full"
+									/>
+									<span className="sr-only">, new changes</span>
+								</>
 							)}
 						</span>
 					),
@@ -114,6 +117,11 @@ export function ShoppingTitle({
 						// The same cross-fade as the switch.
 						viewTransition
 						aria-current={current ? 'page' : undefined}
+						aria-label={
+							view === 'shopping' && !current && showShoppingDot
+								? 'Shopping, new changes'
+								: undefined
+						}
 						className={cn(
 							'flex min-h-11 items-center whitespace-nowrap',
 							current
@@ -121,14 +129,17 @@ export function ShoppingTitle({
 								: 'text-faint hover:text-muted-foreground active:text-muted-foreground',
 						)}
 					>
-						<span className="relative inline-flex items-center">
+						<span className="relative">
 							{LABELS[view]}
 							{view === 'shopping' && !current && showShoppingDot && (
-								<span
-									aria-hidden="true"
-									data-testid="shopping-title-activity-dot"
-									className="bg-primary absolute top-0.5 -right-2.5 size-2 rounded-full"
-								/>
+								<>
+									<span
+										aria-hidden="true"
+										data-testid="shopping-title-activity-dot"
+										className="bg-primary absolute top-0.5 -right-2.5 size-2 rounded-full"
+									/>
+									<span className="sr-only">, new changes</span>
+								</>
 							)}
 						</span>
 					</Link>

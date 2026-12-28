@@ -250,15 +250,17 @@ test('a restarted worker serves the page its own cached data offline', async ({
 	await cdp.send('ServiceWorker.stopAllWorkers')
 	await stopped
 
+	const strip = page.getByTestId('shopping-offline-strip')
+	await expect(strip).toBeVisible()
+	await expect(strip).toHaveText('Offline · changes sync when you reconnect')
 	const notice = page
 		.locator('[data-sonner-toast]')
 		.filter({ hasText: "You're offline" })
-	await expect(notice).toBeVisible()
-	await animationsFinished(page)
+	await expect(notice).toHaveCount(0)
 	const shoppingNav = page.getByRole('navigation', { name: 'Shopping' })
 	const shoppingNavBox = await shoppingNav.boundingBox()
-	const shoppingNoticeBox = await notice.boundingBox()
-	expect(shoppingNoticeBox!.y).toBeGreaterThanOrEqual(
+	const stripBox = await strip.boundingBox()
+	expect(stripBox!.y).toBeGreaterThanOrEqual(
 		shoppingNavBox!.y + shoppingNavBox!.height,
 	)
 

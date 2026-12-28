@@ -36,6 +36,7 @@ import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { useSwipeRow } from '#app/hooks/use-swipe-row.ts'
 import { type useShoppingChecks } from '#app/hooks/use-shopping-checks.tsx'
 import { useDeleteWithUndo } from '#app/components/undo-delete.tsx'
+import { shoppingOutboxManager } from '#app/utils/shopping-outbox-manager.ts'
 import {
 	getHouseholdClientId,
 	HouseholdClientInput,
@@ -49,7 +50,11 @@ const SWIPE_ACTION_WIDTH = 76
  * opens upward instead of under them.
  */
 function bottomClearance() {
-	const tops = ['[data-bottom-nav]', '[data-shopping-add-bar]']
+	const tops = [
+		'[data-bottom-nav]',
+		'[data-shopping-add-bar]',
+		'[data-floating-timers]',
+	]
 		.map((selector) =>
 			document.querySelector(selector)?.getBoundingClientRect(),
 		)
@@ -78,6 +83,7 @@ type ShoppingListItemCardProps = {
 	item: ShoppingListItem & {
 		display?: ShoppingItemDisplay
 		mealSources?: ShoppingMealSource[]
+		queuedKey?: string
 	}
 	isVoiceAdded?: boolean
 	/**
@@ -183,6 +189,21 @@ export function ShoppingListItemCard({
 		combined: false,
 	}
 	const mealSources = item.mealSources ?? []
+	const isOptimistic =
+		item.id.startsWith('optimistic:') || item.id.startsWith('queued:')
+	const queuedKey =
+		item.queuedKey ??
+		(item.id.startsWith('queued:')
+			? item.id.slice('queued:'.length)
+			: undefined)
+	const isQueuedAdd = Boolean(queuedKey)
+	const isQueuedCheck = checkState === 'queued'
+	const provenanceCue =
+		mealSources.length > 1
+			? `${mealSources.length} Meals`
+			: mealSources.length === 1 || display.combined
+				? 'From Plan'
+				: null
 	// Read only inside client-opened overlays so SSR and hydration never drift.
 	const overlayToday = menuOpen || isEditing ? loadedToday(undefined) : ''
 
@@ -190,12 +211,7 @@ export function ShoppingListItemCard({
 	// Delete: the menu's two most common actions, one gesture away.
 	const swipeWidth = SWIPE_ACTION_WIDTH * (optimisticChecked ? 1 : 2)
 	const swipe = useSwipeRow<HTMLDivElement>({
-		enabled:
-			!isEditing &&
-			!item.id.startsWith('optimistic:') &&
-			!item.id.startsWith('queued:') &&
-			!checkState &&
-			!moving,
+		enabled: !isEditing && !isOptimistic && !checkState && !moving,
 		width: swipeWidth,
 		onSwiped: (open) => {
 			if (open) setMenuOpen(false)
@@ -417,7 +433,12 @@ export function ShoppingListItemCard({
 				ref={swipe.ref}
 				// A tap on an open row shuts it instead of checking the item.
 				{...swipe.handlers}
-				className="bg-background relative flex touch-pan-y touch-pinch-zoom flex-wrap items-center gap-3"
+				className={cn(
+					'relative flex touch-pan-y touch-pinch-zoom flex-wrap items-center gap-3',
+					isVoiceAdded && !optimisticChecked
+						? 'bg-primary-tint'
+						: 'bg-background',
+				)}
 			>
 				{/* Whole row toggles checkbox */}
 				<div className="flex min-w-0 flex-1 items-center gap-3">
@@ -425,9 +446,7 @@ export function ShoppingListItemCard({
 						ref={checkButtonRef}
 						type="button"
 						onClick={() => checks.toggle({ ...item, display })}
-						disabled={
-							item.id.startsWith('optimistic:') || item.id.startsWith('queued:')
-						}
+						disabled={isOptimistic}
 						aria-pressed={optimisticChecked}
 						aria-busy={isChecking || undefined}
 						aria-describedby={
@@ -449,17 +468,20 @@ export function ShoppingListItemCard({
 							<span
 								className={cn(
 									'text-item-name inline font-medium break-words print:md:block',
-									optimisticChecked
-										? 'text-faint decoration-faint line-through decoration-2'
-										: isVoiceAdded && 'text-primary',
+									optimisticChecked &&
+										'text-faint decoration-faint line-through decoration-2',
 								)}
 							>
 								{item.name}
 								{isVoiceAdded && !optimisticChecked && (
-									<Icon
-										name="microphone"
-										className="text-primary ml-1.5 inline size-4 align-middle"
-									/>
+									<>
+										<Icon
+											name="microphone"
+											aria-hidden
+											className="text-muted-foreground ml-1.5 inline size-3.5 align-middle"
+										/>
+										<span className="sr-only"> (added by voice)</span>
+									</>
 								)}
 							</span>
 							{(display.quantity || display.unit) && (
@@ -476,12 +498,37 @@ export function ShoppingListItemCard({
 									/>
 								</span>
 							)}
+							{provenanceCue && (
+								<span
+									className={cn(
+										'inline text-xs print:md:hidden',
+										optimisticChecked ? 'text-faint' : 'text-muted-foreground',
+									)}
+								>
+									{provenanceCue}
+								</span>
+							)}
+							{(isQueuedAdd || isQueuedCheck) && (
+								<span
+									className={cn(
+										'inline text-xs print:hidden',
+										optimisticChecked ? 'text-faint' : 'text-muted-foreground',
+									)}
+								>
+									Waiting to sync
+								</span>
+							)}
 						</div>
 					</button>
 				</div>
 
 				<DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
-					<DropdownMenuTrigger asChild disabled={Boolean(checkState) || moving}>
+					<DropdownMenuTrigger
+						asChild
+						disabled={
+							Boolean(checkState) || moving || (isOptimistic && !isQueuedAdd)
+						}
+					>
 						<button
 							ref={menuTriggerRef}
 							type="button"
@@ -498,7 +545,7 @@ export function ShoppingListItemCard({
 								}
 								menuPointer.current = null
 							}}
-							className="text-muted-foreground/70 hover:bg-muted hover:text-foreground active:bg-muted flex size-11 shrink-0 items-center justify-center rounded-full transition-colors"
+							className="text-muted-foreground/70 hover:bg-muted hover:text-foreground active:bg-muted flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40"
 							aria-label="Item actions"
 						>
 							<Icon
@@ -525,66 +572,95 @@ export function ShoppingListItemCard({
 							event.preventDefault()
 						}}
 					>
-						<DropdownMenuItem
-							disabled={moveFetcher.state !== 'idle'}
-							onSelect={() =>
-								submitRowIntent(moveFetcher, {
-									intent: 'move',
-									horizon: moveTarget,
-								})
-							}
-						>
-							<Icon
-								name={moveTarget === LATER ? 'arrow-down' : 'arrow-up'}
-								size="sm"
-							/>
-							{moveLabel}
-						</DropdownMenuItem>
-						{!optimisticChecked && (
+						{isQueuedAdd && queuedKey ? (
+							<DropdownMenuItem
+								variant="destructive"
+								onSelect={() => {
+									void shoppingOutboxManager
+										.takeBackQueuedAdd(queuedKey)
+										.then((removed) => {
+											if (!removed) {
+												toast.info(
+													'Already sent to Shopping — remove it from the list.',
+												)
+											}
+										})
+								}}
+							>
+								<Icon name="trash" size="sm" />
+								Remove
+							</DropdownMenuItem>
+						) : (
 							<>
 								<DropdownMenuItem
-									onSelect={() => {
-										openingEdit.current = true
-										setEditInSheet(opensAsSheet())
-										setEditVersion(item.checkVersion)
-										setEditNotice(null)
-										setEditCount((count) => count + 1)
-										setIsEditing(true)
-									}}
+									disabled={moveFetcher.state !== 'idle'}
+									onSelect={() =>
+										submitRowIntent(moveFetcher, {
+											intent: 'move',
+											horizon: moveTarget,
+										})
+									}
 								>
-									<Icon name="pencil-1" size="sm" />
-									Edit
+									<Icon
+										name={moveTarget === LATER ? 'arrow-down' : 'arrow-up'}
+										size="sm"
+									/>
+									{moveLabel}
 								</DropdownMenuItem>
-								{keepsOwnAmount(item.source) && display.combined && (
-									<DropdownMenuItem
-										onSelect={() =>
-											submitRowIntent(removeGeneratedFetcher, {
-												intent: 'removeGeneratedAmount',
-												observedVersion: String(item.checkVersion),
-											})
-										}
-									>
-										<Icon name="reset" size="sm" />
-										Remove what the Plan added
-									</DropdownMenuItem>
+								{!optimisticChecked && (
+									<>
+										<DropdownMenuItem
+											onSelect={() => {
+												openingEdit.current = true
+												setEditInSheet(opensAsSheet())
+												setEditVersion(item.checkVersion)
+												setEditNotice(null)
+												setEditCount((count) => count + 1)
+												setIsEditing(true)
+											}}
+										>
+											<Icon name="pencil-1" size="sm" />
+											Edit
+										</DropdownMenuItem>
+										{keepsOwnAmount(item.source) && display.combined && (
+											<DropdownMenuItem
+												onSelect={() =>
+													submitRowIntent(removeGeneratedFetcher, {
+														intent: 'removeGeneratedAmount',
+														observedVersion: String(item.checkVersion),
+													})
+												}
+											>
+												<Icon name="reset" size="sm" />
+												Remove what the Plan added
+											</DropdownMenuItem>
+										)}
+									</>
 								)}
-								<DropdownMenuSeparator />
-								<DropdownMenuItem variant="destructive" onSelect={deleteItem}>
-									<Icon name="trash" size="sm" />
-									Delete
-								</DropdownMenuItem>
+								{mealSources.length > 0 ? (
+									<>
+										<DropdownMenuSeparator />
+										<ShoppingProvenanceList
+											sources={mealSources}
+											today={overlayToday}
+											className="px-2 py-1.5"
+										/>
+									</>
+								) : null}
+								{!optimisticChecked && (
+									<>
+										<DropdownMenuSeparator />
+										<DropdownMenuItem
+											variant="destructive"
+											onSelect={deleteItem}
+										>
+											<Icon name="trash" size="sm" />
+											Delete
+										</DropdownMenuItem>
+									</>
+								)}
 							</>
 						)}
-						{mealSources.length > 0 ? (
-							<>
-								<DropdownMenuSeparator />
-								<ShoppingProvenanceList
-									sources={mealSources}
-									today={overlayToday}
-									className="px-2 py-1.5"
-								/>
-							</>
-						) : null}
 					</DropdownMenuContent>
 				</DropdownMenu>
 				{checkState && (

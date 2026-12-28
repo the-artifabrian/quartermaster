@@ -11,6 +11,7 @@ import {
 	demoTimeLeftIso,
 	demoTimeLeftLabel,
 } from '#app/utils/demo.ts'
+import { ConfirmSheet } from './ui/confirm-sheet.tsx'
 import { StatusButton } from './ui/status-button.tsx'
 
 type RootData = NonNullable<
@@ -133,6 +134,8 @@ function DemoBannerBar({
 	useRevalidateAtEnd(label === null, data, msLeftAtLoad)
 	const ref = useRef<HTMLElement>(null)
 	useBannerHeight(ref)
+	const [confirming, setConfirming] = useState(false)
+	const formId = 'demo-end-signup-form'
 	return (
 		<section
 			ref={ref}
@@ -150,16 +153,28 @@ function DemoBannerBar({
 						'This demo has ended'
 					)}
 				</p>
-				<DemoSignUpForm className="-mr-3 shrink-0">
+				<DemoSignUpForm id={formId} className="-mr-3 shrink-0">
 					{(pending) => (
-						<button
-							type="submit"
-							disabled={pending}
-							aria-busy={pending || undefined}
-							className="text-primary desktop:min-h-9 ring-ring ring-offset-background min-h-11 rounded-md px-3 font-semibold underline-offset-4 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-60"
-						>
-							Sign up
-						</button>
+						<>
+							<button
+								type="button"
+								disabled={pending}
+								aria-busy={pending || undefined}
+								onClick={() => setConfirming(true)}
+								className="text-primary desktop:min-h-9 ring-ring ring-offset-background min-h-11 rounded-md px-3 font-semibold underline-offset-4 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-60"
+							>
+								Sign up
+							</button>
+							<ConfirmSheet
+								open={confirming}
+								onCancel={() => setConfirming(false)}
+								title="End this demo and sign up?"
+								description="Your demo changes won’t be kept."
+								confirmLabel="Sign up"
+								formId={formId}
+								pending={pending}
+							/>
+						</>
 					)}
 				</DemoSignUpForm>
 			</div>
@@ -172,9 +187,11 @@ function DemoBannerBar({
  * signed in, so /demo deletes the demo user and its session on the way.
  */
 export function DemoSignUpForm({
+	id,
 	className,
 	children,
 }: {
+	id?: string
 	className?: string
 	children: (pending: boolean) => React.ReactNode
 }) {
@@ -184,7 +201,7 @@ export function DemoSignUpForm({
 		navigation.formAction === '/demo' &&
 		navigation.formData?.get('intent') === 'end'
 	return (
-		<Form method="POST" action="/demo" className={className}>
+		<Form id={id} method="POST" action="/demo" className={className}>
 			<input type="hidden" name="intent" value="end" />
 			<input type="hidden" name="redirectTo" value="/signup" />
 			{children(pending)}

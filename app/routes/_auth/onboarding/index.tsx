@@ -1,6 +1,6 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
-import { data, redirect, Form, useSearchParams } from 'react-router'
+import { data, redirect, Form, Link, useSearchParams } from 'react-router'
 import { safeRedirect } from '#app/utils/safe-redirect.ts'
 import { z } from 'zod'
 import { CheckboxField, ErrorList, Field } from '#app/components/forms.tsx'
@@ -198,6 +198,14 @@ export default function OnboardingRoute({
 					{...getFormProps(form)}
 				>
 					<Field
+						labelProps={{ htmlFor: fields.name.id, children: 'Name' }}
+						inputProps={{
+							...getInputProps(fields.name, { type: 'text' }),
+							autoComplete: 'name',
+						}}
+						errors={fields.name.errors}
+					/>
+					<Field
 						labelProps={{ htmlFor: fields.username.id, children: 'Username' }}
 						inputProps={{
 							...getInputProps(fields.username, { type: 'text' }),
@@ -205,14 +213,6 @@ export default function OnboardingRoute({
 							className: 'lowercase',
 						}}
 						errors={fields.username.errors}
-					/>
-					<Field
-						labelProps={{ htmlFor: fields.name.id, children: 'Name' }}
-						inputProps={{
-							...getInputProps(fields.name, { type: 'text' }),
-							autoComplete: 'name',
-						}}
-						errors={fields.name.errors}
 					/>
 					<Field
 						labelProps={{ htmlFor: fields.password.id, children: 'Password' }}
@@ -239,7 +239,30 @@ export default function OnboardingRoute({
 						className="pt-2"
 						labelProps={{
 							htmlFor: fields.agreeToTermsOfServiceAndPrivacyPolicy.id,
-							children: 'I agree to the Terms of Service and Privacy Policy',
+							children: (
+								<>
+									I agree to the{' '}
+									<Link
+										to="/tos"
+										target="_blank"
+										rel="noopener noreferrer"
+										onClick={(e) => e.stopPropagation()}
+										className="text-primary underline underline-offset-4"
+									>
+										Terms of Service
+									</Link>{' '}
+									and{' '}
+									<Link
+										to="/privacy"
+										target="_blank"
+										rel="noopener noreferrer"
+										onClick={(e) => e.stopPropagation()}
+										className="text-primary underline underline-offset-4"
+									>
+										Privacy Policy
+									</Link>
+								</>
+							),
 						}}
 						buttonProps={getInputProps(
 							fields.agreeToTermsOfServiceAndPrivacyPolicy,
@@ -270,7 +293,7 @@ export default function OnboardingRoute({
 							type="submit"
 							disabled={isPending}
 						>
-							Create an account
+							Finish setup
 						</StatusButton>
 					</div>
 				</Form>

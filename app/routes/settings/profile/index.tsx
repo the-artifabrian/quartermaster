@@ -2,10 +2,9 @@ import { invariantResponse } from '@epic-web/invariant'
 import { useIsDemo } from '#app/components/demo.tsx'
 import { type NavBarHandle } from '#app/components/nav-bar.tsx'
 import { useEffect, useState } from 'react'
-import { data, Form, useFetcher } from 'react-router'
+import { data, Form, Link, useFetcher } from 'react-router'
 import { ConfirmSheet } from '#app/components/ui/confirm-sheet.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
-import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { Switch } from '#app/components/ui/switch.tsx'
 import { ThemeSwitch } from '#app/routes/resources/theme-switch.tsx'
 import {
@@ -64,17 +63,24 @@ export async function loader({ request }: Route.LoaderArgs) {
 		},
 	})
 
-	const twoFactorVerification = await prisma.verification.findUnique({
-		select: { id: true },
-		where: { target_type: { type: twoFAVerificationType, target: userId } },
-	})
-
-	const deletionOutcome = await getAccountDeletionOutcome(userId)
+	const [twoFactorVerification, deletionOutcome, membership] =
+		await Promise.all([
+			prisma.verification.findUnique({
+				select: { id: true },
+				where: { target_type: { type: twoFAVerificationType, target: userId } },
+			}),
+			getAccountDeletionOutcome(userId),
+			prisma.householdMember.findFirst({
+				where: { userId },
+				select: { household: { select: { name: true } } },
+			}),
+		])
 
 	return {
 		user,
 		isTwoFactorEnabled: Boolean(twoFactorVerification),
 		deletionOutcome,
+		householdName: membership?.household.name ?? null,
 	}
 }
 
@@ -148,9 +154,18 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 
 			<SettingsSection label="General">
 				{isDemo ? null : (
-					<SettingsRow to="household" icon="home" label="Household" />
+					<SettingsRow
+						to="household"
+						icon="home"
+						label="Household"
+						value={loaderData.householdName ?? undefined}
+					/>
 				)}
-				<SettingsRow icon="sun" label="Theme">
+				<SettingsRow
+					icon="sun"
+					label="Theme"
+					className="wide:py-0 flex-wrap sm:flex-nowrap"
+				>
 					<ThemeSwitch userPreference={requestInfo.userPrefs.theme} />
 				</SettingsRow>
 				<SettingsRow icon="timer" label="Keep screen awake while cooking">
@@ -160,17 +175,12 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 
 			{isDemo ? (
 				<p className="text-muted-foreground wide:px-0 px-1 text-base">
-					Account, Household and backup restore are off in the demo.
+					Account, Household and Import data are off in the demo.
 				</p>
 			) : (
 				<SettingsSection label="Account">
-					<SettingsRow
-						to="change-email"
-						icon="envelope-closed"
-						label="Email"
-						value={user.email}
-					/>
-					<SettingsRow to="password" icon="dots-horizontal" label="Password" />
+					<SettingsRow to="change-email" icon="envelope-closed" label="Email" />
+					<SettingsRow to="password" icon="lock-closed" label="Password" />
 					<SettingsRow
 						to="two-factor"
 						icon={loaderData.isTwoFactorEnabled ? 'lock-closed' : 'lock-open-1'}
@@ -181,7 +191,14 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 				</SettingsSection>
 			)}
 
-			<SettingsSection label="Data">
+			<SettingsSection
+				label="Data"
+				footer={
+					<p className="text-muted-foreground text-label wide:px-0 mt-2 px-1">
+						JSON files without Recipe photos.
+					</p>
+				}
+			>
 				{isDemo ? null : (
 					<SettingsRow to="import" icon="upload" label="Import data" />
 				)}
@@ -222,11 +239,42 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 			{isDemo ? null : (
 				<SettingsSection>
 					<SignOutOfSessions loaderData={loaderData} />
-					<div className="px-4 py-3">
-						<DeleteData outcome={loaderData.deletionOutcome} />
-					</div>
+					<DeleteData outcome={loaderData.deletionOutcome} />
 				</SettingsSection>
 			)}
+
+			<nav
+				aria-label="About Quartermaster"
+				className="text-muted-foreground text-label flex flex-wrap items-center justify-center gap-x-1 gap-y-1 pt-2"
+			>
+				<Link
+					to="/about"
+					className="hover:text-foreground inline-flex min-h-11 items-center px-2 transition-colors"
+				>
+					About
+				</Link>
+				<span aria-hidden="true">·</span>
+				<Link
+					to="/support"
+					className="hover:text-foreground inline-flex min-h-11 items-center px-2 transition-colors"
+				>
+					Support
+				</Link>
+				<span aria-hidden="true">·</span>
+				<Link
+					to="/privacy"
+					className="hover:text-foreground inline-flex min-h-11 items-center px-2 transition-colors"
+				>
+					Privacy
+				</Link>
+				<span aria-hidden="true">·</span>
+				<Link
+					to="/tos"
+					className="hover:text-foreground inline-flex min-h-11 items-center px-2 transition-colors"
+				>
+					Terms
+				</Link>
+			</nav>
 		</div>
 	)
 }
@@ -261,9 +309,11 @@ const settingsRowWide = 'wide:min-h-14 wide:py-1.5'
 
 function SettingsSection({
 	label,
+	footer,
 	children,
 }: {
 	label?: string
+	footer?: React.ReactNode
 	children: React.ReactNode
 }) {
 	return (
@@ -276,6 +326,7 @@ function SettingsSection({
 			<div className="bg-muted/40 divide-border/50 divide-y overflow-hidden rounded-lg">
 				{children}
 			</div>
+			{footer}
 		</div>
 	)
 }
@@ -290,6 +341,7 @@ function SettingsRow({
 	label,
 	value,
 	badge,
+	className: extraClassName,
 	children,
 }: {
 	to?: string
@@ -299,6 +351,7 @@ function SettingsRow({
 	label: string
 	value?: string
 	badge?: React.ReactNode
+	className?: string
 	children?: React.ReactNode
 }) {
 	const content = (
@@ -324,6 +377,7 @@ function SettingsRow({
 	const className = cn(
 		'hover:bg-muted/60 flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors',
 		settingsRowWide,
+		extraClassName,
 	)
 
 	if (to) {
@@ -386,23 +440,25 @@ function SignOutOfSessions({
 	return (
 		<>
 			{otherSessionsCount ? (
-				<fetcher.Form
-					method="POST"
-					id="sign-out-other-sessions"
-					className="px-4 py-3"
-				>
-					<StatusButton
+				<fetcher.Form method="POST" id="sign-out-other-sessions">
+					<button
 						type="button"
 						onClick={() => setConfirming(true)}
-						variant="outline"
-						status={pending ? 'pending' : (fetcher.data?.status ?? 'idle')}
-						className="w-full text-base"
-						size="sm"
+						disabled={pending}
+						aria-busy={pending || undefined}
+						className={cn(
+							'hover:bg-muted/60 flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors disabled:opacity-60',
+							settingsRowWide,
+						)}
 					>
-						<Icon name="avatar" className="size-3.5">
+						<Icon
+							name="avatar"
+							className="text-muted-foreground size-5 shrink-0"
+						/>
+						<span className="text-item-name font-medium">
 							Log out of {otherSessions}
-						</Icon>
-					</StatusButton>
+						</span>
+					</button>
 					<ConfirmSheet
 						open={confirming}
 						onCancel={() => setConfirming(false)}
@@ -439,25 +495,26 @@ function DeleteData({ outcome }: { outcome: AccountDeletionOutcome }) {
 	const fetcher = useFetcher<typeof deleteDataAction>()
 	const consequence =
 		outcome.kind === 'household-stays'
-			? `Your Recipes and Shopping stay with ${outcome.heirName}.`
-			: `This deletes the Household and everything in it: Recipes, Menus, Plan, Staples and Shopping.`
+			? `Your Recipes, Menus, Plan, Staples, and Shopping stay with ${outcome.heirName}.`
+			: `This deletes the Household and everything in it: Recipes, Menus, Plan, Staples, and Shopping.`
 
 	return (
 		<div>
 			<fetcher.Form method="POST" id="delete-account">
-				<StatusButton
+				<button
 					type="button"
 					onClick={() => setConfirming(true)}
 					aria-describedby="delete-account-outcome"
-					variant="destructive"
-					status={fetcher.state !== 'idle' ? 'pending' : 'idle'}
-					className="w-full text-base"
-					size="sm"
+					disabled={fetcher.state !== 'idle'}
+					aria-busy={fetcher.state !== 'idle' || undefined}
+					className={cn(
+						'text-foreground-destructive hover:bg-muted/60 flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors disabled:opacity-60',
+						settingsRowWide,
+					)}
 				>
-					<Icon name="trash" className="size-3.5">
-						Delete my account
-					</Icon>
-				</StatusButton>
+					<Icon name="trash" className="size-5 shrink-0" />
+					<span className="text-item-name font-medium">Delete my account</span>
+				</button>
 				<ConfirmSheet
 					open={confirming}
 					onCancel={() => setConfirming(false)}
@@ -472,7 +529,7 @@ function DeleteData({ outcome }: { outcome: AccountDeletionOutcome }) {
 			</fetcher.Form>
 			<p
 				id="delete-account-outcome"
-				className="text-muted-foreground text-label mt-2"
+				className="text-muted-foreground text-label px-4 pb-3"
 			>
 				{consequence}
 			</p>

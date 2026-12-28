@@ -1,8 +1,10 @@
 import { redirect, useFetcher } from 'react-router'
+import { buttonVariants } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { requireUserId } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
+import { cn } from '#app/utils/misc.tsx'
 import { generateTOTP } from '#app/utils/totp.server.ts'
 import { type SettingsPageHandle } from '../../profile/_layout.tsx'
 import { type Route } from './+types/index.ts'
@@ -59,7 +61,13 @@ export default function TwoFactorRoute({ loaderData }: Route.ComponentProps) {
 					<p className="text-item-name">
 						<Icon name="check">Two-factor authentication is on.</Icon>
 					</p>
-					<PushLink to="disable">
+					<PushLink
+						to="disable"
+						className={cn(
+							buttonVariants({ variant: 'outline' }),
+							'text-foreground-destructive hover:text-foreground-destructive min-h-11 w-fit',
+						)}
+					>
 						<Icon name="lock-open-1">Disable 2FA</Icon>
 					</PushLink>
 				</>
@@ -81,8 +89,8 @@ export default function TwoFactorRoute({ loaderData }: Route.ComponentProps) {
 							type="submit"
 							name="intent"
 							value="enable"
-							status={enable2FAFetcher.state === 'loading' ? 'pending' : 'idle'}
-							className="phone:h-12 phone:w-full mx-auto font-semibold"
+							status={enable2FAFetcher.state !== 'idle' ? 'pending' : 'idle'}
+							className="phone:h-12 phone:w-full font-semibold"
 						>
 							Enable 2FA
 						</StatusButton>

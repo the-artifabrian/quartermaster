@@ -6,6 +6,7 @@ import { ErrorList, Field } from '#app/components/forms.tsx'
 import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { requireUserId } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
+import { createToastHeaders } from '#app/utils/toast.server.ts'
 import { NameSchema, UsernameSchema } from '#app/utils/user-validation.ts'
 import { type Route } from './+types/edit.ts'
 import { type SettingsPageHandle } from './_layout.tsx'
@@ -74,7 +75,15 @@ export async function action({ request }: Route.ActionArgs) {
 		data: { name, username },
 	})
 
-	return { result: submission.reply() }
+	return data(
+		{ result: submission.reply() },
+		{
+			headers: await createToastHeaders({
+				type: 'success',
+				description: 'Profile updated.',
+			}),
+		},
+	)
 }
 
 export default function EditProfile({ loaderData }: Route.ComponentProps) {
@@ -82,14 +91,6 @@ export default function EditProfile({ loaderData }: Route.ComponentProps) {
 
 	return (
 		<div className="flex flex-col gap-6">
-			<div className="flex justify-center">
-				<div
-					className="bg-primary-tint text-primary flex size-16 items-center justify-center rounded-full text-xl font-bold"
-					aria-hidden="true"
-				>
-					{(user.name ?? user.username).charAt(0).toUpperCase()}
-				</div>
-			</div>
 			<UpdateProfileForm user={user} />
 		</div>
 	)
@@ -119,19 +120,19 @@ function UpdateProfileForm({
 		<fetcher.Form method="POST" {...getFormProps(form)}>
 			<div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
 				<Field
-					// Beside Name from 640px, where the row has no gap under it.
+					// Beside Username from 640px, where the row has no gap under it.
 					className="sm:mb-0!"
+					labelProps={{ htmlFor: fields.name.id, children: 'Name' }}
+					inputProps={getInputProps(fields.name, { type: 'text' })}
+					errors={fields.name.errors}
+				/>
+				<Field
 					labelProps={{
 						htmlFor: fields.username.id,
 						children: 'Username',
 					}}
 					inputProps={getInputProps(fields.username, { type: 'text' })}
 					errors={fields.username.errors}
-				/>
-				<Field
-					labelProps={{ htmlFor: fields.name.id, children: 'Name' }}
-					inputProps={getInputProps(fields.name, { type: 'text' })}
-					errors={fields.name.errors}
 				/>
 			</div>
 

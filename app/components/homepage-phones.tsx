@@ -349,14 +349,16 @@ function MealMenu({ canMoveDown }: { canMoveDown: boolean }) {
 	return (
 		<div className="bg-popover text-popover-foreground border-border shadow-warm-md absolute top-12 -right-3 z-10 min-w-[8rem] rounded-lg border p-1">
 			{canMoveDown ? (
-				<>
-					<p className={item}>
-						<Icon name="arrow-down" size="sm" />
-						Move later
-					</p>
-					<div className="bg-muted -mx-1 my-1 h-px" />
-				</>
+				<p className={item}>
+					<Icon name="arrow-down" size="sm" />
+					Move later
+				</p>
 			) : null}
+			<p className={item}>
+				<Icon name="calendar" size="sm" />
+				Move to…
+			</p>
+			<div className="bg-muted -mx-1 my-1 h-px" />
 			<p className={item}>
 				<Icon name="check" size="sm" />
 				Mark cooked
@@ -438,7 +440,7 @@ const salmonSteps: ReactNode[] = [
 /** A cooking time in a step, as a phone marks it. */
 function Cue({ children }: { children: ReactNode }) {
 	return (
-		<span className="decoration-primary font-semibold underline decoration-[1.5px] underline-offset-4">
+		<span className="text-primary decoration-primary/40 font-semibold underline underline-offset-2">
 			{children}
 		</span>
 	)
@@ -614,20 +616,10 @@ export function StaplesPhone({ scale, className }: PhoneProps) {
 			<div className={cn('pt-4', page)}>
 				<div className="flex items-center justify-between gap-3">
 					<div className="flex min-w-0 items-center gap-4">
-						<span
-							className={cn(
-								tabTitleClassName,
-								'text-faint flex min-h-11 items-center',
-							)}
-						>
+						<span className="text-faint flex min-h-11 items-center font-serif text-[2.125rem] leading-[1.05]">
 							Shopping
 						</span>
-						<p
-							className={cn(
-								tabTitleClassName,
-								'text-foreground flex min-h-11 items-center',
-							)}
-						>
+						<p className="text-foreground flex min-h-11 items-center font-serif text-[2.125rem] leading-[1.05]">
 							Staples
 						</p>
 					</div>
@@ -696,24 +688,14 @@ export function ShoppingPhone({
 			scale={scale}
 			decorative={decorative}
 			className={className}
-			label="Shopping on a phone: 7 items in Next shop, and 2 of 9 checked, with Clear checked"
+			label="Shopping on a phone: items to buy, and 2 of 9 checked, with Clear checked"
 		>
 			<div className={cn('pt-4 pb-2', page)}>
 				<div className="flex min-w-0 items-center gap-4">
-					<p
-						className={cn(
-							tabTitleClassName,
-							'text-foreground flex min-h-11 items-center',
-						)}
-					>
+					<p className="text-foreground flex min-h-11 items-center font-serif text-[2.125rem] leading-[1.05]">
 						Shopping
 					</p>
-					<span
-						className={cn(
-							tabTitleClassName,
-							'text-faint flex min-h-11 items-center',
-						)}
-					>
+					<span className="text-faint flex min-h-11 items-center font-serif text-[2.125rem] leading-[1.05]">
 						Staples
 					</span>
 				</div>

@@ -33,6 +33,7 @@ test('Users can update their basic info', async ({ page, navigate, login }) => {
 
 	await page.getByRole('button', { name: /^save/i }).click()
 
+	await expect(page.getByText('Profile updated.')).toBeVisible()
 	await expect
 		.poll(() =>
 			prisma.user.findUnique({
@@ -221,7 +222,9 @@ test('Deleting an account leaves the Household with the other member', async ({
 	await navigate('/settings/profile')
 
 	await expect(
-		page.getByText('Your Recipes and Shopping stay with Robin Partner.'),
+		page.getByText(
+			'Your Recipes, Menus, Plan, Staples, and Shopping stay with Robin Partner.',
+		),
 	).toBeVisible()
 	await page.getByRole('button', { name: 'Delete my account' }).click()
 	await page
@@ -262,7 +265,7 @@ test('Deleting the only member deletes the Household', async ({
 
 	await expect(
 		page.getByText(
-			'This deletes the Household and everything in it: Recipes, Menus, Plan, Staples and Shopping.',
+			'This deletes the Household and everything in it: Recipes, Menus, Plan, Staples, and Shopping.',
 		),
 	).toBeVisible()
 	await page.getByRole('button', { name: 'Delete my account' }).click()
@@ -305,12 +308,15 @@ test('Copying a Household invite link says Copied, or shows the link to copy by 
 		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
 		.toBe(inviteUrl)
 	// Click events record an element's text, so the token stays out of them.
-	await expect(
-		page.getByText(`/household/join?token=${invite.token}`),
-	).toHaveClass(/\bph-no-capture\b/)
+	await expect(page.getByText(inviteUrl)).toHaveClass(/\bph-no-capture\b/)
 	// The label goes back after two seconds.
 	await expect(copy).toBeVisible({ timeout: 4_000 })
+	// The newly generated invite is not duplicated under Open invites.
+	await expect(page.getByRole('button', { name: 'Copy link' })).toHaveCount(0)
 
+	// After reloading, it appears under Open invites with its friendly label.
+	await page.reload()
+	await expect(page.getByText('Invite link', { exact: true })).toBeVisible()
 	await page.evaluate(() => {
 		Object.defineProperty(navigator.clipboard, 'writeText', {
 			configurable: true,
@@ -329,6 +335,31 @@ test('Copying a Household invite link says Copied, or shows the link to copy by 
 		),
 	).toBe(true)
 	await expect(page.getByRole('button', { name: 'Copied' })).toHaveCount(0)
+
+	// Revoking asks to confirm first; Cancel keeps the invite, confirm deletes it.
+	await page.getByRole('button', { name: 'Revoke', exact: true }).click()
+	const revokeSheet = page.getByRole('dialog', {
+		name: 'Revoke this invite link?',
+	})
+	await expect(revokeSheet).toBeVisible()
+	await revokeSheet.getByRole('button', { name: 'Cancel' }).click()
+	await expect(revokeSheet).toBeHidden()
+	expect(
+		await prisma.householdInvite.count({
+			where: { householdId: user.householdId },
+		}),
+	).toBe(1)
+
+	await page.getByRole('button', { name: 'Revoke', exact: true }).click()
+	await revokeSheet.getByRole('button', { name: 'Revoke', exact: true }).click()
+	await expect(page.getByText('Invite link revoked.')).toBeVisible()
+	await expect
+		.poll(() =>
+			prisma.householdInvite.count({
+				where: { householdId: user.householdId },
+			}),
+		)
+		.toBe(0)
 })
 
 /**

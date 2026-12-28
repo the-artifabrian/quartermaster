@@ -105,7 +105,7 @@ test('Reverifying from Settings lands on the page the user opened, not its data'
 	})
 
 	await navigate('/settings/profile')
-	const emailRow = page.getByRole('link', { name: `Email ${user.email}` })
+	const emailRow = page.getByRole('link', { name: 'Email', exact: true })
 	await hydrated(emailRow)
 	// A client navigation: the router asks for the page's data.
 	const dataRequest = page.waitForRequest((request) =>

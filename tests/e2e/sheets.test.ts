@@ -1077,8 +1077,6 @@ test.describe('sheets while they come and go', () => {
 		await sheet.getByLabel('Date', { exact: true }).fill(serializeDate(other))
 		await sheet.getByRole('button', { name: 'Save' }).tap()
 		await expect(sheet).toBeHidden(ROUND_TRIP)
-		const moved = mobile.locator(`[data-meal-id="${meal.id}"]`)
-		await expect(moved).toBeFocused(ROUND_TRIP)
 		await expect
 			.poll(
 				fromDb(async () =>
@@ -1090,9 +1088,13 @@ test.describe('sheets while they come and go', () => {
 				ROUND_TRIP,
 			)
 			.toBe(serializeDate(other))
-		// Still focused once the sheet is long gone.
-		await page.waitForTimeout(600)
-		await expect(moved).toBeFocused()
+		// Same-week moves stay on the current day; View jumps to the moved Meal.
+		const viewButton = page.getByRole('button', { name: 'View', exact: true })
+		await expect(viewButton).toBeVisible(ROUND_TRIP)
+		await viewButton.tap()
+		const moved = mobile.locator(`[data-meal-id="${meal.id}"]`)
+		await expect(moved).toBeVisible(ROUND_TRIP)
+		await expect(moved).toBeFocused(ROUND_TRIP)
 	})
 })
 

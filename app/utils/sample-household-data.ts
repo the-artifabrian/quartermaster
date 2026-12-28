@@ -58,6 +58,7 @@ export type SampleRecipe = {
 export type SampleMenu = {
 	title: string
 	description?: string
+	defaultGuestCount?: number
 	cards: Array<
 		| { recipe: string; multiplier?: string }
 		| {
@@ -71,7 +72,11 @@ export type SampleMeal = {
 	/** Days after the Monday the week starts on: 0 is Monday, 6 is Sunday. */
 	day: number
 	label: (typeof MealLabelSchema)['options'][number]
-} & ({ recipes: string[] } | { text: string })
+	/** Optional wall-clock serving time ("HH:MM"), stored in UTC for consistent display. */
+	servingTime?: string
+	/** Optional guest count override. */
+	guestCount?: number
+} & ({ recipes: string[] } | { menu: string } | { text: string })
 
 export type SampleShoppingRow = {
 	name: string
@@ -330,16 +335,16 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 			classification: { course: ['Dessert'], season: ['Year-round'] },
 			ingredients: [
 				'3 ripe bananas',
-				'75 g butter, melted',
-				'100 g light brown sugar',
+				'3 oz butter, melted',
+				'1/2 cup light brown sugar',
 				'1 egg',
 				'1 tsp vanilla extract',
 				'1 tsp bicarbonate of soda',
-				'190 g plain flour',
+				'1 1/2 cups plain flour',
 				'1 pinch salt',
 			],
 			steps: [
-				'Heat the oven to 180°C and line a 900 g loaf tin.',
+				'Heat the oven to 350°F and line a 2 lb loaf tin.',
 				'Mash the bananas in a bowl. Stir in the butter, sugar, egg and vanilla.',
 				'Fold in the bicarbonate of soda, flour and salt until no dry flour shows.',
 				'Pour into the tin and bake for 55 to 60 minutes, until a skewer comes out clean.',
@@ -371,8 +376,9 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 			title: 'Friday taco night',
 			description:
 				'Tacos with a salad on the side, and something to pick at first.',
+			defaultGuestCount: 6,
 			cards: [
-				{ recipe: 'Black bean tacos' },
+				{ recipe: 'Black bean tacos', multiplier: '1.5' },
 				{ recipe: 'Greek salad' },
 				{
 					text: 'Tortilla chips and salsa',
@@ -393,13 +399,21 @@ export const SAMPLE_HOUSEHOLD: SampleHouseholdContent = {
 		{ day: 2, label: 'dinner', recipes: ['Tomato and basil spaghetti'] },
 		{ day: 3, label: 'lunch', text: 'Leftover spaghetti' },
 		{ day: 3, label: 'dinner', recipes: ['Chickpea and spinach curry'] },
-		// The last three Recipe Meals stay off Shopping so Shopping → From Plan
-		// immediately offers selectable Meals that merge shared ingredients
-		// (red onion and feta) and omit Staples on every weekday, including
-		// Saturday and Sunday.
-		{ day: 4, label: 'dinner', recipes: ['Greek salad'] },
+		// The last three days' Recipe/Menu Meals stay off Shopping so
+		// Shopping → From Plan immediately offers selectable Meals that merge
+		// shared ingredients (red onion and feta) and omit Staples on every
+		// weekday, including Saturday and Sunday. Every day ends with a
+		// photo-bearing Dinner.
+		{
+			day: 4,
+			label: 'dinner',
+			menu: 'Friday taco night',
+			servingTime: '19:00',
+			guestCount: 6,
+		},
 		{ day: 5, label: 'breakfast', recipes: ['Banana bread'] },
-		{ day: 5, label: 'dinner', text: 'Leftovers' },
+		{ day: 5, label: 'lunch', text: 'Leftovers' },
+		{ day: 5, label: 'dinner', recipes: ['Greek salad'] },
 		// The taco night Menu's two Recipes together on Sunday, so even a
 		// weekend visitor sees From Plan merge red onion and feta.
 		{

@@ -6,6 +6,7 @@
 // changes.
 
 import { type ReactNode } from 'react'
+import lemonChickenPhoto from '#app/assets/demo-photos/lemon-chicken-traybake.webp'
 import {
 	nextSaturday,
 	planDayOnPhone,
@@ -39,13 +40,15 @@ type MockMeal = {
 	time?: string
 	guests?: number
 	dishes: MockDish[]
+	/** Optional Dinner hero photo (shown full width above dishes on a phone). */
+	photo?: string
 	/** The Meal's dots menu, drawn open. */
 	menuOpen?: boolean
 }
 
 /**
- * Today on a phone's Plan: breakfast eaten, lunch and a snack to come. The
- * hero cuts the phone through the snack, so nothing past it would show.
+ * Today on a phone's Plan: breakfast eaten, then dinner with a photo so the
+ * hero immediately feels warm and cookbook-like.
  */
 const todaysMeals: MockMeal[] = [
 	{
@@ -54,11 +57,11 @@ const todaysMeals: MockMeal[] = [
 		dishes: [{ name: 'Overnight oats', cooked: true }],
 	},
 	{
-		label: 'Lunch',
-		time: '12:30 PM',
-		dishes: [{ name: 'Red lentil soup' }, { name: 'Garlic flatbread' }],
+		label: 'Dinner',
+		time: '7:00 PM',
+		photo: lemonChickenPhoto,
+		dishes: [{ name: 'Lemon chicken traybake' }],
 	},
-	{ label: 'Snack', time: '4:00 PM', dishes: [{ name: 'Banana bread' }] },
 ]
 
 /**
@@ -83,6 +86,7 @@ const saturdayMeals: MockMeal[] = [
 		label: 'Dinner',
 		time: '7:30 PM',
 		guests: 6,
+		photo: lemonChickenPhoto,
 		dishes: [
 			{ name: 'Roast chicken', multiplier: 2 },
 			{ name: 'Focaccia' },
@@ -105,7 +109,7 @@ export function TodayPlanPhone({
 		<PhoneFrame
 			scale={scale}
 			className={className}
-			label={`The Plan on a phone: today, ${day.weekdayName}, ${day.heading}, with breakfast cooked, then lunch and a snack`}
+			label={`The Plan on a phone: today, ${day.weekdayName}, ${day.heading}, with breakfast cooked, then a dinner of lemon chicken traybake`}
 		>
 			<PlanScreen day={day} meals={todaysMeals} />
 		</PhoneFrame>
@@ -142,39 +146,43 @@ function PlanScreen({
 	return (
 		<>
 			<div className={cn('bg-background border-border border-b', page)}>
-				<div className="flex items-center pt-4">
-					<p className={cn(tabTitleClassName, 'mr-auto shrink-0')}>Plan</p>
-					<div className="-ml-1 flex min-w-0 items-center">
-						<span className="text-muted-foreground -mr-2 flex size-11 shrink-0 items-center justify-center">
+				<div className="pt-4">
+					<div className="flex items-center gap-2">
+						<p className={cn(tabTitleClassName, 'shrink-0')}>Plan</p>
+						{day.otherWeek ? (
+							<p className="text-primary flex min-h-11 items-center text-sm font-medium">
+								This week
+							</p>
+						) : null}
+						<span className="ml-auto">
+							<AddButton />
+						</span>
+					</div>
+					<div className="mt-1 flex min-w-0 items-center justify-between gap-2">
+						<span className="text-muted-foreground flex size-11 shrink-0 items-center justify-center">
 							<Icon name="chevron-left" size="md" />
 						</span>
-						<p
-							data-week-range=""
-							className="min-w-0 text-center text-[15px] leading-tight font-semibold text-balance tabular-nums"
-						>
-							<span className="whitespace-nowrap">{start} –</span>{' '}
-							<span className="whitespace-nowrap">{rest.join(' – ')}</span>
-						</p>
-						<span className="text-muted-foreground -ml-2 flex size-11 shrink-0 items-center justify-center">
+						<div className="min-w-0 flex-1 text-center">
+							<p
+								data-week-range=""
+								className="text-[15px] leading-tight font-semibold text-balance tabular-nums"
+							>
+								<span className="whitespace-nowrap">{start} –</span>{' '}
+								<span className="whitespace-nowrap">{rest.join(' – ')}</span>
+							</p>
+						</div>
+						<span className="text-muted-foreground flex size-11 shrink-0 items-center justify-center">
 							<Icon name="chevron-right" size="md" />
 						</span>
 					</div>
-					<span className="ml-1">
-						<AddButton />
-					</span>
 				</div>
-				<div className="grid grid-cols-7 pt-[18px] pb-2">
+				<div className="grid grid-cols-7 pt-2 pb-2">
 					{day.strip.map((stripDay) => (
 						<StripDayCell key={stripDay.date} day={stripDay} />
 					))}
 				</div>
 			</div>
 			<div className={page}>
-				{day.otherWeek ? (
-					<p className="text-primary -mb-3 flex min-h-11 items-center text-sm font-medium">
-						This week
-					</p>
-				) : null}
 				<div className="pt-5 pb-3">
 					<p
 						className={cn(
@@ -195,7 +203,6 @@ function PlanScreen({
 					<MealOnDay
 						key={meal.label}
 						meal={meal}
-						first={index === 0}
 						canMoveDown={index < meals.length - 1}
 					/>
 				))}
@@ -253,21 +260,15 @@ function StripDayCell({ day }: { day: StripDay }) {
 
 function MealOnDay({
 	meal,
-	first,
 	canMoveDown,
 }: {
 	meal: MockMeal
-	/** The first Meal of the day has no hairline over it (RowCollapse). */
-	first: boolean
 	canMoveDown: boolean
 }) {
 	return (
 		<div
 			data-mock-meal=""
-			className={cn(
-				'border-border relative border-t pb-2',
-				first && 'border-t-transparent',
-			)}
+			className="border-border relative border-t pb-2"
 		>
 			<div className="-mb-1 flex min-h-11 items-center">
 				<div className="text-muted-foreground text-label flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 font-semibold">
@@ -287,12 +288,20 @@ function MealOnDay({
 					<Icon name="dots-horizontal" className="size-5" />
 				</span>
 			</div>
+			{meal.photo ? (
+				<img
+					src={meal.photo}
+					alt=""
+					className="mt-1 mb-1 h-[152px] w-full rounded-md object-cover select-none"
+				/>
+			) : null}
 			<div className="space-y-2">
 				{meal.dishes.map((dish) => (
 					<div key={dish.name} className="flex items-center gap-1">
 						<p
 							className={cn(
-								'text-dish flex min-h-11 min-w-0 flex-1 items-center py-1.5 font-medium',
+								meal.photo ? 'text-dish-photo' : 'text-dish',
+								'flex min-h-11 min-w-0 flex-1 items-center py-1.5 font-medium',
 								dish.cooked && 'text-faint line-through',
 							)}
 						>
@@ -469,7 +478,7 @@ export function RecipePhone({ scale, className }: PhoneProps) {
 					</span>
 					<span />
 					<span className="-mr-[11px] flex items-center">
-						{(['heart-filled', 'share', 'dots-horizontal'] as IconName[]).map(
+						{(['heart-filled', 'bookmark', 'dots-horizontal'] as IconName[]).map(
 							(name) => (
 								<span
 									key={name}
@@ -521,13 +530,25 @@ export function RecipePhone({ scale, className }: PhoneProps) {
 							className="text-muted-foreground"
 						/>
 					</span>
-					<span className="ml-auto flex items-center gap-1">
-						<span className="text-muted-foreground text-label flex min-h-11 items-center gap-1 px-2">
-							Scale
-							<span className="text-foreground tabular-nums">2×</span>
+					<span className="ml-auto flex items-center gap-1.5">
+						<span
+							className={cn(
+								chipClassName(true, 'tint'),
+								'shrink-0 gap-1 px-3 font-medium',
+							)}
+						>
+							<span>Scale</span>
+							<span className="font-semibold tabular-nums">2×</span>
 							<Icon name="chevron-down" size="xs" />
 						</span>
-						<span className={chipClassName(false)}>Metric</span>
+						<span
+							className={cn(
+								chipClassName(false, 'tint'),
+								'text-muted-foreground shrink-0 font-normal',
+							)}
+						>
+							Metric
+						</span>
 					</span>
 				</div>
 				<p className="text-muted-foreground text-label pb-1 leading-relaxed">
@@ -625,9 +646,6 @@ export function StaplesPhone({ scale, className }: PhoneProps) {
 					</div>
 					<AddButton />
 				</div>
-				<p className="text-muted-foreground mt-1 text-[0.9375rem] leading-normal">
-					Things you usually have.
-				</p>
 				{/* The search row as it rests under the title, before it pins. */}
 				<div className="border-border -mx-4 mt-4 border-b px-4 py-3.5">
 					<div className="border-input bg-background text-muted-foreground flex h-11 items-center gap-[9px] rounded-md border pr-3 pl-[11px] text-base">
@@ -659,11 +677,11 @@ export function StaplesPhone({ scale, className }: PhoneProps) {
 
 // ── Shopping ──────────────────────────────────────────────────────────────
 
-const toBuy = [
+const toBuy: Array<{ name: string; amount: string; provenance?: string }> = [
 	{ name: 'black beans', amount: '2 cans' },
 	{ name: 'corn tortillas', amount: '12' },
-	{ name: 'feta', amount: '200 g' },
-	{ name: 'lemons', amount: '2' },
+	{ name: 'feta', amount: '200 g', provenance: '2 Meals' },
+	{ name: 'lemons', amount: '2', provenance: 'From Plan' },
 	{ name: 'salmon fillets', amount: '8' },
 	{ name: 'spring onions', amount: '1 bunch' },
 	{ name: 'whole chicken', amount: '2' },
@@ -715,7 +733,15 @@ export function ShoppingPhone({
 						/>
 					))}
 					<div className="border-border mt-6 flex min-h-11 items-center gap-2 border-b">
-						<span className="text-[0.84375rem] font-semibold">Checked</span>
+						<span className="text-label/normal inline-flex items-center gap-1.5 font-semibold">
+							<span>Checked</span>
+							<Icon
+								name="chevron-down"
+								size="sm"
+								aria-hidden
+								className="text-muted-foreground rotate-180"
+							/>
+						</span>
 						<span className="text-muted-foreground text-[0.84375rem] tabular-nums">
 							{checkedRows.length} of {toBuy.length + checkedRows.length}
 						</span>
@@ -757,11 +783,13 @@ function ShoppingSourceButton({
 function ShoppingRow({
 	name,
 	amount,
+	provenance,
 	checked = false,
 	lastToBuy = false,
 }: {
 	name: string
 	amount: string
+	provenance?: string
 	checked?: boolean
 	/** The row over the Checked heading has no hairline under it. */
 	lastToBuy?: boolean
@@ -791,6 +819,16 @@ function ShoppingRow({
 						>
 							{amount}
 						</span>
+						{provenance ? (
+							<span
+								className={cn(
+									'inline text-xs',
+									checked ? 'text-faint' : 'text-muted-foreground',
+								)}
+							>
+								{provenance}
+							</span>
+						) : null}
 					</div>
 				</div>
 				<span className="text-muted-foreground/70 flex size-11 shrink-0 items-center justify-center">

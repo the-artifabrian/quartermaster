@@ -45,7 +45,7 @@ test('the sample Household shows its Recipes, this week’s Plan and its Shoppin
 
 	await page.goto('/plan')
 	for (const title of ['Lemon chicken traybake', 'Black bean tacos']) {
-		await expect(main.getByRole('heading', { name: title })).toBeVisible()
+		await expect(main.getByRole('heading', { name: title }).first()).toBeVisible()
 	}
 	await expect(
 		main.getByRole('button', { name: 'Meal actions for Leftovers' }),

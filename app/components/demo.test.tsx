@@ -80,5 +80,7 @@ describe('DemoBanner Sign up confirm guard', () => {
 		)
 		expect(confirmButton?.textContent).toBe('Sign up')
 		expect(confirmButton?.getAttribute('form')).toBe(form?.id)
+		expect(confirmButton?.className).toContain('bg-primary-fill')
+		expect(confirmButton?.className).not.toContain('bg-destructive')
 	})
 })

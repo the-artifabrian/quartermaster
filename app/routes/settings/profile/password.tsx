@@ -146,7 +146,7 @@ export default function ChangePasswordRoute({
 	})
 
 	return (
-		<Form method="POST" {...getFormProps(form)} className="mx-auto max-w-md">
+		<Form method="POST" {...getFormProps(form)} className="max-w-md">
 			<Field
 				labelProps={{ children: 'Current password' }}
 				inputProps={{

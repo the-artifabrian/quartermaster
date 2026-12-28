@@ -335,7 +335,10 @@ export default function Passkeys({ loaderData }: Route.ComponentProps) {
 				<p className="text-muted-foreground">
 					Adding a passkey asks for your password, and your account doesn’t have
 					one yet. Set one with{' '}
-					<Link to="/forgot-password" className="text-foreground underline">
+					<Link
+						to="/forgot-password"
+						className="text-primary underline underline-offset-2"
+					>
 						Forgot password
 					</Link>
 					.

@@ -1,5 +1,5 @@
 import { invariantResponse } from '@epic-web/invariant'
-import { useIsDemo } from '#app/components/demo.tsx'
+import { DemoSignUpLink, useIsDemo } from '#app/components/demo.tsx'
 import { type NavBarHandle } from '#app/components/nav-bar.tsx'
 import { useEffect, useState } from 'react'
 import { data, Form, Link, useFetcher } from 'react-router'
@@ -175,7 +175,8 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 
 			{isDemo ? (
 				<p className="text-muted-foreground wide:px-0 px-1 text-base">
-					Account, Household and Import data are off in the demo.
+					Account, Household and Import data are off in the demo.{' '}
+					<DemoSignUpLink formId="demo-settings-signup-form" />
 				</p>
 			) : (
 				<SettingsSection label="Account">
@@ -374,8 +375,10 @@ function SettingsRow({
 		</>
 	)
 
+	const isInteractive = Boolean(to || href)
 	const className = cn(
-		'hover:bg-muted/60 flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors',
+		'flex min-h-[44px] items-center gap-3 px-4 py-3',
+		isInteractive && 'hover:bg-muted/60 transition-colors',
 		settingsRowWide,
 		extraClassName,
 	)

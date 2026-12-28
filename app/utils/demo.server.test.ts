@@ -459,7 +459,7 @@ test('a change to the Plan, Shopping or Menus keeps the template and still allow
 	const first = await template()
 	const content: SampleHouseholdContent = {
 		...SAMPLE_HOUSEHOLD,
-		plan: SAMPLE_HOUSEHOLD.plan.slice(1),
+		plan: SAMPLE_HOUSEHOLD.plan.slice(1).filter((meal) => !('menu' in meal)),
 		menus: [],
 		shopping: { ...SAMPLE_HOUSEHOLD.shopping, manual: [] },
 	}
@@ -926,9 +926,10 @@ test.each([
 					stapleIdentities.has(line.canonicalName) ? 'on-hand' : 'needed',
 				]),
 			)
+			const hasOnHand = meal.lines.some((line) => line.status === 'on-hand')
 			expect(
 				mealPickState(meal.lines, new Set(defaultPickedLines(meal.lines))),
-			).toBe('some')
+			).toBe(hasOnHand ? 'some' : 'all')
 		}
 		expect(
 			unaddedMeals.flatMap((meal) => meal.lines.map((line) => line.status)),
@@ -938,9 +939,12 @@ test.each([
 		).toContain('on-hand')
 		// Every weekday still offers Sunday's combined Meal (Black bean tacos +
 		// Greek salad), merging shared feta and red onion while omitting Staples.
-		const sundayDinner = unaddedMeals.find((meal) =>
-			meal.recipeTitles.includes('Black bean tacos'),
+		const sundayDate = serializeDate(
+			addDaysUTC(getWeekStart(parseDate(today)), 6),
 		)
+		const sundayDinner = choices.data.days
+			.find((day) => day.date === sundayDate)
+			?.meals.find((meal) => meal.recipeTitles.includes('Black bean tacos'))
 		expect(sundayDinner).toBeDefined()
 		const byName = new Map(
 			sundayDinner!.lines.map((line) => [line.canonicalName, line]),

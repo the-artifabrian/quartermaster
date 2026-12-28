@@ -11,12 +11,14 @@ import {
 	createRecipeMeal,
 	setMealCooked,
 } from './meal.server.ts'
+import { planMenu } from './plan-menu.server.ts'
 import { resolveRecipeMetadataValueIds } from './recipe-metadata.server.ts'
 import {
 	SAMPLE_HOUSEHOLD,
 	type SampleHouseholdContent,
 	type SampleRecipe,
 } from './sample-household-data.ts'
+import { servingInstantFromWallTime } from './serving-time.ts'
 import { addMealToShopping } from './shopping-adds.server.ts'
 import { demandIdentity } from './shopping-demand.server.ts'
 import { ensureShoppingList } from './shopping-list-persistence.server.ts'
@@ -137,6 +139,7 @@ export async function addSampleMenus(
 		const parsed = MenuBuilderSchema.parse({
 			title: menu.title,
 			description: menu.description,
+			defaultGuestCount: menu.defaultGuestCount,
 			sections: [{ items }],
 		})
 		const cards = parsed.sections?.[0]?.items ?? []
@@ -230,6 +233,9 @@ export async function planSampleWeek(
 	}> = []
 	for (const meal of content.plan) {
 		const date = addDaysUTC(weekStart, meal.day)
+		const servingAt = meal.servingTime
+			? servingInstantFromWallTime(date, meal.servingTime, 'UTC')
+			: null
 		if ('text' in meal) {
 			const existing = await db.meal.findFirst({
 				where: { mealPlanId: plan.id, date, genericText: meal.text },
@@ -241,10 +247,57 @@ export async function planSampleWeek(
 					mealPlanId: plan.id,
 					date,
 					label: meal.label,
+					servingAt,
+					servingTimeZone: servingAt ? 'UTC' : null,
+					guestCount: meal.guestCount ?? null,
 					genericText: meal.text,
 					items: [],
 				}))
 			meals.push({ id, date, day: meal.day, genericText: meal.text })
+			continue
+		}
+		if ('menu' in meal) {
+			const menu = await db.menu.findUnique({
+				where: {
+					householdId_titleKey: {
+						householdId,
+						titleKey: menuTitleKey(meal.menu),
+					},
+				},
+				select: { id: true },
+			})
+			if (!menu) throw new Error(`The sample Plan names no Menu "${meal.menu}"`)
+			const existing = await db.meal.findFirst({
+				where: {
+					mealPlanId: plan.id,
+					date,
+					label: meal.label,
+					sourceMenuId: menu.id,
+				},
+				select: { id: true },
+			})
+			if (existing) {
+				meals.push({ id: existing.id, date, day: meal.day, genericText: null })
+				continue
+			}
+			const result = await planMenu(db, {
+				householdId,
+				menuId: menu.id,
+				date,
+				label: meal.label,
+				servingAt,
+				servingTimeZone: servingAt ? 'UTC' : null,
+				guestCount: meal.guestCount,
+			})
+			if (!result.created) {
+				throw new Error(`The sample Menu "${meal.menu}" has nothing to plan`)
+			}
+			meals.push({
+				id: result.mealId,
+				date,
+				day: meal.day,
+				genericText: null,
+			})
 			continue
 		}
 		const [first, ...rest] = meal.recipes.map((title) => {

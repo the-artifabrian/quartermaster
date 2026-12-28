@@ -132,7 +132,7 @@ test('a demo opens on the sample Recipes and this week’s Plan, and ends signed
 
 	await page.goto('/plan')
 	for (const title of ['Lemon chicken traybake', 'Black bean tacos']) {
-		await expect(main.getByRole('heading', { name: title })).toBeVisible()
+		await expect(main.getByRole('heading', { name: title }).first()).toBeVisible()
 	}
 
 	// Leave the app first, so no request from the open Plan (its live-update
@@ -222,12 +222,15 @@ test('a demo started from the homepage hero or closing CTA lands on Plan and Fro
 	const today = browserToday()
 	const weekStart = getWeekStart(today)
 	const fridayDate = serializeDate(addDaysUTC(weekStart, 4))
+	const saturdayDate = serializeDate(addDaysUTC(weekStart, 5))
 	const todayStr = serializeDate(today)
-	// Even on Saturday or Sunday, Sunday dinner (Black bean tacos + Greek
-	// salad) merges feta (300 g) and red onion (2); Mon–Fri also includes
-	// Friday's Greek salad (500 g and 3).
-	const expectedFeta = todayStr <= fridayDate ? '500 g' : '300 g'
-	const expectedRedOnion = todayStr <= fridayDate ? '3' : '2'
+	// Sunday dinner (Black bean tacos + Greek salad) merges feta (300 g) and
+	// red onion (2). Sat adds Greek salad (200 g, 1). Mon–Fri also includes
+	// Friday taco night (Black bean tacos 1.5× + Greek salad: 350 g, 2.5).
+	const expectedFeta =
+		todayStr <= fridayDate ? '850 g' : todayStr === saturdayDate ? '500 g' : '300 g'
+	const expectedRedOnion =
+		todayStr <= fridayDate ? '5 1/2' : todayStr === saturdayDate ? '3' : '2'
 	const fetaRow = page.getByRole('group', {
 		name: 'feta shopping item',
 		exact: true,

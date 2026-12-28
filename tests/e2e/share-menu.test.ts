@@ -167,7 +167,12 @@ test('share a dinner, sign in, save, edit, cook and plan an independent Menu on 
 			),
 		).toBe(true)
 		await page.getByRole('link', { name: 'Back to Menu' }).click()
-		await page.getByRole('link', { name: 'Save to your Menus' }).click()
+		const main = page.getByRole('main')
+		await expect(main.getByRole('link', { name: 'Sign up' })).toHaveAttribute(
+			'href',
+			`/signup?redirectTo=${encodeURIComponent(publicPath)}`,
+		)
+		await main.getByRole('link', { name: 'Log in' }).click()
 		await page
 			.getByRole('textbox', { name: 'Username' })
 			.fill(recipient!.username)

@@ -1,5 +1,5 @@
 import { Img } from 'openimg/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
 	Link,
 	useFetcher,
@@ -12,7 +12,10 @@ import {
 	RecipeFacts,
 	RecipeMetadataCard,
 } from '#app/components/recipe-metadata-card.tsx'
-import { RecipeIngredientsControls } from '#app/components/recipe-scale-control.tsx'
+import {
+	hasConvertibleUnitsOrTemps,
+	RecipeIngredientsControls,
+} from '#app/components/recipe-scale-control.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import {
@@ -55,6 +58,34 @@ export function SharedRecipeView({
 	)
 	const [checkedSteps, setCheckedSteps] = useState<Set<string>>(() => new Set())
 	const [ingredientsExpanded, setIngredientsExpanded] = useState(true)
+	const [useMetric, setUseMetric] = useState(false)
+	const canConvertMetric = hasConvertibleUnitsOrTemps(recipe)
+	const hasCookingChecks = checkedIngredients.size > 0 || checkedSteps.size > 0
+
+	useEffect(() => {
+		try {
+			setUseMetric(localStorage.getItem('qm-use-metric') === 'true')
+		} catch {
+			// Ignore storage errors in private/restricted browsing contexts.
+		}
+	}, [])
+
+	function toggleMetric() {
+		setUseMetric((prev) => {
+			const next = !prev
+			try {
+				localStorage.setItem('qm-use-metric', String(next))
+			} catch {
+				// Ignore storage errors in private/restricted browsing contexts.
+			}
+			return next
+		})
+	}
+
+	function resetCookingChecks() {
+		setCheckedIngredients(new Set())
+		setCheckedSteps(new Set())
+	}
 
 	const scaleParam = ScaleMultiplierSchema.safeParse(searchParams.get('scale'))
 	const ratio = scaleParam.success
@@ -149,7 +180,7 @@ export function SharedRecipeView({
 				>
 					<div className="wide:contents flex flex-col md:flex-row md:items-start md:gap-8">
 						<div className="wide:contents min-w-0 flex-1">
-							<h1 className="text-recipe-title wide:col-start-1 wide:row-start-1 font-serif tracking-[-0.02em]">
+							<h1 className="text-recipe-title wide:col-start-1 wide:row-start-1 font-serif leading-(--text-recipe-title--line-height) tracking-[-0.02em]">
 								{recipe.title}
 							</h1>
 							<RecipeMetadataCard
@@ -159,23 +190,23 @@ export function SharedRecipeView({
 								yieldLabel={recipe.yieldLabel}
 								sourceUrl={recipe.sourceUrl}
 								showYield={false}
-								className="wide:hidden"
+								className="phone:hidden wide:hidden"
 							/>
 						</div>
 
 						{recipe.image && (
-							<div className="wide:relative wide:col-start-2 wide:row-span-4 wide:row-start-1 wide:m-0 wide:w-auto wide:min-h-50 wide:self-stretch wide:@container order-first -mx-4 mb-5 shrink-0 sm:-mx-8 md:order-none md:mx-0 md:mb-0 md:w-[45%] lg:w-100">
+							<div className="phone:mb-5 wide:relative wide:order-none wide:col-start-2 wide:row-span-4 wide:row-start-1 wide:m-0 wide:w-auto wide:min-h-50 wide:self-stretch wide:@container order-first -mx-4 mb-5 shrink-0 sm:-mx-8 md:order-none md:mx-0 md:mb-0 md:w-[45%] lg:w-100">
 								<Img
 									src={`/resources/images?objectKey=${encodeURIComponent(recipe.image.objectKey)}`}
 									alt={recipe.image.altText ?? recipe.title}
-									className="md:border-border wide:absolute wide:inset-x-0 wide:top-0 wide:h-full wide:max-h-[100cqw] wide:aspect-auto aspect-[16/10] w-full object-cover md:aspect-[4/3] md:rounded-md md:border"
+									className="wide:border-border phone:aspect-auto phone:h-61 wide:absolute wide:inset-x-0 wide:top-0 wide:h-full wide:max-h-[100cqw] wide:aspect-auto wide:rounded-md wide:border aspect-[16/10] w-full object-cover"
 									{...IMG_SIZES.hero}
 								/>
 							</div>
 						)}
 					</div>
 					{recipe.description && (
-						<p className="text-muted-foreground wide:col-start-1 wide:row-start-2 wide:mt-3 mt-5 text-base leading-relaxed text-pretty">
+						<p className="text-muted-foreground phone:mt-2 wide:col-start-1 wide:row-start-2 wide:mt-3 mt-5 text-base leading-relaxed text-pretty">
 							{recipe.description}
 						</p>
 					)}
@@ -186,24 +217,27 @@ export function SharedRecipeView({
 						yieldLabel={recipe.yieldLabel}
 						scaleMultiplier={ratio}
 						sourceUrl={recipe.sourceUrl}
-						className="wide:flex wide:col-start-1 wide:row-start-3 wide:mt-4 hidden"
+						className="phone:flex wide:flex wide:col-start-1 wide:row-start-3 mt-4 hidden"
 					/>
 				</div>
 
-				<div className="mt-4 grid gap-5 md:mt-8 lg:grid-cols-[6fr_7fr] lg:gap-6">
-					{/* Under the header: a demo's banner makes it taller (DemoBanner). */}
-					<div className="min-w-0 lg:sticky lg:top-[calc(5rem+var(--demo-banner-h,0px))] lg:self-start">
+				<div className="phone:mt-6.5 phone:gap-4 mt-4 grid gap-5 md:mt-8 lg:grid-cols-[6fr_7fr] lg:gap-6">
+					{/* Under the pinned header (includes DemoBanner height when shown). */}
+					<div className="min-w-0 lg:sticky lg:top-[calc(var(--pinned-header-bottom,4rem)+1rem)] lg:self-start">
 						<div>
 							<RecipeIngredientsControls
 								scaleMultiplier={ratio}
 								yieldAmount={recipe.yieldAmount}
 								yieldLabel={recipe.yieldLabel}
+								yieldInPhoneFacts
 								yieldInWideFacts
 								onScaleMultiplierChange={updateScaleMultiplier}
 								ingredientsExpanded={ingredientsExpanded}
 								onToggleIngredients={() =>
 									setIngredientsExpanded((value) => !value)
 								}
+								useMetric={useMetric}
+								onToggleMetric={canConvertMetric ? toggleMetric : undefined}
 							/>
 							<div
 								id="ingredients-list"
@@ -216,16 +250,36 @@ export function SharedRecipeView({
 									ratio={ratio}
 									recipeId={recipe.id}
 									canAddToShopping={false}
+									useMetric={useMetric}
 								/>
 							</div>
 						</div>
 					</div>
 
-					<RecipeInstructionsList
-						instructions={recipe.instructions}
-						checkedSteps={checkedSteps}
-						onToggleStep={toggleStep}
-					/>
+					<div className="min-w-0">
+						<RecipeInstructionsList
+							instructions={recipe.instructions}
+							checkedSteps={checkedSteps}
+							onToggleStep={toggleStep}
+							useMetric={useMetric}
+						/>
+
+						{hasCookingChecks ? (
+							<div
+								data-testid="cooking-finish-actions"
+								className="border-border/40 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 print:hidden"
+							>
+								<button
+									type="button"
+									onClick={resetCookingChecks}
+									className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+								>
+									<Icon name="reset" size="sm" />
+									Reset cooking checks
+								</button>
+							</div>
+						) : null}
+					</div>
 				</div>
 
 				{menuContext ? (

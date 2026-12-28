@@ -59,7 +59,9 @@ export default function TwoFactorRoute({ loaderData }: Route.ComponentProps) {
 			{loaderData.is2FAEnabled ? (
 				<>
 					<p className="text-item-name">
-						<Icon name="check">Two-factor authentication is on.</Icon>
+						<Icon name="check" className="text-primary">
+							Two-factor authentication is on.
+						</Icon>
 					</p>
 					<PushLink
 						to="disable"
@@ -79,7 +81,11 @@ export default function TwoFactorRoute({ loaderData }: Route.ComponentProps) {
 					<p className="text-muted-foreground text-base">
 						With it on, logging in also asks for a code from an authenticator
 						app such as{' '}
-						<a className="underline" href="https://1password.com/">
+						<a
+							className="text-primary underline underline-offset-2"
+							href="https://1password.com/"
+							rel="noopener noreferrer"
+						>
 							1Password
 						</a>
 						.

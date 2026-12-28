@@ -7,6 +7,7 @@ import { getUserId } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
 import { NOT_A_DEMO_HOUSEHOLD } from '#app/utils/demo.ts'
 import { requireUserWithHousehold } from '#app/utils/household.server.ts'
+import { cn } from '#app/utils/misc.tsx'
 import { findSavedMenu, saveSharedMenu } from '#app/utils/share-menu.server.ts'
 import { type Route } from './+types/share.menus.$menuId.ts'
 import { PushLink } from '#app/components/push-link.tsx'
@@ -130,9 +131,19 @@ const phoneButton = 'phone:h-12 phone:w-full font-semibold'
 export default function SharedMenu({ loaderData }: Route.ComponentProps) {
 	const { menu, savedMenuId, isLoggedIn } = loaderData
 	const save = useFetcher<typeof action>()
+	const redirectQuery = new URLSearchParams({
+		redirectTo: `/share/menus/${menu.id}`,
+	})
 	return (
-		<div className="container max-w-2xl py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
-			<p className="text-muted-foreground text-label mb-2">
+		<div
+			className={cn(
+				'container max-w-2xl py-6 md:pb-6',
+				isLoggedIn
+					? 'pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))]'
+					: 'pb-12',
+			)}
+		>
+			<p className="text-muted-foreground mb-2 text-sm">
 				Shared on{' '}
 				<Link to="/" className="text-primary hover:underline">
 					Quartermaster
@@ -140,7 +151,8 @@ export default function SharedMenu({ loaderData }: Route.ComponentProps) {
 			</p>
 			<h1 className="text-menu-title font-serif break-words">{menu.title}</h1>
 			{menu.defaultGuestCount && (
-				<p className="text-muted-foreground text-label mt-2">
+				<p className="text-muted-foreground text-label mt-2 inline-flex items-center gap-1.5">
+					<Icon name="avatar" size="sm" aria-hidden="true" className="shrink-0" />
 					Usually for {menu.defaultGuestCount} guests
 				</p>
 			)}
@@ -168,13 +180,14 @@ export default function SharedMenu({ loaderData }: Route.ComponentProps) {
 						</Button>
 					</save.Form>
 				) : (
-					<Button asChild className={phoneButton}>
-						<Link
-							to={`/login?${new URLSearchParams({ redirectTo: `/share/menus/${menu.id}` })}`}
-						>
-							Save to your Menus
-						</Link>
-					</Button>
+					<div className="flex flex-col gap-2 sm:flex-row">
+						<Button asChild className={phoneButton}>
+							<Link to={`/signup?${redirectQuery}`}>Sign up</Link>
+						</Button>
+						<Button asChild variant="outline" className={phoneButton}>
+							<Link to={`/login?${redirectQuery}`}>Log in</Link>
+						</Button>
+					</div>
 				)}
 				{!savedMenuId && (
 					<p className="text-muted-foreground text-label mt-2">

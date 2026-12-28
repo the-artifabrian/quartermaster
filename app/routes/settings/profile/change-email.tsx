@@ -168,7 +168,7 @@ export default function ChangeEmailIndex({
 				An email notice will also be sent to your old address{' '}
 				{loaderData.user.email}.
 			</p>
-			<div className="mx-auto mt-5 max-w-sm">
+			<div className="mt-5 max-w-sm">
 				{loaderData.hasPassword ? (
 					<Form method="POST" {...getFormProps(form)}>
 						<Field
@@ -201,7 +201,10 @@ export default function ChangeEmailIndex({
 					<p className="text-muted-foreground">
 						Changing your email asks for your password, and your account doesn’t
 						have one yet. Set one with{' '}
-						<Link to="/forgot-password" className="text-foreground underline">
+						<Link
+							to="/forgot-password"
+							className="text-primary underline underline-offset-2"
+						>
 							Forgot password
 						</Link>
 						.

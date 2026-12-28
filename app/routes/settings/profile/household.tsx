@@ -147,7 +147,15 @@ export async function action({ request }: Route.ActionArgs) {
 				where: { id: householdId },
 				data: { name: submission.value.name },
 			})
-			return { result: submission.reply(), inviteToken: null }
+			return data(
+				{ result: submission.reply(), inviteToken: null },
+				{
+					headers: await createToastHeaders({
+						type: 'success',
+						description: 'Household renamed.',
+					}),
+				},
+			)
 		}
 		case 'create-invite': {
 			if (role !== 'owner') {
@@ -193,7 +201,15 @@ export async function action({ request }: Route.ActionArgs) {
 				userId: targetUserId,
 				householdId,
 			})
-			return { result: null, inviteToken: null }
+			return data(
+				{ result: null, inviteToken: null },
+				{
+					headers: await createToastHeaders({
+						type: 'success',
+						description: 'Member removed.',
+					}),
+				},
+			)
 		}
 		case 'leave-household': {
 			// The leave checks the role in its own transaction: this page may be
@@ -247,7 +263,7 @@ export default function HouseholdSettings({
 				<h3 className="text-recipe-section mb-4 font-serif font-medium">
 					Members
 				</h3>
-				<ul className="flex flex-col gap-3">
+				<ul className="bg-muted/40 divide-border/50 divide-y rounded-lg">
 					{household.members.map((member) => (
 						<MemberRow
 							key={member.id}
@@ -336,7 +352,7 @@ function MemberRow({
 	}, [fetcher.state, fetcher.data])
 
 	return (
-		<li className="bg-muted/40 flex items-center justify-between rounded-lg p-3">
+		<li className="flex items-center justify-between p-3">
 			<div>
 				<p className="text-item-name font-medium">
 					{memberName}
@@ -419,9 +435,11 @@ function InviteSection({
 					<p className="text-muted-foreground text-label font-semibold">
 						Open invites:
 					</p>
-					{openInvites.map((invite) => (
-						<InviteRow key={invite.id} invite={invite} />
-					))}
+					<div className="bg-muted/40 divide-border/50 divide-y rounded-lg">
+						{openInvites.map((invite) => (
+							<InviteRow key={invite.id} invite={invite} />
+						))}
+					</div>
 				</div>
 			) : null}
 		</div>
@@ -496,7 +514,7 @@ function ManualCopyField({ url }: { url: string }) {
 			readOnly
 			value={url}
 			aria-label="Invite link"
-			className="ph-no-capture bg-background w-full min-w-0 rounded border px-2 py-1 text-base"
+			className="ph-no-capture bg-background min-h-11 w-full min-w-0 rounded border px-2 py-1 text-base"
 			onFocus={(event) => event.currentTarget.select()}
 		/>
 	)
@@ -557,7 +575,7 @@ function InviteRow({
 	}, [fetcher.state, fetcher.data])
 
 	return (
-		<div className="bg-muted/40 flex flex-col gap-3 rounded-lg p-3 sm:flex-row sm:flex-wrap sm:items-center">
+		<div className="flex flex-col gap-3 p-3 sm:flex-row sm:flex-wrap sm:items-center">
 			<div className="min-w-0 flex-1">
 				<p className="text-item-name font-medium">Invite link</p>
 				<p className="text-muted-foreground text-label">

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { useState } from 'react'
 import { createRoutesStub } from 'react-router'
@@ -104,4 +104,47 @@ test('headings created via Add Heading convert to empty ingredients', async () =
 	const state = getState()
 	expect(state[0]).toMatchObject({ name: 'Sauce', isHeading: false })
 	expect(state[0]!.amount).toBeUndefined()
+})
+
+test('tucks notes and link behind + Note / link toggle, supports Up/Down reorder, and appends on Enter', async () => {
+	const user = userEvent.setup()
+	renderFields([
+		{ name: 'flour', amount: '200', unit: 'g', sortKey: 'k1' },
+		{ name: 'sugar', amount: '50', unit: 'g', sortKey: 'k2' },
+	])
+
+	await user.click(screen.getByText('200 g flour'))
+	expect(screen.queryByRole('textbox', { name: 'Ingredient 1 notes' })).toBeNull()
+	expect(screen.queryByRole('button', { name: 'Link Recipe' })).toBeNull()
+
+	await user.click(screen.getByRole('button', { name: 'Note / link' }))
+	expect(
+		screen.getByRole('textbox', { name: 'Ingredient 1 notes' }),
+	).toBeVisible()
+	expect(screen.getByRole('button', { name: 'Link Recipe' })).toBeVisible()
+
+	expect(
+		screen.getByRole('button', { name: 'Move ingredient 1 up' }),
+	).toBeDisabled()
+	await user.click(
+		screen.getByRole('button', { name: 'Move ingredient 1 down' }),
+	)
+	expect(getState().map((row) => row.name)).toEqual(['sugar', 'flour'])
+	// Moving to the bottom disables Down; focus shifts to Up on the moved row.
+	await waitFor(() =>
+		expect(
+			screen.getByRole('button', { name: 'Move ingredient 2 up' }),
+		).toHaveFocus(),
+	)
+
+	const nameInput = screen.getByRole('textbox', { name: 'Ingredient 2 name' })
+	await user.click(nameInput)
+	// IME composition and modified Enter must not append a new row.
+	fireEvent.keyDown(nameInput, { key: 'Enter', isComposing: true })
+	fireEvent.keyDown(nameInput, { key: 'Enter', shiftKey: true })
+	expect(getState()).toHaveLength(2)
+
+	await user.keyboard('{Enter}')
+	expect(getState()).toHaveLength(3)
+	expect(screen.getByRole('textbox', { name: 'Ingredient 3 name' })).toHaveFocus()
 })

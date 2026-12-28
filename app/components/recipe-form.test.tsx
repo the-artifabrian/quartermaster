@@ -342,9 +342,43 @@ test('Remove photo aborts or ignores an in-flight FileReader preview read', asyn
 		onerror: ((event: ProgressEvent<FileReader>) => void) | null = null
 		result: string | null = 'data:image/jpeg;base64,ZmFrZQ=='
 		aborted = false
-		readAsDataURL() {
-			pendingReader = this
+		constructor() {
+			const reader = {
+				get onload() {
+					return selfOnload()
+				},
+				set onload(fn) {
+					setSelfOnload(fn)
+				},
+				get onerror() {
+					return selfOnerror()
+				},
+				set onerror(fn) {
+					setSelfOnerror(fn)
+				},
+				get aborted() {
+					return selfAborted()
+				},
+				result: 'data:image/jpeg;base64,ZmFrZQ==',
+				readAsDataURL: () => {},
+				abort: () => {},
+			}
+			const selfOnload = () => this.onload
+			const setSelfOnload = (
+				fn: ((event: ProgressEvent<FileReader>) => void) | null,
+			) => {
+				this.onload = fn
+			}
+			const selfOnerror = () => this.onerror
+			const setSelfOnerror = (
+				fn: ((event: ProgressEvent<FileReader>) => void) | null,
+			) => {
+				this.onerror = fn
+			}
+			const selfAborted = () => this.aborted
+			pendingReader = reader
 		}
+		readAsDataURL() {}
 		abort() {
 			this.aborted = true
 		}
@@ -396,4 +430,43 @@ test('Remove photo aborts or ignores an in-flight FileReader preview read', asyn
 	} finally {
 		vi.stubGlobal('FileReader', originalFileReader)
 	}
+})
+
+test('RecipeForm exposes Save to try switch synced to hidden inputs', async () => {
+	const user = userEvent.setup()
+	const Stub = createRoutesStub([
+		{
+			path: '/',
+			Component: () => (
+				<RecipeForm
+					recipe={{
+						id: 'recipe-1',
+						title: 'Lemon Pasta',
+						toTry: true,
+						ingredients: [{ id: 'i1', name: 'pasta' }],
+						instructions: [{ id: 's1', content: 'Boil.' }],
+					}}
+				/>
+			),
+		},
+	])
+	const { container } = render(
+		<TooltipProvider>
+			<Stub />
+		</TooltipProvider>,
+	)
+	const toggle = screen.getByRole('switch', { name: /Save to try/i })
+	expect(toggle).toHaveAttribute('aria-checked', 'true')
+	expect(
+		container.querySelector<HTMLInputElement>('input[name="toTryField"]'),
+	).toHaveValue('1')
+	expect(
+		container.querySelector<HTMLInputElement>('input[name="toTry"]'),
+	).toHaveValue('true')
+
+	await user.click(toggle)
+	expect(toggle).toHaveAttribute('aria-checked', 'false')
+	expect(
+		container.querySelector<HTMLInputElement>('input[name="toTry"]'),
+	).toHaveValue('false')
 })

@@ -340,7 +340,7 @@ export async function importWithAi(
 		return importFailure(intentKey, 'Choose at least one screenshot.')
 	}
 
-	if (rawText.length > MAX_RAW_TEXT_LENGTH) {
+	if (isTextIntent && rawText.length > MAX_RAW_TEXT_LENGTH) {
 		return importFailure(
 			intentKey,
 			'That’s too much text. Paste only the Recipe.',

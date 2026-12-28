@@ -36,7 +36,7 @@ export function MenuCard({
 		>
 			{/* Menus carry no imagery. A phone's row is a Recipe row's shape
 			    with the guests at the right. */}
-			<div className="flex min-w-0 flex-1 flex-col justify-center md:justify-start md:p-6">
+			<div className="flex min-w-0 flex-1 flex-col justify-center md:justify-start md:p-5">
 				<div className="flex items-baseline gap-3">
 					<h3 className="text-list-name min-w-0 flex-1 font-medium">
 						<span className="line-clamp-3 md:line-clamp-2">{title}</span>

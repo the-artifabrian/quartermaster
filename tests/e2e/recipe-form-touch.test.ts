@@ -40,9 +40,15 @@ test('recipe steps reorder from the keyboard through a named, thumb-sized handle
 		page.getByRole('button', { name: 'Reorder ingredient 1' }),
 	)
 
-	// Tab reaches the handle: from the step before's text, it is next.
 	await page.getByRole('textbox', { name: 'Step 1' }).focus()
 	await page.keyboard.press('Tab')
+	await expect(
+		page.getByRole('button', { name: 'Move step 1 down' }),
+	).toBeFocused()
+	await page.keyboard.press('Tab')
+	await expect(
+		page.getByRole('button', { name: 'Remove step' }).first(),
+	).toBeFocused()
 	await page.keyboard.press('Tab')
 	await expect(handle).toBeFocused()
 
@@ -97,6 +103,8 @@ test('a new ingredient’s fields keep their names once typed in', async ({
 	await expect(unit).toHaveValue('g')
 	await expect(unit).toHaveAttribute('autocapitalize', 'none')
 	await expect(unit).toHaveAttribute('autocorrect', 'off')
+	await expect(field('Ingredient 1 notes')).toHaveCount(0)
+	await page.getByRole('button', { name: 'Note / link' }).click()
 	await expect(field('Ingredient 1 notes')).toBeVisible()
 	await expect(field('Step 1')).toBeVisible()
 	await expect(field('Ingredient 1 name')).toHaveValue('butter')
@@ -458,6 +466,9 @@ test.describe('in the iOS app', () => {
 		// Its edge, well outside the 20px line of text, still opens it.
 		const box = (await summary.boundingBox())!
 		await page.touchscreen.tap(box.x + 40, summaryArea.top + 2)
+		const noteToggle = page.getByRole('button', { name: 'Note / link' })
+		await expect(noteToggle).toBeVisible()
+		await noteToggle.tap()
 		const notes = page.getByRole('textbox', { name: 'Ingredient 1 notes' })
 		await expect(notes).toBeVisible()
 

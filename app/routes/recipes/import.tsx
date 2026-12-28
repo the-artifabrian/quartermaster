@@ -4,12 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { data, Form, Link, useActionData, useNavigation } from 'react-router'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
-import { Input } from '#app/components/ui/input.tsx'
 import { Label } from '#app/components/ui/label.tsx'
-import {
-	SegmentedControl,
-	tabPanelProps,
-} from '#app/components/ui/segmented-control.tsx'
+import { Switch } from '#app/components/ui/switch.tsx'
 import { Textarea } from '#app/components/ui/textarea.tsx'
 import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { useFitFileInput } from '#app/utils/downscale-image.ts'
@@ -41,8 +37,6 @@ export const meta: Route.MetaFunction = () => {
 	return [{ title: 'Import Recipe | Quartermaster' }]
 }
 
-type ImportTab = 'url' | 'text' | 'image'
-
 export async function loader({ request }: Route.LoaderArgs) {
 	const { householdId } = await requireUserWithHousehold(request)
 	const sharedUrl = importUrlFromSearch(new URL(request.url).search)
@@ -62,6 +56,17 @@ function hostOf(url: string | null) {
 		return url ? new URL(url).hostname.replace(/^www\./, '') : null
 	} catch {
 		return null
+	}
+}
+
+function isSingleHttpUrl(value: string): boolean {
+	const trimmed = value.trim()
+	if (!trimmed || /\s/.test(trimmed)) return false
+	try {
+		const parsed = new URL(trimmed)
+		return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+	} catch {
+		return false
 	}
 }
 
@@ -102,8 +107,8 @@ const IMPORT_INTENTS = new Set([
 
 /**
  * An import that got no answer (offline, a dropped connection, the app put
- * away mid-import) comes back as that tab's error, so what was typed, picked
- * or shared stays on the page. The server may still have saved it, so the
+ * away mid-import) comes back as an error, so what was typed, picked or
+ * shared stays on the page. The server may still have saved it, so the
  * message says to look first. A 503, so the loaders do not run again into the
  * same dead connection. Anything else, a redirect included, goes on as before.
  */
@@ -228,12 +233,6 @@ function revokePreviewUrl(url: string | null) {
 	}
 }
 
-function formatFileSize(bytes: number): string {
-	if (bytes < 1024) return `${bytes} B`
-	if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
 function setInputFiles(input: HTMLInputElement | null, files: File[]) {
 	if (!input) return
 	const transfer = new DataTransfer()
@@ -266,37 +265,16 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 			: null
 
 	const error = actionData?.error ?? null
-	const actionIntent = actionData?.intent ?? null
 	const existing = actionData ? actionData.existing : sharedExisting
 	const offerShared =
 		sharedUrl !== null && !sharedExisting && !actionData && progress === null
 
-	const urlError =
-		error && (actionIntent === 'fetch' || actionIntent === 'extract-url-text')
-			? error
-			: null
-	const textError =
-		error &&
-		(actionIntent === 'import-text' ||
-			actionIntent === 'parse-text' ||
-			actionIntent === 'extract-text')
-			? error
-			: null
-	const imageError = error && actionIntent === 'extract-image' ? error : null
-
-	// Default to the tab that matches the last action
-	const defaultTab: ImportTab =
-		actionIntent === 'import-text' ||
-		actionIntent === 'parse-text' ||
-		actionIntent === 'extract-text'
-			? 'text'
-			: actionIntent === 'extract-image'
-				? 'image'
-				: 'url'
-	const [activeTab, setActiveTab] = useState<ImportTab>(defaultTab)
+	const [composerValue, setComposerValue] = useState(
+		() => (!sharedExisting && sharedUrl) || '',
+	)
+	const [saveToTry, setSaveToTry] = useState(true)
 	const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([])
 	const [imageTruncated, setImageTruncated] = useState(false)
-	const focusTextOnTabRef = useRef(false)
 	const selectedImagesRef = useRef<SelectedImage[]>([])
 	selectedImagesRef.current = selectedImages
 	useEffect(() => {
@@ -311,16 +289,39 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 	)
 	const isNativeShell = useIsNativeShell()
 
-	// A shared link goes through the offer's own form, shared screenshots
-	// through the image form, and shared plain text through the text form,
-	// each submitted as a tap would.
+	// Keep the smart composer populated if a shared link arrives on navigation.
+	useEffect(() => {
+		if (sharedUrl && !sharedExisting) {
+			setComposerValue(sharedUrl)
+		}
+	}, [sharedUrl, sharedExisting])
+
+	const hasImages = selectedImages.length > 0
+	const detectedMode: 'image' | 'url' | 'text' = hasImages
+		? 'image'
+		: isSingleHttpUrl(composerValue)
+			? 'url'
+			: 'text'
+
+	// A shared link goes through the offer's own form; shared screenshots and
+	// shared plain text go through the unified capture form, each submitted as
+	// a tap would.
 	const offerForm = useRef<HTMLFormElement>(null)
-	const textForm = useRef<HTMLFormElement>(null)
-	const textInput = useRef<HTMLTextAreaElement>(null)
-	const imageForm = useRef<HTMLFormElement>(null)
+	const captureForm = useRef<HTMLFormElement>(null)
+	const captureInput = useRef<HTMLTextAreaElement>(null)
 	const imageInput = useRef<HTMLInputElement>(null)
 	const [sharedImages, setSharedImages] = useState<File[] | null>(null)
 	const [sharedText, setSharedText] = useState<string | null>(null)
+
+	const clearSelectedImages = useCallback(() => {
+		for (const image of selectedImagesRef.current) {
+			revokePreviewUrl(image.previewUrl)
+		}
+		selectedImagesRef.current = []
+		setImageTruncated(false)
+		setInputFiles(imageInput.current, [])
+		setSelectedImages([])
+	}, [])
 
 	const replaceSelectedImages = useCallback((files: File[]) => {
 		for (const image of selectedImagesRef.current) {
@@ -348,18 +349,26 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		)
 		setSelectedImages(next)
 	}
+
 	const importSharedLink = useCallback(
 		() => offerForm.current?.requestSubmit(),
 		[],
 	)
-	const importSharedImages = useCallback((files: File[]) => {
-		setActiveTab('image')
-		setSharedImages(files)
-	}, [])
-	const importSharedText = useCallback((text: string) => {
-		setActiveTab('text')
-		setSharedText(text)
-	}, [])
+	const importSharedImages = useCallback(
+		(files: File[]) => {
+			replaceSelectedImages(files)
+			setSharedImages(files)
+		},
+		[replaceSelectedImages],
+	)
+	const importSharedText = useCallback(
+		(text: string) => {
+			clearSelectedImages()
+			setComposerValue(text)
+			setSharedText(text)
+		},
+		[clearSelectedImages],
+	)
 	useShareImport({
 		enabled: isNativeShell,
 		sharedUrl,
@@ -369,33 +378,44 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		importImages: importSharedImages,
 		importText: importSharedText,
 	})
-	// Focus the text input when switching from a URL error's Paste text button.
+
+	// Shared plain text submits once rendered in the unified composer without
+	// attached screenshots. Bare URLs stay on the URL path (`fetch`), while
+	// multi-line or non-URL text submits as `import-text`.
 	useEffect(() => {
-		if (activeTab !== 'text' || !focusTextOnTabRef.current) return
-		focusTextOnTabRef.current = false
-		textInput.current?.focus()
-	}, [activeTab])
-	// The text form is there once its tab shows. The text stays in the field,
-	// so a failed import is one tap from trying again.
-	useEffect(() => {
-		const form = textForm.current
-		const textarea = textInput.current
-		if (!sharedText || activeTab !== 'text' || !form || !textarea) return
-		textarea.value = sharedText
+		const form = captureForm.current
+		const textarea = captureInput.current
+		if (
+			sharedText === null ||
+			hasImages ||
+			composerValue !== sharedText ||
+			!form ||
+			!textarea
+		) {
+			return
+		}
 		setSharedText(null)
 		form.requestSubmit()
-	}, [sharedText, activeTab])
-	// The image form is there once its tab shows. The files stay on its input,
-	// so a failed import is one tap from trying again.
+	}, [sharedText, hasImages, composerValue])
+
+	// Shared screenshots submit once rendered with multipart encoding and
+	// intent=extract-image. The files stay on the input so a failed import is
+	// one tap from trying again.
 	useEffect(() => {
-		const form = imageForm.current
+		const form = captureForm.current
 		const input = imageInput.current
-		if (!sharedImages || activeTab !== 'image' || !form || !input) return
+		if (!sharedImages || detectedMode !== 'image' || !form || !input) return
 		setInputFiles(input, sharedImages)
-		replaceSelectedImages(sharedImages)
 		setSharedImages(null)
 		form.requestSubmit()
-	}, [sharedImages, activeTab, replaceSelectedImages])
+	}, [sharedImages, detectedMode])
+
+	const submitIntent =
+		detectedMode === 'image'
+			? 'extract-image'
+			: detectedMode === 'url'
+				? 'fetch'
+				: 'import-text'
 
 	return (
 		<div className="container-form py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
@@ -441,12 +461,22 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						>
 							<input type="hidden" name="intent" value="fetch" />
 							<input type="hidden" name="url" value={sharedUrl} />
+							<input type="hidden" name="toTryField" value="1" />
+							<input
+								type="hidden"
+								name="toTry"
+								value={saveToTry ? 'true' : 'false'}
+							/>
 							<Button type="submit" size="sm" className="px-4 text-base">
 								Import
 							</Button>
 						</Form>
 						<Button asChild size="sm" variant="ghost" className="text-base">
-							<Link to="/recipes/import" replace>
+							<Link
+								to="/recipes/import"
+								replace
+								onClick={() => setComposerValue('')}
+							>
 								Use another link
 							</Link>
 						</Button>
@@ -466,196 +496,180 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 				</div>
 			) : null}
 
-			{/* Input forms stay mounted while an import runs, so a failed one
-			    comes back with everything that was typed or picked. */}
+			{/* The capture form stays mounted while an import runs, so a failed
+			    one comes back with everything that was typed or picked. */}
 			<fieldset
 				hidden={progress !== null || offerShared}
 				disabled={isSubmitting}
+				className={progress !== null || offerShared ? 'hidden' : undefined}
 			>
-				<SegmentedControl
-					role="tablist"
-					idPrefix="import"
-					aria-label="Import from"
-					value={activeTab}
-					onValueChange={setActiveTab}
-					options={[
-						{ value: 'url', label: 'From link' },
-						{ value: 'text', label: 'From text' },
-						{ value: 'image', label: 'From image' },
-					]}
-					className="mb-6 w-full"
-				/>
+				<Form
+					ref={captureForm}
+					method="POST"
+					action="/recipes/import"
+					encType={
+						detectedMode === 'image'
+							? 'multipart/form-data'
+							: 'application/x-www-form-urlencoded'
+					}
+					className="space-y-5"
+				>
+					<input type="hidden" name="intent" value={submitIntent} />
+					{detectedMode === 'url' ? (
+						<input type="hidden" name="url" value={composerValue.trim()} />
+					) : null}
+					<input type="hidden" name="toTryField" value="1" />
+					<input
+						type="hidden"
+						name="toTry"
+						value={saveToTry ? 'true' : 'false'}
+					/>
 
-				{activeTab === 'url' && (
-					// The bare path, so a shared ?url= never outlives a submit.
-					<Form
-						{...tabPanelProps('import', 'url')}
-						method="POST"
-						action="/recipes/import"
-						className="space-y-4"
-					>
-						<input type="hidden" name="intent" value="fetch" />
-						<div className="space-y-2">
-							<Label htmlFor="url">Recipe link</Label>
-							<Input
-								id="url"
-								name="url"
-								type="url"
-								placeholder="https://example.com/recipe"
-								defaultValue={(!sharedExisting && sharedUrl) || undefined}
-								required
-							/>
-						</div>
-						{urlError && (
-							<div className={errorClass}>
-								<p>{urlError}</p>
-								<Button
-									type="button"
-									size="sm"
-									variant="outline"
-									className="text-foreground mt-3 text-base"
-									onClick={() => {
-										focusTextOnTabRef.current = true
-										setActiveTab('text')
-									}}
+					<div className="space-y-2">
+						<Label htmlFor="capture">Link or Recipe text</Label>
+						<Textarea
+							ref={captureInput}
+							id="capture"
+							name="rawText"
+							value={composerValue}
+							onChange={(event) => setComposerValue(event.target.value)}
+							placeholder="Paste a link, or the ingredients and steps"
+							rows={4}
+							className="max-h-[360px] min-h-[120px] [field-sizing:content] resize-none"
+						/>
+					</div>
+
+					<div className="space-y-2">
+						<p className="text-muted-foreground text-label font-semibold">
+							Screenshots
+						</p>
+						<div className="flex flex-wrap items-center gap-2.5">
+							{selectedImages.map((image, index) => (
+								<div
+									key={image.id}
+									data-screenshot-preview=""
+									className="border-border bg-muted relative size-[72px] shrink-0 overflow-hidden rounded-lg border"
 								>
-									Paste text
-								</Button>
-							</div>
-						)}
-						<div className={actionsClass}>
-							<Button type="submit" className={primaryActionClass}>
-								Import
-							</Button>
-						</div>
-					</Form>
-				)}
-
-				{activeTab === 'text' && (
-					<Form
-						ref={textForm}
-						{...tabPanelProps('import', 'text')}
-						method="POST"
-						className="space-y-4"
-					>
-						<input type="hidden" name="intent" value="import-text" />
-						<div className="space-y-2">
-							<Label htmlFor="rawText">Recipe text</Label>
-							<Textarea
-								ref={textInput}
-								id="rawText"
-								name="rawText"
-								placeholder="Paste the title, ingredients and steps"
-								rows={8}
-							/>
-						</div>
-						{textError && <div className={errorClass}>{textError}</div>}
-						<div className={actionsClass}>
-							<Button type="submit" className={primaryActionClass}>
-								Import
-							</Button>
-						</div>
-					</Form>
-				)}
-
-				{activeTab === 'image' && (
-					<Form
-						ref={imageForm}
-						{...tabPanelProps('import', 'image')}
-						method="POST"
-						encType="multipart/form-data"
-						className="space-y-4"
-					>
-						<input type="hidden" name="intent" value="extract-image" />
-						<div className="space-y-2">
-							<Label htmlFor="image">
-								Upload screenshots (up to {MAX_IMPORT_IMAGE_COUNT})
-							</Label>
-							<Input
-								ref={imageInput}
-								id="image"
-								name="image"
-								type="file"
-								accept="image/jpeg,image/png,image/webp"
-								multiple
-								onChange={(event) => {
-									const input = event.currentTarget
-									void fitImages(input).then((ok) => {
-										if (ok) replaceSelectedImages(Array.from(input.files ?? []))
-									})
-								}}
-							/>
-							<p className="text-muted-foreground text-label">
-								JPG, PNG or WebP. Large images are resized. Several screenshots
-								make one Recipe.
-							</p>
-							{imageTruncated ? (
-								<p role="status" className="text-muted-foreground text-label">
-									Only the first {MAX_IMPORT_IMAGE_COUNT} screenshots will be
-									imported.
-								</p>
-							) : null}
-						</div>
-						{selectedImages.length > 0 && (
-							<ul
-								aria-label="Selected screenshots"
-								className="divide-border/50 divide-y rounded-lg border"
-							>
-								{selectedImages.map((image) => (
-									<li
-										key={image.id}
-										className="flex items-center gap-3 p-2 pr-1"
-									>
-										{image.previewUrl ? (
-											<img
-												src={image.previewUrl}
-												alt=""
-												className="size-12 shrink-0 rounded-md object-cover"
+									{image.previewUrl ? (
+										<img
+											src={image.previewUrl}
+											alt={`Screenshot ${index + 1}`}
+											className="size-full object-cover"
+										/>
+									) : (
+										<div className="flex size-full items-center justify-center">
+											<Icon
+												name="camera"
+												size="sm"
+												className="text-muted-foreground"
 											/>
-										) : (
-											<div className="bg-muted flex size-12 shrink-0 items-center justify-center rounded-md">
-												<Icon
-													name="camera"
-													size="sm"
-													className="text-muted-foreground"
-												/>
-											</div>
-										)}
-										<div className="min-w-0 flex-1">
-											<p className="text-label truncate font-medium">
-												{image.file.name}
-											</p>
-											<p className="text-muted-foreground text-label">
-												{formatFileSize(image.file.size)}
-											</p>
 										</div>
-										<Button
-											type="button"
-											variant="ghost"
-											size="icon"
-											className="shrink-0"
-											disabled={preparingImages}
-											aria-label={`Remove ${image.file.name}`}
-											onClick={() => removeSelectedImage(image.id)}
-										>
-											<Icon name="cross-1" size="sm" />
-										</Button>
-									</li>
-								))}
-							</ul>
-						)}
-						{imageError && <div className={errorClass}>{imageError}</div>}
-						<div className={actionsClass}>
-							<Button
-								type="submit"
-								disabled={preparingImages}
-								className={primaryActionClass}
-							>
-								Import
-							</Button>
+									)}
+									<button
+										type="button"
+										disabled={preparingImages}
+										aria-label={`Remove screenshot ${index + 1}`}
+										onClick={() => removeSelectedImage(image.id)}
+										className="bg-background/90 text-foreground border-border/80 absolute top-1 right-1 flex size-6 items-center justify-center rounded-full border shadow-sm transition-opacity hover:opacity-100 active:opacity-70"
+									>
+										<Icon name="cross-1" size="xs" />
+									</button>
+								</div>
+							))}
+
+							<div className="relative">
+								<input
+									ref={imageInput}
+									id="image"
+									name="image"
+									type="file"
+									accept="image/jpeg,image/png,image/webp"
+									multiple
+									aria-label={`Upload screenshots (up to ${MAX_IMPORT_IMAGE_COUNT})`}
+									tabIndex={
+										selectedImages.length >= MAX_IMPORT_IMAGE_COUNT
+											? -1
+											: undefined
+									}
+									className="peer sr-only"
+									onChange={(event) => {
+										const input = event.currentTarget
+										void fitImages(input).then((ok) => {
+											if (ok) {
+												replaceSelectedImages(Array.from(input.files ?? []))
+											}
+										})
+									}}
+								/>
+								{selectedImages.length < MAX_IMPORT_IMAGE_COUNT ? (
+									<label
+										htmlFor="image"
+										className="border-border/80 bg-muted/30 hover:bg-muted/60 text-muted-foreground hover:text-foreground ring-ring ring-offset-background flex size-[72px] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs transition-colors peer-focus-visible:ring-2"
+									>
+										<Icon name="plus" size="sm" />
+										<span>Add</span>
+									</label>
+								) : null}
+							</div>
 						</div>
-					</Form>
-				)}
+						{imageTruncated ? (
+							<p role="status" className="text-muted-foreground text-label">
+								Only the first {MAX_IMPORT_IMAGE_COUNT} screenshots will be
+								imported.
+							</p>
+						) : hasImages && composerValue.trim() ? (
+							<p role="status" className="text-muted-foreground text-label">
+								Only your screenshots will be imported.
+							</p>
+						) : (
+							<p className="text-muted-foreground text-label">
+								Optional. Add up to {MAX_IMPORT_IMAGE_COUNT} screenshots of a
+								Recipe.
+							</p>
+						)}
+					</div>
+
+					<div className="border-border/50 flex min-h-11 items-center justify-between gap-4 border-t pt-4">
+						<label htmlFor="save-to-try" className="min-w-0 flex-1">
+							<span className="text-foreground block text-base font-medium">
+								Save to try
+							</span>
+							<span className="text-muted-foreground text-label block">
+								Keeps it easy to find until you cook it.
+							</span>
+						</label>
+						<Switch
+							id="save-to-try"
+							checked={saveToTry}
+							onCheckedChange={setSaveToTry}
+						/>
+					</div>
+
+					{error ? (
+						<div role="alert" className={errorClass}>
+							{error}
+						</div>
+					) : null}
+
+					<div className={actionsClass}>
+						<Button
+							type="submit"
+							disabled={preparingImages}
+							className={primaryActionClass}
+						>
+							Import
+						</Button>
+					</div>
+
+					<div className="pt-1 text-center not-phone:sm:text-right">
+						<PushLink
+							to="/recipes/new"
+							className="text-muted-foreground hover:text-foreground text-label inline-flex min-h-11 items-center font-medium underline underline-offset-4 transition-colors"
+						>
+							Write from scratch
+						</PushLink>
+					</div>
+				</Form>
 			</fieldset>
 		</div>
 	)

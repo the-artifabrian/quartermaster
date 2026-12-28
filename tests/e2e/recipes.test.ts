@@ -265,13 +265,8 @@ test('a Pro user can import from text and extract with AI from an image', async 
 }) => {
 	await login()
 	await page.goto('/recipes/import')
-	await page.getByRole('tab', { name: 'From text' }).click()
-	await expect(page.getByLabel('Recipe text')).toBeVisible()
-	await expect(
-		page.getByRole('button', { name: 'Import', exact: true }),
-	).toBeVisible()
-	await page.getByRole('tab', { name: 'From image' }).click()
-	await expect(page.getByLabel('Upload screenshots (up to 5)')).toBeVisible()
+	await expect(page.getByLabel('Link or Recipe text')).toBeVisible()
+	await expect(page.getByLabel('Upload screenshots (up to 5)')).toBeAttached()
 	await expect(
 		page.getByRole('button', { name: 'Import', exact: true }),
 	).toBeVisible()

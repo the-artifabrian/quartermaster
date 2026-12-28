@@ -16,6 +16,17 @@ import {
 import { importFromUrl } from './import-fetch.server.ts'
 import { importFromText } from './import-parse-text.server.ts'
 
+function isBareHttpUrl(value: string): boolean {
+	const trimmed = value.trim()
+	if (!trimmed || /\s/.test(trimmed)) return false
+	try {
+		const parsed = new URL(trimmed)
+		return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+	} catch {
+		return false
+	}
+}
+
 /**
  * Reads the import form, with any screenshots, and hands it to its intent.
  * Every intent saves what it read and opens the new Recipe.
@@ -57,13 +68,24 @@ export async function importAction(request: Request) {
 	}
 
 	const intent = formData.get('intent')
-	const toTry = false
+	const rawToTry = formData.get('toTry')
+	const toTry =
+		rawToTry !== null
+			? rawToTry === 'true' || rawToTry === 'on' || rawToTry === '1'
+			: !formData.has('toTryField')
 
 	if (intent === 'fetch') {
 		return importFromUrl(formData, { userId, householdId, toTry })
 	}
 
 	if (intent === 'import-text') {
+		const rawText = (formData.get('rawText') as string) || ''
+		if (isBareHttpUrl(rawText)) {
+			const urlForm = new FormData()
+			urlForm.set('url', rawText.trim())
+			urlForm.set('toTry', String(toTry))
+			return importFromUrl(urlForm, { userId, householdId, toTry })
+		}
 		return importTextAuto(formData, { userId, householdId, toTry })
 	}
 

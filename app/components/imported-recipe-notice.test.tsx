@@ -30,7 +30,7 @@ test('AI import renders quick-check heading with Edit and Undo actions only', ()
 
 	expect(
 		screen.getByRole('region', {
-			name: 'Imported with AI — give it a quick check',
+			name: 'Imported with AI. Give it a quick check.',
 		}),
 	).toBeVisible()
 	expect(screen.getByText('From example.com')).toBeVisible()
@@ -117,4 +117,54 @@ test('Undo submits delete immediately without a confirmation dialog', async () =
 	await waitFor(() =>
 		expect(submitted).toEqual({ intent: 'delete', undo: 'import' }),
 	)
+})
+
+test('notice lets you toggle To try off and suggest missing times and description', async () => {
+	const user = userEvent.setup()
+	let toggled: Record<string, FormDataEntryValue> | null = null
+	let enhanced: Record<string, FormDataEntryValue> | null = null
+	const Stub = createRoutesStub([
+		{
+			path: '/recipes/:recipeId',
+			action: async ({ request }) => {
+				toggled = Object.fromEntries(await request.formData())
+				return null
+			},
+			Component: () => (
+				<ImportedRecipeNotice
+					recipeId="recipe-1"
+					from="url"
+					usedAi
+					sourceUrl="https://example.com/pasta"
+					shortened={[]}
+					missingIngredients={false}
+					missingInstructions={false}
+					sameTitle={null}
+					toTry
+					description={null}
+					activeTime={null}
+					totalTime={null}
+					onDismiss={vi.fn()}
+				/>
+			),
+		},
+		{
+			path: '/resources/enhance-recipe',
+			action: async ({ request }) => {
+				enhanced = Object.fromEntries(await request.formData())
+				return { error: null, suggestions: null }
+			},
+		},
+	])
+	render(<Stub initialEntries={['/recipes/recipe-1']} />)
+
+	await user.click(screen.getByRole('button', { name: 'Saved to try' }))
+	await waitFor(() =>
+		expect(toggled).toEqual({ intent: 'toggleToTry', toTry: 'false' }),
+	)
+
+	await user.click(
+		screen.getByRole('button', { name: 'Suggest times & description' }),
+	)
+	await waitFor(() => expect(enhanced).toEqual({ recipeId: 'recipe-1' }))
 })

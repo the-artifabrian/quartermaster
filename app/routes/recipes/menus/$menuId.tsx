@@ -87,7 +87,7 @@ function MenuNavActions({ menu }: { menu: { id: string; title: string } }) {
 				asChild
 				variant="ghost"
 				size="icon"
-				aria-label="Edit"
+				aria-label="Edit Menu"
 				className={navActionButton}
 			>
 				<PushLink to={`/recipes/menus/${menu.id}/edit`}>
@@ -418,7 +418,7 @@ export default function MenuDetail({
 							asChild
 							variant="ghost"
 							size="icon"
-							aria-label="Edit"
+							aria-label="Edit Menu"
 							className="phone:hidden"
 						>
 							<PushLink to={`/recipes/menus/${menu.id}/edit`}>

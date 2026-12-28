@@ -308,6 +308,41 @@ export function IngredientFields({
 		onChange(updated)
 	}
 
+	const moveIngredient = (
+		fromIndex: number,
+		toIndex: number,
+		sortKey: string,
+		preferred: 'up' | 'down',
+	) => {
+		if (
+			toIndex < 0 ||
+			toIndex >= ingredients.length ||
+			fromIndex === toIndex
+		) {
+			return
+		}
+		const updated = [...ingredients]
+		const [moved] = updated.splice(fromIndex, 1)
+		updated.splice(toIndex, 0, moved!)
+		onChange(updated)
+		const twin = preferred === 'up' ? 'down' : 'up'
+		const refocus = (attemptsLeft: number) => {
+			const find = (direction: 'up' | 'down') =>
+				listRef.current?.querySelector<HTMLButtonElement>(
+					`[data-move-${direction}="${sortKey}"]:not(:disabled)`,
+				)
+			const target = find(preferred) ?? find(twin)
+			if (target) {
+				target.focus()
+				return
+			}
+			if (attemptsLeft > 0) {
+				requestAnimationFrame(() => refocus(attemptsLeft - 1))
+			}
+		}
+		requestAnimationFrame(() => refocus(3))
+	}
+
 	const sortKeys = ingredients.map((i) => i.sortKey!)
 
 	return (
@@ -347,6 +382,20 @@ export function IngredientFields({
 										onRemove={() => removeIngredient(index)}
 										canRemove={ingredients.length > 1}
 										onConvertToIngredient={() => convertToIngredient(index)}
+										canReorder={ingredients.length > 1}
+										canMoveUp={index > 0}
+										canMoveDown={index < ingredients.length - 1}
+										onMoveUp={() =>
+											moveIngredient(index, index - 1, ingredient.sortKey!, 'up')
+										}
+										onMoveDown={() =>
+											moveIngredient(
+												index,
+												index + 1,
+												ingredient.sortKey!,
+												'down',
+											)
+										}
 									/>
 								) : (
 									<SortableIngredientRow
@@ -369,6 +418,21 @@ export function IngredientFields({
 										onConvertToHeading={() => convertToHeading(index)}
 										excludeRecipeId={excludeRecipeId}
 										canRemove={ingredients.length > 1}
+										canReorder={ingredients.length > 1}
+										canMoveUp={index > 0}
+										canMoveDown={index < ingredients.length - 1}
+										onMoveUp={() =>
+											moveIngredient(index, index - 1, ingredient.sortKey!, 'up')
+										}
+										onMoveDown={() =>
+											moveIngredient(
+												index,
+												index + 1,
+												ingredient.sortKey!,
+												'down',
+											)
+										}
+										onEnterAppend={addIngredient}
 									/>
 								)
 							})}
@@ -418,6 +482,12 @@ function SortableIngredientRow({
 	onConvertToHeading,
 	excludeRecipeId,
 	canRemove,
+	canReorder,
+	canMoveUp,
+	canMoveDown,
+	onMoveUp,
+	onMoveDown,
+	onEnterAppend,
 }: {
 	sortKey: string
 	/** Its place among the ingredients, from 1. */
@@ -434,9 +504,23 @@ function SortableIngredientRow({
 	onConvertToHeading: () => void
 	excludeRecipeId?: string
 	canRemove: boolean
+	canReorder: boolean
+	canMoveUp: boolean
+	canMoveDown: boolean
+	onMoveUp: () => void
+	onMoveDown: () => void
+	onEnterAppend: () => void
 }) {
 	const id = useId()
 	const errorId = `${id}-errors`
+	const hasExtraContent = Boolean(
+		ingredient.notes?.trim() ||
+			ingredient.linkedRecipeId ||
+			errors?.notes?.length ||
+			errors?.linkedRecipeId?.length,
+	)
+	const [extrasOpen, setExtrasOpen] = useState(hasExtraContent)
+	const showExtras = extrasOpen || hasExtraContent
 	const {
 		attributes,
 		listeners,
@@ -506,25 +590,15 @@ function SortableIngredientRow({
 							<Icon name="cross-1" size="sm" />
 						</Button>
 					</div>
-					<Input
-						id={`${id}-name`}
-						data-name-input={sortKey}
-						placeholder="Ingredient name"
-						aria-label={`Ingredient ${number} name`}
-						{...invalidProps(errors, 'name', errorId)}
-						value={ingredient.name}
-						onChange={(e) => onUpdate('name', e.target.value)}
-					/>
-					<div className="flex items-center gap-2">
+					<div className="grid grid-cols-[5rem_4.5rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[5.5rem_5.5rem_minmax(0,1fr)]">
 						<Input
 							id={`${id}-amount`}
 							placeholder="Amount"
 							aria-label={`Ingredient ${number} amount`}
 							{...invalidProps(errors, 'amount', errorId)}
-							enterKeyHint="done"
+							enterKeyHint="next"
 							value={ingredient.amount ?? ''}
 							onChange={(e) => onUpdate('amount', e.target.value)}
-							className="flex-1"
 						/>
 						<Input
 							id={`${id}-unit`}
@@ -533,19 +607,57 @@ function SortableIngredientRow({
 							{...invalidProps(errors, 'unit', errorId)}
 							autoCapitalize="none"
 							autoCorrect="off"
+							enterKeyHint="next"
 							value={ingredient.unit ?? ''}
 							onChange={(e) => onUpdate('unit', e.target.value)}
-							className="flex-1"
+						/>
+						<Input
+							id={`${id}-name`}
+							data-name-input={sortKey}
+							placeholder="Ingredient name"
+							aria-label={`Ingredient ${number} name`}
+							{...invalidProps(errors, 'name', errorId)}
+							enterKeyHint="next"
+							value={ingredient.name}
+							onChange={(e) => onUpdate('name', e.target.value)}
+							onKeyDown={(e) => {
+								if (
+									e.key === 'Enter' &&
+									!e.nativeEvent.isComposing &&
+									!e.shiftKey &&
+									!e.metaKey &&
+									!e.ctrlKey &&
+									!e.altKey &&
+									ingredient.name.trim()
+								) {
+									e.preventDefault()
+									onEnterAppend()
+								}
+							}}
 						/>
 					</div>
-					<Input
-						id={`${id}-notes`}
-						placeholder="Notes (e.g., diced)"
-						aria-label={`Ingredient ${number} notes`}
-						{...invalidProps(errors, 'notes', errorId)}
-						value={ingredient.notes ?? ''}
-						onChange={(e) => onUpdate('notes', e.target.value)}
-					/>
+					{showExtras ? (
+						<div className="space-y-2 pt-0.5">
+							<Input
+								id={`${id}-notes`}
+								placeholder="Notes (e.g., diced)"
+								aria-label={`Ingredient ${number} notes`}
+								{...invalidProps(errors, 'notes', errorId)}
+								enterKeyHint="next"
+								value={ingredient.notes ?? ''}
+								onChange={(e) => onUpdate('notes', e.target.value)}
+							/>
+							{allowRecipeLinks && (
+								<RecipeLinkPicker
+									linkedRecipeId={ingredient.linkedRecipeId}
+									linkedRecipeTitle={ingredient.linkedRecipeTitle}
+									onLink={onLinkRecipe}
+									onUnlink={onUnlinkRecipe}
+									excludeRecipeId={excludeRecipeId}
+								/>
+							)}
+						</div>
+					) : null}
 					<ErrorList
 						id={errorId}
 						errors={rowMessages(errors, canRemove)}
@@ -555,15 +667,48 @@ function SortableIngredientRow({
 							(field) => !(ROW_FIELDS as readonly string[]).includes(field),
 						)}
 					/>
-					{allowRecipeLinks && (
-						<RecipeLinkPicker
-							linkedRecipeId={ingredient.linkedRecipeId}
-							linkedRecipeTitle={ingredient.linkedRecipeTitle}
-							onLink={onLinkRecipe}
-							onUnlink={onUnlinkRecipe}
-							excludeRecipeId={excludeRecipeId}
-						/>
-					)}
+					<div className="flex items-center gap-1">
+						{!showExtras ? (
+							<button
+								type="button"
+								aria-expanded={false}
+								onClick={() => setExtrasOpen(true)}
+								className="text-muted-foreground hover:text-foreground relative flex min-h-9 items-center gap-1 rounded-md px-1 text-label font-medium transition-colors before:absolute before:inset-x-0 before:-top-1 before:-bottom-1 before:content-['']"
+							>
+								<Icon name="plus" size="xs" />
+								{allowRecipeLinks ? 'Note / link' : 'Note'}
+							</button>
+						) : null}
+						<div className="flex-1" />
+						{canReorder ? (
+							<>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									data-move-up={sortKey}
+									disabled={!canMoveUp}
+									aria-label={`Move ingredient ${number} up`}
+									onClick={onMoveUp}
+									className={cn('-my-1.5', !canMoveUp && 'opacity-30')}
+								>
+									<Icon name="arrow-up" size="sm" />
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									data-move-down={sortKey}
+									disabled={!canMoveDown}
+									aria-label={`Move ingredient ${number} down`}
+									onClick={onMoveDown}
+									className={cn('-my-1.5', !canMoveDown && 'opacity-30')}
+								>
+									<Icon name="arrow-down" size="sm" />
+								</Button>
+							</>
+						) : null}
+					</div>
 				</div>
 			) : (
 				<div className="flex items-center gap-2">
@@ -816,6 +961,11 @@ function SortableHeadingRow({
 	onRemove,
 	canRemove,
 	onConvertToIngredient,
+	canReorder,
+	canMoveUp,
+	canMoveDown,
+	onMoveUp,
+	onMoveDown,
 }: {
 	sortKey: string
 	ingredient: IngredientFieldValue
@@ -824,6 +974,11 @@ function SortableHeadingRow({
 	onRemove: () => void
 	canRemove: boolean
 	onConvertToIngredient: () => void
+	canReorder: boolean
+	canMoveUp: boolean
+	canMoveDown: boolean
+	onMoveUp: () => void
+	onMoveDown: () => void
 }) {
 	const id = useId()
 	const errorId = `${id}-errors`
@@ -888,6 +1043,34 @@ function SortableHeadingRow({
 						Make ingredient
 					</Button>
 					<div className="flex-1" />
+					{canReorder ? (
+						<>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								data-move-up={sortKey}
+								disabled={!canMoveUp}
+								aria-label="Move heading up"
+								onClick={onMoveUp}
+								className={cn('-my-1.5 shrink-0', !canMoveUp && 'opacity-30')}
+							>
+								<Icon name="arrow-up" size="sm" />
+							</Button>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								data-move-down={sortKey}
+								disabled={!canMoveDown}
+								aria-label="Move heading down"
+								onClick={onMoveDown}
+								className={cn('-my-1.5 shrink-0', !canMoveDown && 'opacity-30')}
+							>
+								<Icon name="arrow-down" size="sm" />
+							</Button>
+						</>
+					) : null}
 					<Button
 						type="button"
 						variant="ghost"

@@ -270,6 +270,57 @@ describe('StepTimerPills', () => {
 		)
 		expect(container).toBeEmptyDOMElement()
 	})
+
+	test('paused and done pills expose state in aria-label, wrap cleanly, and use 44px Stop target', () => {
+		const paused: RecipeTimer = {
+			id: 't-paused',
+			recipeId: 'r1',
+			recipeTitle: 'Roast',
+			label: 'Step 1 · 1 hr',
+			durationSeconds: 3600,
+			status: 'paused',
+			endsAt: null,
+			remainingSeconds: 5025,
+			createdAt: 100_000,
+		}
+		const { rerender } = render(
+			<StepTimerPills
+				content="Roast for 1 hour."
+				onStartTimer={vi.fn()}
+				getTimerForCue={() => paused}
+				timerNow={100_000}
+				onResumeTimer={vi.fn()}
+				onExtendTimer={vi.fn()}
+			/>,
+		)
+		const pausedPill = screen.getByTestId('step-timer-pill')
+		expect(pausedPill.className).toContain('max-w-full')
+		expect(pausedPill.className).toContain('flex-wrap')
+		expect(
+			screen.getByRole('button', { name: 'View 1 hr timer (paused)' }),
+		).toBeVisible()
+
+		const done: RecipeTimer = {
+			...paused,
+			status: 'done',
+			remainingSeconds: 0,
+		}
+		rerender(
+			<StepTimerPills
+				content="Roast for 1 hour."
+				onStartTimer={vi.fn()}
+				getTimerForCue={() => done}
+				timerNow={100_000}
+				onDismissTimer={vi.fn()}
+			/>,
+		)
+		expect(
+			screen.getByRole('button', { name: 'View 1 hr timer (done)' }),
+		).toBeVisible()
+		expect(
+			screen.getByRole('button', { name: 'Stop 1 hr timer' }).className,
+		).toContain('min-h-11')
+	})
 })
 
 describe('selectNonOverlappingCookingCues', () => {

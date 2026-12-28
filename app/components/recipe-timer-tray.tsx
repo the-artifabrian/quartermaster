@@ -683,29 +683,48 @@ export function useRecipeTimers({
 			const capped = overflow > 0 ? filtered.slice(overflow) : filtered
 
 			let restored: RecipeTimer = timer
+			let expiredWebDone: RecipeTimer | null = null
 			if (timer.status === 'running' && timer.endsAt !== null) {
 				if (timer.endsAt <= currentNow) {
-					restored = {
-						...timer,
+					// Strip nativeBacked so qm:timer-sync cannot delete an expired
+					// restored timer, and chime/notify once locally.
+					const { nativeBacked: _, ...webTimer } = timer
+					expiredWebDone = {
+						...webTimer,
 						status: 'done',
 						endsAt: null,
 						remainingSeconds: 0,
-						notified: true,
+						notified: false,
 					}
+					restored = { ...expiredWebDone, notified: true }
 				} else {
 					restored = {
 						...timer,
 						remainingSeconds: getRemainingSeconds(timer, currentNow),
 					}
 				}
+			} else if (
+				timer.status === 'paused' &&
+				timer.nativeBacked &&
+				hasNativeSystemTimerSync()
+			) {
+				// AlarmKit cannot atomically restore a cancelled timer in paused
+				// state without risking a schedule/pause race; keep it web-backed
+				// so qm:timer-sync will not silently delete it.
+				const { nativeBacked: _, ...webTimer } = timer
+				restored = webTimer
 			}
 
 			commit([...capped, restored], { persist: true })
-			haptic('selection')
 			for (const dropped of evicted) {
 				pendingNativeReschedulesRef.current.delete(dropped.id)
 				cancelShellTimer(dropped.id)
 			}
+			if (expiredWebDone) {
+				announceDoneTimers([expiredWebDone])
+				return
+			}
+			haptic('selection')
 			if (restored.status === 'running') {
 				const seconds = getRemainingSeconds(restored, currentNow)
 				if (restored.nativeBacked) {
@@ -795,7 +814,15 @@ function ActiveRecipeTimersProvider({
 		(id: string) => {
 			setFocusedTimerId((current) => (current === id ? null : current))
 			const removed = recipeTimers.cancel(id)
-			if (removed && removed.status !== 'done') {
+			const canUndo =
+				removed !== null &&
+				removed.status !== 'done' &&
+				!(
+					removed.status === 'paused' &&
+					removed.nativeBacked &&
+					hasNativeSystemTimerSync()
+				)
+			if (canUndo && removed) {
 				const pathname =
 					typeof window !== 'undefined' ? window.location.pathname : undefined
 				const label = formatTimerLabel(removed, pathname).primary

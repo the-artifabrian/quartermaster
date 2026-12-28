@@ -752,6 +752,14 @@ html {
 	}
 }
 
+@media (width < 40rem), (pointer: coarse) and (height <= 500px) {
+	/* Ingredients and other floating chrome sit behind open phone sheets, so
+	   anchor ringing timers directly on the base slot with no empty gap. */
+	:root:has([data-bottom-sheet-panel][data-state='open']) {
+		--floating-timers-bottom: var(--floating-base-bottom);
+	}
+}
+
 @media (width >= 48rem) {
 	:root {
 		--floating-base-bottom: 1rem;

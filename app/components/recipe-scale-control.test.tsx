@@ -379,4 +379,9 @@ test('preset chips apply one-tap scales and live Makes preview tracks the draft 
 	expect(screen.getByTestId('scale-makes-preview')).toHaveTextContent(
 		'Makes 12 servings',
 	)
+	await user.click(screen.getByRole('button', { name: '½×' }))
+	expect(input).toHaveValue('0.5')
+	expect(screen.getByTestId('scale-makes-preview')).toHaveTextContent(
+		'Makes 2 servings',
+	)
 })

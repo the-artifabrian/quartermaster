@@ -1105,6 +1105,67 @@ describe('RecipeTimerTray UI', () => {
 		})
 	})
 
+	test('restore strips nativeBacked on paused AlarmKit timer and announces expired nativeBacked timer locally', () => {
+		using env = setupEnv({ systemTimers: true, systemTimerSync: true })
+		vi.useFakeTimers({ now: 100_000 })
+		const notifySpy = vi.fn()
+		class FakeNotification {
+			static permission = 'granted'
+			constructor(title: string) {
+				notifySpy(title)
+			}
+		}
+		vi.stubGlobal('Notification', FakeNotification)
+
+		const { result } = renderHook(() =>
+			useRecipeTimers({ userId: 'u1', householdId: 'h1' }),
+		)
+
+		// Direct restore of a paused nativeBacked timer drops nativeBacked so
+		// qm:timer-sync cannot silently delete it.
+		const pausedNative = makeTimer({
+			id: 'paused-native',
+			status: 'paused',
+			endsAt: null,
+			remainingSeconds: 120,
+			nativeBacked: true,
+		})
+		act(() => {
+			result.current.restore(pausedNative)
+		})
+		expect(result.current.timers[0]).toMatchObject({
+			id: 'paused-native',
+			status: 'paused',
+			remainingSeconds: 120,
+		})
+		expect(result.current.timers[0]!.nativeBacked).toBeUndefined()
+		expect(env.timerMessages).toHaveLength(0)
+
+		// Restoring an already-expired nativeBacked timer strips nativeBacked,
+		// transitions to done, and alerts locally once.
+		const expiredNative = makeTimer({
+			id: 'expired-native',
+			status: 'running',
+			endsAt: 99_000,
+			remainingSeconds: 1,
+			nativeBacked: true,
+		})
+		act(() => {
+			result.current.restore(expiredNative)
+		})
+		const restoredExpired = result.current.timers.find(
+			(t) => t.id === 'expired-native',
+		)
+		expect(restoredExpired).toMatchObject({
+			status: 'done',
+			endsAt: null,
+			remainingSeconds: 0,
+			notified: true,
+		})
+		expect(restoredExpired?.nativeBacked).toBeUndefined()
+		expect(notifySpy).toHaveBeenCalledTimes(1)
+	})
+
 	test('collapses multiple timers with +N badge and auto-expands with consistent Stop on done (Web & native)', () => {
 		const t1 = makeTimer({
 			id: 't1',

@@ -256,6 +256,11 @@ export function StepTimerPills({
 				const isDone = timer.status === 'done'
 				const isPaused = timer.status === 'paused'
 				const remaining = getRemainingSeconds(timer, timerNow)
+				const viewLabel = isDone
+					? `View ${match.label} timer (done)`
+					: isPaused
+						? `View ${match.label} timer (paused)`
+						: `View ${match.label} timer`
 
 				return (
 					<div
@@ -264,7 +269,7 @@ export function StepTimerPills({
 						data-timer-active="true"
 						data-timer-status={timer.status}
 						className={cn(
-							'bg-primary-tint text-primary inline-flex min-h-11 items-center overflow-hidden rounded-full border transition-colors',
+							'bg-primary-tint text-primary inline-flex min-h-11 max-w-full flex-wrap items-center overflow-hidden rounded-full border transition-colors',
 							isDone ? 'border-primary/50' : 'border-primary/35',
 						)}
 					>
@@ -272,13 +277,13 @@ export function StepTimerPills({
 							type="button"
 							data-timer-active="true"
 							aria-pressed="true"
-							aria-label={`View ${match.label} timer`}
+							aria-label={viewLabel}
 							onClick={(e) => {
 								e.stopPropagation()
 								onStartTimer(match)
 							}}
 							onKeyDown={stopKey}
-							className="focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-1.5 rounded-l-full pr-2 pl-3.5 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+							className="focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-1 rounded-l-full pr-1.5 pl-3 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
 						>
 							<Icon
 								name={isDone ? 'check' : 'timer'}
@@ -305,7 +310,7 @@ export function StepTimerPills({
 											onResumeTimer(timer.id)
 										}}
 										onKeyDown={stopKey}
-										className="hover:bg-primary/10 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center px-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+										className="hover:bg-primary/10 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
 									>
 										Resume
 									</button>
@@ -319,7 +324,7 @@ export function StepTimerPills({
 										onPauseTimer(timer.id)
 									}}
 									onKeyDown={stopKey}
-									className="hover:bg-primary/10 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center px-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+									className="hover:bg-primary/10 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
 								>
 									Pause
 								</button>
@@ -334,7 +339,7 @@ export function StepTimerPills({
 									onExtendTimer(timer.id)
 								}}
 								onKeyDown={stopKey}
-								className="hover:bg-primary/10 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center pr-3.5 pl-2 text-sm font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+								className="hover:bg-primary/10 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center pr-3 pl-1.5 text-sm font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
 							>
 								+1m
 							</button>
@@ -348,7 +353,7 @@ export function StepTimerPills({
 									onDismissTimer(timer.id)
 								}}
 								onKeyDown={stopKey}
-								className="bg-primary-fill text-primary-foreground hover:bg-primary-fill/90 focus-visible:ring-ring mr-1 flex min-h-9 cursor-pointer items-center rounded-full px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+								className="bg-primary-fill text-primary-foreground hover:bg-primary-fill/90 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center rounded-full px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
 							>
 								Stop
 							</button>

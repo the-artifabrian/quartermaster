@@ -122,9 +122,19 @@ export function useMealItemCooked(
 	activeItem: MealDishContext['items'][number] | null,
 	{
 		showErrorToast = true,
+		showToasts,
 		onMarkedCooked,
-	}: { showErrorToast?: boolean; onMarkedCooked?: () => void } = {},
+	}: {
+		showErrorToast?: boolean
+		showToasts?: boolean
+		onMarkedCooked?: () => void
+	} = {},
 ) {
+	const shouldToast = showToasts ?? showErrorToast
+	const onMarkedCookedRef = useRef(onMarkedCooked)
+	useLayoutEffect(() => {
+		onMarkedCookedRef.current = onMarkedCooked
+	})
 	const fetcher = useFetcher<{
 		status?: string
 		cooked?: boolean
@@ -136,7 +146,7 @@ export function useMealItemCooked(
 	})
 
 	useFetcherSettled(fetcher, (result) => {
-		if (!showErrorToast) return
+		if (!shouldToast) return
 		if (!result || result.status !== 'success') {
 			toast.error('Couldn’t update cooked status. Try again.', {
 				id: 'meal-item-cooked-error',
@@ -144,6 +154,7 @@ export function useMealItemCooked(
 			return
 		}
 		if (result.cooked) {
+			onMarkedCookedRef.current?.()
 			if (result.clearedToTry) {
 				toast.success('Marked cooked · removed from To try', {
 					id: 'meal-item-cooked-done',
@@ -163,7 +174,6 @@ export function useMealItemCooked(
 		if (!activeItem) return
 		const nextCooked = !cooked
 		haptic(cooked ? 'selection' : 'success')
-		if (nextCooked) onMarkedCooked?.()
 		void fetcher.submit(
 			{
 				intent: 'setItemCooked',
@@ -233,7 +243,7 @@ export function MealDishSwitcher({
 		requestedItemId,
 	)
 	const { optimisticItemId, optimisticCooked } = useMealItemCooked(activeItem, {
-		showErrorToast: false,
+		showToasts: false,
 	})
 	const navRef = useRef<HTMLElement>(null)
 	const stickyTop = useStickyHeaderTop()

@@ -205,7 +205,9 @@ export function RecipeScaleControl({
 						pressed={scaleMultiplier === preset.value}
 						tone="tint"
 						onClick={() => {
-							sentDraft.current = formatScaleMultiplier(preset.value)
+							const formatted = formatScaleMultiplier(preset.value)
+							setDraft(formatted)
+							sentDraft.current = formatted
 							onScaleMultiplierChange(preset.value)
 						}}
 						className="justify-center px-2 tabular-nums"

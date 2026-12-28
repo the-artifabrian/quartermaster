@@ -805,11 +805,15 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 			.split(';')
 			.some((part) => part.trim().startsWith(`${useMetricCookieName}=`))
 		if (!hasCookie) {
-			const legacy = localStorage.getItem('qm-use-metric')
-			if (legacy === 'true') {
-				writeUseMetricCookie(true)
-				setUseMetric(true)
-				localStorage.removeItem('qm-use-metric')
+			try {
+				const legacy = localStorage.getItem('qm-use-metric')
+				if (legacy === 'true') {
+					writeUseMetricCookie(true)
+					setUseMetric(true)
+					localStorage.removeItem('qm-use-metric')
+				}
+			} catch {
+				// Storage may be unavailable or blocked; keep SSR cookie default.
 			}
 		}
 	}, [])
@@ -1416,7 +1420,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						{isCookingFromPlan && (recipe.description || recipe.sourceUrl) ? (
 							<div
 								data-testid="recipe-plan-about"
-								className="border-border/40 text-muted-foreground mt-4 space-y-2 border-t pt-4 print:hidden"
+								className="border-border/40 text-muted-foreground mt-4 space-y-2 border-t pt-4"
 							>
 								{recipe.description ? (
 									<p className="text-sm leading-relaxed text-pretty">

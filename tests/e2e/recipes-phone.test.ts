@@ -919,7 +919,9 @@ test.describe('a row', () => {
 		// of one that doesn't, beside the photo.
 		const hearts = async (title: string) => {
 			const link = recipeLink(page, title)
-			const name = await box(link.getByRole('heading').locator(':scope > span'))
+			const name = await box(
+				link.getByRole('heading').locator(':scope > span').first(),
+			)
 			const photo = await box(link.locator('img'))
 			const shown = []
 			for (const heart of await link

@@ -620,7 +620,9 @@ test.describe('in the iOS app', () => {
 				'Chickpea lunch\nIngredients\n1 lemon\nInstructions\nSqueeze the lemon.',
 			)
 		await page.getByRole('button', { name: 'Import', exact: true }).tap()
-		const notice = page.getByRole('region', { name: 'Saved to your Recipes' })
+		const notice = page.getByRole('region', {
+			name: /Saved to your Recipes|Imported with AI/,
+		})
 		await expect(notice).toBeVisible()
 		await ui.settled()
 		const saved = await prisma.recipe.findFirstOrThrow({

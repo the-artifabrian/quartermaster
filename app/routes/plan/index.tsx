@@ -25,7 +25,10 @@ import {
 import { isNetworkFailure } from '#app/utils/network-failure.ts'
 import { TabTitle } from '#app/components/ui/title-add-button.tsx'
 import { OfflineErrorBoundary } from '#app/components/offline-error-boundary.tsx'
-import { OnboardingNudge } from '#app/components/onboarding-nudge.tsx'
+import {
+	DemoPlanNudge,
+	OnboardingNudge,
+} from '#app/components/onboarding-nudge.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import {
@@ -724,6 +727,8 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 						</div>
 					)}
 				/>
+
+				<DemoPlanNudge className="mt-4" />
 
 				{meals.length > 0 && shoppingListItemCount === 0 && (
 					<OnboardingNudge

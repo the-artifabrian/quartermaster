@@ -469,7 +469,7 @@ test.describe('in the iOS app', () => {
 		)
 		await expect(page).toHaveURL(`/recipes/menus/${menu.id}`)
 		await ui.expectSlide('forward', () =>
-			page.getByRole('link', { name: 'Edit', exact: true }).tap(),
+			page.getByRole('link', { name: 'Edit Menu', exact: true }).tap(),
 		)
 		await expect(page).toHaveURL(`/recipes/menus/${menu.id}/edit`)
 		await ui.expectSlide('back', () =>
@@ -483,7 +483,9 @@ test.describe('in the iOS app', () => {
 				.getByRole('link', { name: /Lentil soup/ })
 				.tap(),
 		)
-		await expect(page).toHaveURL(`/recipes/${soup.id}`)
+		await expect(page).toHaveURL(
+			new RegExp(`/recipes/${soup.id}\\?menuId=${menu.id}&menuItemId=`),
+		)
 		await ui.expectSlide('back', () => backButton(page, 'Menu').tap())
 		await expect(page).toHaveURL(`/recipes/menus/${menu.id}`)
 	})
@@ -531,7 +533,9 @@ test.describe('in the iOS app', () => {
 		await hydrated(recipeLink)
 
 		await ui.expectSlide('forward', () => recipeLink.tap())
-		await expect(page).toHaveURL(`/recipes/${soup.id}`)
+		await expect(page).toHaveURL(
+			new RegExp(`/recipes/${soup.id}\\?mealId=.*&mealItemId=`),
+		)
 		await ui.expectSlide('back', () => backButton(page, 'Plan').tap())
 
 		await ui.expectSlide('forward', () =>
@@ -613,9 +617,8 @@ test.describe('in the iOS app', () => {
 
 		await page.goto('/recipes')
 		await page.goto('/recipes/import')
-		await page.getByRole('tab', { name: 'From text', exact: true }).tap()
 		await page
-			.getByLabel('Recipe text', { exact: true })
+			.getByLabel('Link or Recipe text')
 			.fill(
 				'Chickpea lunch\nIngredients\n1 lemon\nInstructions\nSqueeze the lemon.',
 			)
@@ -773,7 +776,7 @@ test.describe('in the iOS app', () => {
 
 		await expect(page).toHaveURL(`/recipes/${stock.id}`, { timeout: 10_000 })
 		await expect(heading(page, 'Vegetable stock')).toBeVisible()
-		await sheet.getByRole('button', { name: 'Close' }).tap()
+		// Navigating to a linked sub-Recipe closes the Ingredients sheet cleanly.
 		await expect(sheet).toBeHidden()
 		await page
 			.getByRole('heading', { name: 'Instructions' })
@@ -1092,19 +1095,13 @@ test.describe('in the iOS app', () => {
 			await expect(keepAwake).toHaveAttribute('aria-checked', before!)
 
 			await page.goto('/recipes/import')
-			const fromText = page.getByRole('tab', { name: 'From text', exact: true })
-			await hydrated(fromText)
+			const saveToTry = page.getByRole('switch', { name: 'Save to try' })
+			await hydrated(saveToTry)
 			await ui.settled()
-			expect(await ui.hapticsOf(() => fromText.tap())).toEqual(['selection'])
-			await expect(fromText).toHaveAttribute('aria-selected', 'true')
-			expect(await ui.hapticsOf(() => fromText.tap())).toEqual([])
-			// Arrow keys pick the next segment, as on a native control.
-			expect(
-				await ui.hapticsOf(() => page.keyboard.press('ArrowLeft')),
-			).toEqual(['selection'])
-			await expect(
-				page.getByRole('tab', { name: 'From link', exact: true }),
-			).toHaveAttribute('aria-selected', 'true')
+			expect(await ui.hapticsOf(() => saveToTry.tap())).toEqual(['selection'])
+			await expect(saveToTry).toHaveAttribute('aria-checked', 'false')
+			expect(await ui.hapticsOf(() => saveToTry.tap())).toEqual(['selection'])
+			await expect(saveToTry).toHaveAttribute('aria-checked', 'true')
 		})
 	})
 })

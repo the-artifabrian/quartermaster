@@ -132,15 +132,17 @@ test('marking a Recipe To try works from detail, filters Recipes, and clears whe
 	await expect(page.getByText('Turn To try off.')).toBeVisible()
 })
 
-test('New/Edit and Import omit the To try checkbox while preserving existing To try on Edit', async ({
+test('New/Edit and Import expose Save to try with expected defaults', async ({
 	page,
 	login,
 }) => {
 	const user = await login()
 
-	// New Recipe has no To try checkbox and defaults to false
+	// New Recipe exposes Save to try and defaults to false
 	await page.goto('/recipes/new')
-	await expect(page.getByLabel('To try')).toHaveCount(0)
+	await expect(
+		page.getByRole('switch', { name: 'Save to try' }),
+	).toHaveAttribute('aria-checked', 'false')
 	await page.getByLabel('Title').fill('Miso Butter Pasta')
 	await page.getByPlaceholder('Ingredient name').fill('pasta')
 	await page.getByPlaceholder('Step 1').fill('Boil pasta.')
@@ -154,13 +156,15 @@ test('New/Edit and Import omit the To try checkbox while preserving existing To 
 	})
 	expect(created.toTry).toBe(false)
 
-	// Edit Recipe preserves existing toTry: true when saved without a checkbox
+	// Edit Recipe preserves existing toTry: true when saved
 	await prisma.recipe.update({
 		where: { id: created.id },
 		data: { toTry: true },
 	})
 	await page.goto(`/recipes/${created.id}/edit`)
-	await expect(page.getByLabel('To try')).toHaveCount(0)
+	await expect(
+		page.getByRole('switch', { name: 'Save to try' }),
+	).toHaveAttribute('aria-checked', 'true')
 	await page.getByRole('button', { name: 'Save', exact: true }).click()
 	await expect(
 		page.getByRole('heading', { name: 'Miso Butter Pasta' }),
@@ -174,15 +178,13 @@ test('New/Edit and Import omit the To try checkbox while preserving existing To 
 		).toTry,
 	).toBe(true)
 
-	// Import from text has no To try checkbox and defaults to false
+	// Capture defaults Save to try ON (PR 3).
 	await page.goto('/recipes/import')
-	await expect(page.getByLabel('To try')).toHaveCount(0)
-	const textTab = page.getByRole('tab', { name: 'From text' })
-	await hydrated(textTab)
-	await textTab.click()
-	await expect(page.getByLabel('To try')).toHaveCount(0)
+	const saveToTry = page.getByRole('switch', { name: 'Save to try' })
+	await hydrated(saveToTry)
+	await expect(saveToTry).toHaveAttribute('aria-checked', 'true')
 	await page
-		.getByLabel('Recipe text')
+		.getByLabel('Link or Recipe text')
 		.fill(
 			[
 				'Shakshuka',
@@ -201,7 +203,7 @@ test('New/Edit and Import omit the To try checkbox while preserving existing To 
 		where: { householdId: user.householdId, title: 'Shakshuka' },
 		select: { toTry: true },
 	})
-	expect(imported.toTry).toBe(false)
+	expect(imported.toTry).toBe(true)
 })
 
 test('Plan Add Meal supports To try, time, course, season, ingredient search, and factual cues excluding Staples', async ({

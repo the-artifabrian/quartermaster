@@ -9,6 +9,7 @@ import { getShareImageUrl } from '#app/utils/image-route.ts'
 import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { isUniqueConstraintError } from '#app/utils/menu-validation.ts'
 import { sharedRecipeSelect } from '#app/utils/share-menu.server.ts'
+import { parseUseMetricCookie } from '#app/utils/units-cookie.ts'
 import { writeTransaction } from '#app/utils/write-transaction.server.ts'
 import {
 	copyRecipeImage,
@@ -111,6 +112,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 		isLoggedIn: Boolean(userId),
 		alreadySaved: Boolean(savedRecipeId),
 		savedRecipeId,
+		useMetric: parseUseMetricCookie(request.headers.get('cookie')),
 	}
 }
 

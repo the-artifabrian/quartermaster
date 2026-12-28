@@ -25,6 +25,10 @@ import {
 import { IMG_SIZES } from '#app/utils/image-route.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { getRecipeJsonLd } from '#app/utils/recipe-detail.ts'
+import {
+	parseUseMetricCookie,
+	writeUseMetricCookie,
+} from '#app/utils/units-cookie.ts'
 
 import { type SharedRecipe } from '#app/utils/share-menu.server.ts'
 
@@ -37,6 +41,7 @@ export function SharedRecipeView({
 		isLoggedIn: boolean
 		alreadySaved: boolean
 		savedRecipeId?: string | null
+		useMetric?: boolean
 	}
 	menuContext?: {
 		id: string
@@ -58,13 +63,19 @@ export function SharedRecipeView({
 	)
 	const [checkedSteps, setCheckedSteps] = useState<Set<string>>(() => new Set())
 	const [ingredientsExpanded, setIngredientsExpanded] = useState(true)
-	const [useMetric, setUseMetric] = useState(false)
+	const [useMetric, setUseMetric] = useState(loaderData.useMetric ?? false)
 	const canConvertMetric = hasConvertibleUnitsOrTemps(recipe)
 	const hasCookingChecks = checkedIngredients.size > 0 || checkedSteps.size > 0
 
 	useEffect(() => {
 		try {
-			setUseMetric(localStorage.getItem('qm-use-metric') === 'true')
+			const legacy = localStorage.getItem('qm-use-metric')
+			if (legacy === null) return
+			if (parseUseMetricCookie(document.cookie) === false && legacy === 'true') {
+				setUseMetric(true)
+				writeUseMetricCookie(true)
+			}
+			localStorage.removeItem('qm-use-metric')
 		} catch {
 			// Ignore storage errors in private/restricted browsing contexts.
 		}
@@ -73,8 +84,9 @@ export function SharedRecipeView({
 	function toggleMetric() {
 		setUseMetric((prev) => {
 			const next = !prev
+			writeUseMetricCookie(next)
 			try {
-				localStorage.setItem('qm-use-metric', String(next))
+				localStorage.removeItem('qm-use-metric')
 			} catch {
 				// Ignore storage errors in private/restricted browsing contexts.
 			}

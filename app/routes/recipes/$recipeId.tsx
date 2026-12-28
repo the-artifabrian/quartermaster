@@ -1049,6 +1049,10 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						missingIngredients={missingIngredients}
 						missingInstructions={missingInstructions}
 						sameTitle={imported.sameTitle}
+						toTry={recipe.toTry}
+						description={recipe.description}
+						activeTime={recipe.activeTime}
+						totalTime={recipe.totalTime}
 						onDismiss={() => setImported(null)}
 					/>
 				) : null}

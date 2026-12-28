@@ -232,13 +232,13 @@ test('a demo started from the homepage hero or closing CTA lands on Plan and Fro
 	const expectedRedOnion =
 		todayStr <= fridayDate ? '5 1/2' : todayStr === saturdayDate ? '3' : '2'
 	const fetaRow = page.getByRole('group', {
-		name: 'feta shopping item',
+		name: 'feta Shopping item',
 		exact: true,
 	})
 	await expect(fetaRow).toBeVisible()
 	await expect(fetaRow).toContainText(expectedFeta)
 	const redOnionRow = page.getByRole('group', {
-		name: 'red onion shopping item',
+		name: 'red onion Shopping item',
 		exact: true,
 	})
 	await expect(redOnionRow).toBeVisible()
@@ -246,7 +246,7 @@ test('a demo started from the homepage hero or closing CTA lands on Plan and Fro
 	for (const staple of ['olive oil', 'red wine vinegar', 'dried oregano']) {
 		await expect(
 			page.getByRole('group', {
-				name: `${staple} shopping item`,
+				name: `${staple} Shopping item`,
 				exact: true,
 			}),
 		).toHaveCount(0)
@@ -298,7 +298,6 @@ test('once the demo’s shared AI uses for the day are gone, an AI import says s
 		try {
 			await page.goto('/recipes/import')
 			await expect(page.locator('html')).toHaveAttribute('data-hydrated')
-			await page.getByRole('tab', { name: 'From image', exact: true }).click()
 			await page.getByLabel('Upload screenshots (up to 5)').setInputFiles({
 				name: 'recipe.png',
 				mimeType: 'image/png',

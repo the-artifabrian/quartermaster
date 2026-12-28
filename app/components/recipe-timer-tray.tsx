@@ -7,6 +7,7 @@ import {
 	useRef,
 	useState,
 } from 'react'
+import { Link, useLocation } from 'react-router'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { cn } from '#app/utils/misc.tsx'
 import {
@@ -113,6 +114,126 @@ export type StartRecipeTimerInput = {
 	label: string
 	durationSeconds: number
 	durationLabel?: string
+}
+
+const STEP_LABEL_NEW_RE = /^(?:(.+?)\s*·\s*)?Step\s+(\d+)\s*·\s*(.+)$/i
+const STEP_LABEL_LEGACY_RE = /^(?:(.+?)\s*·\s*)?Step\s+(\d+)\s*\((.+)\)$/i
+
+function parseStepLabel(label: string): {
+	prefix?: string
+	stepNumber: number
+	durationLabel: string
+} | null {
+	const trimmed = label.trim()
+	const modern = STEP_LABEL_NEW_RE.exec(trimmed)
+	if (modern) {
+		return {
+			...(modern[1]?.trim() ? { prefix: modern[1].trim() } : {}),
+			stepNumber: Number(modern[2]),
+			durationLabel: modern[3]!.trim(),
+		}
+	}
+	const legacy = STEP_LABEL_LEGACY_RE.exec(trimmed)
+	if (legacy) {
+		return {
+			...(legacy[1]?.trim() ? { prefix: legacy[1].trim() } : {}),
+			stepNumber: Number(legacy[2]),
+			durationLabel: legacy[3]!.trim(),
+		}
+	}
+	return null
+}
+
+function isOnRecipePage(recipeId: string, pathname?: string): boolean {
+	if (!recipeId || !pathname) return false
+	const clean = pathname.replace(/\/+$/, '')
+	return clean === `/recipes/${recipeId}`
+}
+
+/**
+ * Formats a timer label as **`Step N · dur`** primary, with the Recipe title
+ * shown as secondary context only when viewing another route. Normalizes
+ * legacy `"Title · Step N (dur)"` timers and AlarmKit-reconstructed
+ * `"Title · Step N · dur"` timers.
+ */
+export function formatTimerLabel(
+	timer: Pick<RecipeTimer, 'recipeId' | 'recipeTitle' | 'label'>,
+	currentPathname?: string,
+): {
+	primary: string
+	short: string
+	secondary: string | null
+} {
+	const parsed = parseStepLabel(timer.label)
+	const primary = parsed
+		? `Step ${parsed.stepNumber} · ${parsed.durationLabel}`
+		: timer.label
+	const short = parsed ? `Step ${parsed.stepNumber}` : timer.label
+	const recipeTitle = timer.recipeTitle.trim() || parsed?.prefix?.trim() || ''
+	const showRecipeTitle =
+		Boolean(recipeTitle) && !isOnRecipePage(timer.recipeId, currentPathname)
+	return {
+		primary,
+		short,
+		secondary: showRecipeTitle ? recipeTitle : null,
+	}
+}
+
+/**
+ * Finds an active (running or paused) timer matching the same Recipe, step,
+ * and immutable duration cue label so tapping an already-running cue focuses
+ * it instead of spawning duplicate timers — and extending a timer with `+1m`
+ * never collides with another cue of the longer duration on the same step.
+ */
+export function findExistingTimerForCue(
+	timers: readonly RecipeTimer[],
+	cue: {
+		recipeId: string
+		stepNumber: number
+		durationLabel: string
+		durationSeconds?: number
+	},
+): RecipeTimer | undefined {
+	return timers.find((timer) => {
+		if (timer.status === 'done') return false
+		if (timer.recipeId !== cue.recipeId) return false
+		const parsed = parseStepLabel(timer.label)
+		if (!parsed || parsed.stepNumber !== cue.stepNumber) return false
+		return (
+			parsed.durationLabel.toLowerCase() === cue.durationLabel.toLowerCase()
+		)
+	})
+}
+
+/**
+ * Picks the timer featured in the collapsed sticky pill: ringing (`done`)
+ * first, then shortest `running`, then shortest `paused`.
+ */
+export function selectFeaturedTimer(
+	timers: readonly RecipeTimer[],
+	now: number,
+): RecipeTimer | null {
+	if (timers.length === 0) return null
+	const done = timers.find((t) => t.status === 'done')
+	if (done) return done
+
+	const byRemaining = (a: RecipeTimer, b: RecipeTimer) =>
+		getRemainingSeconds(a, now) - getRemainingSeconds(b, now)
+
+	const running = timers.filter((t) => t.status === 'running').sort(byRemaining)
+	if (running.length > 0) return running[0]!
+
+	const paused = timers.filter((t) => t.status === 'paused').sort(byRemaining)
+	return paused[0] ?? timers[0]!
+}
+
+function shellTimerTitle(timer: {
+	recipeTitle: string
+	label: string
+}): string {
+	const recipeTitle = timer.recipeTitle.trim()
+	if (!recipeTitle || timer.label.includes(recipeTitle)) return timer.label
+	return `${recipeTitle} · ${timer.label}`
 }
 
 function createNativeTimerId(): string {
@@ -323,7 +444,7 @@ export function useRecipeTimers({
 				}
 				scheduleShellTimer({
 					id: timer.id,
-					title: timer.label,
+					title: shellTimerTitle(timer),
 					seconds: timer.durationSeconds,
 				})
 			}
@@ -388,14 +509,40 @@ export function useRecipeTimers({
 		})
 	}, [readCurrent, commit, startWebTimer])
 
+	const hasPendingCue = useCallback(
+		(cue: { recipeId: string; stepNumber: number; durationLabel: string }) => {
+			for (const pending of pendingNativeTimersRef.current.values()) {
+				if (pending.input.recipeId !== cue.recipeId) continue
+				const parsed = parseStepLabel(pending.input.label)
+				if (
+					parsed &&
+					parsed.stepNumber === cue.stepNumber &&
+					parsed.durationLabel.toLowerCase() === cue.durationLabel.toLowerCase()
+				) {
+					return true
+				}
+			}
+			return false
+		},
+		[],
+	)
+
 	const start = useCallback(
 		(input: StartRecipeTimerInput) => {
 			if (hasNativeSystemTimers()) {
+				for (const pending of pendingNativeTimersRef.current.values()) {
+					if (
+						pending.input.recipeId === input.recipeId &&
+						pending.input.label === input.label
+					) {
+						return
+					}
+				}
 				const id = createNativeTimerId()
 				pendingNativeTimersRef.current.set(id, { input, startedAt: Date.now() })
 				const posted = scheduleShellTimer({
 					id,
-					title: input.label,
+					title: shellTimerTitle(input),
 					seconds: input.durationSeconds,
 				})
 				if (!posted) {
@@ -450,7 +597,7 @@ export function useRecipeTimers({
 					pendingNativeReschedulesRef.current.add(id)
 					const posted = scheduleShellTimer({
 						id: resumed.id,
-						title: resumed.label,
+						title: shellTimerTitle(resumed),
 						seconds: getRemainingSeconds(resumed, currentNow),
 					})
 					if (!posted) pendingNativeReschedulesRef.current.delete(id)
@@ -462,7 +609,7 @@ export function useRecipeTimers({
 			) {
 				scheduleShellTimer({
 					id: resumed.id,
-					title: resumed.label,
+					title: shellTimerTitle(resumed),
 					seconds: getRemainingSeconds(resumed, currentNow),
 				})
 			}
@@ -484,7 +631,7 @@ export function useRecipeTimers({
 				pendingNativeReschedulesRef.current.add(id)
 				const posted = scheduleShellTimer({
 					id: updated.id,
-					title: updated.label,
+					title: shellTimerTitle(updated),
 					seconds: getRemainingSeconds(updated, currentNow),
 				})
 				if (!posted) pendingNativeReschedulesRef.current.delete(id)
@@ -495,7 +642,7 @@ export function useRecipeTimers({
 			) {
 				scheduleShellTimer({
 					id: updated.id,
-					title: updated.label,
+					title: shellTimerTitle(updated),
 					seconds: getRemainingSeconds(updated, currentNow),
 				})
 			}
@@ -545,6 +692,7 @@ export function useRecipeTimers({
 		timers,
 		now,
 		start,
+		hasPendingCue,
 		pause,
 		resume,
 		extendMinute,
@@ -553,7 +701,9 @@ export function useRecipeTimers({
 	}
 }
 
-type RecipeTimersValue = ReturnType<typeof useRecipeTimers>
+type RecipeTimersValue = ReturnType<typeof useRecipeTimers> & {
+	focusTimer: (id: string) => void
+}
 
 const RecipeTimersContext = createContext<RecipeTimersValue | null>(null)
 
@@ -567,17 +717,49 @@ function ActiveRecipeTimersProvider({
 	children: ReactNode
 }) {
 	const recipeTimers = useRecipeTimers({ userId, householdId })
+	const [expanded, setExpanded] = useState(false)
+	const [focusedTimerId, setFocusedTimerId] = useState<string | null>(null)
+	const focusTimer = useCallback((id: string) => {
+		haptic('selection')
+		setExpanded(true)
+		setFocusedTimerId(id)
+	}, [])
+	const handleExpandedChange = useCallback((next: boolean) => {
+		setExpanded(next)
+		if (!next) setFocusedTimerId(null)
+	}, [])
+	const handleCancel = useCallback(
+		(id: string) => {
+			setFocusedTimerId((current) => (current === id ? null : current))
+			recipeTimers.cancel(id)
+		},
+		[recipeTimers],
+	)
+	const handleDismissDone = useCallback(
+		(id: string) => {
+			setFocusedTimerId((current) => (current === id ? null : current))
+			recipeTimers.dismissDone(id)
+		},
+		[recipeTimers],
+	)
+	const value: RecipeTimersValue = {
+		...recipeTimers,
+		focusTimer,
+	}
 	return (
-		<RecipeTimersContext value={recipeTimers}>
+		<RecipeTimersContext value={value}>
 			{children}
 			<RecipeTimerTray
 				timers={recipeTimers.timers}
 				now={recipeTimers.now}
+				expanded={expanded}
+				onExpandedChange={handleExpandedChange}
+				focusedTimerId={focusedTimerId}
 				onPause={recipeTimers.pause}
 				onResume={recipeTimers.resume}
 				onAddMinute={recipeTimers.extendMinute}
-				onCancel={recipeTimers.cancel}
-				onDismissDone={recipeTimers.dismissDone}
+				onCancel={handleCancel}
+				onDismissDone={handleDismissDone}
 			/>
 		</RecipeTimersContext>
 	)
@@ -620,6 +802,9 @@ export function useRecipeTimersContext(): RecipeTimersValue {
 export function RecipeTimerTray({
 	timers,
 	now,
+	expanded: controlledExpanded,
+	onExpandedChange,
+	focusedTimerId,
 	onPause,
 	onResume,
 	onAddMinute,
@@ -628,12 +813,20 @@ export function RecipeTimerTray({
 }: {
 	timers: RecipeTimer[]
 	now: number
+	expanded?: boolean
+	onExpandedChange?: (expanded: boolean) => void
+	focusedTimerId?: string | null
 	onPause: (id: string) => void
 	onResume: (id: string) => void
 	onAddMinute: (id: string) => void
 	onCancel: (id: string) => void
 	onDismissDone: (id: string) => void
 }) {
+	const location = useLocation()
+	const [uncontrolledExpanded, setUncontrolledExpanded] = useState(false)
+	const expanded = controlledExpanded ?? uncontrolledExpanded
+	const setExpanded = onExpandedChange ?? setUncontrolledExpanded
+
 	// Persistent live region announces completed timers without dynamically
 	// toggling role="status" on existing pill nodes.
 	const announcedDoneIdsRef = useRef<Set<string>>(new Set())
@@ -647,130 +840,276 @@ export function RecipeTimerTray({
 		announcedDoneIdsRef.current = currentDoneIds
 		if (newlyFinished.length > 0) {
 			setLiveAnnouncement(
-				newlyFinished.map((t) => `${t.label} done`).join('. '),
+				newlyFinished
+					.map((t) => `${formatTimerLabel(t, location.pathname).primary} done`)
+					.join('. '),
 			)
+			// Auto-expand whenever any timer reaches done (ringing).
+			setExpanded(true)
 		}
-	}, [timers])
+		if (timers.length === 0) {
+			setExpanded(false)
+		}
+	}, [timers, location.pathname, setExpanded])
+
+	const focusedRowRef = useRef<HTMLDivElement>(null)
+	useEffect(() => {
+		if (expanded && focusedTimerId) {
+			focusedRowRef.current?.scrollIntoView({ block: 'nearest' })
+		}
+	}, [expanded, focusedTimerId])
 
 	if (timers.length === 0) return null
+
+	const featured = selectFeaturedTimer(timers, now)!
+	const featuredLabel = formatTimerLabel(featured, location.pathname)
+	const featuredRemaining = getRemainingSeconds(featured, now)
+	const featuredIsDone = featured.status === 'done'
+	const featuredIsPaused = featured.status === 'paused'
+	const extraCount = timers.length - 1
 
 	return (
 		<div
 			data-floating-timers=""
 			data-testid="recipe-timer-tray"
+			data-expanded={expanded ? 'true' : 'false'}
 			role="region"
 			aria-label="Cooking timers"
-			className="fixed inset-x-3 bottom-(--floating-timers-bottom) z-40 flex max-h-[45dvh] flex-col gap-2 overflow-y-auto p-1 md:inset-x-auto md:right-3 md:bottom-3 md:w-full md:max-w-sm print:hidden"
+			className="fixed inset-x-3 bottom-(--floating-timers-bottom) z-40 flex max-h-[45dvh] flex-col gap-2 overflow-y-auto p-1 md:inset-x-auto md:right-3 md:w-full md:max-w-sm print:hidden"
 		>
 			<div role="status" aria-live="polite" className="sr-only">
 				{liveAnnouncement}
 			</div>
-			{timers.map((timer) => {
-				const isDone = timer.status === 'done'
-				const isPaused = timer.status === 'paused'
-				const remaining = getRemainingSeconds(timer, now)
-				return (
-					<div
-						key={timer.id}
-						data-testid="recipe-timer-pill"
-						data-timer-status={timer.status}
-						className={cn(
-							'bg-card text-foreground shadow-warm-lg flex items-center gap-2 rounded-2xl border px-3 py-1.5',
-							isDone ? 'border-primary/40 bg-primary-tint' : 'border-border/60',
-						)}
-					>
-						<Icon
-							name={isDone ? 'check' : 'timer'}
-							className={cn(
-								'size-4 shrink-0',
-								isDone ? 'text-primary' : 'text-muted-foreground',
-							)}
-						/>
-						<div className="min-w-0 flex-1">
-							<div className="flex items-baseline gap-2">
-								<span
-									data-testid="recipe-timer-countdown"
+			{expanded ? (
+				<div className="bg-card text-foreground border-border/60 shadow-warm-lg overflow-hidden rounded-2xl border">
+					<div className="border-border/40 flex items-center justify-between border-b px-3 py-1.5">
+						<span className="text-muted-foreground text-label font-semibold">
+							{timers.length === 1 ? 'Timer' : `Timers (${timers.length})`}
+						</span>
+						<button
+							type="button"
+							onClick={() => setExpanded(false)}
+							aria-label="Collapse timers"
+							className="text-muted-foreground hover:text-foreground desktop:min-h-8 desktop:px-2 -mr-1.5 flex min-h-11 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors"
+						>
+							Hide
+							<Icon name="chevron-down" size="xs" aria-hidden="true" />
+						</button>
+					</div>
+					<div className="divide-border/40 divide-y">
+						{timers.map((timer) => {
+							const isDone = timer.status === 'done'
+							const isPaused = timer.status === 'paused'
+							const remaining = getRemainingSeconds(timer, now)
+							const label = formatTimerLabel(timer, location.pathname)
+							const isFocused = focusedTimerId === timer.id
+							return (
+								<div
+									key={timer.id}
+									ref={isFocused ? focusedRowRef : undefined}
+									data-testid="recipe-timer-pill"
+									data-timer-status={timer.status}
 									className={cn(
-										'text-sm font-semibold tabular-nums',
-										isDone ? 'text-primary' : 'text-foreground',
+										'flex items-center gap-2 px-3 py-2',
+										isDone && 'bg-primary-tint',
+										!isDone && isFocused && 'bg-primary-tint/50',
 									)}
 								>
-									{formatCountdown(remaining)}
-								</span>
-								{isDone ? (
-									<span className="text-primary text-xs font-semibold">
-										Done
-									</span>
-								) : isPaused ? (
-									<span className="text-muted-foreground text-xs font-medium">
-										Paused
-									</span>
-								) : null}
-							</div>
-							<p className="text-muted-foreground truncate text-xs">
-								{timer.label}
-							</p>
-						</div>
+									<Icon
+										name={isDone ? 'check' : 'timer'}
+										className={cn(
+											'size-4 shrink-0',
+											isDone ? 'text-primary' : 'text-muted-foreground',
+										)}
+									/>
+									<div className="min-w-0 flex-1">
+										<div className="flex items-baseline gap-2">
+											<span
+												data-testid="recipe-timer-countdown"
+												className={cn(
+													'text-sm font-semibold tabular-nums',
+													isDone ? 'text-primary' : 'text-foreground',
+												)}
+											>
+												{formatCountdown(remaining)}
+											</span>
+											{isDone ? (
+												<span className="text-primary text-xs font-semibold">
+													Done
+												</span>
+											) : isPaused ? (
+												<span className="text-muted-foreground text-xs font-medium">
+													Paused
+												</span>
+											) : null}
+										</div>
+										<p className="text-foreground truncate text-xs font-medium">
+											{label.primary}
+										</p>
+										{label.secondary ? (
+											timer.recipeId ? (
+												<Link
+													to={`/recipes/${timer.recipeId}`}
+													onClick={() => setExpanded(false)}
+													className="text-primary desktop:min-h-0 flex min-h-11 items-center truncate text-xs hover:underline"
+												>
+													{label.secondary}
+												</Link>
+											) : (
+												<p className="text-muted-foreground truncate text-xs">
+													{label.secondary}
+												</p>
+											)
+										) : null}
+									</div>
 
+									<div className="flex shrink-0 items-center">
+										{!isDone ? (
+											isPaused ? (
+												<button
+													type="button"
+													onClick={() => onResume(timer.id)}
+													aria-label={`Resume ${label.primary}`}
+													className="text-primary hover:bg-muted desktop:min-h-8 desktop:min-w-8 desktop:px-2 flex min-h-11 min-w-11 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors"
+												>
+													Resume
+												</button>
+											) : (
+												<button
+													type="button"
+													onClick={() => onPause(timer.id)}
+													aria-label={`Pause ${label.primary}`}
+													className="text-foreground hover:bg-muted desktop:min-h-8 desktop:min-w-8 desktop:px-2 flex min-h-11 min-w-11 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors"
+												>
+													Pause
+												</button>
+											)
+										) : null}
+										{!(isPaused && timer.nativeBacked) ? (
+											<button
+												type="button"
+												onClick={() => onAddMinute(timer.id)}
+												aria-label={`Add 1 minute to ${label.primary}`}
+												className="text-foreground hover:bg-muted desktop:min-h-8 desktop:min-w-8 desktop:px-2 flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm font-medium tabular-nums transition-colors"
+											>
+												+1m
+											</button>
+										) : null}
+										{isDone ? (
+											<button
+												type="button"
+												onClick={() => onDismissDone(timer.id)}
+												aria-label={`Stop ${label.primary}`}
+												className="bg-primary-fill text-primary-foreground hover:bg-primary-fill/90 desktop:min-h-8 desktop:px-3 flex min-h-11 items-center justify-center rounded-full px-3.5 text-sm font-semibold transition-colors"
+											>
+												Stop
+											</button>
+										) : (
+											<button
+												type="button"
+												onClick={() => onCancel(timer.id)}
+												aria-label={`Stop ${label.primary}`}
+												className="text-muted-foreground hover:text-foreground hover:bg-muted desktop:min-h-8 desktop:px-2 flex min-h-11 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors"
+											>
+												Stop
+											</button>
+										)}
+									</div>
+								</div>
+							)
+						})}
+					</div>
+				</div>
+			) : (
+				<div
+					data-timer-status={featured.status}
+					className={cn(
+						'bg-card text-foreground shadow-warm-lg flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-1',
+						featuredIsDone
+							? 'border-primary/40 bg-primary-tint'
+							: 'border-border/60',
+					)}
+				>
+					<button
+						type="button"
+						data-testid="recipe-timer-summary"
+						aria-expanded={false}
+						aria-label={`Show ${timers.length === 1 ? 'timer' : `${timers.length} timers`}: ${formatCountdown(featuredRemaining)}, ${featuredLabel.primary}`}
+						onClick={() => setExpanded(true)}
+						className="focus-visible:ring-ring flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full px-3 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
+					>
+						<Icon
+							name={featuredIsDone ? 'check' : 'timer'}
+							className={cn(
+								'size-4 shrink-0',
+								featuredIsDone ? 'text-primary' : 'text-muted-foreground',
+							)}
+						/>
+						<span
+							data-testid="recipe-timer-countdown"
+							className={cn(
+								'shrink-0 font-semibold tabular-nums',
+								featuredIsDone ? 'text-primary' : 'text-foreground',
+							)}
+						>
+							{formatCountdown(featuredRemaining)}
+						</span>
+						<span aria-hidden="true" className="text-muted-foreground">
+							·
+						</span>
+						<span className="text-muted-foreground min-w-0 truncate">
+							{featuredLabel.short}
+						</span>
+						{extraCount > 0 ? (
+							<span
+								data-testid="recipe-timer-count-badge"
+								className="bg-primary-tint text-primary ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
+							>
+								+{extraCount}
+							</span>
+						) : null}
+						{extraCount > 0 ? (
+							<Icon
+								name="chevron-down"
+								size="xs"
+								aria-hidden="true"
+								className="text-muted-foreground shrink-0 rotate-180"
+							/>
+						) : null}
+					</button>
+					{timers.length === 1 && !featuredIsDone ? (
 						<div className="flex shrink-0 items-center">
-							{!isDone ? (
-								isPaused ? (
-									<button
-										type="button"
-										onClick={() => onResume(timer.id)}
-										aria-label={`Resume ${timer.label}`}
-										className="text-primary hover:bg-muted desktop:min-h-8 desktop:min-w-8 desktop:px-2 flex min-h-11 min-w-11 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors"
-									>
-										Resume
-									</button>
-								) : (
-									<button
-										type="button"
-										onClick={() => onPause(timer.id)}
-										aria-label={`Pause ${timer.label}`}
-										className="text-foreground hover:bg-muted desktop:min-h-8 desktop:min-w-8 desktop:px-2 flex min-h-11 min-w-11 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors"
-									>
-										Pause
-									</button>
-								)
-							) : null}
-							{!(isPaused && timer.nativeBacked) ? (
+							{featuredIsPaused ? (
 								<button
 									type="button"
-									onClick={() => onAddMinute(timer.id)}
-									aria-label={`Add 1 minute to ${timer.label}`}
-									className="text-foreground hover:bg-muted desktop:min-h-8 desktop:min-w-8 desktop:px-2 flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-sm font-medium tabular-nums transition-colors"
+									onClick={() => onResume(featured.id)}
+									aria-label={`Resume ${featuredLabel.primary}`}
+									className="text-primary hover:bg-muted desktop:min-h-8 desktop:px-2 flex min-h-11 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors"
 								>
-									+1m
-								</button>
-							) : null}
-							{isDone && timer.nativeBacked ? (
-								<button
-									type="button"
-									onClick={() => onDismissDone(timer.id)}
-									aria-label={`Stop ${timer.label}`}
-									className="bg-primary text-primary-foreground hover:bg-primary/90 desktop:min-h-8 desktop:px-3 flex min-h-11 items-center justify-center rounded-full px-3.5 text-sm font-semibold transition-colors"
-								>
-									Stop
+									Resume
 								</button>
 							) : (
 								<button
 									type="button"
-									onClick={() =>
-										isDone ? onDismissDone(timer.id) : onCancel(timer.id)
-									}
-									aria-label={
-										isDone ? `Dismiss ${timer.label}` : `Cancel ${timer.label}`
-									}
-									className="text-muted-foreground hover:text-foreground hover:bg-muted desktop:size-8 flex size-11 items-center justify-center rounded-full transition-colors"
+									onClick={() => onPause(featured.id)}
+									aria-label={`Pause ${featuredLabel.primary}`}
+									className="text-foreground hover:bg-muted desktop:min-h-8 desktop:px-2 flex min-h-11 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors"
 								>
-									<Icon name="cross-1" className="size-4" />
+									Pause
 								</button>
 							)}
+							<button
+								type="button"
+								onClick={() => onCancel(featured.id)}
+								aria-label={`Stop ${featuredLabel.primary}`}
+								className="text-muted-foreground hover:text-foreground hover:bg-muted desktop:min-h-8 desktop:px-2 flex min-h-11 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors"
+							>
+								Stop
+							</button>
 						</div>
-					</div>
-				)
-			})}
+					) : null}
+				</div>
+			)}
 		</div>
 	)
 }

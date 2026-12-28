@@ -1,4 +1,5 @@
 import { InlineTemperature } from '#app/components/inline-temperature.tsx'
+import { Icon } from '#app/components/ui/icon.tsx'
 import { cn } from '#app/utils/misc.tsx'
 import { MAX_TIMER_SECONDS } from '#app/utils/recipe-timers.ts'
 import {
@@ -46,10 +47,12 @@ export function InstructionWithCookingCues({
 	content,
 	isChecked = false,
 	onStartTimer,
+	isTimerActive,
 }: {
 	content: string
 	isChecked?: boolean
 	onStartTimer?: (match: TimeMatch) => void
+	isTimerActive?: (match: TimeMatch) => boolean
 }) {
 	const cues = selectNonOverlappingCookingCues([
 		...detectTimes(content).map((match) => ({
@@ -74,13 +77,20 @@ export function InstructionWithCookingCues({
 		if (cue.type === 'duration') {
 			const cueText = content.slice(startIndex, endIndex)
 			if (onStartTimer && cue.match.durationSeconds <= MAX_TIMER_SECONDS) {
+				const active = Boolean(isTimerActive?.(cue.match))
 				parts.push(
 					<button
 						key={`duration-${startIndex}-${endIndex}`}
 						type="button"
 						data-cooking-cue="duration"
 						data-testid="cooking-duration-cue"
-						aria-label={`Start ${cue.match.label} timer`}
+						data-timer-active={active ? 'true' : undefined}
+						aria-pressed={active ? true : undefined}
+						aria-label={
+							active
+								? `View ${cue.match.label} timer`
+								: `Start ${cue.match.label} timer`
+						}
 						onClick={(e) => {
 							e.stopPropagation()
 							onStartTimer(cue.match)
@@ -92,12 +102,19 @@ export function InstructionWithCookingCues({
 							}
 						}}
 						className={cn(
-							'focus-visible:ring-ring inline cursor-pointer rounded-sm font-semibold focus-visible:ring-2 focus-visible:outline-none print:text-inherit print:no-underline',
+							'focus-visible:ring-ring inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 align-baseline leading-tight font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none print:border-0 print:bg-transparent print:p-0 print:text-inherit print:no-underline',
 							isChecked
-								? 'text-faint decoration-faint/60 phone:no-underline line-through'
-								: 'text-primary decoration-primary/40 hover:decoration-primary underline underline-offset-2',
+								? 'text-faint decoration-faint/60 phone:no-underline border-transparent bg-transparent px-0 py-0 line-through'
+								: active
+									? 'border-primary/50 bg-primary-tint text-primary ring-primary/30 ring-1'
+									: 'border-primary/20 bg-primary-tint/80 text-primary hover:bg-primary-tint hover:border-primary/35',
 						)}
 					>
+						<Icon
+							name="timer"
+							aria-hidden="true"
+							className="size-3.5 shrink-0 print:hidden"
+						/>
 						{cueText}
 					</button>,
 				)

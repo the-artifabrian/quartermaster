@@ -37,12 +37,10 @@ test('marking a Recipe To try works from detail, filters Recipes, and clears whe
 	})
 
 	await page.goto(`/recipes/${recipe.id}`)
-	const toTryButton = page.getByRole('button', { name: 'Add to To try' })
+	const toTryButton = page.getByRole('button', { name: 'Save to try' })
 	await hydrated(toTryButton)
 	await toTryButton.click()
-	await expect(
-		page.getByRole('button', { name: 'Remove from To try' }),
-	).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Saved to try' })).toBeVisible()
 	await expect
 		.poll(
 			async () =>
@@ -468,10 +466,9 @@ test('on a phone, To try toggles from the Recipe menu and filters work inside th
 	})
 
 	await page.goto(`/recipes/${target.id}`)
-	const moreButton = page.getByRole('button', { name: 'More actions' })
-	await hydrated(moreButton)
-	await moreButton.click()
-	await page.getByRole('menuitem', { name: 'Add to To try' }).click()
+	const toTryButton = page.getByRole('button', { name: 'Save to try' })
+	await hydrated(toTryButton)
+	await toTryButton.click()
 	await expect
 		.poll(
 			async () =>
@@ -575,12 +572,11 @@ test('on a phone, To try toggles from the Recipe menu and filters work inside th
 	).toHaveCount(0)
 	await prisma.menu.delete({ where: { id: menu.id } })
 
-	// Toggle back off via the phone ⋯ menu
+	// Toggle back off via the phone top bar bookmark button
 	await page.goto(`/recipes/${target.id}`)
-	const moreButtonAgain = page.getByRole('button', { name: 'More actions' })
-	await hydrated(moreButtonAgain)
-	await moreButtonAgain.click()
-	await page.getByRole('menuitem', { name: 'Remove from To try' }).click()
+	const savedButton = page.getByRole('button', { name: 'Saved to try' })
+	await hydrated(savedButton)
+	await savedButton.click()
 	await expect
 		.poll(
 			async () =>

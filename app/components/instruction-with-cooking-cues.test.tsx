@@ -120,6 +120,117 @@ describe('InstructionWithCookingCues', () => {
 		expect(onStartTimer).toHaveBeenCalledTimes(1)
 		expect(onParentKeyDown).not.toHaveBeenCalled()
 	})
+
+	test('marks already-running duration cues active with aria-pressed and data-timer-active', () => {
+		const onStartTimer = vi.fn()
+		render(
+			<InstructionWithCookingCues
+				content="Simmer for 10 minutes."
+				onStartTimer={onStartTimer}
+				isTimerActive={(match) => match.durationSeconds === 600}
+			/>,
+		)
+		const cue = screen.getByTestId('cooking-duration-cue')
+		expect(cue).toHaveAttribute('data-timer-active', 'true')
+		expect(cue).toHaveAttribute('aria-pressed', 'true')
+		expect(cue).toHaveAttribute('aria-label', 'View 10 min timer')
+	})
+
+	test('clamps InlineTemperature tooltip using CSS translate without double-translating and recomputes on resize', () => {
+		const originalInnerWidth = window.innerWidth
+		Object.defineProperty(window, 'innerWidth', {
+			configurable: true,
+			value: 390,
+		})
+		const getRectSpy = vi
+			.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+			.mockImplementation(function (this: HTMLElement) {
+				if (this.getAttribute('role') === 'tooltip') {
+					const match = /calc\(-50%\s*\+\s*(-?\d+)px\)/.exec(
+						this.style.translate,
+					)
+					const shift = match ? Number(match[1]) : 0
+					return {
+						left: -10 + shift,
+						right: 90 + shift,
+						top: 0,
+						bottom: 30,
+						width: 100,
+						height: 30,
+						x: -10 + shift,
+						y: 0,
+						toJSON: () => ({}),
+					}
+				}
+				return {
+					left: 0,
+					right: 0,
+					top: 0,
+					bottom: 0,
+					width: 0,
+					height: 0,
+					x: 0,
+					y: 0,
+					toJSON: () => ({}),
+				}
+			})
+
+		try {
+			render(<InstructionWithCookingCues content="Roast at 400°F." />)
+			const cue = screen.getByRole('button', {
+				name: '400°F, converts to 205°C',
+			})
+			const tooltip = screen.getByRole('tooltip', { hidden: true })
+			// No Tailwind -translate-x-1/2 class that would double-translate with inline transform.
+			expect(tooltip.className).not.toContain('-translate-x-1/2')
+			expect(tooltip.style.translate).toBe('-50% 0')
+
+			fireEvent.click(cue)
+			// Clamped from left=-10 to VIEWPORT_MARGIN=12 → shift +22px.
+			expect(tooltip.style.translate).toBe('calc(-50% + 22px) 0')
+
+			// Simulate right-edge overflow on resize without closing tooltip.
+			getRectSpy.mockImplementation(function (this: HTMLElement) {
+				if (this.getAttribute('role') === 'tooltip') {
+					const match = /calc\(-50%\s*\+\s*(-?\d+)px\)/.exec(
+						this.style.translate,
+					)
+					const shift = match ? Number(match[1]) : 0
+					return {
+						left: 300 + shift,
+						right: 400 + shift,
+						top: 0,
+						bottom: 30,
+						width: 100,
+						height: 30,
+						x: 300 + shift,
+						y: 0,
+						toJSON: () => ({}),
+					}
+				}
+				return {
+					left: 0,
+					right: 0,
+					top: 0,
+					bottom: 0,
+					width: 0,
+					height: 0,
+					x: 0,
+					y: 0,
+					toJSON: () => ({}),
+				}
+			})
+			fireEvent(window, new Event('resize'))
+			// Clamped from right=400 to 390-12=378 → shift -22px (computed from unshifted rect).
+			expect(tooltip.style.translate).toBe('calc(-50% + -22px) 0')
+		} finally {
+			getRectSpy.mockRestore()
+			Object.defineProperty(window, 'innerWidth', {
+				configurable: true,
+				value: originalInnerWidth,
+			})
+		}
+	})
 })
 
 describe('selectNonOverlappingCookingCues', () => {

@@ -34,18 +34,26 @@ import {
 } from '#app/components/recipe-action-bar.tsx'
 import { IngredientList } from '#app/components/recipe-ingredient-list.tsx'
 import {
+	findActiveMealItem,
 	type MealDishContext,
 	MealDishSwitcher,
+	useMealItemCooked,
 } from '#app/components/meal-dish-switcher.tsx'
 import { RecipeIngredientsSheet } from '#app/components/recipe-ingredients-sheet.tsx'
 import { RecipeInstructionsList } from '#app/components/recipe-instructions-list.tsx'
-import { useRecipeTimersContext } from '#app/components/recipe-timer-tray.tsx'
+import {
+	findExistingTimerForCue,
+	useRecipeTimersContext,
+} from '#app/components/recipe-timer-tray.tsx'
 import {
 	RecipeFacts,
 	RecipeMetadataCard,
 } from '#app/components/recipe-metadata-card.tsx'
 import { RecipeNotes } from '#app/components/recipe-notes.tsx'
-import { RecipeIngredientsControls } from '#app/components/recipe-scale-control.tsx'
+import {
+	hasConvertibleUnitsOrTemps,
+	RecipeIngredientsControls,
+} from '#app/components/recipe-scale-control.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
@@ -109,7 +117,7 @@ export const handle: NavBarHandle = {
 	navActions: RecipeBarActions,
 }
 
-/** Favorite, Share and ⋯ in the nav bar on a phone. */
+/** Favorite, Save to try and ⋯ in the nav bar on a phone. */
 function RecipeBarActions({ data }: { data: unknown }) {
 	// The bar draws these only with the loader's data; nothing without it.
 	if (!data) return null
@@ -622,6 +630,15 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	})
 	const recipeTimers = useRecipeTimersContext()
 	const enhanceFetcher = useEnhanceFetcher()
+	const activeMealItem = loaderData.mealContext
+		? findActiveMealItem(
+				loaderData.mealContext,
+				recipe.id,
+				searchParams.get('mealItemId'),
+			)
+		: null
+	const mealCooked = useMealItemCooked(activeMealItem)
+	const canConvertMetric = hasConvertibleUnitsOrTemps(recipe)
 	// The nav bar's buttons send through the page, so an error answers here,
 	// and they go when the page does (an error after load).
 	useNavBarActions(RecipeBarActions)
@@ -651,12 +668,14 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	useEffect(() => {
 		setShowEnhanceModal(false)
 	}, [recipe.id])
+	const hasMealItem = Boolean(activeMealItem)
 	const latest = useRef({
 		recipe,
 		reset,
 		favoriteFetcher,
 		toTryFetcher,
 		enhanceFetcher,
+		openPlanPicker,
 	})
 	useLayoutEffect(() => {
 		latest.current = {
@@ -665,6 +684,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 			favoriteFetcher,
 			toTryFetcher,
 			enhanceFetcher,
+			openPlanPicker,
 		}
 	})
 	useLayoutEffect(() => {
@@ -695,9 +715,12 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 				)
 			},
 			reset: hasCookingChecks ? () => latest.current.reset() : undefined,
+			openPlanPicker: hasMealItem
+				? () => latest.current.openPlanPicker()
+				: undefined,
 		})
 		return () => shareRecipePage(recipe.id, null)
-	}, [recipe.id, hasCookingChecks])
+	}, [recipe.id, hasCookingChecks, hasMealItem])
 	const [ingredientsExpanded, setIngredientsExpanded] = useState(true)
 	const [useMetric, setUseMetric] = useState(false)
 	useEffect(() => {
@@ -1015,20 +1038,49 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						anchorClassName="wide:col-start-1 wide:row-start-4"
 						anchor={
 							<>
-								{/* A phone's Edit is in the nav bar's ⋯. */}
+								{/* A phone's Edit is in the nav bar's ⋯. When opened from a
+								    planned Meal, Mark cooked replaces Add to Plan here. */}
 								<div className="phone:flex mt-5 hidden">
-									<Button
-										onClick={openPlanPicker}
-										className="h-12 min-w-0 flex-1 font-semibold"
-									>
-										<Icon name="calendar" size="md" />
-										Add to Plan
-									</Button>
+									{activeMealItem ? (
+										<Button
+											type="button"
+											variant={mealCooked.cooked ? 'outline' : 'default'}
+											aria-pressed={mealCooked.cooked}
+											aria-label={
+												mealCooked.cooked
+													? `Mark ${activeMealItem.recipeTitle} not cooked`
+													: `Mark ${activeMealItem.recipeTitle} cooked`
+											}
+											onClick={mealCooked.toggleCooked}
+											className={cn(
+												'h-12 min-w-0 flex-1 font-semibold',
+												mealCooked.cooked &&
+													'border-primary/30 bg-primary-tint text-primary hover:bg-primary-tint/80 hover:text-primary',
+											)}
+										>
+											{mealCooked.cooked ? (
+												<Icon name="check" size="md" />
+											) : null}
+											{mealCooked.cooked ? 'Cooked' : 'Mark cooked'}
+										</Button>
+									) : (
+										<Button
+											onClick={openPlanPicker}
+											className="h-12 min-w-0 flex-1 font-semibold"
+										>
+											<Icon name="calendar" size="md" />
+											Add to Plan
+										</Button>
+									)}
 								</div>
 								<RecipeActionBar
 									recipe={recipe}
 									onAddToPlan={openPlanPicker}
 									onResetCookingChecks={hasCookingChecks ? reset : undefined}
+									cooked={mealCooked.cooked}
+									onToggleCooked={
+										activeMealItem ? mealCooked.toggleCooked : undefined
+									}
 								/>
 							</>
 						}
@@ -1049,17 +1101,26 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 					</ResponsiveOverlay>
 				</div>
 
-				{/* Personal notes sit under the actions, collapsed, so the header
-				    stays compact and Ingredients start within the first screen. */}
-				<RecipeNotes
-					key={recipe.id}
-					notes={recipe.notes}
-					action={`/recipes/${recipe.id}`}
-					className={recipe.notes ? 'mt-4' : 'mt-2'}
-				/>
+				{/* Populated personal notes stay above Ingredients, collapsed; an
+				    empty Add note trigger sits quietly below Instructions. */}
+				{recipe.notes ? (
+					<RecipeNotes
+						key={recipe.id}
+						notes={recipe.notes}
+						action={`/recipes/${recipe.id}`}
+						className="mt-4"
+					/>
+				) : null}
 
 				<div className="phone:mt-6.5 phone:gap-4 mt-4 grid gap-5 md:mt-8 lg:grid-cols-[6fr_7fr] lg:gap-6 print:grid-cols-1 print:gap-4">
-					<div className="min-w-0 lg:sticky lg:top-[calc(var(--nav-bar-bottom,4rem)+1rem)] lg:self-start print:static">
+					<div
+						className={cn(
+							'min-w-0 lg:sticky lg:self-start print:static',
+							loaderData.mealContext
+								? 'lg:top-[calc(var(--nav-bar-bottom,4rem)+4.25rem)]'
+								: 'lg:top-[calc(var(--nav-bar-bottom,4rem)+1rem)]',
+						)}
+					>
 						<div className="print:p-2">
 							<div ref={ingredientsHeaderRef}>
 								<RecipeIngredientsControls
@@ -1074,7 +1135,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 										setIngredientsExpanded((value) => !value)
 									}
 									useMetric={useMetric}
-									onToggleMetric={toggleMetric}
+									onToggleMetric={canConvertMetric ? toggleMetric : undefined}
 								/>
 							</div>
 							<div
@@ -1099,16 +1160,86 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 							checkedSteps={checkedSteps}
 							onToggleStep={toggleStep}
 							useMetric={useMetric}
+							isTimerActive={(match, stepIndex) =>
+								Boolean(
+									findExistingTimerForCue(recipeTimers.timers, {
+										recipeId: recipe.id,
+										stepNumber: stepIndex + 1,
+										durationLabel: match.label,
+										durationSeconds: match.durationSeconds,
+									}),
+								)
+							}
 							onStartTimer={(match, stepIndex) => {
+								const existing = findExistingTimerForCue(recipeTimers.timers, {
+									recipeId: recipe.id,
+									stepNumber: stepIndex + 1,
+									durationLabel: match.label,
+									durationSeconds: match.durationSeconds,
+								})
+								if (existing) {
+									recipeTimers.focusTimer(existing.id)
+									return
+								}
+								if (
+									recipeTimers.hasPendingCue({
+										recipeId: recipe.id,
+										stepNumber: stepIndex + 1,
+										durationLabel: match.label,
+									})
+								) {
+									return
+								}
 								recipeTimers.start({
 									recipeId: recipe.id,
 									recipeTitle: recipe.title,
-									label: `${recipe.title} · Step ${stepIndex + 1} (${match.label})`,
+									label: `Step ${stepIndex + 1} · ${match.label}`,
 									durationLabel: match.label,
 									durationSeconds: match.durationSeconds,
 								})
 							}}
 						/>
+
+						{hasCookingChecks ? (
+							<div
+								data-testid="cooking-finish-actions"
+								className="border-border/40 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 print:hidden"
+							>
+								<button
+									type="button"
+									onClick={reset}
+									className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+								>
+									<Icon name="reset" size="sm" />
+									Reset cooking checks
+								</button>
+								{activeMealItem ? (
+									<button
+										type="button"
+										aria-pressed={mealCooked.cooked}
+										onClick={mealCooked.toggleCooked}
+										className={cn(
+											'focus-visible:ring-ring inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
+											mealCooked.cooked
+												? 'bg-primary-tint text-primary'
+												: 'text-primary hover:bg-primary-tint/70',
+										)}
+									>
+										{mealCooked.cooked ? <Icon name="check" size="sm" /> : null}
+										{mealCooked.cooked ? 'Cooked' : 'Mark cooked'}
+									</button>
+								) : null}
+							</div>
+						) : null}
+
+						{!recipe.notes ? (
+							<RecipeNotes
+								key={recipe.id}
+								notes={recipe.notes}
+								action={`/recipes/${recipe.id}`}
+								className={hasCookingChecks ? 'mt-2' : 'mt-4'}
+							/>
+						) : null}
 					</div>
 				</div>
 

@@ -144,7 +144,7 @@ test('adding an ingredient another member removed keeps the Recipe on screen', a
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto(`/recipes/${recipe.id}`)
 	await waitForHydration(page)
-	const leeks = page.getByRole('checkbox', { name: 'leeks', exact: true })
+	const leeks = page.getByRole('checkbox', { name: /leeks/ })
 	await expect(leeks).toBeVisible()
 	await prisma.ingredient.delete({
 		where: { id: recipe.ingredients.find((i) => i.name === 'leeks')!.id },

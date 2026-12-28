@@ -237,7 +237,7 @@ test('a range amount added from a Recipe keeps both ends on Shopping', async ({
 		})
 	const addRow = (name: string) =>
 		page
-			.getByRole('checkbox', { name, exact: true })
+			.getByRole('checkbox', { name: new RegExp(`\\b${name}\\b`) })
 			.getByRole('button', { name: 'Add to Shopping', exact: true })
 			.click()
 
@@ -246,13 +246,9 @@ test('a range amount added from a Recipe keeps both ends on Shopping', async ({
 		.poll(savedItems)
 		.toEqual([{ name: 'garlic', quantity: '1-2', unit: 'cloves' }])
 
-	// Metric converts a single amount; a range has no single value and
-	// stays in the author's unit.
-	await page.getByRole('button', { name: 'Metric' }).click()
-	await expect(page.getByRole('button', { name: 'Metric' })).toHaveAttribute(
-		'aria-pressed',
-		'true',
-	)
+	// Metric converts single amounts; a Recipe with only ranges has nothing to
+	// convert, so the Metric toggle stays hidden and the amount stays in cups.
+	await expect(page.getByRole('button', { name: 'Metric' })).toHaveCount(0)
 	await addRow('flour')
 	await expect.poll(savedItems).toEqual([
 		{ name: 'flour', quantity: '1-2', unit: 'cups' },
@@ -288,7 +284,7 @@ test('"1-1/2 cups" reads as one and a half on the Recipe, scales, and converts t
 		},
 	})
 	await page.setViewportSize({ width: 390, height: 844 })
-	const flourRow = page.getByRole('checkbox', { name: 'flour', exact: true })
+	const flourRow = page.getByRole('checkbox', { name: /\bflour\b/ })
 
 	await page.goto(`/recipes/${recipe.id}?scale=2`)
 	await expect(flourRow).toContainText('3 cups')
@@ -1096,7 +1092,7 @@ test('a comma decimal reads as one number on the Recipe, when scaled, and in the
 		}),
 	).toEqual([{ amount: '1,5', unit: 'kg', name: 'flour' }])
 
-	const flourRow = page.getByRole('checkbox', { name: 'flour', exact: true })
+	const flourRow = page.getByRole('checkbox', { name: /\bflour\b/ })
 	await expect(flourRow).toContainText('1.5 kg')
 
 	const multiplier = page.getByLabel('Scale multiplier')

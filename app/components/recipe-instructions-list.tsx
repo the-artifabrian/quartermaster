@@ -10,32 +10,17 @@ export function RecipeInstructionsList({
 	onToggleStep,
 	useMetric,
 	onStartTimer,
+	isTimerActive,
 }: {
 	instructions: Array<{ id: string; content: string }>
 	checkedSteps: Set<string>
 	onToggleStep: (id: string) => void
 	useMetric?: boolean
 	onStartTimer?: (match: TimeMatch, stepIndex: number) => void
+	isTimerActive?: (match: TimeMatch, stepIndex: number) => boolean
 }) {
 	function handleToggle(id: string) {
-		const wasChecked = checkedSteps.has(id)
 		onToggleStep(id)
-
-		// If checking off (not unchecking), scroll to the next unchecked step
-		if (!wasChecked) {
-			const currentIndex = instructions.findIndex((i) => i.id === id)
-			const nextUnchecked = instructions.find(
-				(i, idx) => idx > currentIndex && !checkedSteps.has(i.id),
-			)
-			if (nextUnchecked) {
-				requestAnimationFrame(() => {
-					const el = document.querySelector(
-						`[data-step-id="${nextUnchecked.id}"]`,
-					)
-					el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-				})
-			}
-		}
 	}
 
 	return (
@@ -119,6 +104,11 @@ export function RecipeInstructionsList({
 									onStartTimer={
 										onStartTimer
 											? (match) => onStartTimer(match, index)
+											: undefined
+									}
+									isTimerActive={
+										isTimerActive
+											? (match) => isTimerActive(match, index)
 											: undefined
 									}
 								/>

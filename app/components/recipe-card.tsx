@@ -33,7 +33,8 @@ export function RecipeCard({
 	// between the card and the page.
 	const isTransitioning = useViewTransitionState(to)
 	const nameRef = useRef<HTMLSpanElement>(null)
-	const heartClipped = useClipped(nameRef, Boolean(isFavorite))
+	const hasStatusIcon = Boolean(isFavorite || toTry)
+	const iconsClipped = useClipped(nameRef, hasStatusIcon)
 	const phoneTime =
 		totalTime != null
 			? formatDuration(totalTime)
@@ -64,19 +65,45 @@ export function RecipeCard({
 					!imageObjectKey && 'md:bg-muted max-md:hidden',
 				)}
 			>
-				<div className="absolute top-2 right-2 z-10 hidden items-center gap-1 md:flex">
-					{isFavorite ? (
+				<div
+					aria-hidden="true"
+					className="absolute top-2 right-2 z-10 hidden items-center gap-1 md:flex"
+				>
+					{isFavorite || toTry ? (
 						imageObjectKey ? (
-							// On a photo the heart sits on a paper disc, so a light photo
-							// can't swallow it.
+							// On a photo the icons sit on a paper disc/pill, so a light photo
+							// can't swallow them.
 							<span
 								data-favorite-disc=""
-								className="bg-background flex size-7 items-center justify-center rounded-full shadow-sm"
+								className={cn(
+									'bg-background flex h-7 items-center justify-center gap-1 rounded-full shadow-sm',
+									isFavorite && toTry ? 'px-2' : 'w-7',
+								)}
 							>
-								<Icon name="heart-filled" className="text-primary size-4" />
+								{isFavorite ? (
+									<Icon name="heart-filled" className="text-primary size-4" />
+								) : null}
+								{toTry ? (
+									<Icon
+										name="bookmark-filled"
+										data-to-try=""
+										className="text-primary size-4"
+									/>
+								) : null}
 							</span>
 						) : (
-							<Icon name="heart-filled" className="text-primary size-4" />
+							<>
+								{isFavorite ? (
+									<Icon name="heart-filled" className="text-primary size-4" />
+								) : null}
+								{toTry ? (
+									<Icon
+										name="bookmark-filled"
+										data-to-try=""
+										className="text-primary size-4"
+									/>
+								) : null}
+							</>
 						)
 					) : null}
 				</div>
@@ -96,56 +123,72 @@ export function RecipeCard({
 					<h3
 						className={cn(
 							'text-list-name min-w-0 font-medium',
-							heartClipped && 'max-md:flex',
+							iconsClipped && 'max-md:flex',
 						)}
 					>
 						<span ref={nameRef} className="line-clamp-3 md:line-clamp-2">
 							{/* Its own element, so the name reads as itself apart from the
-							    heart's words. */}
+							    status icons' words. */}
 							<span>{title}</span>
-							{isFavorite && (
-								// On a phone the heart follows the name, and says so to a
-								// screen reader. A name cut at three lines cuts it off
-								// too, so a second one then ends the third line.
-								<span className="md:hidden">
-									<Icon
-										name="heart-filled"
-										data-favorite=""
-										className="text-primary ml-2 inline-block size-3.5 align-baseline"
-									/>
-									<span className="sr-only"> Favorite</span>
-								</span>
+							{hasStatusIcon && (
+								<>
+									{/* On a phone the heart and bookmark follow the name. On
+									    desktop they sit in the card slot above, so only the
+									    screen-reader labels stay here after the title. */}
+									{isFavorite && (
+										<>
+											<Icon
+												name="heart-filled"
+												data-favorite=""
+												aria-hidden="true"
+												className="text-primary ml-2 inline-block size-3.5 align-baseline md:hidden"
+											/>
+											<span className="sr-only"> Favorite</span>
+										</>
+									)}
+									{toTry && (
+										<>
+											<Icon
+												name="bookmark-filled"
+												data-to-try=""
+												aria-hidden="true"
+												className={cn(
+													'text-primary inline-block size-3.5 align-baseline md:hidden',
+													isFavorite ? 'ml-1' : 'ml-2',
+												)}
+											/>
+											<span className="sr-only"> To try</span>
+										</>
+									)}
+								</>
 							)}
 						</span>
-						{heartClipped ? (
-							<Icon
-								name="heart-filled"
-								data-favorite="end"
-								className="text-primary mb-1.5 ml-1 size-3.5 shrink-0 self-end md:hidden"
-							/>
+						{iconsClipped ? (
+							<span className="mb-1.5 ml-1 inline-flex shrink-0 items-center gap-1 self-end md:hidden">
+								{isFavorite ? (
+									<Icon
+										name="heart-filled"
+										data-favorite="end"
+										className="text-primary size-3.5 shrink-0"
+									/>
+								) : null}
+								{toTry ? (
+									<Icon
+										name="bookmark-filled"
+										data-to-try="end"
+										className="text-primary size-3.5 shrink-0"
+									/>
+								) : null}
+							</span>
 						) : null}
 					</h3>
 				</div>
 
-				{phoneTime || description || toTry ? (
+				{phoneTime || description ? (
 					<p
 						data-recipe-meta=""
 						className="text-muted-foreground mt-[3px] flex min-w-0 items-center gap-2.5 text-[0.90625rem] leading-snug md:hidden"
 					>
-						{toTry ? (
-							<span
-								data-to-try=""
-								className="inline-flex shrink-0 items-center gap-1 font-medium"
-							>
-								<Icon
-									name="bookmark-filled"
-									size="xs"
-									aria-hidden="true"
-									className="text-primary"
-								/>
-								To try
-							</span>
-						) : null}
 						{phoneTime ? (
 							<span className="shrink-0 font-semibold">{phoneTime}</span>
 						) : null}
@@ -161,28 +204,14 @@ export function RecipeCard({
 					</p>
 				)}
 
-				<div className="mt-auto hidden items-center gap-3 pt-2 md:flex">
-					{(totalTime != null || showUnknownTime) && (
+				{(totalTime != null || showUnknownTime) && (
+					<div className="mt-auto hidden items-center gap-3 pt-2 md:flex">
 						<span className="text-muted-foreground text-label flex items-center gap-1">
 							<Icon name="clock" size="xs" />
 							{totalTime != null ? formatDuration(totalTime) : 'Time unknown'}
 						</span>
-					)}
-					{toTry && (
-						<span
-							data-to-try=""
-							className="text-muted-foreground text-label flex items-center gap-1"
-						>
-							<Icon
-								name="bookmark-filled"
-								size="xs"
-								aria-hidden="true"
-								className="text-primary"
-							/>
-							To try
-						</span>
-					)}
-				</div>
+					</div>
+				)}
 			</div>
 		</PushLink>
 	)

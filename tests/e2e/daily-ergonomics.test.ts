@@ -570,12 +570,11 @@ test('Inline Recipe notes add, edit, offline error, and Demo user support', asyn
 
 	await page.goto(`/recipes/${recipe.id}`)
 
-	// Duration cue is an interactive green underlined timer button (#570).
+	// Duration cue is an interactive green tinted timer pill (#570 / UX cleanup).
 	const cue = page.getByTestId('cooking-duration-cue')
 	await expect(cue).toHaveText('for 10 minutes')
 	await expect(cue).toHaveRole('button')
 	await expect(cue).toHaveCSS('font-weight', '600')
-	await expect(cue).toHaveCSS('text-decoration-line', 'underline')
 	await expect(cue).toHaveCSS('color', 'rgb(31, 90, 61)')
 
 	// Add a note inline as a Demo user.

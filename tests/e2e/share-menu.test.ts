@@ -155,7 +155,7 @@ test('share a dinner, sign in, save, edit, cook and plan an independent Menu on 
 			.click()
 		await expect(page.getByRole('button', { name: 'Scale 1.5×' })).toBeVisible()
 		await expect(
-			page.getByRole('checkbox', { name: 'chickpeas', exact: true }),
+			page.getByRole('checkbox', { name: /chickpeas/ }),
 		).toContainText('600 g chickpeas')
 		await expect(page.getByText('Serve warm with flatbread.')).toBeVisible()
 		await expect(
@@ -211,11 +211,11 @@ test('share a dinner, sign in, save, edit, cook and plan an independent Menu on 
 			.first()
 			.click()
 		await expect(
-			page.getByRole('checkbox', { name: 'chickpeas', exact: true }),
+			page.getByRole('checkbox', { name: /chickpeas/ }),
 		).toContainText('600 g chickpeas')
-		await page.getByRole('checkbox', { name: 'chickpeas', exact: true }).click()
+		await page.getByRole('checkbox', { name: /chickpeas/ }).click()
 		await expect(
-			page.getByRole('checkbox', { name: 'chickpeas', exact: true }),
+			page.getByRole('checkbox', { name: /chickpeas/ }),
 		).toBeChecked()
 		await page
 			.locator('[data-step-id]', { hasText: 'Warm the chickpeas' })

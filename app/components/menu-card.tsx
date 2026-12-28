@@ -1,6 +1,11 @@
 import { PushLink } from './push-link.tsx'
 import { Icon } from './ui/icon.tsx'
 
+export function formatGuestCount(count?: number | null): string | null {
+	if (!count || count <= 0) return null
+	return count === 1 ? '1 guest' : `${count} guests`
+}
+
 type MenuCardProps = {
 	id: string
 	title: string
@@ -16,11 +21,12 @@ export function MenuCard({
 	defaultGuestCount,
 	recipes = [],
 }: MenuCardProps) {
-	// On a phone the line under the title counts the Recipes, then gives the
-	// description, or names the Recipes when there is none.
+	// The line under the title counts the Recipes and gives the description, or
+	// names the Recipes when there is no description.
 	const count = recipes.length
-	const summary =
-		description || recipes.map((recipe) => recipe.title).join(', ')
+	const recipeNames = recipes.map((recipe) => recipe.title).join(', ')
+	const summary = description || recipeNames
+	const guestLabel = formatGuestCount(defaultGuestCount)
 	return (
 		<PushLink
 			to={`/recipes/menus/${id}`}
@@ -35,11 +41,14 @@ export function MenuCard({
 					<h3 className="text-list-name min-w-0 flex-1 font-medium">
 						<span className="line-clamp-3 md:line-clamp-2">{title}</span>
 					</h3>
-					{defaultGuestCount ? (
+					{guestLabel ? (
 						<span className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs tabular-nums md:hidden">
 							<Icon name="avatar" size="xs" />
 							{defaultGuestCount}
-							<span className="sr-only"> guests</span>
+							<span className="sr-only">
+								{' '}
+								{defaultGuestCount === 1 ? 'guest' : 'guests'}
+							</span>
 						</span>
 					) : null}
 				</div>
@@ -60,18 +69,31 @@ export function MenuCard({
 					</p>
 				) : null}
 
-				{description && (
+				{description ? (
 					<p className="text-muted-foreground hidden md:mt-1 md:line-clamp-3 md:block md:text-sm">
 						{description}
 					</p>
-				)}
+				) : null}
 
-				{defaultGuestCount ? (
+				{recipeNames ? (
+					<p className="text-muted-foreground hidden md:mt-1 md:line-clamp-2 md:block md:text-sm">
+						{recipeNames}
+					</p>
+				) : null}
+
+				{count > 0 || guestLabel ? (
 					<div className="mt-auto hidden items-center gap-3 pt-2 md:flex">
-						<span className="text-muted-foreground text-label flex items-center gap-1">
-							<Icon name="avatar" size="xs" />
-							{defaultGuestCount} guests
-						</span>
+						{count > 0 ? (
+							<span className="text-muted-foreground text-label font-semibold">
+								{count} {count === 1 ? 'Recipe' : 'Recipes'}
+							</span>
+						) : null}
+						{guestLabel ? (
+							<span className="text-muted-foreground text-label flex items-center gap-1">
+								<Icon name="avatar" size="xs" />
+								{guestLabel}
+							</span>
+						) : null}
 					</div>
 				) : null}
 			</div>

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useFetcher, useLocation, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Icon } from '#app/components/ui/icon.tsx'
@@ -32,11 +33,88 @@ function siblingHref(
 	return `/recipes/${item.recipeId}?${params.toString()}`
 }
 
+export function findActiveMealItem(
+	mealContext: MealDishContext,
+	activeRecipeId: string,
+	requestedItemId: string | null,
+) {
+	return (
+		(requestedItemId
+			? mealContext.items.find(
+					(item) =>
+						item.id === requestedItemId && item.recipeId === activeRecipeId,
+				)
+			: undefined) ??
+		mealContext.items.find((item) => item.recipeId === activeRecipeId) ??
+		null
+	)
+}
+
+export function mealItemCookedFetcherKey(itemId: string) {
+	return `meal-item-cooked:${itemId}`
+}
+
 /**
- * Slim top pill bar rendered on a Recipe opened from a multi-dish Meal on Plan.
- * Switches between sibling Recipes via `replace: true` so Back returns
- * straight to `/plan`, while preserving each dish's scale multiplier and
- * local cooking progress.
+ * Shared optimistic cooked-state hook so the Recipe primary CTA, bottom finish
+ * action, and slim sticky dish switcher stay in sync through one keyed fetcher.
+ */
+export function useMealItemCooked(
+	activeItem: MealDishContext['items'][number] | null,
+	{ showErrorToast = true }: { showErrorToast?: boolean } = {},
+) {
+	const fetcher = useFetcher<{ status?: string }>({
+		key: activeItem
+			? mealItemCookedFetcherKey(activeItem.id)
+			: 'meal-item-cooked:none',
+	})
+
+	useFetcherSettled(fetcher, (result) => {
+		if (!showErrorToast) return
+		if (!result || result.status !== 'success') {
+			toast.error('Couldn’t update cooked status. Try again.', {
+				id: 'meal-item-cooked-error',
+			})
+		}
+	})
+
+	const optimisticItemId = fetcher.formData?.get('itemId')
+	const optimisticCooked =
+		activeItem && optimisticItemId === activeItem.id && fetcher.formData
+			? fetcher.formData.get('cooked') === 'true'
+			: null
+	const cooked = activeItem ? (optimisticCooked ?? activeItem.cooked) : false
+
+	function toggleCooked() {
+		if (!activeItem) return
+		haptic(cooked ? 'selection' : 'success')
+		void fetcher.submit(
+			{
+				intent: 'setItemCooked',
+				itemId: activeItem.id,
+				cooked: String(!cooked),
+			},
+			{ method: 'POST', action: '/plan' },
+		)
+	}
+
+	return {
+		cooked,
+		toggleCooked,
+		pending: fetcher.state !== 'idle',
+		optimisticItemId:
+			typeof optimisticItemId === 'string' ? optimisticItemId : null,
+		optimisticCooked:
+			typeof optimisticItemId === 'string' && fetcher.formData
+				? fetcher.formData.get('cooked') === 'true'
+				: null,
+	}
+}
+
+/**
+ * Slim single-row sticky dish switcher rendered on a Recipe opened from a
+ * multi-dish Meal on Plan. Switches between sibling Recipes via `replace: true`
+ * so Back returns straight to `/plan`, while preserving each dish's scale
+ * multiplier and local cooking progress.
  */
 export function MealDishSwitcher({
 	mealContext,
@@ -47,43 +125,50 @@ export function MealDishSwitcher({
 }) {
 	const location = useLocation()
 	const [searchParams] = useSearchParams()
-	const cookedFetcher = useFetcher<{ status?: string }>()
 	const requestedItemId = searchParams.get('mealItemId')
-	const activeItem =
-		(requestedItemId
-			? mealContext.items.find(
-					(item) =>
-						item.id === requestedItemId && item.recipeId === activeRecipeId,
-				)
-			: undefined) ??
-		mealContext.items.find((item) => item.recipeId === activeRecipeId)
-
-	useFetcherSettled(cookedFetcher, (result) => {
-		if (!result || result.status !== 'success') {
-			toast.error('Couldn’t update cooked status. Try again.')
-		}
+	const activeItem = findActiveMealItem(
+		mealContext,
+		activeRecipeId,
+		requestedItemId,
+	)
+	const { optimisticItemId, optimisticCooked } = useMealItemCooked(activeItem, {
+		showErrorToast: false,
 	})
+	const navRef = useRef<HTMLElement>(null)
+	const [stickyTop, setStickyTop] = useState<number>(0)
 
-	const optimisticItemId = cookedFetcher.formData?.get('itemId')
-	const optimisticCooked =
-		typeof optimisticItemId === 'string' && cookedFetcher.formData
-			? cookedFetcher.formData.get('cooked') === 'true'
-			: null
+	useLayoutEffect(() => {
+		const header = document.querySelector('[data-site-header]')
+		if (!header) return
+		const measure = () => {
+			const rect = header.getBoundingClientRect()
+			const isSticky = window.getComputedStyle(header).position === 'sticky'
+			setStickyTop(isSticky ? Math.max(0, Math.round(rect.height)) : 0)
+		}
+		measure()
+		const observer = new ResizeObserver(measure)
+		observer.observe(header)
+		window.addEventListener('resize', measure)
+		return () => {
+			observer.disconnect()
+			window.removeEventListener('resize', measure)
+		}
+	}, [])
 
 	const isCooked = (item: { id: string; cooked: boolean }) =>
 		optimisticItemId === item.id && optimisticCooked !== null
 			? optimisticCooked
 			: item.cooked
 
-	const activeCooked = activeItem ? isCooked(activeItem) : false
-
 	return (
 		<nav
+			ref={navRef}
 			aria-label="Meal dishes"
 			data-testid="meal-dish-switcher"
-			className="border-border/60 mb-4 flex flex-col items-stretch gap-2 border-b pb-3 sm:flex-row sm:items-center print:hidden"
+			style={{ top: stickyTop }}
+			className="bg-background border-border/60 wide:mx-0 wide:px-0 sticky z-30 -mx-4 mb-4 flex items-center border-b px-4 py-1.5 sm:-mx-8 sm:px-8 print:hidden"
 		>
-			<div className="-m-1 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto p-1">
+			<div className="-m-1 flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden">
 				{mealContext.items.map((item) => {
 					const active = activeItem
 						? item.id === activeItem.id
@@ -117,40 +202,6 @@ export function MealDishSwitcher({
 					)
 				})}
 			</div>
-
-			{activeItem ? (
-				<button
-					type="button"
-					aria-pressed={activeCooked}
-					aria-label={
-						activeCooked
-							? `Mark ${activeItem.recipeTitle} not cooked`
-							: `Mark ${activeItem.recipeTitle} cooked`
-					}
-					onClick={() => {
-						haptic(activeCooked ? 'selection' : 'success')
-						void cookedFetcher.submit(
-							{
-								intent: 'setItemCooked',
-								itemId: activeItem.id,
-								cooked: String(!activeCooked),
-							},
-							{ method: 'POST', action: '/plan' },
-						)
-					}}
-					className={cn(
-						'desktop:min-h-9 flex min-h-11 shrink-0 items-center justify-center gap-1.5 self-start rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors sm:self-auto',
-						activeCooked
-							? 'border-primary/30 bg-primary-tint text-primary'
-							: 'border-border bg-card text-foreground hover:bg-muted',
-					)}
-				>
-					{activeCooked ? (
-						<Icon name="check" className="size-3.5 shrink-0" />
-					) : null}
-					{activeCooked ? 'Cooked' : 'Mark cooked'}
-				</button>
-			) : null}
 		</nav>
 	)
 }

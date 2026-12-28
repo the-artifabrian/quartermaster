@@ -75,10 +75,7 @@ for (const width of [390, 1280]) {
 		})
 		await page.setViewportSize({ width, height: 844 })
 		await page.goto(`/recipes/${pasta.id}?scale=2`)
-		const ingredient = page.getByRole('checkbox', {
-			name: 'pasta',
-			exact: true,
-		})
+		const ingredient = page.getByRole('checkbox', { name: /pasta/ })
 		const step = page
 			.locator('[data-step-id]')
 			.filter({ hasText: 'Boil for 10 minutes' })
@@ -96,7 +93,7 @@ for (const width of [390, 1280]) {
 		await expect(page.getByRole('button', { name: 'Scale 2×' })).toBeVisible()
 		await page.getByRole('link', { name: 'Lemon sauce', exact: true }).click()
 		await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0)
-		await page.getByRole('checkbox', { name: 'lemon', exact: true }).click()
+		await page.getByRole('checkbox', { name: /lemon/ }).click()
 		await page.goBack()
 		await expect(ingredient).toBeChecked()
 		await expect(step).toBeChecked()
@@ -114,9 +111,7 @@ for (const width of [390, 1280]) {
 		await page.keyboard.press('Escape')
 		await expect(page.getByTestId('cooking-duration-cue')).toBeVisible()
 		await page.getByRole('link', { name: 'Lemon sauce', exact: true }).click()
-		await expect(
-			page.getByRole('checkbox', { name: 'lemon', exact: true }),
-		).toBeChecked()
+		await expect(page.getByRole('checkbox', { name: /lemon/ })).toBeChecked()
 		// Direct cooking checks/reset must not write Recipe, Plan or Shopping.
 		expect(
 			await prisma.recipe.findUnique({
@@ -275,7 +270,7 @@ test('editing a step mid-cook keeps the other checks, every row id, and a row ad
 		},
 	})
 	const ingredient = (name: string) =>
-		page.getByRole('checkbox', { name, exact: true })
+		page.getByRole('checkbox', { name: new RegExp(name) })
 	const step = (text: string) =>
 		page
 			.locator('[data-step-id]')

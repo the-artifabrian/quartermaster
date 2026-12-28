@@ -3,16 +3,51 @@ import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
 import { ResponsiveOverlay } from '#app/components/ui/responsive-overlay.tsx'
+import { scaleAmountKitchen } from '#app/utils/fractions.ts'
 import {
 	formatScaleMultiplier,
 	ScaleMultiplierSchema,
 } from '#app/utils/menu-validation.ts'
+import {
+	convertTemperatures,
+	convertToMetric,
+} from '#app/utils/metric-conversion.ts'
 import { cn } from '#app/utils/misc.tsx'
 import {
 	formatTargetYieldAmount,
 	scaledYield,
 } from '#app/utils/target-yield.ts'
-import { Chip } from './ui/chip.tsx'
+import { Chip, chipClassName } from './ui/chip.tsx'
+
+/**
+ * Returns true when a Recipe has at least one parseable non-heading ingredient
+ * unit or Fahrenheit instruction temperature that `Metric` can actually convert.
+ */
+export function hasConvertibleUnitsOrTemps(recipe: {
+	ingredients: Array<{
+		amount?: string | null
+		unit?: string | null
+		name: string
+		isHeading?: boolean
+	}>
+	instructions: Array<{ content: string }>
+}): boolean {
+	const hasConvertibleIngredient = recipe.ingredients.some((ingredient) => {
+		if (ingredient.isHeading || !ingredient.amount || !ingredient.unit) {
+			return false
+		}
+		const kitchen = scaleAmountKitchen(ingredient.amount, 1, ingredient.unit)
+		if (kitchen?.value == null) return false
+		return (
+			convertToMetric(kitchen.value, ingredient.unit, ingredient.name) !== null
+		)
+	})
+	if (hasConvertibleIngredient) return true
+	return recipe.instructions.some(
+		(instruction) =>
+			convertTemperatures(instruction.content) !== instruction.content,
+	)
+}
 
 const SCALE_STEP = 0.5
 const SCALE_DRAFT_PATTERN = /^(?:0|[1-9]\d{0,2})?(?:[.,]\d{0,2})?$/
@@ -262,8 +297,8 @@ export function RecipeIngredientsControls({
 					Ingredients
 				</h2>
 
-				{/* On its own line, Scale's word starts on the content edge. */}
-				<div className="wide:basis-full wide:-ml-2 wide:gap-2 ml-auto flex shrink-0 items-center gap-1">
+				{/* On its own line, Scale's pill starts on the content edge. */}
+				<div className="wide:basis-full wide:ml-0 ml-auto flex shrink-0 items-center gap-1.5">
 					<ResponsiveOverlay
 						open={open}
 						onOpenChange={handleOpenChange}
@@ -271,10 +306,14 @@ export function RecipeIngredientsControls({
 							<button
 								type="button"
 								aria-label={`Scale ${displayedMultiplier}×`}
-								className="text-muted-foreground hover:text-foreground focus-visible:ring-ring text-label wide:ml-0 ml-auto flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 transition-colors focus-visible:ring-2 focus-visible:outline-hidden print:hidden"
+								className={cn(
+									chipClassName(scaleMultiplier !== 1, 'tint'),
+									'wide:ml-0 ml-auto shrink-0 gap-1 px-3 font-medium print:hidden',
+									scaleMultiplier === 1 && 'text-foreground',
+								)}
 							>
 								<span>Scale</span>
-								<span className="text-foreground tabular-nums">
+								<span className="font-semibold tabular-nums">
 									{displayedMultiplier}×
 								</span>
 								<Icon name="chevron-down" size="xs" aria-hidden="true" />
@@ -305,7 +344,10 @@ export function RecipeIngredientsControls({
 							pressed={useMetric}
 							tone="tint"
 							onClick={onToggleMetric}
-							className="shrink-0 print:hidden"
+							className={cn(
+								'shrink-0 print:hidden',
+								!useMetric && 'text-muted-foreground font-normal',
+							)}
 						>
 							Metric
 						</Chip>

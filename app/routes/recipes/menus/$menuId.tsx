@@ -23,6 +23,7 @@ import {
 } from 'react-router'
 import { toast } from 'sonner'
 import { AddToPlanPicker } from '#app/components/add-to-plan-picker.tsx'
+import { formatGuestCount } from '#app/components/menu-card.tsx'
 import { MenuContents } from '#app/components/menu-contents.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
@@ -382,7 +383,7 @@ export default function MenuDetail({
 			{menu.defaultGuestCount ? (
 				<p className="text-muted-foreground phone:mt-2 text-label mt-1 flex items-center gap-1.5">
 					<Icon name="avatar" size="xs" />
-					Usually for {menu.defaultGuestCount} guests
+					Usually for {formatGuestCount(menu.defaultGuestCount)}
 				</p>
 			) : null}
 

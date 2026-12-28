@@ -187,7 +187,7 @@ test.describe('a Recipe at a 1280px layout with a mouse', () => {
 		expect(order).toEqual([
 			'Add to Plan',
 			'Add to favorites',
-			'Add to To try',
+			'Save to try',
 			'Edit Recipe',
 			'Copy Recipe',
 			'Share',

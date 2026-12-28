@@ -60,8 +60,10 @@ test('every unchecked ingredient offers Shopping, and nothing claims availabilit
 	expect(
 		screen.getAllByRole('button', { name: 'Add to Shopping' }),
 	).toHaveLength(1)
-	expect(screen.getByRole('checkbox', { name: 'rhubarb' })).toBeVisible()
-	expect(screen.getByRole('checkbox', { name: 'sugar' })).toBeVisible()
+	expect(screen.getByRole('checkbox', { name: '500 g rhubarb' })).toBeVisible()
+	expect(
+		screen.getByRole('checkbox', { name: '200 g sugar, optional' }),
+	).toBeVisible()
 })
 
 test('the anonymous share page offers no Shopping action', () => {
@@ -70,10 +72,10 @@ test('the anonymous share page offers no Shopping action', () => {
 	expect(
 		screen.queryByRole('button', { name: 'Add to Shopping' }),
 	).not.toBeInTheDocument()
-	expect(screen.getByRole('checkbox', { name: 'rhubarb' })).toBeVisible()
+	expect(screen.getByRole('checkbox', { name: '500 g rhubarb' })).toBeVisible()
 })
 
-test('each row reads as one run of text, with the ingredient as its spoken name', () => {
+test('each row reads as one run of text, and its accessible name includes amount and unit', () => {
 	const Stub = createRoutesStub([
 		{
 			path: '/',
@@ -121,9 +123,13 @@ test('each row reads as one run of text, with the ingredient as its spoken name'
 		'2 eggs',
 	])
 	expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
-		'rhubarb',
-		'sugar',
-		'salt',
-		'egg',
+		null,
+		null,
+		null,
+		null,
 	])
+	expect(rows[0]).toHaveAccessibleName('1000 g rhubarb')
+	expect(rows[1]).toHaveAccessibleName('400 g sugar, optional')
+	expect(rows[2]).toHaveAccessibleName('salt, to taste')
+	expect(rows[3]).toHaveAccessibleName('2 eggs')
 })

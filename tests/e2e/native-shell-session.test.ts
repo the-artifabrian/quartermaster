@@ -103,7 +103,7 @@ test.describe('in the iOS app', () => {
 		try {
 			await navigate('/onboarding')
 			await expect(
-				page.getByRole('button', { name: /create an account/i }),
+				page.getByRole('button', { name: /finish setup/i }),
 			).toBeVisible()
 			await expect(page.getByLabel(/remember me/i)).toHaveCount(0)
 
@@ -112,7 +112,7 @@ test.describe('in the iOS app', () => {
 			await page.getByLabel(/^password/i).fill(password)
 			await page.getByLabel(/^confirm password/i).fill(password)
 			await page.getByLabel(/terms/i).check()
-			await page.getByRole('button', { name: /create an account/i }).click()
+			await page.getByRole('button', { name: /finish setup/i }).click()
 			await expect(page).toHaveURL('/recipes')
 
 			await expectCookieToLastAsLongAsTheSession(page, { user: { username } })

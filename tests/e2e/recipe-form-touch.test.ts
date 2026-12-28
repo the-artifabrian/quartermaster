@@ -206,9 +206,9 @@ test('Recipes filters and Settings controls are thumb-sized on a phone', async (
 	)
 
 	await page.goto('/settings/profile')
-	await expectThumbSized(
-		page.getByRole('button', { name: /System|Light|Dark/ }),
-	)
+	await expectThumbSized(page.getByRole('radio', { name: 'System' }))
+	await expectThumbSized(page.getByRole('radio', { name: 'Light' }))
+	await expectThumbSized(page.getByRole('radio', { name: 'Dark' }))
 })
 
 async function createRecipe(user: { id: string; householdId: string }) {

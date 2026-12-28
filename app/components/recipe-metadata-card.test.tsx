@@ -87,3 +87,22 @@ test('the yield follows the scale, in the scale control’s words', () => {
 		'https://www.example.com/bread',
 	)
 })
+
+test('compact RecipeFacts renders one inline strip and omits the source link', () => {
+	render(
+		<RecipeFacts
+			activeTime={20}
+			totalTime={55}
+			yieldAmount={4}
+			yieldLabel="servings"
+			scaleMultiplier={1}
+			sourceUrl="https://www.example.com/soup"
+			compact
+		/>,
+	)
+	const strip = screen.getByTestId('recipe-facts-compact')
+	expect(strip).toHaveTextContent('Active20 min')
+	expect(strip).toHaveTextContent('Total55 min')
+	expect(strip).toHaveTextContent('Makes4 servings')
+	expect(screen.queryByRole('link')).toBeNull()
+})

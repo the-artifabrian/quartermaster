@@ -50,6 +50,12 @@ export function hasConvertibleUnitsOrTemps(recipe: {
 }
 
 const SCALE_STEP = 0.5
+const SCALE_PRESETS = [
+	{ value: 0.5, label: '½×' },
+	{ value: 1, label: '1×' },
+	{ value: 1.5, label: '1½×' },
+	{ value: 2, label: '2×' },
+] as const
 const SCALE_DRAFT_PATTERN = /^(?:0|[1-9]\d{0,2})?(?:[.,]\d{0,2})?$/
 
 function isAllowedScaleDraft(value: string) {
@@ -74,6 +80,8 @@ type RecipeScaleControlProps = {
  */
 export function RecipeScaleControl({
 	scaleMultiplier,
+	yieldAmount,
+	yieldLabel,
 	onScaleMultiplierChange,
 	compact = false,
 	commitRef,
@@ -88,6 +96,15 @@ export function RecipeScaleControl({
 	useEffect(() => {
 		setDraft(displayedValue)
 	}, [displayedValue])
+
+	const parsedDraft = ScaleMultiplierSchema.safeParse(draft)
+	const previewMultiplier = parsedDraft.success
+		? parsedDraft.data
+		: scaleMultiplier
+	const previewYield = scaledYield(previewMultiplier, {
+		yieldAmount,
+		yieldLabel,
+	})
 
 	function commit() {
 		if (draft.trim() === displayedValue) return
@@ -176,30 +193,63 @@ export function RecipeScaleControl({
 	if (compact) return input
 
 	return (
-		<div
-			role="group"
-			aria-label="Recipe scale controls"
-			className="flex items-center justify-center gap-2"
-		>
-			<button
-				type="button"
-				aria-label="Decrease Recipe scale"
-				disabled={scaleMultiplier <= SCALE_STEP}
-				onClick={() => adjustScale(-SCALE_STEP)}
-				className="border-input hover:bg-muted focus-visible:ring-ring flex size-11 shrink-0 items-center justify-center rounded-md border text-xl leading-none focus-visible:ring-2 focus-visible:outline-hidden disabled:opacity-40"
+		<div className="space-y-3">
+			<div
+				role="group"
+				aria-label="Scale presets"
+				className="grid grid-cols-4 gap-1.5"
 			>
-				−
-			</button>
-			{input}
-			<button
-				type="button"
-				aria-label="Increase Recipe scale"
-				disabled={scaleMultiplier >= 100}
-				onClick={() => adjustScale(SCALE_STEP)}
-				className="border-input hover:bg-muted focus-visible:ring-ring flex size-11 shrink-0 items-center justify-center rounded-md border text-xl leading-none focus-visible:ring-2 focus-visible:outline-hidden disabled:opacity-40"
+				{SCALE_PRESETS.map((preset) => (
+					<Chip
+						key={preset.value}
+						pressed={scaleMultiplier === preset.value}
+						tone="tint"
+						onClick={() => {
+							const formatted = formatScaleMultiplier(preset.value)
+							setDraft(formatted)
+							sentDraft.current = formatted
+							onScaleMultiplierChange(preset.value)
+						}}
+						className="justify-center px-2 tabular-nums"
+					>
+						{preset.label}
+					</Chip>
+				))}
+			</div>
+			<div
+				role="group"
+				aria-label="Recipe scale controls"
+				className="flex items-center justify-center gap-2"
 			>
-				+
-			</button>
+				<button
+					type="button"
+					aria-label="Decrease Recipe scale"
+					disabled={scaleMultiplier <= SCALE_STEP}
+					onClick={() => adjustScale(-SCALE_STEP)}
+					className="border-input hover:bg-muted focus-visible:ring-ring flex size-11 shrink-0 items-center justify-center rounded-md border text-xl leading-none focus-visible:ring-2 focus-visible:outline-hidden disabled:opacity-40"
+				>
+					−
+				</button>
+				{input}
+				<button
+					type="button"
+					aria-label="Increase Recipe scale"
+					disabled={scaleMultiplier >= 100}
+					onClick={() => adjustScale(SCALE_STEP)}
+					className="border-input hover:bg-muted focus-visible:ring-ring flex size-11 shrink-0 items-center justify-center rounded-md border text-xl leading-none focus-visible:ring-2 focus-visible:outline-hidden disabled:opacity-40"
+				>
+					+
+				</button>
+			</div>
+			{previewYield ? (
+				<p
+					data-testid="scale-makes-preview"
+					aria-live="polite"
+					className="text-muted-foreground text-center text-sm tabular-nums"
+				>
+					Makes {previewYield.amount} {previewYield.label}
+				</p>
+			) : null}
 		</div>
 	)
 }
@@ -308,7 +358,7 @@ export function RecipeIngredientsControls({
 								aria-label={`Scale ${displayedMultiplier}×`}
 								className={cn(
 									chipClassName(scaleMultiplier !== 1, 'tint'),
-									'wide:ml-0 ml-auto shrink-0 gap-1 px-3 font-medium print:hidden',
+									'wide:ml-0 phone:px-2.5 ml-auto shrink-0 gap-1 px-3 font-medium print:hidden',
 									scaleMultiplier === 1 && 'text-foreground',
 								)}
 							>
@@ -345,7 +395,7 @@ export function RecipeIngredientsControls({
 							tone="tint"
 							onClick={onToggleMetric}
 							className={cn(
-								'shrink-0 print:hidden',
+								'phone:px-3 shrink-0 print:hidden',
 								!useMetric && 'text-muted-foreground font-normal',
 							)}
 						>

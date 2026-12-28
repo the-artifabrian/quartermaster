@@ -28,6 +28,19 @@ export type RecipeTimer = {
 	notified?: boolean
 	/** True when owned by iOS 26+ AlarmKit (system owns the alert sound). */
 	nativeBacked?: boolean
+	/** Optional Meal context preserved so tapping the tray returns there. */
+	mealId?: string
+	mealItemId?: string
+}
+
+export function timerRecipeHref(
+	timer: Pick<RecipeTimer, 'recipeId' | 'mealId' | 'mealItemId'>,
+): string {
+	const params = new URLSearchParams()
+	if (timer.mealId) params.set('mealId', timer.mealId)
+	if (timer.mealItemId) params.set('mealItemId', timer.mealItemId)
+	const qs = params.toString()
+	return qs ? `/recipes/${timer.recipeId}?${qs}` : `/recipes/${timer.recipeId}`
 }
 
 export const MAX_TIMER_SECONDS = 86_400
@@ -45,6 +58,8 @@ const TimerSchema = z
 		createdAt: z.number().finite(),
 		notified: z.boolean().optional(),
 		nativeBacked: z.boolean().optional(),
+		mealId: z.string().min(1).max(128).optional(),
+		mealItemId: z.string().min(1).max(128).optional(),
 	})
 	.refine((t) => t.status !== 'running' || t.endsAt !== null, {
 		message: 'Running timer requires endsAt',
@@ -99,6 +114,8 @@ export function startTimer(
 		label: string
 		durationSeconds: number
 		nativeBacked?: boolean
+		mealId?: string
+		mealItemId?: string
 	},
 	now: number,
 ): {
@@ -126,6 +143,8 @@ export function startTimer(
 		createdAt: now,
 		notified: false,
 		...(input.nativeBacked ? { nativeBacked: true } : {}),
+		...(input.mealId ? { mealId: input.mealId } : {}),
+		...(input.mealItemId ? { mealItemId: input.mealItemId } : {}),
 	}
 	const filtered = timers.filter((t) => t.id !== id)
 	const overflow = filtered.length - (MAX_TIMERS - 1)

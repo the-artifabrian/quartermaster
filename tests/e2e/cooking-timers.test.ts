@@ -73,8 +73,17 @@ test('In-place step timers start without checking the step, support pause/resume
 	await firstPill.getByRole('button', { name: /Resume/ }).click()
 	await expect(firstPill).toHaveAttribute('data-timer-status', 'running')
 
-	// Stop removes it and hides the empty tray.
+	// Stopping a running timer shows a 5s Undo toast that restores it.
 	await firstPill.getByRole('button', { name: /Stop/ }).click()
+	await expect(tray).toBeHidden()
+	const undoToast = page
+		.locator('.undo-toaster [data-sonner-toast]')
+		.filter({ hasText: 'Stopped Step 1 · 12 min' })
+	await expect(undoToast).toBeVisible()
+	await undoToast.getByRole('button', { name: 'Undo' }).click()
+	await expect(tray).toBeVisible()
+	await tray.getByTestId('recipe-timer-summary').click()
+	await tray.getByRole('button', { name: /Stop/ }).click()
 	await expect(tray).toBeHidden()
 
 	// Keyboard Enter on a duration cue starts a timer without checking the step.
@@ -236,14 +245,25 @@ test('Multi-dish Meal switcher switches siblings via replace, keeps scale/checks
 			.filter({ hasText: 'chicken thighs' }),
 	).toHaveAttribute('aria-checked', 'true')
 
-	// Mark Roast Chicken cooked from the primary button (swapped from Add to Plan).
-	const markCooked = page.getByRole('button', {
+	// Finish bar offers Next: Lemon Potatoes → before marking cooked.
+	const finishBar = page.getByTestId('cooking-finish-actions')
+	await expect(
+		finishBar.getByRole('link', { name: /Next: Lemon Potatoes/ }),
+	).toBeVisible()
+
+	// Mark Roast Chicken cooked from the Finish bar (clears local cooking checks).
+	const markCooked = finishBar.getByRole('button', {
 		name: 'Mark Roast Chicken cooked',
 	})
 	await markCooked.click()
 	await expect(
-		page.getByRole('button', { name: 'Mark Roast Chicken not cooked' }),
+		finishBar.getByRole('button', { name: 'Mark Roast Chicken not cooked' }),
 	).toHaveAttribute('aria-pressed', 'true')
+	await expect(
+		page
+			.locator('#ingredients-list [role="checkbox"]')
+			.filter({ hasText: 'chicken thighs' }),
+	).toHaveAttribute('aria-checked', 'false')
 	await expect
 		.poll(() =>
 			prisma.mealRecipeItem
@@ -645,4 +665,205 @@ test('TestFlight 01ccf748 backward compat keeps tray visible and maps pause/resu
 			).__timerPosts!,
 	)
 	expect(posts.map((p) => p.action)).toEqual(['cancel', 'schedule', 'cancel'])
+})
+
+test('Single-dish Plan meal uses cook-first layout, Now rail, clears To try on Mark cooked, and preserves Metric cookie across SSR', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const monday = parseDate('2026-11-30')
+	const recipe = await prisma.recipe.create({
+		data: {
+			title: 'Braised Lentils',
+			description: 'A deeply savory weeknight pot.',
+			activeTime: 15,
+			totalTime: 45,
+			yieldAmount: 4,
+			yieldLabel: 'servings',
+			sourceUrl: 'https://www.example.com/lentils',
+			toTry: true,
+			userId: user.id,
+			householdId: user.householdId,
+			ingredients: {
+				create: [{ name: 'flour', amount: '1', unit: 'cup', order: 0 }],
+			},
+			instructions: {
+				create: [
+					{ content: 'Preheat oven to 325°F.', order: 0 },
+					{ content: 'Simmer gently for 20 minutes.', order: 1 },
+				],
+			},
+		},
+	})
+	const plan = await prisma.mealPlan.create({
+		data: { householdId: user.householdId, weekStart: monday },
+	})
+	const meal = await prisma.meal.create({
+		data: {
+			mealPlanId: plan.id,
+			date: monday,
+			order: 0,
+			label: 'dinner',
+			recipeItems: {
+				create: {
+					recipeId: recipe.id,
+					recipeTitle: recipe.title,
+					scaleMultiplier: 1,
+					cooked: false,
+					order: 0,
+				},
+			},
+		},
+		include: { recipeItems: true },
+	})
+	const item = meal.recipeItems[0]!
+
+	await page.goto(
+		`/recipes/${recipe.id}?mealId=${meal.id}&mealItemId=${item.id}`,
+	)
+
+	// No MealDishSwitcher for single-dish Meal; compact facts & tucked about section.
+	await expect(page.getByTestId('meal-dish-switcher')).toHaveCount(0)
+	await expect(page.getByTestId('recipe-facts-compact')).toBeVisible()
+	await expect(page.getByTestId('recipe-plan-about')).toContainText(
+		'A deeply savory weeknight pot.',
+	)
+	await expect(
+		page.getByTestId('recipe-plan-about').getByRole('link', {
+			name: 'example.com',
+		}),
+	).toBeVisible()
+	// Favorite button exposes aria-pressed.
+	await expect(
+		page.locator('[data-nav-bar]').getByRole('button', {
+			name: 'Add to favorites',
+		}),
+	).toHaveAttribute('aria-pressed', 'false')
+
+	// Toggle Metric -> reload SSR HTML renders 165°C with exact 325°F original alternate.
+	const metricChip = page.getByRole('button', { name: 'Metric' })
+	await hydrated(metricChip)
+	await metricChip.click()
+	await expect(metricChip).toHaveAttribute('aria-pressed', 'true')
+	const ssrHtml = await (
+		await page.request.get(
+			`/recipes/${recipe.id}?mealId=${meal.id}&mealItemId=${item.id}`,
+		)
+	).text()
+	expect(ssrHtml).toContain('165°C')
+	expect(ssrHtml).toContain('325°F')
+	await page.reload()
+	const tempCue = page.getByRole('button', {
+		name: '165°C, converts to 325°F',
+	})
+	await hydrated(tempCue)
+	await expect(tempCue).toBeVisible()
+	await tempCue.press('Enter')
+	await expect(page.getByTestId('inline-temperature-alt')).toHaveText(
+		'(325°F)',
+	)
+
+	// Checking step 1 activates the quiet "Now" left rail on step 2.
+	const step1 = page.locator('[data-step-id]').nth(0)
+	const step2 = page.locator('[data-step-id]').nth(1)
+	await step1.getByRole('checkbox').click()
+	await expect(step2).toHaveAttribute('data-current-step', 'true')
+	await expect(step2.getByRole('checkbox')).toHaveAttribute(
+		'aria-current',
+		'step',
+	)
+
+	// Mark cooked from the Finish bar clears To try and shows the combined toast.
+	await page
+		.getByTestId('cooking-finish-actions')
+		.getByRole('button', { name: 'Mark Braised Lentils cooked' })
+		.click()
+	await expect(
+		page.getByText('Marked cooked · removed from To try'),
+	).toBeVisible()
+	await expect
+		.poll(() =>
+			prisma.recipe
+				.findUniqueOrThrow({ where: { id: recipe.id }, select: { toTry: true } })
+				.then((r) => r.toTry),
+		)
+		.toBe(false)
+})
+
+test('Household Menu Recipe links pass menuId/menuItemId and render sibling switcher with dish note', async ({
+	page,
+	login,
+}) => {
+	const user = await login()
+	const soup = await prisma.recipe.create({
+		data: {
+			title: 'Carrot Soup',
+			userId: user.id,
+			householdId: user.householdId,
+		},
+	})
+	const bread = await prisma.recipe.create({
+		data: {
+			title: 'Garlic Flatbread',
+			userId: user.id,
+			householdId: user.householdId,
+		},
+	})
+	const menu = await prisma.menu.create({
+		data: {
+			title: 'Cozy Friday',
+			titleKey: 'cozy friday',
+			householdId: user.householdId,
+			sections: {
+				create: {
+					name: null,
+					order: 0,
+					items: {
+						create: [
+							{
+								kind: 'recipe',
+								order: 0,
+								recipeId: soup.id,
+								recipeTitle: soup.title,
+								scaleMultiplier: 1.5,
+								note: 'Serve warm with yogurt',
+							},
+							{
+								kind: 'recipe',
+								order: 1,
+								recipeId: bread.id,
+								recipeTitle: bread.title,
+								scaleMultiplier: 1,
+							},
+						],
+					},
+				},
+			},
+		},
+		include: { sections: { include: { items: { orderBy: { order: 'asc' } } } } },
+	})
+	const soupItem = menu.sections[0]!.items[0]!
+
+	await page.goto(`/recipes/menus/${menu.id}`)
+	const soupLink = page.getByRole('link', { name: /Carrot Soup/ })
+	await hydrated(soupLink)
+	await expect(soupLink).toHaveAttribute(
+		'href',
+		`/recipes/${soup.id}?scale=1.5&menuId=${menu.id}&menuItemId=${soupItem.id}`,
+	)
+	await soupLink.click()
+
+	const switcher = page.getByTestId('menu-dish-switcher')
+	await expect(switcher).toBeVisible()
+	await expect(
+		switcher.getByRole('link', { name: /Carrot Soup/ }),
+	).toHaveAttribute('aria-current', 'page')
+	await expect(page.getByTestId('menu-dish-note')).toHaveText(
+		'Serve warm with yogurt',
+	)
+	await switcher.getByRole('link', { name: /Garlic Flatbread/ }).click()
+	await expect(page).toHaveURL(
+		new RegExp(`/recipes/${bread.id}\\?menuId=${menu.id}&menuItemId=`),
+	)
 })

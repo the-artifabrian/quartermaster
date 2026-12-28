@@ -86,7 +86,7 @@ function EnhanceSuggestions({
 			? { description: null, activeTime: null, totalTime: null }
 			: incomingSuggestions,
 	)
-	const fetcher = useFetcher({ key: 'apply-enhancement' })
+	const fetcher = useFetcher({ key: `apply-enhancement:${recipe.id}` })
 
 	// Determine which fields have actual changes
 	const hasDescriptionChange =

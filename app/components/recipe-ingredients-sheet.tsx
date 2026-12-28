@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
 	IngredientList,
 	type IngredientListIngredient,
 } from '#app/components/recipe-ingredient-list.tsx'
 import { BottomSheet } from '#app/components/ui/bottom-sheet.tsx'
+import { Chip } from '#app/components/ui/chip.tsx'
+import { formatScaleMultiplier } from '#app/utils/menu-validation.ts'
 import { cn } from '#app/utils/misc.tsx'
 
 /**
@@ -22,6 +24,7 @@ export function RecipeIngredientsSheet({
 	ratio,
 	recipeId,
 	useMetric,
+	onToggleMetric,
 }: {
 	visible: boolean
 	checkedCount: number
@@ -32,8 +35,16 @@ export function RecipeIngredientsSheet({
 	ratio: number
 	recipeId: string
 	useMetric?: boolean
+	onToggleMetric?: () => void
 }) {
 	const [open, setOpen] = useState(false)
+
+	useEffect(() => {
+		setOpen(false)
+	}, [recipeId])
+
+	const scaleLabel =
+		ratio !== 1 ? `Scaled ${formatScaleMultiplier(ratio)}×` : null
 
 	return (
 		<div className="lg:hidden print:hidden">
@@ -61,7 +72,23 @@ export function RecipeIngredientsSheet({
 				onClose={() => setOpen(false)}
 				labelledBy="ingredients-sheet-title"
 				title="Ingredients"
+				description={scaleLabel ?? undefined}
 			>
+				{onToggleMetric ? (
+					<div className="border-border/40 mb-2 flex items-center justify-end border-b pb-2.5">
+						<Chip
+							pressed={Boolean(useMetric)}
+							tone="tint"
+							onClick={onToggleMetric}
+							className={cn(
+								'shrink-0',
+								!useMetric && 'text-muted-foreground font-normal',
+							)}
+						>
+							Metric
+						</Chip>
+					</div>
+				) : null}
 				<IngredientList
 					ingredients={ingredients}
 					checkedIngredients={checkedIngredients}

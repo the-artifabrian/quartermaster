@@ -265,9 +265,9 @@ export async function setItemCooked(
 ) {
 	if (!cooked) {
 		await db.mealRecipeItem.update({ where: { id: itemId }, data: { cooked } })
-		return
+		return { clearedToTry: false }
 	}
-	await db.$transaction([
+	const [, cleared] = await db.$transaction([
 		db.mealRecipeItem.update({ where: { id: itemId }, data: { cooked: true } }),
 		db.recipe.updateMany({
 			where: {
@@ -277,6 +277,7 @@ export async function setItemCooked(
 			data: { toTry: false },
 		}),
 	])
+	return { clearedToTry: cleared.count > 0 }
 }
 
 /**

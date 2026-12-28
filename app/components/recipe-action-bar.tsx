@@ -15,11 +15,11 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from '#app/components/ui/tooltip.tsx'
+import { useEnhanceFetcher } from '#app/components/enhance-recipe-modal.tsx'
 import { DEMO_BLOCKED_MESSAGE } from '#app/utils/demo.ts'
 import { ScaleMultiplierSchema } from '#app/utils/menu-validation.ts'
 import { cn } from '#app/utils/misc.tsx'
 import { formatRecipeForCopy } from '#app/utils/recipe-copy.ts'
-import { type EnhanceableFields } from '#app/utils/recipe-enhance-llm.server.ts'
 import { browserShareFunctions, shareOrCopy } from '#app/utils/share-link.ts'
 import { navActionButton, navActionIcon } from './nav-bar.tsx'
 import { PushLink } from './push-link.tsx'
@@ -80,16 +80,8 @@ function useRecipeToTry(recipe: { id: string; toTry: boolean }) {
 	return { fetcher, toTry }
 }
 
-/** The suggestion's fetcher, keyed: the page opens its answer. */
-export function useEnhanceFetcher() {
-	return useFetcher<{
-		error: string | null
-		suggestions: EnhanceableFields | null
-	}>({ key: 'enhance-recipe' })
-}
-
 function useRecipeActions(recipe: CopyableRecipe) {
-	const enhanceFetcher = useEnhanceFetcher()
+	const enhanceFetcher = useEnhanceFetcher(recipe.id)
 	const isDemo = useIsDemo()
 	const rootData = useRouteLoaderData('root') as
 		{ requestInfo?: { origin?: string } } | undefined
@@ -211,6 +203,7 @@ function FavoriteButton({
 						variant="ghost"
 						size="icon"
 						aria-label={label}
+						aria-pressed={isFavorite}
 						className={cn(
 							'desktop:w-9',
 							isFavorite && 'text-primary hover:text-primary/80',
@@ -276,6 +269,7 @@ export function RecipeNavActions({
 				variant="ghost"
 				size="icon"
 				aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+				aria-pressed={isFavorite}
 				className={cn(button, isFavorite && 'text-primary')}
 				onClick={() => page?.toggleFavorite(!isFavorite)}
 			>

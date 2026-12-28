@@ -347,18 +347,24 @@ export default function ImportData() {
 						</label>
 
 						{fileError && (
-							<p className="text-foreground-destructive text-label mt-3">
+							<p
+								role="alert"
+								className="text-foreground-destructive text-label mt-3"
+							>
 								{fileError}
 							</p>
 						)}
 						{serverError && !results && (
-							<p className="text-foreground-destructive text-label mt-3">
+							<p
+								role="alert"
+								className="text-foreground-destructive text-label mt-3"
+							>
 								{serverError}
 							</p>
 						)}
 
 						<p className="text-muted-foreground text-label mt-4">
-							Exports don&apos;t include images, so none are imported.
+							Exports don’t include Recipe photos, so none are imported.
 						</p>
 					</div>
 

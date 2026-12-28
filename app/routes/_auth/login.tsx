@@ -254,7 +254,7 @@ export default function LoginPage({ actionData }: Route.ComponentProps) {
 							<div className="phone:pt-1.5 pt-4">
 								<TryDemoButton
 									redirectTo="/login"
-									variant="outline"
+									variant="secondary"
 									className="phone:h-12 w-full"
 								/>
 							</div>
@@ -386,7 +386,7 @@ function PasskeyLogin({
 						await finishLoginRef.current(authResponse, options.rpId)
 					} catch (e) {
 						if (unmounted) return
-						setError(`Couldn't log in with a passkey. ${getErrorMessage(e)}`)
+						setError(`Couldn’t log in with a passkey. ${getErrorMessage(e)}`)
 						rearm()
 					}
 				})
@@ -426,7 +426,7 @@ function PasskeyLogin({
 		} catch (e) {
 			// Closing the prompt or letting it time out leaves the page as it was.
 			if (isPasskeyPromptDismissed(e)) return
-			setError(`Couldn't log in with a passkey. ${getErrorMessage(e)}`)
+			setError(`Couldn’t log in with a passkey. ${getErrorMessage(e)}`)
 		} finally {
 			buttonActive.current = false
 			if (!loggedIn) armAutofill.current()

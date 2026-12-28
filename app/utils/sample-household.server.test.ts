@@ -457,7 +457,7 @@ test('Staples stay off Shopping, and the start of the week is bought', async () 
 		(meal) => weekday(meal.date) > addThroughDay,
 	)
 	expect(lateMeals.length).toBeGreaterThanOrEqual(2)
-	expect(lateMeals.length).toBeLessThanOrEqual(3)
+	expect(lateMeals.length).toBeLessThanOrEqual(4)
 	expect(
 		lateMeals.every((meal) => meal.shoppingContributions.length === 0),
 	).toBe(true)
@@ -495,7 +495,7 @@ test('all 8 sample Recipes are photographed and two are favourites, and the Menu
 							order: 0,
 							note: null,
 							recipeTitle: 'Black bean tacos',
-							scaleMultiplier: 1,
+							scaleMultiplier: 1.5,
 							recipe: { title: 'Black bean tacos' },
 							shoppingLines: [],
 						},
@@ -525,4 +525,80 @@ test('all 8 sample Recipes are photographed and two are favourites, and the Menu
 			],
 		},
 	])
+})
+
+test('curated sample week schedules Friday taco night as a real Menu snapshot, puts a photo Dinner on every day, and includes convertible imperial/°F Recipe', async () => {
+	const { userId, householdId } = await newHousehold()
+	await fillSampleHousehold(prisma, { userId, householdId, today: THURSDAY })
+
+	const menu = await prisma.menu.findFirstOrThrow({
+		where: { householdId, title: 'Friday taco night' },
+		select: { id: true, defaultGuestCount: true },
+	})
+	expect(menu.defaultGuestCount).toBe(6)
+
+	const fridayMeal = await prisma.meal.findFirstOrThrow({
+		where: {
+			mealPlan: { householdId },
+			sourceMenuId: menu.id,
+		},
+		select: {
+			label: true,
+			guestCount: true,
+			servingAt: true,
+			servingTimeZone: true,
+			recipeItems: {
+				orderBy: { order: 'asc' },
+				select: { recipeTitle: true, scaleMultiplier: true },
+			},
+			noteItems: {
+				select: { text: true },
+			},
+		},
+	})
+	expect(fridayMeal.label).toBe('dinner')
+	expect(fridayMeal.guestCount).toBe(6)
+	expect(fridayMeal.servingAt).not.toBeNull()
+	expect(fridayMeal.servingTimeZone).toBe('UTC')
+	expect(fridayMeal.recipeItems).toEqual([
+		{ recipeTitle: 'Black bean tacos', scaleMultiplier: 1.5 },
+		{ recipeTitle: 'Greek salad', scaleMultiplier: 1 },
+	])
+	expect(fridayMeal.noteItems.map((n) => n.text)).toEqual([
+		'Tortilla chips and salsa',
+	])
+
+	// Every weekday (0..6) has a photo-bearing Dinner.
+	const weekStart = getWeekStart(parseDate(THURSDAY))
+	const photoByTitle = new Map(
+		SAMPLE_HOUSEHOLD.recipes.map((r) => [r.title, Boolean(r.photo)]),
+	)
+	const dinners = await prisma.meal.findMany({
+		where: { mealPlan: { householdId }, label: 'dinner' },
+		select: {
+			date: true,
+			recipeItems: {
+				orderBy: { order: 'asc' },
+				select: { recipeTitle: true },
+			},
+		},
+	})
+	for (let day = 0; day < 7; day++) {
+		const dateStr = serializeDate(addDaysUTC(weekStart, day))
+		const dinner = dinners.find((d) => serializeDate(d.date) === dateStr)
+		expect(dinner, `day ${day} should have a dinner`).toBeDefined()
+		const firstTitle = dinner!.recipeItems[0]?.recipeTitle
+		expect(
+			firstTitle && photoByTitle.get(firstTitle),
+			`day ${day} dinner "${firstTitle}" should have a photo`,
+		).toBe(true)
+	}
+
+	// Banana bread uses imperial units and °F temperatures for the Metric toggle.
+	const bananaBread = SAMPLE_HOUSEHOLD.recipes.find(
+		(r) => r.title === 'Banana bread',
+	)
+	expect(bananaBread?.ingredients.some((l) => typeof l === 'string' && l.includes('cup'))).toBe(true)
+	expect(bananaBread?.ingredients.some((l) => typeof l === 'string' && l.includes('oz'))).toBe(true)
+	expect(bananaBread?.steps.some((s) => s.includes('°F'))).toBe(true)
 })

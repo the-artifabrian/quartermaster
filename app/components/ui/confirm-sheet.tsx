@@ -23,6 +23,7 @@ export function ConfirmSheet({
 	title,
 	description,
 	confirmLabel,
+	confirmVariant = 'destructive',
 	cancelLabel = 'Cancel',
 	formId,
 	onConfirm,
@@ -36,6 +37,7 @@ export function ConfirmSheet({
 	/** One line saying what is lost. */
 	description: string
 	confirmLabel: string
+	confirmVariant?: 'destructive' | 'default'
 	cancelLabel?: string
 	formId?: string
 	/** Instead of a form to submit: what the red button does. */
@@ -69,7 +71,7 @@ export function ConfirmSheet({
 					form={formId}
 					name={name}
 					value={value}
-					variant="destructive"
+					variant={confirmVariant}
 					size="lg"
 					className="w-full text-sm"
 					status={pending ? 'pending' : 'idle'}

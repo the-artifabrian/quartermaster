@@ -495,7 +495,7 @@ test.describe('the shared Recipe page on a desktop', () => {
 		expect(columnTop).toBeGreaterThanOrEqual(headerBottom)
 	})
 
-	test('keeps a real user’s ingredients where they were', async ({
+	test('keeps a real user’s ingredients below the pinned header', async ({
 		page,
 		login,
 	}) => {
@@ -504,10 +504,10 @@ test.describe('the shared Recipe page on a desktop', () => {
 		await page.goto(`/share/${recipe.id}`)
 		await hydrated(page.getByRole('main'))
 		const { headerBottom, columnTop } = await pinnedIngredients(page)
-		// lg:top-20, 5px below the 75px header.
+		// calc(var(--pinned-header-bottom, 4rem) + 1rem), 16px below the 75px header.
 		expect({ headerBottom, columnTop }).toEqual({
 			headerBottom: 75,
-			columnTop: 80,
+			columnTop: 91,
 		})
 	})
 })

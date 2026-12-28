@@ -171,6 +171,7 @@ function DemoBannerBar({
 								title="End this demo and sign up?"
 								description="Your demo changes won’t be kept."
 								confirmLabel="Sign up"
+								confirmVariant="default"
 								formId={formId}
 								pending={pending}
 							/>
@@ -179,6 +180,51 @@ function DemoBannerBar({
 				</DemoSignUpForm>
 			</div>
 		</section>
+	)
+}
+
+/**
+ * Inline "Sign up" button for demo dead-ends (e.g. Settings). Opens the same
+ * confirmation sheet as DemoBanner so the demo session ends cleanly before
+ * navigating to /signup.
+ */
+export function DemoSignUpLink({
+	formId = 'demo-inline-signup-form',
+	className,
+}: {
+	formId?: string
+	className?: string
+}) {
+	const [confirming, setConfirming] = useState(false)
+	return (
+		<DemoSignUpForm id={formId} className="inline">
+			{(pending) => (
+				<>
+					<button
+						type="button"
+						disabled={pending}
+						aria-busy={pending || undefined}
+						onClick={() => setConfirming(true)}
+						className={
+							className ??
+							'text-primary ring-ring ring-offset-background -my-3 inline-flex items-center rounded-sm py-3 font-medium underline underline-offset-2 outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-60'
+						}
+					>
+						Sign up
+					</button>
+					<ConfirmSheet
+						open={confirming}
+						onCancel={() => setConfirming(false)}
+						title="End this demo and sign up?"
+						description="Your demo changes won’t be kept."
+						confirmLabel="Sign up"
+						confirmVariant="default"
+						formId={formId}
+						pending={pending}
+					/>
+				</>
+			)}
+		</DemoSignUpForm>
 	)
 }
 

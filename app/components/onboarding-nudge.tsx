@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
+import { useIsDemo } from '#app/components/demo.tsx'
 import { Icon, type IconName } from '#app/components/ui/icon.tsx'
 import { cn } from '#app/utils/misc.tsx'
 import { useUser } from '#app/utils/user.ts'
@@ -16,6 +17,26 @@ function subscribeNudgeStorage(listener: () => void) {
 		listeners.delete(listener)
 		window.removeEventListener('storage', onStorage)
 	}
+}
+
+/**
+ * Quiet, dismissible nudge for Demo visitors on /plan inviting them to try
+ * Shopping → From Plan to see shared ingredients merge and Staples get skipped.
+ */
+export function DemoPlanNudge({ className }: { className?: string }) {
+	const isDemo = useIsDemo()
+	if (!isDemo) return null
+	return (
+		<OnboardingNudge
+			nudgeId="demo-from-plan"
+			icon="cart"
+			title="Try From Plan"
+			description="Open Shopping → From Plan to see shared ingredients merge and Staples get skipped."
+			ctaText="Go to Shopping"
+			ctaHref="/shopping"
+			className={className}
+		/>
+	)
 }
 
 export function OnboardingNudge({

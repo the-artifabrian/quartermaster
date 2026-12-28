@@ -1614,13 +1614,13 @@ test('import-text automatically routes a bare http(s) URL to URL import', async 
 		rawText: `  ${url}  `,
 	})
 	expect(notice.get('imported')).toBe('url')
-	expect(await prisma.recipe.findUniqueOrThrow({ where: { id } })).toMatchObject(
-		{
-			title: 'Smart Captured Soup',
-			sourceUrl: url,
-			toTry: true,
-		},
-	)
+	expect(
+		await prisma.recipe.findUniqueOrThrow({ where: { id } }),
+	).toMatchObject({
+		title: 'Smart Captured Soup',
+		sourceUrl: url,
+		toTry: true,
+	})
 })
 
 test('extract-image ignores oversized rawText sitting in the unified composer', async () => {

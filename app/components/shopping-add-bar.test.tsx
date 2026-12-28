@@ -217,7 +217,9 @@ test('shows "Already sent to Shopping. Remove it from the list." when takeBackQu
 	await userEvent.click(undoButton)
 
 	expect(
-		await screen.findByText('Already sent to Shopping. Remove it from the list.'),
+		await screen.findByText(
+			'Already sent to Shopping. Remove it from the list.',
+		),
 	).toBeVisible()
 	expect(
 		screen.queryByRole('button', { name: 'Undo adding Lemons' }),

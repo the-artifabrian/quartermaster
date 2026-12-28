@@ -114,7 +114,9 @@ test('tucks notes and link behind + Note / link toggle, supports Up/Down reorder
 	])
 
 	await user.click(screen.getByText('200 g flour'))
-	expect(screen.queryByRole('textbox', { name: 'Ingredient 1 notes' })).toBeNull()
+	expect(
+		screen.queryByRole('textbox', { name: 'Ingredient 1 notes' }),
+	).toBeNull()
 	expect(screen.queryByRole('button', { name: 'Link Recipe' })).toBeNull()
 
 	await user.click(screen.getByRole('button', { name: 'Note / link' }))
@@ -146,5 +148,7 @@ test('tucks notes and link behind + Note / link toggle, supports Up/Down reorder
 
 	await user.keyboard('{Enter}')
 	expect(getState()).toHaveLength(3)
-	expect(screen.getByRole('textbox', { name: 'Ingredient 3 name' })).toHaveFocus()
+	expect(
+		screen.getByRole('textbox', { name: 'Ingredient 3 name' }),
+	).toHaveFocus()
 })

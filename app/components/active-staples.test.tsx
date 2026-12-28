@@ -163,7 +163,9 @@ test('adding says so on the row itself, holds focus, and keeps the row in place'
 	// fetcher does.
 	await waitFor(() =>
 		expect(
-			screen.getAllByRole('status').find((el) => el.classList.contains('sr-only')),
+			screen
+				.getAllByRole('status')
+				.find((el) => el.classList.contains('sr-only')),
 		).toHaveTextContent('Apples was added to Next shop.'),
 	)
 	expect(appleButton).toHaveFocus()

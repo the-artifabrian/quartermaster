@@ -226,9 +226,10 @@ describe('ShoppingListRoute', () => {
 		expect(screen.getAllByRole('button', { name: /^From Plan/ })).toHaveLength(
 			1,
 		)
-		expect(
-			screen.getByRole('link', { name: 'From Staples' }),
-		).toHaveAttribute('href', '/staples')
+		expect(screen.getByRole('link', { name: 'From Staples' })).toHaveAttribute(
+			'href',
+			'/staples',
+		)
 	})
 
 	test('shows search from 12 items, uses serif heading when empty, includes clear button, and keeps search when shrinking below 12', async () => {
@@ -328,13 +329,17 @@ describe('ShoppingListRoute', () => {
 			await screen.findByRole('button', { name: 'Search Shopping' }),
 		)
 		await userEvent.type(screen.getByPlaceholderText('Search Shopping…'), 'zzz')
-		expect(screen.getByRole('heading', { name: /No items matching/i })).toBeVisible()
+		expect(
+			screen.getByRole('heading', { name: /No items matching/i }),
+		).toBeVisible()
 
 		await userEvent.click(screen.getByRole('button', { name: 'Clear all' }))
 		expect(
 			screen.getByRole('heading', { name: 'Nothing in Next shop' }),
 		).toBeVisible()
-		expect(screen.queryByRole('heading', { name: /No items matching/i })).toBeNull()
+		expect(
+			screen.queryByRole('heading', { name: /No items matching/i }),
+		).toBeNull()
 		expect(screen.queryByPlaceholderText('Search Shopping…')).toBeNull()
 	})
 })

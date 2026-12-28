@@ -2208,9 +2208,7 @@ test.describe('a 320px phone', () => {
 		})
 		await page.goto('/plan?weekStart=2026-12-28&day=2027-01-01')
 		const header = page.locator('[data-plan-header]')
-		await expect(
-			page.getByText('Dec 28 – Jan 3, 2027').first(),
-		).toBeVisible()
+		await expect(page.getByText('Dec 28 – Jan 3, 2027').first()).toBeVisible()
 		expect(
 			await page.evaluate(() => document.documentElement.scrollWidth),
 		).toBeLessThanOrEqual(320)
@@ -2299,7 +2297,10 @@ test.describe('a 320px phone', () => {
 						b.left < a.right &&
 						a.top < b.bottom &&
 						b.top < a.bottom
-					expect(overlap, `overlap ${name} [${i}]=${JSON.stringify(a)} vs [${parts.indexOf(b)}]=${JSON.stringify(b)}`).toBe(false)
+					expect(
+						overlap,
+						`overlap ${name} [${i}]=${JSON.stringify(a)} vs [${parts.indexOf(b)}]=${JSON.stringify(b)}`,
+					).toBe(false)
 				}
 			}
 			const circle = await box(

@@ -732,8 +732,8 @@ test('mobile keeps Add Meal open and shows an offline error when addTextMeal fai
 	await user.type(input, 'Leftovers')
 	await user.click(within(sheet).getByRole('button', { name: 'Add' }))
 
-	await expect(
-		within(sheet).findByRole('alert'),
-	).resolves.toHaveTextContent('You’re offline, so this Meal wasn’t added.')
+	await expect(within(sheet).findByRole('alert')).resolves.toHaveTextContent(
+		'You’re offline, so this Meal wasn’t added.',
+	)
 	expect(input).toHaveValue('Leftovers')
 })

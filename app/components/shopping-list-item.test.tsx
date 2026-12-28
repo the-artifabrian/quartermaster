@@ -116,9 +116,9 @@ describe('ShoppingListItemCard', () => {
 		expect(
 			await screen.findByText('Waiting to sync · try again once synced'),
 		).toBeVisible()
-		expect(screen.getByRole('menuitem', { name: 'Move to Later' })).toHaveAttribute(
-			'data-disabled',
-		)
+		expect(
+			screen.getByRole('menuitem', { name: 'Move to Later' }),
+		).toHaveAttribute('data-disabled')
 		expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveAttribute(
 			'data-disabled',
 		)

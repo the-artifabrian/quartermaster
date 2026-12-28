@@ -71,7 +71,10 @@ export function SharedRecipeView({
 		try {
 			const legacy = localStorage.getItem('qm-use-metric')
 			if (legacy === null) return
-			if (parseUseMetricCookie(document.cookie) === false && legacy === 'true') {
+			if (
+				parseUseMetricCookie(document.cookie) === false &&
+				legacy === 'true'
+			) {
 				setUseMetric(true)
 				writeUseMetricCookie(true)
 			}

@@ -1089,11 +1089,13 @@ describe('shouldRefreshContribution', () => {
 	const existing = { name: 'flour', quantity: '500', unit: 'g' }
 
 	test('returns false when amount is unchanged', () => {
+		expect(shouldRefreshContribution(existing, { ...existing })).toBe(false)
 		expect(
-			shouldRefreshContribution(existing, { ...existing }),
-		).toBe(false)
-		expect(
-			shouldRefreshContribution(existing, { ...existing }, { neverLower: true }),
+			shouldRefreshContribution(
+				existing,
+				{ ...existing },
+				{ neverLower: true },
+			),
 		).toBe(false)
 	})
 

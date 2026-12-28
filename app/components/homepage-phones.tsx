@@ -265,10 +265,7 @@ function MealOnDay({
 	canMoveDown: boolean
 }) {
 	return (
-		<div
-			data-mock-meal=""
-			className="border-border relative border-t pb-2"
-		>
+		<div data-mock-meal="" className="border-border relative border-t pb-2">
 			<div className="-mb-1 flex min-h-11 items-center">
 				<div className="text-muted-foreground text-label flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 font-semibold">
 					<span>{meal.label}</span>
@@ -477,21 +474,19 @@ export function RecipePhone({ scale, className }: PhoneProps) {
 					</span>
 					<span />
 					<span className="-mr-[11px] flex items-center">
-						{(['heart-filled', 'bookmark', 'dots-horizontal'] as IconName[]).map(
-							(name) => (
-								<span
-									key={name}
-									className={cn(
-										'flex size-11 items-center justify-center',
-										name === 'heart-filled'
-											? 'text-primary'
-											: 'text-foreground',
-									)}
-								>
-									<Icon name={name} className="size-[22px]" />
-								</span>
-							),
-						)}
+						{(
+							['heart-filled', 'bookmark', 'dots-horizontal'] as IconName[]
+						).map((name) => (
+							<span
+								key={name}
+								className={cn(
+									'flex size-11 items-center justify-center',
+									name === 'heart-filled' ? 'text-primary' : 'text-foreground',
+								)}
+							>
+								<Icon name={name} className="size-[22px]" />
+							</span>
+						))}
 					</span>
 				</div>
 			</div>

@@ -314,11 +314,7 @@ export function IngredientFields({
 		sortKey: string,
 		preferred: 'up' | 'down',
 	) => {
-		if (
-			toIndex < 0 ||
-			toIndex >= ingredients.length ||
-			fromIndex === toIndex
-		) {
+		if (toIndex < 0 || toIndex >= ingredients.length || fromIndex === toIndex) {
 			return
 		}
 		const updated = [...ingredients]
@@ -386,7 +382,12 @@ export function IngredientFields({
 										canMoveUp={index > 0}
 										canMoveDown={index < ingredients.length - 1}
 										onMoveUp={() =>
-											moveIngredient(index, index - 1, ingredient.sortKey!, 'up')
+											moveIngredient(
+												index,
+												index - 1,
+												ingredient.sortKey!,
+												'up',
+											)
 										}
 										onMoveDown={() =>
 											moveIngredient(
@@ -422,7 +423,12 @@ export function IngredientFields({
 										canMoveUp={index > 0}
 										canMoveDown={index < ingredients.length - 1}
 										onMoveUp={() =>
-											moveIngredient(index, index - 1, ingredient.sortKey!, 'up')
+											moveIngredient(
+												index,
+												index - 1,
+												ingredient.sortKey!,
+												'up',
+											)
 										}
 										onMoveDown={() =>
 											moveIngredient(
@@ -515,9 +521,9 @@ function SortableIngredientRow({
 	const errorId = `${id}-errors`
 	const hasExtraContent = Boolean(
 		ingredient.notes?.trim() ||
-			ingredient.linkedRecipeId ||
-			errors?.notes?.length ||
-			errors?.linkedRecipeId?.length,
+		ingredient.linkedRecipeId ||
+		errors?.notes?.length ||
+		errors?.linkedRecipeId?.length,
 	)
 	const [extrasOpen, setExtrasOpen] = useState(hasExtraContent)
 	const showExtras = extrasOpen || hasExtraContent
@@ -673,7 +679,7 @@ function SortableIngredientRow({
 								type="button"
 								aria-expanded={false}
 								onClick={() => setExtrasOpen(true)}
-								className="text-muted-foreground hover:text-foreground relative flex min-h-9 items-center gap-1 rounded-md px-1 text-label font-medium transition-colors before:absolute before:inset-x-0 before:-top-1 before:-bottom-1 before:content-['']"
+								className="text-muted-foreground hover:text-foreground text-label relative flex min-h-9 items-center gap-1 rounded-md px-1 font-medium transition-colors before:absolute before:inset-x-0 before:-top-1 before:-bottom-1 before:content-['']"
 							>
 								<Icon name="plus" size="xs" />
 								{allowRecipeLinks ? 'Note / link' : 'Note'}

@@ -598,7 +598,15 @@ test('curated sample week schedules Friday taco night as a real Menu snapshot, p
 	const bananaBread = SAMPLE_HOUSEHOLD.recipes.find(
 		(r) => r.title === 'Banana bread',
 	)
-	expect(bananaBread?.ingredients.some((l) => typeof l === 'string' && l.includes('cup'))).toBe(true)
-	expect(bananaBread?.ingredients.some((l) => typeof l === 'string' && l.includes('oz'))).toBe(true)
+	expect(
+		bananaBread?.ingredients.some(
+			(l) => typeof l === 'string' && l.includes('cup'),
+		),
+	).toBe(true)
+	expect(
+		bananaBread?.ingredients.some(
+			(l) => typeof l === 'string' && l.includes('oz'),
+		),
+	).toBe(true)
 	expect(bananaBread?.steps.some((s) => s.includes('°F'))).toBe(true)
 })

@@ -27,7 +27,10 @@ export function RecipeInstructionsList({
 	useMetric?: boolean
 	onStartTimer?: (match: TimeMatch, stepIndex: number) => void
 	isTimerActive?: (match: TimeMatch, stepIndex: number) => boolean
-	getTimerForCue?: (match: TimeMatch, stepIndex: number) => RecipeTimer | undefined
+	getTimerForCue?: (
+		match: TimeMatch,
+		stepIndex: number,
+	) => RecipeTimer | undefined
 	timerNow?: number
 	onPauseTimer?: (id: string) => void
 	onResumeTimer?: (id: string) => void

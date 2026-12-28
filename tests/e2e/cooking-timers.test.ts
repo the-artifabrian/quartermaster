@@ -760,9 +760,7 @@ test('Single-dish Plan meal uses cook-first layout, Now rail, clears To try on M
 	await hydrated(tempCue)
 	await expect(tempCue).toBeVisible()
 	await tempCue.press('Enter')
-	await expect(page.getByTestId('inline-temperature-alt')).toHaveText(
-		'(325°F)',
-	)
+	await expect(page.getByTestId('inline-temperature-alt')).toHaveText('(325°F)')
 
 	// Checking step 1 activates the quiet "Now" left rail on step 2.
 	const step1 = page.locator('[data-step-id]').nth(0)
@@ -785,7 +783,10 @@ test('Single-dish Plan meal uses cook-first layout, Now rail, clears To try on M
 	await expect
 		.poll(() =>
 			prisma.recipe
-				.findUniqueOrThrow({ where: { id: recipe.id }, select: { toTry: true } })
+				.findUniqueOrThrow({
+					where: { id: recipe.id },
+					select: { toTry: true },
+				})
 				.then((r) => r.toTry),
 		)
 		.toBe(false)
@@ -841,7 +842,9 @@ test('Household Menu Recipe links pass menuId/menuItemId and render sibling swit
 				},
 			},
 		},
-		include: { sections: { include: { items: { orderBy: { order: 'asc' } } } } },
+		include: {
+			sections: { include: { items: { orderBy: { order: 'asc' } } } },
+		},
 	})
 	const soupItem = menu.sections[0]!.items[0]!
 

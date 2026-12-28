@@ -152,7 +152,12 @@ export default function SharedMenu({ loaderData }: Route.ComponentProps) {
 			<h1 className="text-menu-title font-serif break-words">{menu.title}</h1>
 			{menu.defaultGuestCount && (
 				<p className="text-muted-foreground text-label mt-2 inline-flex items-center gap-1.5">
-					<Icon name="avatar" size="sm" aria-hidden="true" className="shrink-0" />
+					<Icon
+						name="avatar"
+						size="sm"
+						aria-hidden="true"
+						className="shrink-0"
+					/>
 					Usually for {menu.defaultGuestCount} guests
 				</p>
 			)}

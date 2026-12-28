@@ -1352,7 +1352,7 @@ describe('meal plan actions', () => {
 				itemId: ownerItem.id,
 				cooked: 'true',
 			}),
-		).toEqual({ status: 'success' })
+		).toEqual({ status: 'success', cooked: true, clearedToTry: false })
 		expect(
 			(
 				await prisma.mealRecipeItem.findUniqueOrThrow({

@@ -88,16 +88,6 @@ function pinnedPlace(page: Page) {
 	})
 }
 
-/** Waits for the offline notice to settle, and returns its box. */
-async function offlineNotice(page: Page) {
-	const notice = page
-		.locator('[data-sonner-toast]')
-		.filter({ hasText: "You're offline" })
-	await expect(notice).toBeVisible()
-	await animationsFinished(page)
-	return box(notice)
-}
-
 /** Records every Need request the page sends. */
 function recordNeedRequests(page: Page) {
 	const sent: string[] = []
@@ -524,9 +514,7 @@ test.describe('the search row', () => {
 		const strip = page.getByTestId('staples-offline-strip')
 		await expect(strip).toBeVisible()
 		await expect(
-			page
-				.locator('[data-sonner-toast]')
-				.filter({ hasText: "You're offline" }),
+			page.locator('[data-sonner-toast]').filter({ hasText: "You're offline" }),
 		).toHaveCount(0)
 		for (const y of [0, 900]) {
 			await scrollTo(page, y)
@@ -563,9 +551,7 @@ test.describe('the search row', () => {
 		const strip = page.getByTestId('staples-offline-strip')
 		await expect(strip).toBeVisible()
 		await expect(
-			page
-				.locator('[data-sonner-toast]')
-				.filter({ hasText: "You're offline" }),
+			page.locator('[data-sonner-toast]').filter({ hasText: "You're offline" }),
 		).toHaveCount(0)
 		const bannerBox = await box(demoBanner)
 		const stripBox = await box(strip)

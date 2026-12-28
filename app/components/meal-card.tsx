@@ -960,15 +960,13 @@ export function MealCard({
 											className={
 												dayOption.isCurrent ? 'disabled:opacity-100' : undefined
 											}
-											aria-label={
-												[
-													dayOption.label,
-													dayOption.isCurrent ? 'current day' : null,
-													dayOption.hasMeals ? 'has Meals' : null,
-												]
-													.filter(Boolean)
-													.join(', ')
-											}
+											aria-label={[
+												dayOption.label,
+												dayOption.isCurrent ? 'current day' : null,
+												dayOption.hasMeals ? 'has Meals' : null,
+											]
+												.filter(Boolean)
+												.join(', ')}
 											onClick={() => {
 												haptic('selection')
 												moveToDate(dayOption.dateStr)

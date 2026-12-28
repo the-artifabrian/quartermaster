@@ -535,7 +535,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 							onChange={(event) => setComposerValue(event.target.value)}
 							placeholder="Paste a link, or the ingredients and steps"
 							rows={4}
-							className="max-h-[360px] min-h-[120px] [field-sizing:content] resize-none"
+							className="[field-sizing:content] max-h-[360px] min-h-[120px] resize-none"
 						/>
 					</div>
 
@@ -661,7 +661,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						</Button>
 					</div>
 
-					<div className="pt-1 text-center not-phone:sm:text-right">
+					<div className="not-phone:sm:text-right pt-1 text-center">
 						<PushLink
 							to="/recipes/new"
 							className="text-muted-foreground hover:text-foreground text-label inline-flex min-h-11 items-center font-medium underline underline-offset-4 transition-colors"

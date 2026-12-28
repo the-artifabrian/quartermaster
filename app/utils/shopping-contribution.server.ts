@@ -166,7 +166,8 @@ function isLarger(
  */
 export function shouldRefreshContribution(
 	contribution: { name: string; quantity: string | null; unit: string | null },
-	line: { name: string; quantity: string | null; unit: string | null } | undefined,
+	line:
+		{ name: string; quantity: string | null; unit: string | null } | undefined,
 	{ neverLower = false }: { neverLower?: boolean } = {},
 ) {
 	const changed = !line || !holdsSameAmount(contribution, line)

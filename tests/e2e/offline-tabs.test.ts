@@ -283,7 +283,9 @@ test('a restarted worker serves the page its own cached data offline', async ({
 	await expect(notice).toHaveCount(0)
 	const staplesStrip = page.getByTestId('staples-offline-strip')
 	await expect(staplesStrip).toBeVisible()
-	await expect(staplesStrip).toContainText('Adding a new Staple needs a connection.')
+	await expect(staplesStrip).toContainText(
+		'Adding a new Staple needs a connection.',
+	)
 	const staplesNavBox = await shoppingNav.boundingBox()
 	const staplesStripBox = await staplesStrip.boundingBox()
 	expect(staplesStripBox!.y).toBeGreaterThanOrEqual(

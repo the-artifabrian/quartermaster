@@ -835,37 +835,37 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 	).toBe('Search Shopping…')
 	await expect(field).toBeFocused()
 	await field.fill('lime')
-	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
-		3,
-	)
+	await expect(
+		page.getByRole('group', { name: /Shopping item$/i }),
+	).toHaveCount(3)
 
 	await page.getByRole('button', { name: 'Done' }).click()
 	await expect(field).toBeHidden()
 	await expect(magnifier).toBeFocused()
-	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
-		15,
-	)
+	await expect(
+		page.getByRole('group', { name: /Shopping item$/i }),
+	).toHaveCount(15)
 
 	// Escape puts it away the same way.
 	await magnifier.click()
 	await field.fill('lime')
-	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
-		3,
-	)
+	await expect(
+		page.getByRole('group', { name: /Shopping item$/i }),
+	).toHaveCount(3)
 	await page.keyboard.press('Escape')
 	await expect(field).toBeHidden()
 	await expect(magnifier).toBeFocused()
-	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
-		15,
-	)
+	await expect(
+		page.getByRole('group', { name: /Shopping item$/i }),
+	).toHaveCount(15)
 
 	// A search narrows the list without reintroducing a header count.
 	await magnifier.click()
 	await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
 	await field.fill('lime')
-	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
-		3,
-	)
+	await expect(
+		page.getByRole('group', { name: /Shopping item$/i }),
+	).toHaveCount(3)
 	await expect(page.locator('[data-shopping-count]')).toHaveCount(0)
 
 	// The other phone deletes a row, leaving 14 (still above the unified 12
@@ -887,9 +887,9 @@ test('the search field waits behind a magnifier from 15 rows, takes focus in the
 	})
 	await reloaded
 	await expect(field).toBeVisible()
-	await expect(page.getByRole('group', { name: /Shopping item$/i })).toHaveCount(
-		3,
-	)
+	await expect(
+		page.getByRole('group', { name: /Shopping item$/i }),
+	).toHaveCount(3)
 
 	// Clearing the entire list hides the field and resets the query so the
 	// empty state shows instead of "No items matching".

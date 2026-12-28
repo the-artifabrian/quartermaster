@@ -902,63 +902,63 @@ export function MealPlanCalendar({
 							hasMobileEdgeNav && 'min-w-0 flex-1',
 						)}
 					>
-					{weekDays.map((date) => {
-						const dateStr = serializeDate(date)
-						const selected = dateStr === selectedDate
-						const today = isToday(date, todayDate)
-						const past = !today && isPast(date, todayDate)
-						const mealCount = shownCount(mealsByDay.get(dateStr))
-						return (
-							<button
-								key={dateStr}
-								type="button"
-								onClick={() => selectDay(dateStr)}
-								aria-pressed={selected}
-								aria-current={today ? 'date' : undefined}
-								aria-label={`Show ${today ? 'Today' : formatWeekdayName(date)}, ${formatMonthDay(date)}, ${mealCount === 0 ? 'no Meals planned' : `${mealCount} ${mealCount === 1 ? 'Meal' : 'Meals'} planned`}`}
-								className="group/day flex min-h-11 min-w-0 flex-col items-center gap-[5px]"
-							>
-								<span
-									className={cn(
-										'text-label font-semibold',
-										today ? 'text-primary' : 'text-muted-foreground',
-									)}
+						{weekDays.map((date) => {
+							const dateStr = serializeDate(date)
+							const selected = dateStr === selectedDate
+							const today = isToday(date, todayDate)
+							const past = !today && isPast(date, todayDate)
+							const mealCount = shownCount(mealsByDay.get(dateStr))
+							return (
+								<button
+									key={dateStr}
+									type="button"
+									onClick={() => selectDay(dateStr)}
+									aria-pressed={selected}
+									aria-current={today ? 'date' : undefined}
+									aria-label={`Show ${today ? 'Today' : formatWeekdayName(date)}, ${formatMonthDay(date)}, ${mealCount === 0 ? 'no Meals planned' : `${mealCount} ${mealCount === 1 ? 'Meal' : 'Meals'} planned`}`}
+									className="group/day flex min-h-11 min-w-0 flex-col items-center gap-[5px]"
 								>
-									{formatWeekdayName(date).slice(0, 3)}
-								</span>
-								{/* Past days are faint, so they never sit on a fill: hover
+									<span
+										className={cn(
+											'text-label font-semibold',
+											today ? 'text-primary' : 'text-muted-foreground',
+										)}
+									>
+										{formatWeekdayName(date).slice(0, 3)}
+									</span>
+									{/* Past days are faint, so they never sit on a fill: hover
 								    turns them muted. */}
-								<span
-									className={cn(
-										'flex size-[38px] items-center justify-center rounded-full text-[17px] font-medium tabular-nums transition-colors max-[389px]:size-8 max-[389px]:text-[15px]',
-										selected
-											? 'bg-primary-fill text-primary-foreground font-semibold'
-											: cn(
-													'group-hover/day:bg-muted',
-													today
-														? 'text-primary font-semibold'
-														: past
-															? 'text-faint group-hover/day:text-muted-foreground'
-															: 'text-foreground',
-												),
-									)}
-								>
-									{date.getUTCDate()}
-								</span>
-								<span
-									aria-hidden="true"
-									className={cn(
-										'size-[5px] rounded-full',
-										mealCount === 0
-											? 'invisible'
-											: selected
-												? 'bg-primary'
-												: 'bg-control-edge',
-									)}
-								/>
-							</button>
-						)
-					})}
+									<span
+										className={cn(
+											'flex size-[38px] items-center justify-center rounded-full text-[17px] font-medium tabular-nums transition-colors max-[389px]:size-8 max-[389px]:text-[15px]',
+											selected
+												? 'bg-primary-fill text-primary-foreground font-semibold'
+												: cn(
+														'group-hover/day:bg-muted',
+														today
+															? 'text-primary font-semibold'
+															: past
+																? 'text-faint group-hover/day:text-muted-foreground'
+																: 'text-foreground',
+													),
+										)}
+									>
+										{date.getUTCDate()}
+									</span>
+									<span
+										aria-hidden="true"
+										className={cn(
+											'size-[5px] rounded-full',
+											mealCount === 0
+												? 'invisible'
+												: selected
+													? 'bg-primary'
+													: 'bg-control-edge',
+										)}
+									/>
+								</button>
+							)
+						})}
 					</div>
 					{mobileStripTrailing ? (
 						<div className="-mr-3.5 shrink-0">{mobileStripTrailing}</div>

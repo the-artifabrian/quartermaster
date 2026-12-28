@@ -1415,9 +1415,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 								key={`empty-notes:${recipe.id}`}
 								notes={recipe.notes}
 								action={`/recipes/${recipe.id}`}
-								className={
-									activeMealItem || hasCookingChecks ? 'mt-2' : 'mt-4'
-								}
+								className={activeMealItem || hasCookingChecks ? 'mt-2' : 'mt-4'}
 							/>
 						) : null}
 

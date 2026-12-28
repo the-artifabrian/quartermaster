@@ -379,14 +379,15 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		importText: importSharedText,
 	})
 
-	// Shared plain text submits once rendered in the unified composer with
-	// urlencoded form encoding and intent=import-text.
+	// Shared plain text submits once rendered in the unified composer without
+	// attached screenshots. Bare URLs stay on the URL path (`fetch`), while
+	// multi-line or non-URL text submits as `import-text`.
 	useEffect(() => {
 		const form = captureForm.current
 		const textarea = captureInput.current
 		if (
 			sharedText === null ||
-			detectedMode !== 'text' ||
+			hasImages ||
 			composerValue !== sharedText ||
 			!form ||
 			!textarea
@@ -395,7 +396,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 		}
 		setSharedText(null)
 		form.requestSubmit()
-	}, [sharedText, detectedMode, composerValue])
+	}, [sharedText, hasImages, composerValue])
 
 	// Shared screenshots submit once rendered with multipart encoding and
 	// intent=extract-image. The files stay on the input so a failed import is
@@ -471,7 +472,11 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 							</Button>
 						</Form>
 						<Button asChild size="sm" variant="ghost" className="text-base">
-							<Link to="/recipes/import" replace>
+							<Link
+								to="/recipes/import"
+								replace
+								onClick={() => setComposerValue('')}
+							>
 								Use another link
 							</Link>
 						</Button>
@@ -581,7 +586,12 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 									accept="image/jpeg,image/png,image/webp"
 									multiple
 									aria-label={`Upload screenshots (up to ${MAX_IMPORT_IMAGE_COUNT})`}
-									className="sr-only"
+									tabIndex={
+										selectedImages.length >= MAX_IMPORT_IMAGE_COUNT
+											? -1
+											: undefined
+									}
+									className="peer sr-only"
 									onChange={(event) => {
 										const input = event.currentTarget
 										void fitImages(input).then((ok) => {
@@ -607,6 +617,10 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 								Only the first {MAX_IMPORT_IMAGE_COUNT} screenshots will be
 								imported.
 							</p>
+						) : hasImages && composerValue.trim() ? (
+							<p role="status" className="text-muted-foreground text-label">
+								Only your screenshots will be imported.
+							</p>
 						) : (
 							<p className="text-muted-foreground text-label">
 								Optional. Add up to {MAX_IMPORT_IMAGE_COUNT} screenshots of a
@@ -631,7 +645,11 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 						/>
 					</div>
 
-					{error ? <div className={errorClass}>{error}</div> : null}
+					{error ? (
+						<div role="alert" className={errorClass}>
+							{error}
+						</div>
+					) : null}
 
 					<div className={actionsClass}>
 						<Button

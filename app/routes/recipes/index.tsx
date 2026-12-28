@@ -253,6 +253,31 @@ export function countActiveRecipeFilters({
 	)
 }
 
+export function countSecondaryRecipeFilters({
+	maxTime,
+	quality,
+	metadataFilters,
+}: {
+	maxTime: number | null
+	quality: string
+	metadataFilters: Record<RecipeMetadataDimension, string[]>
+}) {
+	return (
+		(maxTime ? 1 : 0) +
+		(quality === 'flagged' ? 1 : 0) +
+		RECIPE_METADATA_DIMENSIONS.reduce(
+			(count, dimension) => count + metadataFilters[dimension].length,
+			0,
+		)
+	)
+}
+
+export function shouldOpenSecondaryRecipeFiltersOnLoad(
+	filters: Parameters<typeof countSecondaryRecipeFilters>[0],
+) {
+	return countSecondaryRecipeFilters(filters) > 0
+}
+
 export function shouldOpenRecipeFiltersOnLoad(
 	filters: Parameters<typeof countActiveRecipeFilters>[0],
 ) {
@@ -285,17 +310,13 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	const navigationType = useNavigationType()
 	const intendedParams = useRef(searchParams)
 
-	const activeFilterCount = countActiveRecipeFilters({
-		favoritesOnly,
-		toTryOnly,
+	const secondaryFilterCount = countSecondaryRecipeFilters({
 		maxTime,
 		quality,
 		metadataFilters,
 	})
 	const [filtersOpen, setFiltersOpen] = useState(() =>
-		shouldOpenRecipeFiltersOnLoad({
-			favoritesOnly,
-			toTryOnly,
+		shouldOpenSecondaryRecipeFiltersOnLoad({
 			maxTime,
 			quality,
 			metadataFilters,
@@ -564,22 +585,22 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								onClick={() => setFiltersOpen((o) => !o)}
 								aria-expanded={filtersOpen}
 								aria-label={
-									activeFilterCount > 0
-										? `Toggle filters (${activeFilterCount} active)`
+									secondaryFilterCount > 0
+										? `Toggle filters (${secondaryFilterCount} active)`
 										: 'Toggle filters'
 								}
 								className={cn(
 									// The field's shape and height, so the two read as one row.
 									'relative flex size-11 shrink-0 items-center justify-center rounded-md border transition-colors md:hidden',
-									filtersOpen || activeFilterCount > 0
+									filtersOpen || secondaryFilterCount > 0
 										? 'border-primary/30 bg-primary-tint text-primary'
 										: 'border-input bg-background text-muted-foreground',
 								)}
 							>
 								<Icon name="mixer-horizontal" size="sm" />
-								{activeFilterCount > 0 && (
+								{secondaryFilterCount > 0 && (
 									<span className="bg-primary-fill text-primary-foreground absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-bold">
-										{activeFilterCount}
+										{secondaryFilterCount}
 									</span>
 								)}
 							</button>

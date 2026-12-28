@@ -1623,6 +1623,83 @@ test('import-text automatically routes a bare http(s) URL to URL import', async 
 	)
 })
 
+test('extract-image ignores oversized rawText sitting in the unified composer', async () => {
+	const session = await user()
+	const oldKey = process.env.ANTHROPIC_API_KEY
+	process.env.ANTHROPIC_API_KEY = 'test-key'
+	try {
+		server.use(
+			http.post('https://api.anthropic.com/v1/messages', () =>
+				HttpResponse.json({
+					content: [
+						{
+							type: 'text',
+							text: JSON.stringify({
+								title: 'Screenshot Soup',
+								description: null,
+								notes: null,
+								activeTime: 5,
+								totalTime: 20,
+								yieldAmount: 2,
+								yieldLabel: 'bowls',
+								ingredients: [
+									{
+										name: 'broth',
+										amount: '2',
+										unit: 'cups',
+										notes: null,
+										isHeading: false,
+									},
+								],
+								instructions: [{ content: 'Heat and serve.' }],
+								metadata: { cuisine: [], season: [], course: [] },
+							}),
+						},
+					],
+				}),
+			),
+		)
+		const body = new FormData()
+		body.set('intent', 'extract-image')
+		body.set('rawText', 'a'.repeat(MAX_RAW_TEXT_LENGTH + 50))
+		body.set(
+			'image',
+			new File(
+				[
+					new Uint8Array(
+						await sharp({
+							create: {
+								width: 10,
+								height: 10,
+								channels: 3,
+								background: '#ffffff',
+							},
+						})
+							.png()
+							.toBuffer(),
+					),
+				],
+				'shot.png',
+				{ type: 'image/png' },
+			),
+		)
+		const routeArgs = await args(session, '/recipes/import')
+		routeArgs.request = new Request(`${BASE_URL}/recipes/import`, {
+			method: 'POST',
+			body,
+			headers: { cookie: await getSessionCookieHeader(session) },
+		})
+		const result = await importAction(routeArgs)
+		expect(result).toBeInstanceOf(Response)
+		expect((result as Response).headers.get('location')).toMatch(
+			/\?imported=images&ai=1$/,
+		)
+	} finally {
+		if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY
+		else process.env.ANTHROPIC_API_KEY = oldKey
+	}
+})
+
 test('import-text falls back cleanly to local parsing when AI is unconfigured, at cap, or fails', async () => {
 	const session = await user()
 	const oldKey = process.env.ANTHROPIC_API_KEY

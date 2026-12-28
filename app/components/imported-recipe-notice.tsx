@@ -104,7 +104,7 @@ export function ImportedRecipeNotice({
 			: undefined
 	const currentToTry = pendingToTry ?? resolvedToTry
 
-	const enhanceFetcher = useEnhanceFetcher()
+	const enhanceFetcher = useEnhanceFetcher(recipeId)
 	const suggestingDetails =
 		enhanceFetcher.state !== 'idle' &&
 		enhanceFetcher.formData?.get('recipeId') === recipeId

@@ -513,7 +513,7 @@ test.describe('the filters', () => {
 		await seedRecipes(user, [
 			{ title: 'Hummus', isFavorite: true, cuisine: 'Levantine' },
 		])
-		await page.goto('/recipes?favorites=true')
+		await page.goto('/recipes?favorites=true&maxTime=30')
 		const toggle = page.getByRole('button', {
 			name: 'Toggle filters (1 active)',
 		})
@@ -556,6 +556,12 @@ test.describe('the filters', () => {
 		for (const chip of await visibleChips.all()) {
 			await expectThumbSized(chip)
 		}
+
+		// Favorites alone leaves the secondary drawer closed with no badge count.
+		await page.goto('/recipes?favorites=true')
+		const quietToggle = page.getByRole('button', { name: 'Toggle filters' })
+		await expect(quietToggle).toHaveAttribute('aria-expanded', 'false')
+		await expect(quietToggle).toHaveText('')
 	})
 
 	test('phone quick pills work with the filter drawer closed', async ({

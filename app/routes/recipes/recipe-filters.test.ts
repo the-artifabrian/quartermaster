@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import {
 	countActiveRecipeFilters,
+	countSecondaryRecipeFilters,
 	shouldOpenRecipeFiltersOnLoad,
+	shouldOpenSecondaryRecipeFiltersOnLoad,
 } from './index.tsx'
 
 const emptyMetadata = {
@@ -89,6 +91,43 @@ describe('shouldOpenRecipeFiltersOnLoad', () => {
 				quality: '',
 				metadataFilters: emptyMetadata,
 				...overrides,
+			}),
+		).toBe(true)
+	})
+})
+
+describe('secondary mobile recipe filters', () => {
+	test('excludes always-visible favorites and toTry from drawer count and auto-open', () => {
+		expect(
+			countSecondaryRecipeFilters({
+				maxTime: null,
+				quality: '',
+				metadataFilters: emptyMetadata,
+			}),
+		).toBe(0)
+		expect(
+			shouldOpenSecondaryRecipeFiltersOnLoad({
+				maxTime: null,
+				quality: '',
+				metadataFilters: emptyMetadata,
+			}),
+		).toBe(false)
+		expect(
+			countSecondaryRecipeFilters({
+				maxTime: 30,
+				quality: 'flagged',
+				metadataFilters: {
+					cuisine: ['italian'],
+					season: ['winter'],
+					course: [],
+				},
+			}),
+		).toBe(4)
+		expect(
+			shouldOpenSecondaryRecipeFiltersOnLoad({
+				maxTime: 30,
+				quality: '',
+				metadataFilters: emptyMetadata,
 			}),
 		).toBe(true)
 	})

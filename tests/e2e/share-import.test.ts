@@ -915,4 +915,25 @@ test.describe('shared plain text', () => {
 		await expect(page).toHaveURL(/\/recipes\/import$/)
 		expect(await recipesIn(user.householdId)).toHaveLength(0)
 	})
+
+	test('plain shared text containing a bare URL still auto-submits and opens the Recipe', async ({
+		page,
+		login,
+	}) => {
+		const user = await login()
+		await importReady(page)
+
+		expect(await deliverText(page, E2E_RECIPE_URL)).toBe(true)
+
+		await expect(page).toHaveURL(savedRecipe)
+		await expect(
+			page.getByRole('heading', { name: 'Shared chickpea lunch', level: 1 }),
+		).toBeVisible()
+		expect(await recipesIn(user.householdId)).toEqual([
+			expect.objectContaining({
+				title: 'Shared chickpea lunch',
+				sourceUrl: E2E_RECIPE_URL,
+			}),
+		])
+	})
 })

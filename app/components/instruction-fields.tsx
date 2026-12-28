@@ -126,7 +126,12 @@ export function InstructionFields({
 		onChange(updated)
 	}
 
-	const moveInstruction = (fromIndex: number, toIndex: number) => {
+	const moveInstruction = (
+		fromIndex: number,
+		toIndex: number,
+		sortKey: string,
+		preferred: 'up' | 'down',
+	) => {
 		if (
 			toIndex < 0 ||
 			toIndex >= instructions.length ||
@@ -138,6 +143,22 @@ export function InstructionFields({
 		const [moved] = updated.splice(fromIndex, 1)
 		updated.splice(toIndex, 0, moved!)
 		onChange(updated)
+		const twin = preferred === 'up' ? 'down' : 'up'
+		const refocus = (attemptsLeft: number) => {
+			const find = (direction: 'up' | 'down') =>
+				listRef.current?.querySelector<HTMLButtonElement>(
+					`[data-move-${direction}="${sortKey}"]:not(:disabled)`,
+				)
+			const target = find(preferred) ?? find(twin)
+			if (target) {
+				target.focus()
+				return
+			}
+			if (attemptsLeft > 0) {
+				requestAnimationFrame(() => refocus(attemptsLeft - 1))
+			}
+		}
+		requestAnimationFrame(() => refocus(3))
 	}
 
 	const sortKeys = instructions.map((i) => i.sortKey!)
@@ -173,8 +194,22 @@ export function InstructionFields({
 									canReorder={instructions.length > 1}
 									canMoveUp={index > 0}
 									canMoveDown={index < instructions.length - 1}
-									onMoveUp={() => moveInstruction(index, index - 1)}
-									onMoveDown={() => moveInstruction(index, index + 1)}
+									onMoveUp={() =>
+										moveInstruction(
+											index,
+											index - 1,
+											instruction.sortKey!,
+											'up',
+										)
+									}
+									onMoveDown={() =>
+										moveInstruction(
+											index,
+											index + 1,
+											instruction.sortKey!,
+											'down',
+										)
+									}
 								/>
 							))}
 						</div>
@@ -294,6 +329,7 @@ function SortableInstructionRow({
 							type="button"
 							variant="ghost"
 							size="icon"
+							data-move-up={sortKey}
 							disabled={!canMoveUp}
 							aria-label={`Move step ${index + 1} up`}
 							onClick={onMoveUp}
@@ -305,6 +341,7 @@ function SortableInstructionRow({
 							type="button"
 							variant="ghost"
 							size="icon"
+							data-move-down={sortKey}
 							disabled={!canMoveDown}
 							aria-label={`Move step ${index + 1} down`}
 							onClick={onMoveDown}

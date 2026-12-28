@@ -308,7 +308,12 @@ export function IngredientFields({
 		onChange(updated)
 	}
 
-	const moveIngredient = (fromIndex: number, toIndex: number) => {
+	const moveIngredient = (
+		fromIndex: number,
+		toIndex: number,
+		sortKey: string,
+		preferred: 'up' | 'down',
+	) => {
 		if (
 			toIndex < 0 ||
 			toIndex >= ingredients.length ||
@@ -320,6 +325,22 @@ export function IngredientFields({
 		const [moved] = updated.splice(fromIndex, 1)
 		updated.splice(toIndex, 0, moved!)
 		onChange(updated)
+		const twin = preferred === 'up' ? 'down' : 'up'
+		const refocus = (attemptsLeft: number) => {
+			const find = (direction: 'up' | 'down') =>
+				listRef.current?.querySelector<HTMLButtonElement>(
+					`[data-move-${direction}="${sortKey}"]:not(:disabled)`,
+				)
+			const target = find(preferred) ?? find(twin)
+			if (target) {
+				target.focus()
+				return
+			}
+			if (attemptsLeft > 0) {
+				requestAnimationFrame(() => refocus(attemptsLeft - 1))
+			}
+		}
+		requestAnimationFrame(() => refocus(3))
 	}
 
 	const sortKeys = ingredients.map((i) => i.sortKey!)
@@ -364,8 +385,17 @@ export function IngredientFields({
 										canReorder={ingredients.length > 1}
 										canMoveUp={index > 0}
 										canMoveDown={index < ingredients.length - 1}
-										onMoveUp={() => moveIngredient(index, index - 1)}
-										onMoveDown={() => moveIngredient(index, index + 1)}
+										onMoveUp={() =>
+											moveIngredient(index, index - 1, ingredient.sortKey!, 'up')
+										}
+										onMoveDown={() =>
+											moveIngredient(
+												index,
+												index + 1,
+												ingredient.sortKey!,
+												'down',
+											)
+										}
 									/>
 								) : (
 									<SortableIngredientRow
@@ -391,8 +421,17 @@ export function IngredientFields({
 										canReorder={ingredients.length > 1}
 										canMoveUp={index > 0}
 										canMoveDown={index < ingredients.length - 1}
-										onMoveUp={() => moveIngredient(index, index - 1)}
-										onMoveDown={() => moveIngredient(index, index + 1)}
+										onMoveUp={() =>
+											moveIngredient(index, index - 1, ingredient.sortKey!, 'up')
+										}
+										onMoveDown={() =>
+											moveIngredient(
+												index,
+												index + 1,
+												ingredient.sortKey!,
+												'down',
+											)
+										}
 										onEnterAppend={addIngredient}
 									/>
 								)
@@ -582,7 +621,15 @@ function SortableIngredientRow({
 							value={ingredient.name}
 							onChange={(e) => onUpdate('name', e.target.value)}
 							onKeyDown={(e) => {
-								if (e.key === 'Enter' && ingredient.name.trim()) {
+								if (
+									e.key === 'Enter' &&
+									!e.nativeEvent.isComposing &&
+									!e.shiftKey &&
+									!e.metaKey &&
+									!e.ctrlKey &&
+									!e.altKey &&
+									ingredient.name.trim()
+								) {
 									e.preventDefault()
 									onEnterAppend()
 								}
@@ -639,6 +686,7 @@ function SortableIngredientRow({
 									type="button"
 									variant="ghost"
 									size="icon"
+									data-move-up={sortKey}
 									disabled={!canMoveUp}
 									aria-label={`Move ingredient ${number} up`}
 									onClick={onMoveUp}
@@ -650,6 +698,7 @@ function SortableIngredientRow({
 									type="button"
 									variant="ghost"
 									size="icon"
+									data-move-down={sortKey}
 									disabled={!canMoveDown}
 									aria-label={`Move ingredient ${number} down`}
 									onClick={onMoveDown}
@@ -1000,6 +1049,7 @@ function SortableHeadingRow({
 								type="button"
 								variant="ghost"
 								size="icon"
+								data-move-up={sortKey}
 								disabled={!canMoveUp}
 								aria-label="Move heading up"
 								onClick={onMoveUp}
@@ -1011,6 +1061,7 @@ function SortableHeadingRow({
 								type="button"
 								variant="ghost"
 								size="icon"
+								data-move-down={sortKey}
 								disabled={!canMoveDown}
 								aria-label="Move heading down"
 								onClick={onMoveDown}

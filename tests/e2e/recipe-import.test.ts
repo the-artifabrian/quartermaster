@@ -412,11 +412,13 @@ test('screenshot picker shows square previews without filenames, allows per-imag
 		page.getByText('Only the first 5 screenshots will be imported.'),
 	).toBeVisible()
 	await expect(page.locator('[data-screenshot-preview]')).toHaveCount(5)
+	await expect(input).toHaveAttribute('tabindex', '-1')
 	await expect(page.getByText('shot-1.png')).toHaveCount(0)
 	await expect(page.getByText('shot-6.png')).toHaveCount(0)
 
 	await page.getByRole('button', { name: 'Remove screenshot 2' }).click()
 	await expect(page.locator('[data-screenshot-preview]')).toHaveCount(4)
+	await expect(input).not.toHaveAttribute('tabindex', '-1')
 	await expect(
 		page.getByText('Only the first 5 screenshots will be imported.'),
 	).toHaveCount(0)
@@ -425,6 +427,30 @@ test('screenshot picker shows square previews without filenames, allows per-imag
 			Array.from(element.files ?? [], (file) => file.name),
 		),
 	).toEqual(['shot-1.png', 'shot-3.png', 'shot-4.png', 'shot-5.png'])
+
+	// With both text and screenshots, explain clearly that only screenshots import.
+	await page
+		.getByLabel('Link or Recipe text', { exact: true })
+		.fill('Some pasted recipe notes')
+	await expect(
+		page.getByText('Only your screenshots will be imported.'),
+	).toBeVisible()
+})
+
+test('Use another link clears the declined shared URL from the composer', async ({
+	page,
+	login,
+}) => {
+	await login()
+	const offeredUrl = 'https://recipes.example.test/declined'
+	await page.goto(`/recipes/import?url=${encodeURIComponent(offeredUrl)}`)
+	const useAnother = page.getByRole('link', { name: 'Use another link' })
+	await hydrated(useAnother)
+	await useAnother.click()
+	await expect(page).toHaveURL(/\/recipes\/import$/)
+	await expect(
+		page.getByLabel('Link or Recipe text', { exact: true }),
+	).toHaveValue('')
 })
 
 test.describe('on a phone', () => {

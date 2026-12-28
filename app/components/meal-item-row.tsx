@@ -1,10 +1,12 @@
 import { type ReactNode } from 'react'
 import { useFetcher } from 'react-router'
+import { toast } from 'sonner'
 import { RecipeScaleControl } from '#app/components/recipe-scale-control.tsx'
 import { useDeleteWithUndo } from '#app/components/undo-delete.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { CheckCircle } from '#app/components/ui/check-circle.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
+import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { groupSnapshotEntries } from '#app/utils/menu-snapshot.ts'
 import { formatScaleMultiplier } from '#app/utils/menu-validation.ts'
 import { cn } from '#app/utils/misc.tsx'
@@ -94,7 +96,7 @@ export function ItemRow({
 	layout: MealLayout
 	/** On a phone's day: the dish of a Dinner showing its photo. */
 	withPhoto: boolean
-	/** Present when the parent Meal has 2+ linked Recipes, to open the dish switcher. */
+	/** Present for every linked Meal item, to hand off to the Recipe view / switcher. */
 	mealId?: string
 	/** In the agenda: the Meal's + and dots, on its first dish row. */
 	controls?: ReactNode
@@ -103,9 +105,26 @@ export function ItemRow({
 	/** In the agenda: called once the trash has removed the dish. */
 	onRemove?: () => void
 }) {
-	const cookedFetcher = useFetcher()
+	const cookedFetcher = useFetcher<{
+		status: 'success' | 'gone' | 'error'
+		offline?: boolean
+	}>()
 	const deleteWithUndo = useDeleteWithUndo()
 	const day = layout === 'day'
+
+	useFetcherSettled(cookedFetcher, (data) => {
+		if (data?.status === 'gone') {
+			toast.info('That dish was just removed.')
+			return
+		}
+		if (data?.status === 'error') {
+			toast.error(
+				data.offline
+					? `You’re offline, so ${item.recipeTitle} wasn’t updated.`
+					: `Couldn’t update ${item.recipeTitle}. Try again.`,
+			)
+		}
+	})
 
 	// Optimistic cooked state while the toggle is in flight. It reads the
 	// submitted target value, so repeat taps each show their own state.
@@ -130,10 +149,7 @@ export function ItemRow({
 			<input type="hidden" name="cooked" value={String(!isCooked)} />
 			<button
 				type="submit"
-				className={cn(
-					day ? DAY_COOKED_TOGGLE : COOKED_TOGGLE,
-					day && dayControls && 'mr-0',
-				)}
+				className={day ? DAY_COOKED_TOGGLE : COOKED_TOGGLE}
 				aria-label={
 					isCooked
 						? `Mark ${item.recipeTitle} not cooked`
@@ -256,19 +272,29 @@ export function ItemRow({
 	) : null
 
 	if (day) {
-		// The name, then the trash when there is one, the scale field, the
-		// cooked circle, and (when collapsed onto a single unlabeled dish row)
-		// the inline + and dots.
+		const hasSubRow = missing || Boolean(remove) || Boolean(dayControls)
+		// On phone, give the dish title the full row width (beside only the
+		// cooked circle at the right edge under the thumb). Secondary controls
+		// (scale, destructive remove, single-dish + / dots) sit in a quiet row
+		// underneath with Remove pushed away from the scale input.
 		return (
 			<div>
-				<div className="flex items-center gap-1">
+				<div className="flex items-center gap-2">
 					{title}
-					{remove}
-					{scale}
 					{cookedToggle}
-					{dayControls}
 				</div>
 				{note}
+				{hasSubRow ? (
+					<div className="mt-0.5 flex min-h-11 items-center gap-2">
+						{scale}
+						<div className="ml-auto flex items-center gap-1">
+							{remove}
+							{dayControls}
+						</div>
+					</div>
+				) : (
+					<div className="mt-0.5 flex min-h-11 items-center">{scale}</div>
+				)}
 			</div>
 		)
 	}

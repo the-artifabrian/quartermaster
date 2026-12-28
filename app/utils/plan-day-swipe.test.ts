@@ -7,6 +7,7 @@ import {
 	canStartDaySwipe,
 	daySwipeStep,
 	mealPhoto,
+	pickDayHeroPhoto,
 	stepDay,
 } from './plan-day-swipe.ts'
 
@@ -127,13 +128,13 @@ describe('mealPhoto', () => {
 			),
 		).toBe('a.png')
 	})
-	test('another label shows no photo', () => {
+	test('returns the first Recipe’s photo regardless of label', () => {
 		expect(
 			mealPhoto({ label: 'lunch', items: [recipe('a', 'a.png')] }, none),
-		).toBeNull()
+		).toBe('a.png')
 		expect(
 			mealPhoto({ label: null, items: [recipe('a', 'a.png')] }, none),
-		).toBeNull()
+		).toBe('a.png')
 	})
 	test('a Dinner whose first Recipe has no photo shows none', () => {
 		expect(
@@ -167,5 +168,73 @@ describe('mealPhoto', () => {
 	})
 	test('a typed Dinner shows none', () => {
 		expect(mealPhoto({ label: 'dinner', items: [] }, none)).toBeNull()
+	})
+})
+
+describe('pickDayHeroPhoto', () => {
+	const recipe = (id: string, objectKey: string | null) => ({
+		id,
+		recipe: { image: objectKey ? { objectKey } : null },
+	})
+	const none = new Set<string>()
+
+	test('returns null when no Meal has a photo', () => {
+		expect(
+			pickDayHeroPhoto(
+				[
+					{ id: 'm1', label: null, items: [recipe('a', null)] },
+					{ id: 'm2', label: 'dinner', items: [] },
+				],
+				none,
+			),
+		).toBeNull()
+	})
+
+	test('picks an unlabeled Meal’s photo when there is no Dinner', () => {
+		expect(
+			pickDayHeroPhoto(
+				[
+					{ id: 'm1', label: null, items: [recipe('a', 'soup.png')] },
+					{ id: 'm2', label: 'lunch', items: [recipe('b', 'salad.png')] },
+				],
+				none,
+			),
+		).toEqual({ mealId: 'm1', objectKey: 'soup.png' })
+	})
+
+	test('prefers a photo-bearing Dinner over earlier photo-bearing Meals', () => {
+		expect(
+			pickDayHeroPhoto(
+				[
+					{ id: 'm1', label: 'breakfast', items: [recipe('a', 'oats.png')] },
+					{ id: 'm2', label: 'dinner', items: [recipe('b', 'roast.png')] },
+				],
+				none,
+			),
+		).toEqual({ mealId: 'm2', objectKey: 'roast.png' })
+	})
+
+	test('falls back to the first photo-bearing Meal when Dinner has no photo', () => {
+		expect(
+			pickDayHeroPhoto(
+				[
+					{ id: 'm1', label: 'lunch', items: [recipe('a', 'pasta.png')] },
+					{ id: 'm2', label: 'dinner', items: [recipe('b', null)] },
+				],
+				none,
+			),
+		).toEqual({ mealId: 'm1', objectKey: 'pasta.png' })
+	})
+
+	test('skips hidden Meals and hidden items', () => {
+		expect(
+			pickDayHeroPhoto(
+				[
+					{ id: 'm1', label: 'lunch', items: [recipe('a', 'pasta.png')] },
+					{ id: 'm2', label: 'dinner', items: [recipe('b', 'roast.png')] },
+				],
+				new Set(['m2']),
+			),
+		).toEqual({ mealId: 'm1', objectKey: 'pasta.png' })
 	})
 })

@@ -52,6 +52,7 @@ export function canStartDaySwipe(
 }
 
 type PhotoMeal = {
+	id?: string
 	label: string | null
 	/** The Meal's Recipes in the order they show. */
 	items: Array<{
@@ -61,14 +62,33 @@ type PhotoMeal = {
 }
 
 /**
- * The photo a Dinner shows above its dishes on a phone: its first Recipe's,
- * when it has one. Rows removed with Undo still waiting don't count.
+ * The first visible Recipe photo on a Meal, regardless of label.
+ * Rows removed with Undo still waiting don't count.
  */
 export function mealPhoto(
 	meal: PhotoMeal,
 	hidden: { has: (id: string) => boolean },
 ) {
-	if (meal.label !== 'dinner') return null
 	const first = meal.items.find((item) => !hidden.has(item.id))
 	return first?.recipe?.image?.objectKey ?? null
+}
+
+/**
+ * Picks the single hero photo for a day on phone: prefers the first
+ * photo-bearing Meal labeled `dinner`, otherwise the day's first
+ * photo-bearing Meal. Meals hidden with Undo still waiting don't count.
+ */
+export function pickDayHeroPhoto(
+	meals: ReadonlyArray<PhotoMeal & { id: string }>,
+	hidden: { has: (id: string) => boolean },
+): { mealId: string; objectKey: string } | null {
+	let firstMatch: { mealId: string; objectKey: string } | null = null
+	for (const meal of meals) {
+		if (hidden.has(meal.id)) continue
+		const objectKey = mealPhoto(meal, hidden)
+		if (!objectKey) continue
+		if (meal.label === 'dinner') return { mealId: meal.id, objectKey }
+		if (!firstMatch) firstMatch = { mealId: meal.id, objectKey }
+	}
+	return firstMatch
 }

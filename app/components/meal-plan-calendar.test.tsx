@@ -707,3 +707,33 @@ test('a Meal with snapshot notes can remove its only Recipe', () => {
 		}),
 	).toBeVisible()
 })
+
+test('mobile keeps Add Meal open and shows an offline error when addTextMeal fails', async () => {
+	const user = userEvent.setup()
+	renderCalendar(
+		async ({ request }) => {
+			const formData = await request.formData()
+			if (formData.get('intent') === 'addTextMeal') {
+				return { status: 'error', offline: true }
+			}
+			return null
+		},
+		{ calendarMeals: [] },
+	)
+
+	await user.click(
+		within(screen.getByTestId('mobile-plan')).getByRole('button', {
+			name: 'Add Meal',
+		}),
+	)
+	const sheet = screen.getByRole('dialog', { name: 'Add Meal' })
+	await user.click(within(sheet).getByRole('tab', { name: 'Text' }))
+	const input = within(sheet).getByRole('textbox', { name: 'Meal text' })
+	await user.type(input, 'Leftovers')
+	await user.click(within(sheet).getByRole('button', { name: 'Add' }))
+
+	await expect(
+		within(sheet).findByRole('alert'),
+	).resolves.toHaveTextContent('You’re offline, so this Meal wasn’t added.')
+	expect(input).toHaveValue('Leftovers')
+})

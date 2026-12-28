@@ -16,6 +16,7 @@ import {
 	reconcileMealShoppingContributions,
 	removeGeneratedShoppingAmount,
 	replaceMealShoppingContributions,
+	shouldRefreshContribution,
 } from './shopping-contribution.server.ts'
 import { combineRowDisplay, demandIdentity } from './shopping-demand.server.ts'
 import { deleteMeal, restoreMeal } from './undo-delete.server.ts'
@@ -1082,4 +1083,62 @@ test('no-op Update Shopping on a multi-meal row does not bump checkVersion or ov
 			contributions: rowUpdated.mealContributions,
 		}),
 	).toMatchObject({ quantity: '5', unit: null })
+})
+
+describe('shouldRefreshContribution', () => {
+	const existing = { name: 'flour', quantity: '500', unit: 'g' }
+
+	test('returns false when amount is unchanged', () => {
+		expect(
+			shouldRefreshContribution(existing, { ...existing }),
+		).toBe(false)
+		expect(
+			shouldRefreshContribution(existing, { ...existing }, { neverLower: true }),
+		).toBe(false)
+	})
+
+	test('returns true for shrunk, removed, or enlarged lines when neverLower is false', () => {
+		expect(
+			shouldRefreshContribution(existing, {
+				name: 'flour',
+				quantity: '250',
+				unit: 'g',
+			}),
+		).toBe(true)
+		expect(shouldRefreshContribution(existing, undefined)).toBe(true)
+		expect(
+			shouldRefreshContribution(existing, {
+				name: 'flour',
+				quantity: '750',
+				unit: 'g',
+			}),
+		).toBe(true)
+	})
+
+	test('only returns true for plainly larger lines when neverLower is true', () => {
+		expect(
+			shouldRefreshContribution(
+				existing,
+				{ name: 'flour', quantity: '250', unit: 'g' },
+				{ neverLower: true },
+			),
+		).toBe(false)
+		expect(
+			shouldRefreshContribution(existing, undefined, { neverLower: true }),
+		).toBe(false)
+		expect(
+			shouldRefreshContribution(
+				existing,
+				{ name: 'flour', quantity: '2', unit: 'cups' },
+				{ neverLower: true },
+			),
+		).toBe(false)
+		expect(
+			shouldRefreshContribution(
+				existing,
+				{ name: 'flour', quantity: '750', unit: 'g' },
+				{ neverLower: true },
+			),
+		).toBe(true)
+	})
 })

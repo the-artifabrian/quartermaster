@@ -1798,3 +1798,79 @@ test('an old page that deletes a Meal and its Shopping amounts gets a 400, and a
 	).toBe(1)
 	expect(emitHouseholdEvent).not.toHaveBeenCalled()
 })
+
+test.each(['addMealToShopping', 'refreshMealShopping'])(
+	'%s skips plain basics from Recipes while keeping note-card lines',
+	async (intent) => {
+		const session = await setupUser()
+		const recipe = await prisma.recipe.create({
+			data: {
+				title: 'Simple Eggs',
+				userId: session.userId,
+				householdId: session.householdId,
+				ingredients: {
+					create: [
+						{ name: 'eggs', amount: '2', order: 0 },
+						{ name: 'salt', amount: '1', unit: 'pinch', order: 1 },
+						{ name: 'black pepper', amount: '1', unit: 'pinch', order: 2 },
+						{ name: 'olive oil', amount: '1', unit: 'tbsp', order: 3 },
+						{ name: 'water', amount: '1', unit: 'cup', order: 4 },
+					],
+				},
+			},
+		})
+		await act(session, {
+			intent: 'addMeal',
+			date: '2026-02-02',
+			recipeId: recipe.id,
+		})
+		const [meal] = await findHouseholdMeals(session.householdId)
+		await act(session, { intent, mealId: meal!.id })
+
+		const rows = await prisma.shoppingListItem.findMany({
+			where: { list: { householdId: session.householdId } },
+			orderBy: { name: 'asc' },
+		})
+		expect(rows.map((row) => [row.name, row.quantity, row.unit])).toEqual([
+			['eggs', '2', null],
+		])
+
+		// A deliberate note-card line for a plain basic is still kept.
+		const notePlan = await prisma.mealPlan.findFirstOrThrow({
+			where: { householdId: session.householdId },
+		})
+		const noteMeal = await prisma.meal.create({
+			data: {
+				mealPlanId: notePlan.id,
+				date: new Date('2026-02-02'),
+				order: 1,
+				noteItems: {
+					create: {
+						order: 0,
+						text: 'Pick up a bottle',
+						shoppingLines: {
+							create: {
+								name: 'olive oil',
+								quantity: '1',
+								unit: 'bottle',
+								order: 0,
+							},
+						},
+					},
+				},
+			},
+		})
+		await act(session, { intent, mealId: noteMeal.id })
+
+		const afterNoteRows = await prisma.shoppingListItem.findMany({
+			where: { list: { householdId: session.householdId } },
+			orderBy: { name: 'asc' },
+		})
+		expect(
+			afterNoteRows.map((row) => [row.name, row.quantity, row.unit]),
+		).toEqual([
+			['eggs', '2', null],
+			['olive oil', '1', 'bottle'],
+		])
+	},
+)

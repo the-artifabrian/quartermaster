@@ -64,6 +64,8 @@ type PlanItemSelectorProps = {
 	showClose?: boolean
 	/** Disabled on phone sheets so opening doesn't pop the keyboard over results. */
 	autoFocus?: boolean
+	/** True when rendered inside a BottomSheet; lets the list fill the sheet smoothly. */
+	inSheet?: boolean
 	pendingMenuId?: string | null
 	errorMenuId?: string | null
 	menuError?: string | null
@@ -78,6 +80,7 @@ type RecipeSelectorProps = {
 	onPick: (recipe: RecipeSelectorRecipe) => void
 	showClose?: boolean
 	autoFocus?: boolean
+	inSheet?: boolean
 }
 
 /**
@@ -209,6 +212,7 @@ export function RecipeSelector({
 	onPick,
 	showClose,
 	autoFocus,
+	inSheet,
 }: RecipeSelectorProps) {
 	return (
 		<ItemSelector
@@ -220,6 +224,7 @@ export function RecipeSelector({
 			onCancel={onCancel}
 			showClose={showClose}
 			autoFocus={autoFocus}
+			inSheet={inSheet}
 			onPick={(choice) => {
 				if (choice.kind === 'recipe') onPick(choice.recipe)
 			}}
@@ -245,6 +250,7 @@ function ItemSelector({
 	onPick,
 	showClose = true,
 	autoFocus = true,
+	inSheet = false,
 	pendingMenuId = null,
 	errorMenuId = null,
 	menuError = null,
@@ -263,6 +269,7 @@ function ItemSelector({
 	const [course, setCourse] = useState<string | null>(null)
 	const [season, setSeason] = useState<string | null>(null)
 	const filterToggleRef = useRef<HTMLButtonElement>(null)
+	const searchInputRef = useRef<HTMLInputElement>(null)
 	const isPendingMenu = pendingMenuId != null
 
 	const activeFilterCount =
@@ -332,7 +339,7 @@ function ItemSelector({
 	const seasonOptions = metadataOptions?.season ?? []
 	const activeFilterSummary = [
 		toTryOnly ? 'To try' : null,
-		maxTime === 30 ? '≤ 30 min' : null,
+		maxTime === 30 ? '30 min or less' : null,
 		course
 			? (courseOptions.find((option) => option.nameKey === course)?.name ??
 				course)
@@ -343,6 +350,7 @@ function ItemSelector({
 			: null,
 	].filter((label): label is string => label !== null)
 	const clearFilters = () => {
+		setSearch('')
 		setToTryOnly(false)
 		setMaxTime(null)
 		setCourse(null)
@@ -354,16 +362,38 @@ function ItemSelector({
 	return (
 		<div className="space-y-2">
 			<div className="flex items-center gap-2">
-				<Input
-					placeholder={placeholder}
-					aria-label={placeholder.replace(/\.+$|…$/, '')}
-					inputMode="search"
-					enterKeyHint="search"
-					value={search}
-					onChange={(e) => setSearch(e.target.value)}
-					autoFocus={autoFocus}
-					disabled={isPendingMenu}
-				/>
+				<div className="relative min-w-0 flex-1">
+					<Input
+						ref={searchInputRef}
+						type="search"
+						placeholder={placeholder}
+						aria-label={placeholder.replace(/\.+$|…$/, '')}
+						inputMode="search"
+						enterKeyHint="search"
+						value={search}
+						onChange={(e) => setSearch(e.target.value)}
+						autoFocus={autoFocus}
+						disabled={isPendingMenu}
+						className={cn(
+							'[&::-webkit-search-cancel-button]:hidden',
+							search.length > 0 && 'pr-11',
+						)}
+					/>
+					{search.length > 0 ? (
+						<button
+							type="button"
+							disabled={isPendingMenu}
+							aria-label="Clear search"
+							onClick={() => {
+								setSearch('')
+								searchInputRef.current?.focus()
+							}}
+							className="text-muted-foreground hover:text-foreground absolute top-0 right-0 flex size-11 items-center justify-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-50"
+						>
+							<Icon name="cross-1" className="size-3.5" />
+						</button>
+					) : null}
+				</div>
 				{enableDiscoveryFilters ? (
 					<button
 						ref={filterToggleRef}
@@ -435,7 +465,7 @@ function ItemSelector({
 						onClick={() => setMaxTime((prev) => (prev === 30 ? null : 30))}
 						className={discoveryChipClass}
 					>
-						≤ 30 min
+						30 min or less
 					</Chip>
 					{courseOptions.length > 0 ? (
 						<ChipSelect
@@ -521,8 +551,12 @@ function ItemSelector({
 			) : null}
 			<div
 				// Rows keep their hover padding; their thumbnails line up with the
-				// search field above.
-				className="-mx-2 max-h-[300px] scrollbar-thin space-y-0.5 overflow-y-auto"
+				// search field above. Inside a BottomSheet the sheet body scrolls
+				// directly instead of nesting a 300px scrollbox.
+				className={cn(
+					'-mx-2 space-y-0.5',
+					!inSheet && 'max-h-[300px] scrollbar-thin overflow-y-auto',
+				)}
 			>
 				{!hasAnyChoice ? (
 					<div className="py-4 text-center">
@@ -707,23 +741,27 @@ function RecipeOption({
 			<div className="min-w-0 flex-1">
 				<div className="flex items-center justify-between gap-2">
 					<p className="text-list-name min-w-0 truncate font-medium">
+						{recipe.title}
 						{recipe.isFavorite && (
-							<Icon
-								name="heart-filled"
-								className="text-primary mr-1 inline size-3"
-							/>
+							<>
+								<Icon
+									name="heart-filled"
+									aria-hidden="true"
+									className="text-primary ml-1.5 inline size-3"
+								/>
+								<span className="sr-only"> (Favorite)</span>
+							</>
 						)}
 						{recipe.toTry && (
 							<>
 								<Icon
 									name="bookmark-filled"
 									aria-hidden="true"
-									className="text-primary mr-1 inline size-3"
+									className="text-primary ml-1 inline size-3"
 								/>
-								<span className="sr-only">To try </span>
+								<span className="sr-only"> (To try)</span>
 							</>
 						)}
-						{recipe.title}
 					</p>
 					<span className="inline-flex shrink-0 items-center gap-1.5">
 						{totalTime != null && (

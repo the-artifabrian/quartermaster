@@ -44,14 +44,19 @@ type ChoiceState =
 	| { status: 'success'; choices: WeekChoices }
 	| { status: 'error' }
 
-type AddFromPlanResponse = {
-	status: 'success'
-	createdRowCount: number
-	attachedCount: number
-	alreadyContributedCount: number
-	/** Later rows moved to Next shop. */
-	promotedRowCount: number
-}
+type AddFromPlanResponse =
+	| {
+			status: 'success'
+			createdRowCount: number
+			attachedCount: number
+			alreadyContributedCount: number
+			/** Later rows moved to Next shop. */
+			promotedRowCount: number
+	  }
+	| {
+			status: 'error'
+			offline?: boolean
+	  }
 
 type RefreshMealShoppingResult = {
 	createdRowCount: number
@@ -64,6 +69,7 @@ type RefreshMealShoppingResult = {
 
 type RefreshMealResponse = {
 	status: 'success' | 'gone' | 'error'
+	offline?: boolean
 	shopping?: RefreshMealShoppingResult
 }
 
@@ -114,7 +120,7 @@ type Picks = Map<string, Set<string>>
  * at 60vh showed eight lines of a hundred-line week. Decided at open time, so
  * the server never has to guess the viewport.
  */
-const PICKER_TITLE = 'Add from the Plan'
+const PICKER_TITLE = 'From Plan'
 
 function isWeekChoices(value: unknown): value is WeekChoices {
 	if (!value || typeof value !== 'object') return false
@@ -226,10 +232,15 @@ export function ShoppingPlanPicker({
 	const [refreshingMealId, setRefreshingMealId] = useState<string | null>(null)
 	const choiceRequest = useRef<AbortController>(null)
 	const [open, setOpen] = useState(false)
+	const openRef = useRef(open)
+	openRef.current = open
 	const [weekIndex, setWeekIndex] = useState(() => {
 		const current = weeks.findIndex((week) => week.isCurrent)
 		return current === -1 ? 0 : current
 	})
+	const refreshOriginRef = useRef<{ weekStart: string; mealId: string } | null>(
+		null,
+	)
 	const [choiceState, setChoiceState] = useState<ChoiceState>({
 		status: 'idle',
 	})
@@ -246,6 +257,8 @@ export function ShoppingPlanPicker({
 	collapsedMealsRef.current = collapsedMeals
 
 	const week = weeks[weekIndex]
+	const currentWeekStartRef = useRef<string | undefined>(week?.weekStart)
+	currentWeekStartRef.current = week?.weekStart
 
 	const loadWeek = useCallback(
 		async (weekStart: string, options?: { preserveForMealId?: string }) => {
@@ -270,7 +283,7 @@ export function ShoppingPlanPicker({
 				setChoiceState({ status: 'success', choices: result })
 				// Fewest taps on open: everything is ticked except Staples, pantry
 				// lines, rows already on the list, and past Meals. When refreshing a
-				// single Meal after Update Meal, preserve other Meals' state.
+				// single Meal after Update Shopping, preserve other Meals' state.
 				const next = mergeRefreshedWeekState({
 					days: result.days,
 					today: todayStr,
@@ -284,7 +297,9 @@ export function ShoppingPlanPicker({
 				setCollapsedMeals(next.collapsedMeals)
 			} catch {
 				if (controller.signal.aborted) return
-				if (!options?.preserveForMealId) {
+				if (options?.preserveForMealId) {
+					toast.error('Couldn’t refresh the Plan picker. Reopen it to check.')
+				} else {
 					setChoiceState({ status: 'error' })
 				}
 			}
@@ -323,7 +338,17 @@ export function ShoppingPlanPicker({
 		0,
 	)
 
+	const isRefreshing = refreshFetcher.state !== 'idle'
+
 	useFetcherSettled(fetcher, (data) => {
+		if (data?.status === 'error') {
+			toast.error(
+				data.offline
+					? 'You’re offline, so nothing was added to Next shop.'
+					: 'Couldn’t add to Next shop. Try again.',
+			)
+			return
+		}
 		if (data?.status === 'success') {
 			const {
 				createdRowCount,
@@ -343,21 +368,27 @@ export function ShoppingPlanPicker({
 					`Moved ${promotedRowCount} item${promotedRowCount === 1 ? '' : 's'} to Next shop`,
 				)
 			} else if (alreadyContributedCount > 0) {
-				toast.info('Everything picked is already on Shopping')
+				toast.info('Everything picked is already on Next shop')
 			} else {
-				toast.info('Nothing to add')
+				toast.info('Nothing to add to Next shop')
 			}
 			setOpen(false)
 		}
 	})
 
 	useFetcherSettled(refreshFetcher, (data) => {
-		const refreshedMealId = refreshingMealId ?? undefined
+		const origin = refreshOriginRef.current
+		refreshOriginRef.current = null
+		const refreshedMealId = origin?.mealId ?? refreshingMealId ?? undefined
 		setRefreshingMealId(null)
+		const shouldReloadOrigin =
+			origin != null &&
+			openRef.current &&
+			currentWeekStartRef.current === origin.weekStart
 		if (data?.status === 'gone') {
 			toast.info('That Meal was just deleted.')
-			if (week) {
-				void loadWeek(week.weekStart, { preserveForMealId: refreshedMealId })
+			if (shouldReloadOrigin) {
+				void loadWeek(origin.weekStart, { preserveForMealId: refreshedMealId })
 			}
 			return
 		}
@@ -365,18 +396,23 @@ export function ShoppingPlanPicker({
 			const notice = formatChangedLineUpdateToast(data.shopping)
 			if (notice.level === 'success') toast.success(notice.message)
 			else toast.info(notice.message)
-			if (week) {
-				void loadWeek(week.weekStart, { preserveForMealId: refreshedMealId })
+			if (shouldReloadOrigin) {
+				void loadWeek(origin.weekStart, { preserveForMealId: refreshedMealId })
 			}
 			return
 		}
 		if (data?.status === 'error') {
-			toast.error('Couldn’t update Shopping. Try again.')
+			toast.error(
+				data.offline
+					? 'You’re offline, so Shopping wasn’t updated.'
+					: 'Couldn’t update Shopping. Try again.',
+			)
 		}
 	})
 
 	function refreshChangedMeal(mealId: string) {
-		if (refreshFetcher.state !== 'idle') return
+		if (refreshFetcher.state !== 'idle' || !week) return
+		refreshOriginRef.current = { weekStart: week.weekStart, mealId }
 		setRefreshingMealId(mealId)
 		void refreshFetcher.submit(
 			{
@@ -558,7 +594,7 @@ export function ShoppingPlanPicker({
 									{/* The Meal heading is what has to stay put while its
 									    lines scroll, and it carries the day so the calendar
 									    orientation scrolls with it. */}
-									<div className="bg-popover border-border/60 sticky top-0 z-10 flex items-center gap-3 border-b">
+									<div className="bg-popover border-border/60 sticky top-0 z-10 flex flex-wrap items-center gap-x-3 border-b">
 										{pickState === 'done' ? (
 											// Nothing left to buy, so no button: a tap that ticked
 											// the salt would make the done check mean "add salt".
@@ -577,6 +613,7 @@ export function ShoppingPlanPicker({
 										) : (
 											<button
 												type="button"
+												disabled={isRefreshing}
 												onClick={() => toggleMeal(meal.id, meal.lines)}
 												aria-pressed={
 													pickState === 'all'
@@ -592,7 +629,7 @@ export function ShoppingPlanPicker({
 															? `Tick ${meal.title}`
 															: `Tick every line in ${meal.title}`
 												}
-												className="flex min-h-11 shrink-0 items-center"
+												className="flex min-h-11 shrink-0 items-center disabled:opacity-50"
 											>
 												<TickBox
 													checked={pickState === 'all'}
@@ -633,17 +670,19 @@ export function ShoppingPlanPicker({
 											/>
 										</button>
 										{hasChangedLine ? (
-											<Button
-												type="button"
-												variant="outline"
-												size="sm"
-												disabled={refreshFetcher.state !== 'idle'}
-												onClick={() => refreshChangedMeal(meal.id)}
-												aria-label={`Update ${meal.title} on Shopping`}
-												className="shrink-0"
-											>
-												{isUpdatingMeal ? 'Updating…' : 'Update Meal'}
-											</Button>
+											<div className="basis-full pb-2 pl-8 sm:basis-auto sm:p-0">
+												<Button
+													type="button"
+													variant="outline"
+													size="sm"
+													disabled={isRefreshing}
+													onClick={() => refreshChangedMeal(meal.id)}
+													aria-label={`Update ${meal.title} on Shopping`}
+													className="shrink-0"
+												>
+													{isUpdatingMeal ? 'Updating…' : 'Update Shopping'}
+												</Button>
+											</div>
 										) : null}
 										{pickState === 'done' && (
 											// The muted check says it to the eye; this says it
@@ -695,7 +734,7 @@ export function ShoppingPlanPicker({
 													)
 												}
 												// A changed line is refreshed by the Meal-level
-												// Update Meal button in the Meal header.
+												// Update Shopping button in the Meal header.
 												if (line.status === 'changed') {
 													return (
 														<div
@@ -717,11 +756,12 @@ export function ShoppingPlanPicker({
 													<button
 														key={line.canonicalName}
 														type="button"
+														disabled={isRefreshing}
 														onClick={() =>
 															toggleLine(meal.id, line.canonicalName)
 														}
 														aria-pressed={isPicked}
-														className="flex min-h-11 w-full items-center gap-3 py-1 text-left"
+														className="flex min-h-11 w-full items-center gap-3 py-1 text-left disabled:opacity-50"
 													>
 														<TickBox checked={isPicked} />
 														{text}
@@ -750,7 +790,7 @@ export function ShoppingPlanPicker({
 						className="w-full"
 						status={fetcher.state !== 'idle' ? 'pending' : 'idle'}
 						pendingLabel="Adding picked Meals to Shopping"
-						disabled={pickedLineCount === 0}
+						disabled={pickedLineCount === 0 || isRefreshing}
 					>
 						{formatFromPlanCtaLabel(pickedLineCount)}
 					</StatusButton>

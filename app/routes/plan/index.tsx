@@ -42,6 +42,11 @@ import { prisma } from '#app/utils/db.server.ts'
 import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { ensureMealPlan } from '#app/utils/meal-plan.server.ts'
 import {
+	loadMealShoppingDemand,
+	type MealShoppingDemand,
+} from '#app/utils/meal-shopping.server.ts'
+import { shouldRefreshContribution } from '#app/utils/shopping-contribution.server.ts'
+import {
 	getRequestToday,
 	getRequestWeekStart,
 } from '#app/utils/today.server.ts'
@@ -116,54 +121,116 @@ export async function loader({ request }: Route.LoaderArgs) {
 							},
 						},
 					},
-					// One row is enough to know the Meal is on Shopping.
-					shoppingContributions: { select: { id: true }, take: 1 },
+					shoppingContributions: {
+						select: {
+							id: true,
+							canonicalName: true,
+							name: true,
+							quantity: true,
+							unit: true,
+						},
+					},
 				},
 			},
 		},
 	})
 
-	const weekDays = getWeekDays(weekStart)
-	const meals = mealPlan.meals.map((meal) => ({
-		id: meal.id,
-		dateStr: serializeDate(meal.date),
-		label: meal.label,
-		servingAt: meal.servingAt?.toISOString() ?? null,
-		servingTimeZone: meal.servingTimeZone,
-		genericText: meal.genericText,
-		completed: meal.completed,
-		guestCount: meal.guestCount,
-		sourceMenu: meal.sourceMenu,
-		sections: meal.sections,
-		noteItems: meal.noteItems,
-		addedToShopping: meal.shoppingContributions.length > 0,
-		items: meal.recipeItems.map((item) => ({
-			id: item.id,
-			recipeTitle: item.recipeTitle,
-			scaleMultiplier: item.scaleMultiplier,
-			cooked: item.cooked,
-			note: item.note,
-			order: item.order,
-			sectionId: item.sectionId,
-			recipe: item.recipe
-				? {
-						id: item.recipe.id,
-						title: item.recipe.title,
-						yieldAmount: item.recipe.yieldAmount,
-						yieldLabel: item.recipe.yieldLabel,
-						totalTime: item.recipe.totalTime,
-						image: item.recipe.image,
-					}
-				: null,
-		})),
-	}))
+	const mealsWithContributions = mealPlan.meals.filter(
+		(meal) => meal.genericText == null && meal.shoppingContributions.length > 0,
+	)
+	const demandByMeal =
+		mealsWithContributions.length > 0
+			? await loadMealShoppingDemand(prisma, {
+					mealIds: mealsWithContributions.map((meal) => meal.id),
+				})
+			: new Map<string, MealShoppingDemand>()
 
-	const shoppingListItemCount = await prisma.shoppingListItem.count({
-		where: { list: { householdId } },
+	const weekDays = getWeekDays(weekStart)
+	const meals = mealPlan.meals.map((meal) => {
+		const addedToShopping = meal.shoppingContributions.length > 0
+		let shoppingNeedsUpdate = false
+		if (addedToShopping && meal.genericText == null) {
+			const demand = demandByMeal.get(meal.id)
+			if (demand) {
+				const demandByCanonical = new Map(
+					demand.lines.map((line) => [line.canonicalName, line]),
+				)
+				shoppingNeedsUpdate = meal.shoppingContributions.some((c) => {
+					if (demand.cookedIdentities.has(c.canonicalName)) return false
+					const line = demandByCanonical.get(c.canonicalName)
+					return shouldRefreshContribution(c, line, {
+						neverLower: demand.cookedRecipeGone,
+					})
+				})
+			}
+		}
+		return {
+			id: meal.id,
+			dateStr: serializeDate(meal.date),
+			label: meal.label,
+			servingAt: meal.servingAt?.toISOString() ?? null,
+			servingTimeZone: meal.servingTimeZone,
+			genericText: meal.genericText,
+			completed: meal.completed,
+			guestCount: meal.guestCount,
+			sourceMenu: meal.sourceMenu,
+			sections: meal.sections,
+			noteItems: meal.noteItems,
+			addedToShopping,
+			shoppingNeedsUpdate,
+			items: meal.recipeItems.map((item) => ({
+				id: item.id,
+				recipeTitle: item.recipeTitle,
+				scaleMultiplier: item.scaleMultiplier,
+				cooked: item.cooked,
+				note: item.note,
+				order: item.order,
+				sectionId: item.sectionId,
+				recipe: item.recipe
+					? {
+							id: item.recipe.id,
+							title: item.recipe.title,
+							yieldAmount: item.recipe.yieldAmount,
+							yieldLabel: item.recipe.yieldLabel,
+							totalTime: item.recipe.totalTime,
+							image: item.recipe.image,
+						}
+					: null,
+			})),
+		}
 	})
+
+	const [shoppingListItemCount, toTryQuickPicks] = await Promise.all([
+		prisma.shoppingListItem.count({
+			where: { list: { householdId } },
+		}),
+		prisma.recipe.findMany({
+			where: { householdId, toTry: true },
+			orderBy: [{ title: 'asc' }, { id: 'asc' }],
+			take: 3,
+			select: { id: true, title: true, totalTime: true, toTry: true },
+		}),
+	])
+	const quickPickRecipes =
+		toTryQuickPicks.length < 3
+			? [
+					...toTryQuickPicks,
+					...(await prisma.recipe.findMany({
+						where: {
+							householdId,
+							id: { notIn: toTryQuickPicks.map((r) => r.id) },
+							totalTime: { lte: 30 },
+						},
+						orderBy: [{ totalTime: 'asc' }, { title: 'asc' }, { id: 'asc' }],
+						take: 3 - toTryQuickPicks.length,
+						select: { id: true, title: true, totalTime: true, toTry: true },
+					})),
+				]
+			: toTryQuickPicks
 
 	return {
 		meals,
+		quickPickRecipes,
 		weekDays,
 		weekStart: serializeDate(weekStart),
 		today,
@@ -187,11 +254,18 @@ export async function clientAction({
 	try {
 		return await serverAction()
 	} catch (error) {
-		if (intent === 'setItemCooked') {
-			const status =
-				isRouteErrorResponse(error) || error instanceof Response
-					? error.status
-					: null
+		const status =
+			isRouteErrorResponse(error) || error instanceof Response
+				? error.status
+				: null
+		if (
+			intent === 'setItemCooked' ||
+			intent === 'setMealCooked' ||
+			intent === 'addRecipeToMeal'
+		) {
+			if (status === 404 && intent !== 'setItemCooked') {
+				return { status: 'gone' as const }
+			}
 			// Let redirects and auth/permission responses propagate.
 			if (status !== null && status < 500 && status !== 404) {
 				throw error
@@ -199,17 +273,14 @@ export async function clientAction({
 			return { status: 'error' as const, offline: isNetworkFailure(error) }
 		}
 		if (
-			(intent === 'updateMealDetails' || intent === 'refreshMealShopping') &&
-			((isRouteErrorResponse(error) && error.status === 404) ||
-				(error instanceof Response && error.status === 404))
+			(intent === 'updateMealDetails' ||
+				intent === 'refreshMealShopping' ||
+				intent === 'addMealToShopping') &&
+			status === 404
 		) {
 			return { status: 'gone' as const }
 		}
-		if (intent === 'refreshMealShopping') {
-			const status =
-				isRouteErrorResponse(error) || error instanceof Response
-					? error.status
-					: null
+		if (intent === 'refreshMealShopping' || intent === 'addMealToShopping') {
 			if (status !== null && status < 500) {
 				throw error
 			}
@@ -228,8 +299,17 @@ export async function clientAction({
 				offline: isNetworkFailure(error),
 			}
 		}
+		if (
+			(intent === 'addMenu' || intent === 'addTextMeal') &&
+			isNetworkFailure(error)
+		) {
+			return {
+				status: 'error' as const,
+				offline: true,
+			}
+		}
 		if (intent !== 'addMeal') throw error
-		return { status: 'error' as const }
+		return { status: 'error' as const, offline: isNetworkFailure(error) }
 	}
 }
 
@@ -250,8 +330,14 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 
 export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData, { viewOnlyParams: PLAN_VIEW_ONLY_PARAMS })
-	const { meals, weekDays, weekStart, planScope, shoppingListItemCount } =
-		loaderData
+	const {
+		meals,
+		quickPickRecipes,
+		weekDays,
+		weekStart,
+		planScope,
+		shoppingListItemCount,
+	} = loaderData
 	const today = loadedToday(loaderData.today)
 
 	const prevWeek = serializeDate(getPreviousWeek(parseDate(weekStart)))
@@ -507,6 +593,20 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 			</Button>
 		) : null
 
+	const weekRangeContent = formatWeekRange(parseDate(weekStart), today)
+		.split(' – ')
+		.map((part, index, parts) =>
+			index < parts.length - 1 ? (
+				<Fragment key={index}>
+					<span className="whitespace-nowrap">{part} –</span>{' '}
+				</Fragment>
+			) : (
+				<span key={index} className="whitespace-nowrap">
+					{part}
+				</span>
+			),
+		)
+
 	return (
 		<div className="pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] max-md:flex max-md:flex-1 max-md:flex-col md:pb-6">
 			<div className="container-content max-md:flex max-md:w-full max-md:flex-1 max-md:flex-col">
@@ -514,6 +614,7 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 					key={planScope}
 					weekDays={weekDays}
 					meals={meals}
+					quickPickRecipes={quickPickRecipes}
 					today={today}
 					onMoveMeal={moveMealToDate}
 					onSubmitMealDetailsMove={submitMealDetailsMove}
@@ -522,33 +623,73 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 							`/plan?weekStart=${direction === 'previous' ? prevWeek : nextWeek}`,
 						)
 					}
-					renderHeader={(titleAction) => (
-						// Desktop: one row with Plan on the left, optional "This week"
-						// and < range > on the right.
-						// Mobile: clean two-row pinned header — Plan (+ optional
-						// "This week") with the round + on row 1, and spacious
-						// < range > with no overlapping negative margins on row 2.
-						<div className="pt-4 md:flex md:items-center md:py-4">
-							<div className="flex items-center gap-2 md:mr-auto">
+					renderScrollHeader={(titleAction) => (
+						// Mobile scrolling header: Plan tab title + optional "This week"
+						// + round + and compact week range scroll away so only the
+						// compact strip stays pinned.
+						<div className="pt-4 pb-1">
+							<div className="flex items-center gap-2">
 								<TabTitle className="shrink-0">Plan</TabTitle>
 								{thisWeek ? (
-									<div className="md:hidden print:hidden">{thisWeek}</div>
+									<div className="print:hidden">{thisWeek}</div>
 								) : null}
-								<div className="ml-auto md:hidden">{titleAction}</div>
+								<div className="ml-auto">{titleAction}</div>
+							</div>
+							<p className="text-muted-foreground mt-1 text-[14px] leading-tight font-medium tabular-nums">
+								{weekRangeContent}
+							</p>
+						</div>
+					)}
+					mobileStripLeading={
+						<Button
+							asChild
+							variant="ghost"
+							size="icon"
+							className="text-muted-foreground size-11 shrink-0 rounded-full"
+						>
+							<Link
+								to={`/plan?weekStart=${prevWeek}`}
+								aria-label="Previous week"
+								onClick={keepWeekLinkFocus}
+							>
+								<Icon name="chevron-left" size="md" />
+							</Link>
+						</Button>
+					}
+					mobileStripTrailing={
+						<Button
+							asChild
+							variant="ghost"
+							size="icon"
+							className="text-muted-foreground size-11 shrink-0 rounded-full"
+						>
+							<Link
+								to={`/plan?weekStart=${nextWeek}`}
+								aria-label="Next week"
+								onClick={keepWeekLinkFocus}
+							>
+								<Icon name="chevron-right" size="md" />
+							</Link>
+						</Button>
+					}
+					renderHeader={() => (
+						// Desktop: one row with Plan on the left, optional "This week"
+						// and < range > on the right.
+						<div className="hidden items-center py-4 md:flex">
+							<div className="mr-auto flex items-center gap-2">
+								<TabTitle className="shrink-0">Plan</TabTitle>
 							</div>
 
 							{thisWeek ? (
-								<div className="max-md:hidden md:mr-1 print:hidden">
-									{thisWeek}
-								</div>
+								<div className="mr-1 print:hidden">{thisWeek}</div>
 							) : null}
 
-							<div className="mt-1 flex min-w-0 items-center justify-between gap-2 md:mt-0 md:justify-start md:gap-1">
+							<div className="flex min-w-0 items-center justify-start gap-1">
 								<Button
 									asChild
 									variant="ghost"
 									size="icon"
-									className="max-md:text-muted-foreground shrink-0 rounded-full print:md:hidden"
+									className="shrink-0 rounded-full print:md:hidden"
 								>
 									<Link
 										to={`/plan?weekStart=${prevWeek}`}
@@ -559,25 +700,9 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 									</Link>
 								</Button>
 
-								<div className="min-w-0 flex-1 text-center md:flex-initial">
-									<p className="text-[15px] font-semibold max-md:leading-tight max-md:text-balance max-md:tabular-nums md:font-serif md:text-xl md:font-medium">
-										{/* A range too long for a narrow phone breaks after its
-										    dash, never inside a date. */}
-										{formatWeekRange(parseDate(weekStart), today)
-											.split(' – ')
-											.map((part, index, parts) =>
-												index < parts.length - 1 ? (
-													<Fragment key={index}>
-														<span className="whitespace-nowrap">
-															{part} –
-														</span>{' '}
-													</Fragment>
-												) : (
-													<span key={index} className="whitespace-nowrap">
-														{part}
-													</span>
-												),
-											)}
+								<div className="min-w-0 text-center">
+									<p className="font-serif text-xl font-medium">
+										{weekRangeContent}
 									</p>
 								</div>
 
@@ -585,7 +710,7 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 									asChild
 									variant="ghost"
 									size="icon"
-									className="max-md:text-muted-foreground shrink-0 rounded-full md:-mr-3 print:md:hidden"
+									className="-mr-3 shrink-0 rounded-full print:md:hidden"
 								>
 									<Link
 										to={`/plan?weekStart=${nextWeek}`}

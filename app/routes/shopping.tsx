@@ -180,7 +180,11 @@ export async function clientAction({
 	} catch (error) {
 		if (!isNetworkFailure(error)) throw error
 		const formData = await copy.formData()
-		if (formData.get('intent') !== 'add') throw error
+		const intent = formData.get('intent')
+		if (intent === 'add-from-plan') {
+			return { status: 'error' as const, offline: true }
+		}
+		if (intent !== 'add') throw error
 		if (!shoppingOutboxManager.getScope()) throw error
 		const name = String(formData.get('name') ?? '').trim()
 		if (!name) throw error

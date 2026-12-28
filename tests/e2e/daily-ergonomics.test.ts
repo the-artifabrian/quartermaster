@@ -97,9 +97,9 @@ test('Plan Move to… offers rolling 7-day chips from Today with meal dots, date
 	await expect(dayChips.nth(1)).toContainText('Tomorrow')
 	await expect(dayChips.nth(2)).toContainText(inTwoDaysLabel)
 
-	// Same-week move (via Another date so it works on all 7 days including Sunday)
+	// Same-week move (via Date so it works on all 7 days including Sunday)
 	// stays on the current day and offers Undo + View.
-	await sheet.getByLabel('Another date').fill(sameWeekOtherDayStr)
+	await sheet.getByLabel('Date').fill(sameWeekOtherDayStr)
 	await sheet.getByRole('button', { name: 'Move', exact: true }).click()
 	await expect(sheet).toBeHidden()
 	await expect(page).toHaveURL(new RegExp(`day=${todayStr}`))
@@ -162,7 +162,7 @@ test('Plan Move to… offers rolling 7-day chips from Today with meal dots, date
 	await actions.click()
 	await page.getByRole('menuitem', { name: 'Move to…' }).click()
 	const sheet2 = page.getByRole('dialog', { name: 'Move to…' })
-	await sheet2.getByLabel('Another date').fill(nextWeekDayStr)
+	await sheet2.getByLabel('Date').fill(nextWeekDayStr)
 	await sheet2.getByRole('button', { name: 'Move', exact: true }).click()
 	await expect
 		.poll(() =>

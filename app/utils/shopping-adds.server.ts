@@ -1,4 +1,5 @@
 import { type PrismaClient } from '#app/generated/prisma/client.ts'
+import { isPlainBasicIngredient } from './ingredient-identity.server.ts'
 import { loadMealShoppingDemand } from './meal-shopping.server.ts'
 import {
 	reconcileMealShoppingContributionsInTransaction,
@@ -46,7 +47,14 @@ export function addMealToShopping(
 			await loadMealShoppingDemand(tx, { mealIds: [mealId] })
 		).get(mealId)!
 		const availability = await loadShoppingAvailability(tx, householdId)
-		const { lines } = annotateShoppingDemand(demand.lines, availability)
+		// Match From Plan: skip plain pantry basics unless explicitly written
+		// as a Shopping line on a note card.
+		const lines = annotateShoppingDemand(
+			demand.lines,
+			availability,
+		).lines.filter(
+			(line) => line.fromNote || !isPlainBasicIngredient({ name: line.name }),
+		)
 		return refresh
 			? await replaceMealShoppingContributionsInTransaction(tx, {
 					mealId,

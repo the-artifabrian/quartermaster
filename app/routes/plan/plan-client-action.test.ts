@@ -75,7 +75,7 @@ test('a Single Fetch 500 ErrorResponse from addMeal returns an error object', as
 	const serverError = errorResponse(500, 'Internal Server Error')
 	expect(
 		await clientAction(args('addMeal', () => Promise.reject(serverError))),
-	).toEqual({ status: 'error' })
+	).toEqual({ status: 'error', offline: false })
 })
 
 test('a Single Fetch 500 ErrorResponse from updateMealDetails returns a non-offline error object', async () => {
@@ -92,6 +92,72 @@ test('a Single Fetch 404 ErrorResponse from updateMealDetails resolves as gone',
 	expect(
 		await clientAction(
 			args('updateMealDetails', () => Promise.reject(notFound)),
+		),
+	).toEqual({ status: 'gone' })
+})
+
+test('addMealToShopping maps 404 to gone, 5xx/network to error, and propagates redirects/auth errors', async () => {
+	expect(
+		await clientAction(
+			args('addMealToShopping', () =>
+				Promise.reject(errorResponse(404, 'Not Found', 'Meal not found')),
+			),
+		),
+	).toEqual({ status: 'gone' })
+
+	expect(
+		await clientAction(
+			args('addMealToShopping', () =>
+				Promise.reject(errorResponse(500, 'Internal Server Error')),
+			),
+		),
+	).toEqual({ status: 'error', offline: false })
+
+	expect(
+		await clientAction(
+			args('addMealToShopping', () =>
+				Promise.reject(new TypeError('Failed to fetch')),
+			),
+		),
+	).toEqual({ status: 'error', offline: true })
+
+	const login = redirect('/login?redirectTo=%2Fplan')
+	await expect(
+		clientAction(args('addMealToShopping', () => Promise.reject(login))),
+	).rejects.toBe(login)
+
+	const forbidden = errorResponse(403, 'Forbidden')
+	await expect(
+		clientAction(args('addMealToShopping', () => Promise.reject(forbidden))),
+	).rejects.toBe(forbidden)
+})
+
+test('addMenu, addTextMeal, addRecipeToMeal, and setMealCooked return offline error on network failure', async () => {
+	for (const intent of [
+		'addMenu',
+		'addTextMeal',
+		'addRecipeToMeal',
+		'setMealCooked',
+	]) {
+		expect(
+			await clientAction(
+				args(intent, () => Promise.reject(new TypeError('Failed to fetch'))),
+			),
+		).toEqual({ status: 'error', offline: true })
+	}
+
+	expect(
+		await clientAction(
+			args('addRecipeToMeal', () =>
+				Promise.reject(errorResponse(404, 'Not Found')),
+			),
+		),
+	).toEqual({ status: 'gone' })
+	expect(
+		await clientAction(
+			args('setMealCooked', () =>
+				Promise.reject(errorResponse(404, 'Not Found')),
+			),
 		),
 	).toEqual({ status: 'gone' })
 })

@@ -396,14 +396,14 @@ test('Plan Add Meal supports To try, time, course, season, ingredient search, an
 	await expect(toggleFilters).toHaveText('1')
 	await expect(toggleFilters).toHaveAccessibleName('Toggle filters (1 active)')
 
-	// Filter by ≤ 30 min alongside To try, verify badge + summary persist when collapsed, and Clear resets both + restores focus.
-	await picker.getByRole('button', { name: '≤ 30 min' }).click()
+	// Filter by 30 min or less alongside To try, verify badge + summary persist when collapsed, and Clear resets both + restores focus.
+	await picker.getByRole('button', { name: '30 min or less' }).click()
 	await expect(toggleFilters).toHaveText('2')
 	await expect(toggleFilters).toHaveAccessibleName('Toggle filters (2 active)')
 	await toggleFilters.click()
 	await expect(toggleFilters).toHaveAttribute('aria-expanded', 'false')
 	await expect(toggleFilters).toHaveText('2')
-	await expect(picker.getByText('To try · ≤ 30 min')).toBeVisible()
+	await expect(picker.getByText('To try · 30 min or less')).toBeVisible()
 	await expect(
 		picker.getByRole('button', { name: /Slow Winter Stew/ }),
 	).toHaveCount(0)

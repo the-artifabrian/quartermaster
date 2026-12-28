@@ -231,11 +231,12 @@ export function showUndoToast({
 		toasterId: UNDO_TOASTER_ID,
 		duration,
 		classNames: {
-			actionButton: secondaryAction
-				? '!bg-transparent !text-primary !-my-2 !h-11 !px-3 !text-sm !font-semibold'
-				: '!bg-transparent !text-primary !-my-2 !-mr-2 !h-11 !px-3 !text-sm !font-semibold',
+			// Sonner renders `cancel` (`View`) before `action` (`Undo`), so the
+			// rightmost edge negative margin belongs on `actionButton`.
+			actionButton:
+				'!bg-transparent !text-primary !-my-2 !-mr-2 !h-11 !px-3 !text-sm !font-semibold',
 			cancelButton:
-				'!bg-transparent !text-primary hover:!text-primary/80 !-my-2 !-mr-2 !h-11 !px-3 !text-sm !font-semibold',
+				'!bg-transparent !text-muted-foreground hover:!text-foreground !-my-2 !mr-1 !h-11 !px-3 !text-sm !font-medium',
 		},
 		action: {
 			label: 'Undo',

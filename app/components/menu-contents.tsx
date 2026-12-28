@@ -15,6 +15,7 @@ export function MenuContents({
 	sharedMenuId,
 }: {
 	menu: {
+		id?: string
 		sections: Array<{
 			id: string
 			name: string | null
@@ -63,6 +64,7 @@ export function MenuContents({
 										<MenuRecipeCard
 											key={item.id}
 											item={item}
+											menuId={sharedMenuId ? undefined : menu.id}
 											sharedMenuId={sharedMenuId}
 										/>
 									),
@@ -145,9 +147,11 @@ function MenuNoteCard({ item }: { item: MenuDetailItem }) {
 
 function MenuRecipeCard({
 	item,
+	menuId,
 	sharedMenuId,
 }: {
 	item: MenuDetailItem
+	menuId?: string
 	sharedMenuId?: string
 }) {
 	const title = item.recipe?.title ?? item.recipeTitle ?? 'Recipe'
@@ -220,6 +224,15 @@ function MenuRecipeCard({
 
 	if (item.recipe) {
 		const RecipeLink = sharedMenuId ? Link : PushLink
+		const householdParams = new URLSearchParams()
+		if (item.scaleMultiplier != null && item.scaleMultiplier !== 1) {
+			householdParams.set('scale', formatScaleMultiplier(item.scaleMultiplier))
+		}
+		if (menuId) {
+			householdParams.set('menuId', menuId)
+			householdParams.set('menuItemId', item.id)
+		}
+		const householdQs = householdParams.toString()
 		return (
 			<li>
 				{/* A shared Menu's Recipes open without the nav bar. */}
@@ -227,8 +240,8 @@ function MenuRecipeCard({
 					to={
 						sharedMenuId
 							? `/share/menus/${sharedMenuId}/recipes/${item.id}`
-							: item.scaleMultiplier != null && item.scaleMultiplier !== 1
-								? `/recipes/${item.recipe.id}?scale=${formatScaleMultiplier(item.scaleMultiplier)}`
+							: householdQs
+								? `/recipes/${item.recipe.id}?${householdQs}`
 								: `/recipes/${item.recipe.id}`
 					}
 					// From 768px the row's hover reaches 12px into the gutter, so

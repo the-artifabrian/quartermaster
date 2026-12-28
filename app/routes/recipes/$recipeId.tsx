@@ -13,6 +13,7 @@ import { Img } from 'openimg/react'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import {
 	data,
+	Link,
 	useFetcher,
 	useLocation,
 	useNavigate,
@@ -22,7 +23,10 @@ import {
 } from 'react-router'
 import { toast } from 'sonner'
 import { AddToPlanPicker } from '#app/components/add-to-plan-picker.tsx'
-import { EnhanceRecipeModal } from '#app/components/enhance-recipe-modal.tsx'
+import {
+	EnhanceRecipeModal,
+	useEnhanceFetcher,
+} from '#app/components/enhance-recipe-modal.tsx'
 import { ImportedRecipeNotice } from '#app/components/imported-recipe-notice.tsx'
 import {
 	favoriteFetcherKey,
@@ -30,13 +34,17 @@ import {
 	RecipeNavActions,
 	shareRecipePage,
 	toTryFetcherKey,
-	useEnhanceFetcher,
 } from '#app/components/recipe-action-bar.tsx'
 import { IngredientList } from '#app/components/recipe-ingredient-list.tsx'
 import {
 	findActiveMealItem,
+	findActiveMenuItem,
+	findNextUncookedDish,
 	type MealDishContext,
 	MealDishSwitcher,
+	mealSiblingHref,
+	type MenuDishContext,
+	MenuDishSwitcher,
 	useMealItemCooked,
 } from '#app/components/meal-dish-switcher.tsx'
 import { RecipeIngredientsSheet } from '#app/components/recipe-ingredients-sheet.tsx'
@@ -48,6 +56,7 @@ import {
 import {
 	RecipeFacts,
 	RecipeMetadataCard,
+	SourceLink,
 } from '#app/components/recipe-metadata-card.tsx'
 import { RecipeNotes } from '#app/components/recipe-notes.tsx'
 import {
@@ -102,6 +111,11 @@ import { ensureShoppingList } from '#app/utils/shopping-list-persistence.server.
 import { useFetcherSettled } from '#app/hooks/use-fetcher-settled.ts'
 import { useCookingProgress } from '#app/hooks/use-cooking-progress.ts'
 import { getKeepAwakePreference, useWakeLock } from '#app/utils/wake-lock.ts'
+import {
+	parseUseMetricCookie,
+	useMetricCookieName,
+	writeUseMetricCookie,
+} from '#app/utils/units-cookie.ts'
 import { staleWhileRevalidate } from '#app/utils/loader-cache.ts'
 import { useStaleRevalidate } from '#app/hooks/use-stale-revalidate.ts'
 import { type Route } from './+types/$recipeId.ts'
@@ -233,8 +247,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 			})
 		: null
 
-	// When opened from a multi-dish Meal on Plan, load sibling dishes scoped to
-	// this Household so the cook can switch between them in place.
+	// When opened from a planned Meal (1+ dishes), load mealContext scoped to
+	// this Household so Mark cooked works for single-dish Meals and sibling
+	// switching works for multi-dish Meals.
 	const mealIdParam = requestUrl.searchParams.get('mealId')
 	let mealContext: MealDishContext | null = null
 	if (mealIdParam) {
@@ -259,7 +274,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 		})
 		if (
 			meal &&
-			new Set(meal.recipeItems.map((item) => item.recipeId)).size >= 2 &&
+			meal.recipeItems.length >= 1 &&
 			meal.recipeItems.some((item) => item.recipeId === recipe.id)
 		) {
 			mealContext = {
@@ -277,12 +292,61 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 		}
 	}
 
+	// When opened from a household Menu, load sibling dishes and dish notes.
+	const menuIdParam = requestUrl.searchParams.get('menuId')
+	let menuContext: MenuDishContext | null = null
+	if (!mealContext && menuIdParam) {
+		const menu = await prisma.menu.findFirst({
+			where: { id: menuIdParam, householdId },
+			select: {
+				id: true,
+				title: true,
+				sections: {
+					orderBy: { order: 'asc' },
+					select: {
+						items: {
+							where: { kind: 'recipe', recipeId: { not: null } },
+							orderBy: { order: 'asc' },
+							select: {
+								id: true,
+								recipeId: true,
+								recipeTitle: true,
+								scaleMultiplier: true,
+								note: true,
+								recipe: { select: { title: true } },
+							},
+						},
+					},
+				},
+			},
+		})
+		const items =
+			menu?.sections.flatMap((section) =>
+				section.items.map((item) => ({
+					id: item.id,
+					recipeId: item.recipeId!,
+					recipeTitle: item.recipe?.title ?? item.recipeTitle ?? 'Recipe',
+					scaleMultiplier: item.scaleMultiplier,
+					note: item.note,
+				})),
+			) ?? []
+		if (menu && items.some((item) => item.recipeId === recipe.id)) {
+			menuContext = {
+				id: menu.id,
+				title: menu.title,
+				items,
+			}
+		}
+	}
+
 	return {
 		recipe,
 		userId,
 		householdId,
 		sameTitle,
 		mealContext,
+		menuContext,
+		useMetric: parseUseMetricCookie(request.headers.get('cookie')),
 		// Add to Plan's Today chip, the browser's day (see getRequestToday).
 		today: getRequestToday(request),
 	}
@@ -629,7 +693,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 		instructions: recipe.instructions,
 	})
 	const recipeTimers = useRecipeTimersContext()
-	const enhanceFetcher = useEnhanceFetcher()
+	const enhanceFetcher = useEnhanceFetcher(recipe.id)
 	const activeMealItem = loaderData.mealContext
 		? findActiveMealItem(
 				loaderData.mealContext,
@@ -637,7 +701,31 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 				searchParams.get('mealItemId'),
 			)
 		: null
-	const mealCooked = useMealItemCooked(activeMealItem)
+	const activeMenuItem =
+		!activeMealItem && loaderData.menuContext
+			? findActiveMenuItem(
+					loaderData.menuContext,
+					recipe.id,
+					searchParams.get('menuItemId'),
+				)
+			: null
+	const isCookingFromPlan = Boolean(activeMealItem)
+	const showMealDishSwitcher = Boolean(
+		loaderData.mealContext && loaderData.mealContext.items.length >= 2,
+	)
+	const showMenuDishSwitcher = Boolean(
+		!loaderData.mealContext &&
+		loaderData.menuContext &&
+		loaderData.menuContext.items.length >= 2,
+	)
+	const showDishSwitcher = showMealDishSwitcher || showMenuDishSwitcher
+	const nextUncookedDish =
+		loaderData.mealContext && activeMealItem
+			? findNextUncookedDish(loaderData.mealContext, activeMealItem.id)
+			: null
+	const mealCooked = useMealItemCooked(activeMealItem, {
+		onMarkedCooked: reset,
+	})
 	const canConvertMetric = hasConvertibleUnitsOrTemps(recipe)
 	// The nav bar's buttons send through the page, so an error answers here,
 	// and they go when the page does (an error after load).
@@ -648,19 +736,6 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	// effect, so it is there in the frame the first check is.
 	const hasCookingChecks = checkedIngredients.size + checkedSteps.size > 0
 	const [showEnhanceModal, setShowEnhanceModal] = useState(false)
-	const [enhanceResultRecipeId, setEnhanceResultRecipeId] = useState<
-		string | null
-	>(null)
-	const lastEnhanceRequestRecipeIdRef = useRef<string | null>(null)
-	const submittedEnhanceRecipeId = enhanceFetcher.formData?.get('recipeId')
-	useEffect(() => {
-		if (
-			typeof submittedEnhanceRecipeId === 'string' &&
-			submittedEnhanceRecipeId
-		) {
-			lastEnhanceRequestRecipeIdRef.current = submittedEnhanceRecipeId
-		}
-	}, [submittedEnhanceRecipeId])
 	const allEnhanceFieldsExist =
 		Boolean(recipe.description?.trim()) &&
 		recipe.activeTime != null &&
@@ -722,9 +797,21 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 		return () => shareRecipePage(recipe.id, null)
 	}, [recipe.id, hasCookingChecks, hasMealItem])
 	const [ingredientsExpanded, setIngredientsExpanded] = useState(true)
-	const [useMetric, setUseMetric] = useState(false)
+	const [useMetric, setUseMetric] = useState(loaderData.useMetric)
 	useEffect(() => {
-		setUseMetric(localStorage.getItem('qm-use-metric') === 'true')
+		// One-time migration for browsers that only had the old localStorage key
+		// and no SSR cookie yet.
+		const hasCookie = document.cookie
+			.split(';')
+			.some((part) => part.trim().startsWith(`${useMetricCookieName}=`))
+		if (!hasCookie) {
+			const legacy = localStorage.getItem('qm-use-metric')
+			if (legacy === 'true') {
+				writeUseMetricCookie(true)
+				setUseMetric(true)
+				localStorage.removeItem('qm-use-metric')
+			}
+		}
 	}, [])
 
 	// Keep the screen awake while the recipe is open. People cook with wet
@@ -814,10 +901,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 	// Open enhance modal or show error when enhance fetch completes
 	useFetcherSettled(enhanceFetcher, (data) => {
 		if (!data) return
-		const completedFor = lastEnhanceRequestRecipeIdRef.current
-		if (completedFor && completedFor !== recipe.id) return
 		if (data.suggestions) {
-			setEnhanceResultRecipeId(completedFor ?? recipe.id)
 			setShowEnhanceModal(true)
 		} else if (data.error) {
 			toast.error(data.error)
@@ -905,8 +989,14 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 
 	function toggleMetric() {
 		setUseMetric((prev) => {
-			localStorage.setItem('qm-use-metric', String(!prev))
-			return !prev
+			const next = !prev
+			writeUseMetricCookie(next)
+			try {
+				localStorage.removeItem('qm-use-metric')
+			} catch {
+				// Ignore storage failures.
+			}
+			return next
 		})
 	}
 
@@ -958,17 +1048,33 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						onDismiss={() => setImported(null)}
 					/>
 				) : null}
-				{loaderData.mealContext ? (
+				{showMealDishSwitcher && loaderData.mealContext ? (
 					<MealDishSwitcher
 						mealContext={loaderData.mealContext}
 						activeRecipeId={recipe.id}
 					/>
+				) : showMenuDishSwitcher && loaderData.menuContext ? (
+					<MenuDishSwitcher
+						menuContext={loaderData.menuContext}
+						activeRecipeId={recipe.id}
+					/>
+				) : null}
+				{activeMenuItem?.note ? (
+					<p
+						data-testid="menu-dish-note"
+						className={cn(
+							'text-muted-foreground text-label leading-relaxed whitespace-pre-wrap',
+							showDishSwitcher ? 'mt-3' : 'mb-3',
+						)}
+					>
+						{activeMenuItem.note}
+					</p>
 				) : null}
 				{/* On a wider screen the title, description, facts and actions
 				    make one column beside the photo, which is cut to their
-				    height, never under 200px or taller than it is wide. The wrappers in between
-				    drop out of that grid, and
-				    print, which `wide:` never reaches, keeps its own order. */}
+				    height, never under 200px or taller than it is wide. When
+				    cooking from Plan on a phone, keep the photo as a crisp 64px
+				    thumbnail beside the title so Ingredient #1 lands above the fold. */}
 				<div
 					data-recipe-header=""
 					className={cn(
@@ -976,11 +1082,26 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						recipe.image
 							? 'wide:grid-cols-[minmax(0,1fr)_40%] wide:lg:grid-cols-[minmax(0,1fr)_360px]'
 							: 'wide:grid-cols-[minmax(0,1fr)]',
+						isCookingFromPlan && showDishSwitcher && 'phone:mt-3',
 					)}
 				>
-					<div className="wide:contents flex flex-col md:flex-row md:items-start md:gap-8">
+					<div
+						className={cn(
+							'wide:contents flex md:flex-row md:items-start md:gap-8',
+							isCookingFromPlan && recipe.image
+								? 'phone:flex-row phone:items-center phone:gap-3 flex-col'
+								: 'flex-col',
+						)}
+					>
 						<div className="wide:contents min-w-0 flex-1">
-							<h1 className="text-recipe-title wide:col-start-1 wide:row-start-1 font-serif leading-(--text-recipe-title--line-height) tracking-[-0.02em]">
+							<h1
+								className={cn(
+									'wide:col-start-1 wide:row-start-1 font-serif tracking-[-0.02em]',
+									isCookingFromPlan && recipe.image
+										? 'phone:text-edit-title phone:leading-(--text-edit-title--line-height) text-recipe-title leading-(--text-recipe-title--line-height)'
+										: 'text-recipe-title leading-(--text-recipe-title--line-height)',
+								)}
+							>
 								{recipe.title}
 							</h1>
 							{/* The facts in print. A screen shows them under the
@@ -999,8 +1120,13 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						{recipe.image && (
 							<div
 								className={cn(
-									'phone:mb-5 wide:relative wide:order-none wide:col-start-2 wide:row-span-5 wide:row-start-1 wide:m-0 wide:min-h-50 wide:self-stretch wide:@container order-first -mx-4 mb-5 shrink-0 sm:-mx-8 print:hidden',
-									!loaderData.mealContext && '-mt-4',
+									'wide:relative wide:order-none wide:col-start-2 wide:row-span-5 wide:row-start-1 wide:m-0 wide:min-h-50 wide:self-stretch wide:@container shrink-0 print:hidden',
+									isCookingFromPlan
+										? 'phone:order-none phone:mx-0 phone:my-0 phone:size-16 phone:overflow-hidden phone:rounded-md order-first -mx-4 mb-5 sm:-mx-8'
+										: cn(
+												'phone:mb-5 order-first -mx-4 mb-5 sm:-mx-8',
+												!showDishSwitcher && '-mt-4',
+											),
 								)}
 							>
 								<Img
@@ -1009,13 +1135,18 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 									data-recipe-image-transition={
 										imageTransitionsFromList ? '' : undefined
 									}
-									className="wide:border-border phone:aspect-auto phone:h-61 wide:absolute wide:inset-x-0 wide:top-0 wide:h-full wide:max-h-[100cqw] wide:aspect-auto wide:rounded-md wide:border aspect-[16/10] w-full object-cover"
+									className={cn(
+										'wide:border-border wide:absolute wide:inset-x-0 wide:top-0 wide:h-full wide:max-h-[100cqw] wide:aspect-auto wide:rounded-md wide:border object-cover',
+										isCookingFromPlan
+											? 'phone:aspect-square phone:size-16 phone:rounded-md aspect-[16/10] w-full'
+											: 'phone:aspect-auto phone:h-61 aspect-[16/10] w-full',
+									)}
 									{...IMG_SIZES.hero}
 								/>
 							</div>
 						)}
 					</div>
-					{recipe.description && (
+					{!isCookingFromPlan && recipe.description && (
 						<p className="text-muted-foreground phone:mt-2 wide:col-start-1 wide:row-start-2 wide:mt-3 mt-5 text-base leading-relaxed text-pretty">
 							{recipe.description}
 						</p>
@@ -1027,7 +1158,11 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						yieldLabel={recipe.yieldLabel}
 						scaleMultiplier={ratio}
 						sourceUrl={recipe.sourceUrl}
-						className="phone:flex wide:flex wide:col-start-1 wide:row-start-3 mt-4 hidden"
+						compact={isCookingFromPlan}
+						className={cn(
+							'phone:flex wide:flex wide:col-start-1 wide:row-start-3 hidden',
+							isCookingFromPlan ? 'mt-2' : 'mt-4',
+						)}
 					/>
 
 					<ResponsiveOverlay
@@ -1038,32 +1173,11 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						anchorClassName="wide:col-start-1 wide:row-start-4"
 						anchor={
 							<>
-								{/* A phone's Edit is in the nav bar's ⋯. When opened from a
-								    planned Meal, Mark cooked replaces Add to Plan here. */}
-								<div className="phone:flex mt-5 hidden">
-									{activeMealItem ? (
-										<Button
-											type="button"
-											variant={mealCooked.cooked ? 'outline' : 'default'}
-											aria-pressed={mealCooked.cooked}
-											aria-label={
-												mealCooked.cooked
-													? `Mark ${activeMealItem.recipeTitle} not cooked`
-													: `Mark ${activeMealItem.recipeTitle} cooked`
-											}
-											onClick={mealCooked.toggleCooked}
-											className={cn(
-												'h-12 min-w-0 flex-1 font-semibold',
-												mealCooked.cooked &&
-													'border-primary/30 bg-primary-tint text-primary hover:bg-primary-tint/80 hover:text-primary',
-											)}
-										>
-											{mealCooked.cooked ? (
-												<Icon name="check" size="md" />
-											) : null}
-											{mealCooked.cooked ? 'Cooked' : 'Mark cooked'}
-										</Button>
-									) : (
+								{/* A phone's Edit is in the nav bar's ⋯. When cooking from
+								    Plan, Mark cooked lives calmly in the Finish bar below
+								    Instructions so Ingredient #1 lands above the fold. */}
+								{!isCookingFromPlan ? (
+									<div className="phone:flex mt-5 hidden">
 										<Button
 											onClick={openPlanPicker}
 											className="h-12 min-w-0 flex-1 font-semibold"
@@ -1071,16 +1185,12 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 											<Icon name="calendar" size="md" />
 											Add to Plan
 										</Button>
-									)}
-								</div>
+									</div>
+								) : null}
 								<RecipeActionBar
 									recipe={recipe}
 									onAddToPlan={openPlanPicker}
 									onResetCookingChecks={hasCookingChecks ? reset : undefined}
-									cooked={mealCooked.cooked}
-									onToggleCooked={
-										activeMealItem ? mealCooked.toggleCooked : undefined
-									}
 								/>
 							</>
 						}
@@ -1105,18 +1215,23 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 				    empty Add note trigger sits quietly below Instructions. */}
 				{recipe.notes ? (
 					<RecipeNotes
-						key={recipe.id}
+						key={`notes:${recipe.id}`}
 						notes={recipe.notes}
 						action={`/recipes/${recipe.id}`}
 						className="mt-4"
 					/>
 				) : null}
 
-				<div className="phone:mt-6.5 phone:gap-4 mt-4 grid gap-5 md:mt-8 lg:grid-cols-[6fr_7fr] lg:gap-6 print:grid-cols-1 print:gap-4">
+				<div
+					className={cn(
+						'phone:gap-4 grid gap-5 md:mt-8 lg:grid-cols-[6fr_7fr] lg:gap-6 print:grid-cols-1 print:gap-4',
+						isCookingFromPlan ? 'phone:mt-3 mt-4' : 'phone:mt-6.5 mt-4',
+					)}
+				>
 					<div
 						className={cn(
 							'min-w-0 lg:sticky lg:self-start print:static',
-							loaderData.mealContext
+							showDishSwitcher
 								? 'lg:top-[calc(var(--nav-bar-bottom,4rem)+4.25rem)]'
 								: 'lg:top-[calc(var(--nav-bar-bottom,4rem)+1rem)]',
 						)}
@@ -1160,6 +1275,19 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 							checkedSteps={checkedSteps}
 							onToggleStep={toggleStep}
 							useMetric={useMetric}
+							getTimerForCue={(match, stepIndex) =>
+								findExistingTimerForCue(recipeTimers.timers, {
+									recipeId: recipe.id,
+									stepNumber: stepIndex + 1,
+									durationLabel: match.label,
+									durationSeconds: match.durationSeconds,
+								})
+							}
+							timerNow={recipeTimers.now}
+							onPauseTimer={recipeTimers.pause}
+							onResumeTimer={recipeTimers.resume}
+							onExtendTimer={recipeTimers.extendMinute}
+							onDismissTimer={recipeTimers.dismissDone}
 							isTimerActive={(match, stepIndex) =>
 								Boolean(
 									findExistingTimerForCue(recipeTimers.timers, {
@@ -1196,49 +1324,109 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 									label: `Step ${stepIndex + 1} · ${match.label}`,
 									durationLabel: match.label,
 									durationSeconds: match.durationSeconds,
+									...(activeMealItem && loaderData.mealContext
+										? {
+												mealId: loaderData.mealContext.id,
+												mealItemId: activeMealItem.id,
+											}
+										: {}),
 								})
 							}}
 						/>
 
-						{hasCookingChecks ? (
+						{activeMealItem || hasCookingChecks ? (
 							<div
 								data-testid="cooking-finish-actions"
-								className="border-border/40 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 print:hidden"
+								className="border-border/40 mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4 print:hidden"
 							>
-								<button
-									type="button"
-									onClick={reset}
-									className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
-								>
-									<Icon name="reset" size="sm" />
-									Reset cooking checks
-								</button>
 								{activeMealItem ? (
+									<>
+										<Button
+											type="button"
+											variant={mealCooked.cooked ? 'outline' : 'default'}
+											aria-pressed={mealCooked.cooked}
+											aria-label={
+												mealCooked.cooked
+													? `Mark ${activeMealItem.recipeTitle} not cooked`
+													: `Mark ${activeMealItem.recipeTitle} cooked`
+											}
+											onClick={mealCooked.toggleCooked}
+											className={cn(
+												'h-11 min-w-0 font-semibold',
+												mealCooked.cooked &&
+													'border-primary/30 bg-primary-tint text-primary hover:bg-primary-tint/80 hover:text-primary',
+											)}
+										>
+											{mealCooked.cooked ? (
+												<Icon name="check" size="sm" />
+											) : null}
+											{mealCooked.cooked ? 'Cooked' : 'Mark cooked'}
+										</Button>
+										{nextUncookedDish && loaderData.mealContext ? (
+											<Link
+												to={mealSiblingHref(
+													loaderData.mealContext.id,
+													nextUncookedDish,
+												)}
+												replace
+												state={location.state}
+												className="text-primary hover:bg-primary-tint/60 focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+											>
+												<span className="max-w-[14rem] truncate">
+													Next: {nextUncookedDish.recipeTitle}
+												</span>
+												<span aria-hidden="true">→</span>
+											</Link>
+										) : null}
+										{hasCookingChecks ? (
+											<button
+												type="button"
+												onClick={reset}
+												className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+											>
+												<Icon name="reset" size="sm" />
+												Clear checks
+											</button>
+										) : null}
+									</>
+								) : (
 									<button
 										type="button"
-										aria-pressed={mealCooked.cooked}
-										onClick={mealCooked.toggleCooked}
-										className={cn(
-											'focus-visible:ring-ring inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
-											mealCooked.cooked
-												? 'bg-primary-tint text-primary'
-												: 'text-primary hover:bg-primary-tint/70',
-										)}
+										onClick={reset}
+										className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
 									>
-										{mealCooked.cooked ? <Icon name="check" size="sm" /> : null}
-										{mealCooked.cooked ? 'Cooked' : 'Mark cooked'}
+										<Icon name="reset" size="sm" />
+										Done — clear checks
 									</button>
-								) : null}
+								)}
 							</div>
 						) : null}
 
 						{!recipe.notes ? (
 							<RecipeNotes
-								key={recipe.id}
+								key={`empty-notes:${recipe.id}`}
 								notes={recipe.notes}
 								action={`/recipes/${recipe.id}`}
-								className={hasCookingChecks ? 'mt-2' : 'mt-4'}
+								className={
+									activeMealItem || hasCookingChecks ? 'mt-2' : 'mt-4'
+								}
 							/>
+						) : null}
+
+						{isCookingFromPlan && (recipe.description || recipe.sourceUrl) ? (
+							<div
+								data-testid="recipe-plan-about"
+								className="border-border/40 text-muted-foreground mt-4 space-y-2 border-t pt-4 print:hidden"
+							>
+								{recipe.description ? (
+									<p className="text-sm leading-relaxed text-pretty">
+										{recipe.description}
+									</p>
+								) : null}
+								{recipe.sourceUrl ? (
+									<SourceLink url={recipe.sourceUrl} className="text-label" />
+								) : null}
+							</div>
 						) : null}
 					</div>
 				</div>
@@ -1246,6 +1434,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 				{/* Ingredients at hand while deep in the steps (mobile only).
 				    Hidden once every step is checked, since the cook is done. */}
 				<RecipeIngredientsSheet
+					key={`ingredients-sheet:${recipe.id}`}
 					visible={ingredientsPassed && !allStepsChecked}
 					checkedCount={checkedIngredientCount}
 					totalCount={nonHeadingIngredients.length}
@@ -1255,6 +1444,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 					ratio={ratio}
 					recipeId={recipe.id}
 					useMetric={useMetric}
+					onToggleMetric={canConvertMetric ? toggleMetric : undefined}
 				/>
 
 				{recipe.sourceUrl && (
@@ -1268,9 +1458,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 				open={showEnhanceModal}
 				recipe={recipe}
 				suggestions={
-					allEnhanceFieldsExist || enhanceResultRecipeId !== recipe.id
-						? null
-						: enhanceFetcher.data?.suggestions
+					allEnhanceFieldsExist ? null : enhanceFetcher.data?.suggestions
 				}
 				onClose={() => setShowEnhanceModal(false)}
 			/>

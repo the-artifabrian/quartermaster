@@ -187,8 +187,11 @@ export function createPlanAction(
 			// The form submits the target state rather than asking the server to
 			// flip, so duplicate/rapid submissions are idempotent (last write wins).
 			const cooked = formData.get('cooked') === 'true'
-			await setItemCooked(db, { itemId: item.id, cooked })
-			return { status: 'success' as const }
+			const { clearedToTry } = await setItemCooked(db, {
+				itemId: item.id,
+				cooked,
+			})
+			return { status: 'success' as const, cooked, clearedToTry }
 		}
 
 		if (intent === 'setMealCooked') {

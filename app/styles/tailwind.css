@@ -696,11 +696,19 @@ html {
 
 /* The floating Ingredients button sits where another sheet's buttons do
    (Add to Plan), and the page behind a sheet still scrolls. It steps aside
-   while any sheet is open. */
+   while any sheet is open. Non-ringing timers hide behind phone sheets, while
+   ringing timers (`data-has-done`) stay above sheets everywhere and `dialog:`
+   widths keep all timers visible in the corner. */
 :root:has([data-bottom-sheet-panel][data-state='open'])
-	[data-floating-ingredients],
-:root:has([data-bottom-sheet-panel][data-state='open']) [data-floating-timers] {
+	[data-floating-ingredients] {
 	display: none;
+}
+
+@media (width < 40rem), (pointer: coarse) and (height <= 500px) {
+	:root:has([data-bottom-sheet-panel][data-state='open'])
+		[data-floating-timers]:not([data-has-done='true']) {
+		display: none;
+	}
 }
 
 /* Floating bottom chrome (`RecipeIngredientsSheet`, `UndoToaster`,

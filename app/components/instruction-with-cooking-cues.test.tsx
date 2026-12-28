@@ -3,9 +3,11 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
+import { type RecipeTimer } from '#app/utils/recipe-timers.ts'
 import {
 	InstructionWithCookingCues,
 	selectNonOverlappingCookingCues,
+	StepTimerPills,
 	type CookingCueMatch,
 } from './instruction-with-cooking-cues.tsx'
 
@@ -18,7 +20,7 @@ function visibleInstructionText(container: HTMLElement) {
 }
 
 describe('InstructionWithCookingCues', () => {
-	test('keeps temperature conversion accessible by pointer, touch, and keyboard', () => {
+	test('keeps temperature conversion accessible by mouse hover tooltip and inline toggle on click/keyboard', () => {
 		const { container } = render(
 			<InstructionWithCookingCues content="Roast at 400°F." />,
 		)
@@ -30,6 +32,7 @@ describe('InstructionWithCookingCues', () => {
 		expect(cue).toHaveAttribute('tabindex', '0')
 		expect(tooltip).toHaveAttribute('aria-hidden', 'true')
 
+		// Mouse hover shows the floating tooltip (and keeps it open on click).
 		fireEvent.pointerEnter(cue, { pointerType: 'mouse' })
 		expect(tooltip).toHaveAttribute('aria-hidden', 'false')
 		fireEvent.click(cue)
@@ -37,103 +40,64 @@ describe('InstructionWithCookingCues', () => {
 		fireEvent.pointerLeave(cue, { pointerType: 'mouse' })
 		expect(tooltip).toHaveAttribute('aria-hidden', 'true')
 
-		fireEvent.click(cue)
-		expect(tooltip).toHaveAttribute('aria-hidden', 'false')
+		// Touch/click-only toggles an inline parenthetical (no touch tooltip popup).
 		fireEvent.click(cue)
 		expect(tooltip).toHaveAttribute('aria-hidden', 'true')
+		expect(screen.getByTestId('inline-temperature-alt')).toHaveTextContent(
+			'(205°C)',
+		)
+		fireEvent.click(cue)
+		expect(screen.queryByTestId('inline-temperature-alt')).toBeNull()
 
-		fireEvent.keyDown(cue, { key: 'Escape' })
-		expect(tooltip).toHaveAttribute('aria-hidden', 'true')
-
+		// Keyboard toggles inline parenthetical and Escape closes it.
 		expect(fireEvent.keyDown(cue, { key: ' ' })).toBe(false)
-		expect(tooltip).toHaveAttribute('aria-hidden', 'false')
+		expect(screen.getByTestId('inline-temperature-alt')).toHaveTextContent(
+			'(205°C)',
+		)
+		fireEvent.keyDown(cue, { key: 'Escape' })
+		expect(screen.queryByTestId('inline-temperature-alt')).toBeNull()
 		expect(visibleInstructionText(container)).toBe('Roast at 400°F.')
 	})
 
-	test('renders passive duration span when onStartTimer is omitted', () => {
-		render(<InstructionWithCookingCues content="Simmer for 10 minutes." />)
-		const cue = screen.getByTestId('cooking-duration-cue')
-		expect(cue.tagName).toBe('SPAN')
-		expect(cue).toHaveTextContent('for 10 minutes')
+	test('preserves exact original author temperature when useMetric is true (no double-rounding)', () => {
+		render(
+			<InstructionWithCookingCues content="Bake at 325°F." useMetric={true} />,
+		)
+		const cue = screen.getByRole('button', {
+			name: '165°C, converts to 325°F',
+		})
+		expect(cue).toHaveTextContent('165°C')
+		fireEvent.click(cue)
+		expect(screen.getByTestId('inline-temperature-alt')).toHaveTextContent(
+			'(325°F)',
+		)
 	})
 
-	test('renders durations over 24 hours as passive text while keeping 24h lower-bound ranges interactive', () => {
-		const onStartTimer = vi.fn()
+	test('ignores temperature cue taps when step is checked', () => {
+		const { container } = render(
+			<InstructionWithCookingCues content="Roast at 400°F." isChecked />,
+		)
+		expect(screen.queryByRole('button')).toBeNull()
+		expect(screen.queryByRole('tooltip', { hidden: true })).toBeNull()
+		expect(container).toHaveTextContent('Roast at 400°F.')
+	})
+
+	test('renders inline duration phrases as quiet underlined spans in prose', () => {
 		const { rerender } = render(
-			<InstructionWithCookingCues
-				content="Marinate for 48 hours."
-				onStartTimer={onStartTimer}
-			/>,
+			<InstructionWithCookingCues content="Simmer for 10 minutes." />,
 		)
 		const passiveCue = screen.getByTestId('cooking-duration-cue')
 		expect(passiveCue.tagName).toBe('SPAN')
-		expect(
-			screen.queryByRole('button', { name: /timer/i }),
-		).not.toBeInTheDocument()
+		expect(passiveCue).toHaveTextContent('for 10 minutes')
+		expect(passiveCue.className).not.toContain('decoration-primary')
 
 		rerender(
-			<InstructionWithCookingCues
-				content="Cold ferment for 24 to 48 hours."
-				onStartTimer={onStartTimer}
-			/>,
+			<InstructionWithCookingCues content="Simmer for 10 minutes." hasTimers />,
 		)
-		const activeCue = screen.getByRole('button', { name: 'Start 24 hrs timer' })
-		expect(activeCue.tagName).toBe('BUTTON')
-		expect(activeCue).toHaveTextContent('for 24 to 48 hours')
-	})
-
-	test('renders interactive timer button that stops click and Enter/Space propagation to parent checkbox', () => {
-		const onStartTimer = vi.fn()
-		const onParentClick = vi.fn()
-		const onParentKeyDown = vi.fn()
-		render(
-			<div onClick={onParentClick} onKeyDown={onParentKeyDown}>
-				<InstructionWithCookingCues
-					content="Bake for 12 to 15 minutes."
-					onStartTimer={onStartTimer}
-				/>
-			</div>,
-		)
-		const cue = screen.getByRole('button', { name: 'Start 12 min timer' })
-		expect(cue.tagName).toBe('BUTTON')
-		expect(cue).toHaveAttribute('type', 'button')
-		expect(cue).toHaveTextContent('for 12 to 15 minutes')
-
-		fireEvent.click(cue)
-		expect(onStartTimer).toHaveBeenCalledTimes(1)
-		expect(onStartTimer).toHaveBeenCalledWith(
-			expect.objectContaining({ durationSeconds: 720, label: '12 min' }),
-		)
-		expect(onParentClick).not.toHaveBeenCalled()
-
-		// Keydown stops propagation to parent checkbox without directly invoking
-		// onStartTimer (native <button> fires click on activation), and prevents
-		// held Enter repeat from spawning duplicate timers.
-		expect(fireEvent.keyDown(cue, { key: 'Enter' })).toBe(true)
-		expect(onStartTimer).toHaveBeenCalledTimes(1)
-		expect(onParentKeyDown).not.toHaveBeenCalled()
-
-		expect(fireEvent.keyDown(cue, { key: 'Enter', repeat: true })).toBe(false)
-		expect(onParentKeyDown).not.toHaveBeenCalled()
-
-		expect(fireEvent.keyDown(cue, { key: ' ' })).toBe(true)
-		expect(onStartTimer).toHaveBeenCalledTimes(1)
-		expect(onParentKeyDown).not.toHaveBeenCalled()
-	})
-
-	test('marks already-running duration cues active with aria-pressed and data-timer-active', () => {
-		const onStartTimer = vi.fn()
-		render(
-			<InstructionWithCookingCues
-				content="Simmer for 10 minutes."
-				onStartTimer={onStartTimer}
-				isTimerActive={(match) => match.durationSeconds === 600}
-			/>,
-		)
-		const cue = screen.getByTestId('cooking-duration-cue')
-		expect(cue).toHaveAttribute('data-timer-active', 'true')
-		expect(cue).toHaveAttribute('aria-pressed', 'true')
-		expect(cue).toHaveAttribute('aria-label', 'View 10 min timer')
+		const underlinedCue = screen.getByTestId('cooking-duration-cue')
+		expect(underlinedCue.tagName).toBe('SPAN')
+		expect(underlinedCue.className).toContain('decoration-primary')
+		expect(underlinedCue.className).toContain('underline')
 	})
 
 	test('clamps InlineTemperature tooltip using CSS translate without double-translating and recomputes on resize', () => {
@@ -181,15 +145,12 @@ describe('InstructionWithCookingCues', () => {
 				name: '400°F, converts to 205°C',
 			})
 			const tooltip = screen.getByRole('tooltip', { hidden: true })
-			// No Tailwind -translate-x-1/2 class that would double-translate with inline transform.
 			expect(tooltip.className).not.toContain('-translate-x-1/2')
 			expect(tooltip.style.translate).toBe('-50% 0')
 
-			fireEvent.click(cue)
-			// Clamped from left=-10 to VIEWPORT_MARGIN=12 → shift +22px.
+			fireEvent.pointerEnter(cue, { pointerType: 'mouse' })
 			expect(tooltip.style.translate).toBe('calc(-50% + 22px) 0')
 
-			// Simulate right-edge overflow on resize without closing tooltip.
 			getRectSpy.mockImplementation(function (this: HTMLElement) {
 				if (this.getAttribute('role') === 'tooltip') {
 					const match = /calc\(-50%\s*\+\s*(-?\d+)px\)/.exec(
@@ -221,7 +182,6 @@ describe('InstructionWithCookingCues', () => {
 				}
 			})
 			fireEvent(window, new Event('resize'))
-			// Clamped from right=400 to 390-12=378 → shift -22px (computed from unshifted rect).
 			expect(tooltip.style.translate).toBe('calc(-50% + -22px) 0')
 		} finally {
 			getRectSpy.mockRestore()
@@ -230,6 +190,85 @@ describe('InstructionWithCookingCues', () => {
 				value: originalInnerWidth,
 			})
 		}
+	})
+})
+
+describe('StepTimerPills', () => {
+	test('renders 44px timer pills, skips >24h durations, deduplicates repeated cues, and stops propagation', () => {
+		const onStartTimer = vi.fn()
+		const onParentClick = vi.fn()
+		const onParentKeyDown = vi.fn()
+		render(
+			<div onClick={onParentClick} onKeyDown={onParentKeyDown}>
+				<StepTimerPills
+					content="Marinate for 48 hours, bake for 12 to 15 minutes, flip and bake for 12 minutes."
+					onStartTimer={onStartTimer}
+				/>
+			</div>,
+		)
+		const pills = screen.getAllByTestId('step-timer-pill')
+		expect(pills).toHaveLength(1)
+		const cue = screen.getByRole('button', { name: 'Start 12 min timer' })
+		expect(cue.className).toContain('min-h-11')
+		expect(cue).toHaveTextContent('12 min')
+
+		fireEvent.click(cue)
+		expect(onStartTimer).toHaveBeenCalledTimes(1)
+		expect(onStartTimer).toHaveBeenCalledWith(
+			expect.objectContaining({ durationSeconds: 720, label: '12 min' }),
+		)
+		expect(onParentClick).not.toHaveBeenCalled()
+
+		expect(fireEvent.keyDown(cue, { key: 'Enter' })).toBe(true)
+		expect(onParentKeyDown).not.toHaveBeenCalled()
+		expect(fireEvent.keyDown(cue, { key: 'Enter', repeat: true })).toBe(false)
+	})
+
+	test('shows live countdown with Pause and +1m for running timer and stays visible even when step is checked', () => {
+		const running: RecipeTimer = {
+			id: 't1',
+			recipeId: 'r1',
+			recipeTitle: 'Herb Roast',
+			label: 'Step 1 · 10 min',
+			durationSeconds: 600,
+			status: 'running',
+			endsAt: 100_000 + 540_000,
+			remainingSeconds: 540,
+			createdAt: 100_000,
+		}
+		const onPause = vi.fn()
+		const onExtend = vi.fn()
+		render(
+			<StepTimerPills
+				content="Simmer for 10 minutes."
+				isChecked
+				onStartTimer={vi.fn()}
+				getTimerForCue={() => running}
+				timerNow={100_000}
+				onPauseTimer={onPause}
+				onExtendTimer={onExtend}
+			/>,
+		)
+		const pill = screen.getByTestId('step-timer-pill')
+		expect(pill).toHaveAttribute('data-timer-active', 'true')
+		expect(pill).toHaveTextContent('09:00')
+		fireEvent.click(screen.getByRole('button', { name: 'Pause 10 min timer' }))
+		expect(onPause).toHaveBeenCalledWith('t1')
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Add 1 minute to 10 min timer' }),
+		)
+		expect(onExtend).toHaveBeenCalledWith('t1')
+	})
+
+	test('hides idle timer pills once a step is checked', () => {
+		const { container } = render(
+			<StepTimerPills
+				content="Simmer for 10 minutes."
+				isChecked
+				onStartTimer={vi.fn()}
+			/>,
+		)
+		expect(container).toBeEmptyDOMElement()
 	})
 })
 

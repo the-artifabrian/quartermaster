@@ -54,7 +54,13 @@ export function RecipeMetadataCard({
 	)
 }
 
-function SourceLink({ url, className }: { url: string; className?: string }) {
+export function SourceLink({
+	url,
+	className,
+}: {
+	url: string
+	className?: string
+}) {
 	return (
 		<a
 			href={url}
@@ -91,6 +97,7 @@ export function RecipeFacts({
 	yieldLabel,
 	scaleMultiplier,
 	sourceUrl,
+	compact = false,
 	className,
 }: {
 	activeTime: number | null
@@ -99,6 +106,8 @@ export function RecipeFacts({
 	yieldLabel: string | null
 	scaleMultiplier: number
 	sourceUrl: string | null
+	/** Single-line compact strip used when cooking from Plan. */
+	compact?: boolean
 	className?: string
 }) {
 	const makes = scaledYield(scaleMultiplier, { yieldAmount, yieldLabel })
@@ -110,6 +119,35 @@ export function RecipeFacts({
 		totalTime != null && { label: 'Total', value: formatDuration(totalTime) },
 		makes && { label: 'Makes', value: `${makes.amount} ${makes.label}` },
 	].filter((fact) => fact !== false && fact !== null)
+	if (compact) {
+		if (facts.length === 0) return null
+		return (
+			<dl
+				data-testid="recipe-facts-compact"
+				className={cn(
+					'text-muted-foreground text-label flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5',
+					className,
+				)}
+			>
+				{facts.map((fact, idx) => (
+					<div
+						key={fact.label}
+						className="inline-flex min-w-0 items-baseline gap-1"
+					>
+						{idx > 0 ? (
+							<span aria-hidden="true" className="mr-1 opacity-60">
+								·
+							</span>
+						) : null}
+						<dt className="font-normal">{fact.label}</dt>
+						<dd className="text-foreground font-semibold wrap-anywhere">
+							{fact.value}
+						</dd>
+					</div>
+				))}
+			</dl>
+		)
+	}
 	if (facts.length === 0 && !sourceUrl) return null
 
 	return (

@@ -6,21 +6,33 @@ const VIEWPORT_MARGIN = 12
 export function InlineTemperature({
 	originalText,
 	converted,
+	unit,
+	useMetric = false,
 	isChecked = false,
 }: {
 	originalText: string
 	converted: string
+	unit?: 'F' | 'C'
+	useMetric?: boolean
 	isChecked?: boolean
 }) {
-	const [open, setOpen] = useState(false)
+	const [hoverOpen, setHoverOpen] = useState(false)
+	const [inlineOpen, setInlineOpen] = useState(false)
 	const [horizontalShift, setHorizontalShift] = useState(0)
 	const tooltipId = useId()
 	const pointerHovering = useRef(false)
 	const tooltipRef = useRef<HTMLSpanElement>(null)
 	const shiftRef = useRef(0)
 
+	// When Metric is active on a Fahrenheit cue, display the converted Celsius
+	// value and keep the author's exact original string as the alternate so we
+	// never double-round (e.g. 325°F -> 165°C -> 330°F).
+	const swapForMetric = Boolean(useMetric && unit === 'F')
+	const displayText = swapForMetric ? converted : originalText
+	const alternateText = swapForMetric ? originalText : converted
+
 	useLayoutEffect(() => {
-		if (!open) {
+		if (!hoverOpen || isChecked) {
 			shiftRef.current = 0
 			setHorizontalShift(0)
 			return
@@ -45,7 +57,18 @@ export function InlineTemperature({
 		update()
 		window.addEventListener('resize', update)
 		return () => window.removeEventListener('resize', update)
-	}, [open])
+	}, [hoverOpen, isChecked])
+
+	if (isChecked) {
+		return (
+			<span
+				data-cooking-cue="temperature"
+				className="text-faint decoration-faint/60 phone:no-underline font-medium line-through print:text-inherit print:no-underline"
+			>
+				{displayText}
+			</span>
+		)
+	}
 
 	return (
 		<span className="relative inline">
@@ -53,47 +76,58 @@ export function InlineTemperature({
 				role="button"
 				tabIndex={0}
 				data-cooking-cue="temperature"
-				aria-label={`${originalText}, converts to ${converted}`}
-				aria-describedby={open ? tooltipId : undefined}
+				aria-label={`${displayText}, converts to ${alternateText}`}
+				aria-expanded={inlineOpen}
+				aria-describedby={hoverOpen ? tooltipId : undefined}
 				onPointerEnter={(e) => {
 					if (e.pointerType !== 'touch') {
 						pointerHovering.current = true
-						setOpen(true)
+						setHoverOpen(true)
 					}
 				}}
 				onPointerLeave={(e) => {
 					if (e.pointerType !== 'touch') {
 						pointerHovering.current = false
-						setOpen(false)
+						setHoverOpen(false)
 					}
 				}}
 				onClick={(e) => {
 					e.stopPropagation()
-					// A mouse click follows pointer-enter, which may already have opened
-					// the cue. Keep it open for mouse users; touch and keyboard users can
-					// toggle the cue from the same control.
-					setOpen((value) => (pointerHovering.current ? true : !value))
+					// Mouse hover already shows the tooltip; touch and click-only
+					// interactions toggle the conversion inline in place (no touch popup).
+					if (pointerHovering.current) {
+						setHoverOpen(true)
+						return
+					}
+					setInlineOpen((value) => !value)
 				}}
 				onKeyDown={(e) => {
 					if (e.key === 'Enter' || e.key === ' ') {
 						e.preventDefault()
 						e.stopPropagation()
-						setOpen((v) => !v)
+						setInlineOpen((v) => !v)
 					} else if (e.key === 'Escape') {
 						e.stopPropagation()
-						setOpen(false)
+						setHoverOpen(false)
+						setInlineOpen(false)
 					}
 				}}
-				onBlur={() => setOpen(false)}
-				className={cn(
-					'focus-visible:ring-ring cursor-help rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none print:text-inherit print:no-underline',
-					isChecked
-						? 'text-faint decoration-faint/60 phone:no-underline line-through'
-						: 'text-foreground decoration-muted-foreground/60 hover:decoration-foreground underline decoration-dotted underline-offset-4',
-				)}
+				onBlur={() => {
+					setHoverOpen(false)
+				}}
+				className="focus-visible:ring-ring text-foreground decoration-muted-foreground/60 hover:decoration-foreground cursor-pointer rounded-sm font-medium underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:outline-none print:text-inherit print:no-underline"
 			>
-				{originalText}
+				{displayText}
 			</span>
+			{inlineOpen ? (
+				<span
+					data-testid="inline-temperature-alt"
+					className="text-muted-foreground font-normal print:hidden"
+				>
+					{' '}
+					({alternateText})
+				</span>
+			) : null}
 			<span
 				ref={tooltipRef}
 				id={tooltipId}
@@ -105,12 +139,12 @@ export function InlineTemperature({
 							: '-50% 0',
 				}}
 				className={cn(
-					'bg-popover text-popover-foreground shadow-warm-md pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-opacity',
-					open ? 'opacity-100' : 'opacity-0',
+					'bg-popover text-popover-foreground shadow-warm-md pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-opacity print:hidden [@media(hover:none)]:hidden',
+					hoverOpen ? 'opacity-100' : 'opacity-0',
 				)}
-				aria-hidden={!open}
+				aria-hidden={!hoverOpen}
 			>
-				{converted}
+				{alternateText}
 			</span>
 		</span>
 	)

@@ -346,3 +346,37 @@ test('Metric toggle is omitted when onToggleMetric is not provided', () => {
 	)
 	expect(screen.queryByRole('button', { name: 'Metric' })).toBeNull()
 })
+
+test('preset chips apply one-tap scales and live Makes preview tracks the draft multiplier', async () => {
+	const user = userEvent.setup()
+	const onChange = vi.fn()
+	renderIngredientsControls({
+		scaleMultiplier: 1,
+		yieldAmount: 4,
+		yieldLabel: 'servings',
+		onScaleMultiplierChange: onChange,
+	})
+
+	await user.click(screen.getByRole('button', { name: 'Scale 1×' }))
+	expect(screen.getByRole('button', { name: '1×' })).toHaveAttribute(
+		'aria-pressed',
+		'true',
+	)
+	expect(screen.getByTestId('scale-makes-preview')).toHaveTextContent(
+		'Makes 4 servings',
+	)
+
+	await user.click(screen.getByRole('button', { name: '½×' }))
+	expect(onChange).toHaveBeenCalledWith(0.5)
+	await user.click(screen.getByRole('button', { name: '1½×' }))
+	expect(onChange).toHaveBeenCalledWith(1.5)
+	await user.click(screen.getByRole('button', { name: '2×' }))
+	expect(onChange).toHaveBeenCalledWith(2)
+
+	const input = screen.getByRole('textbox', { name: 'Scale multiplier' })
+	await user.clear(input)
+	await user.type(input, '3')
+	expect(screen.getByTestId('scale-makes-preview')).toHaveTextContent(
+		'Makes 12 servings',
+	)
+})

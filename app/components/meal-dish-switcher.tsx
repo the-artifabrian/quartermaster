@@ -20,7 +20,19 @@ export type MealDishContext = {
 	}>
 }
 
-function siblingHref(
+export type MenuDishContext = {
+	id: string
+	title: string
+	items: Array<{
+		id: string
+		recipeId: string
+		recipeTitle: string
+		scaleMultiplier: number | null
+		note: string | null
+	}>
+}
+
+export function mealSiblingHref(
 	mealId: string,
 	item: { id: string; recipeId: string; scaleMultiplier: number },
 ) {
@@ -31,6 +43,54 @@ function siblingHref(
 	params.set('mealId', mealId)
 	params.set('mealItemId', item.id)
 	return `/recipes/${item.recipeId}?${params.toString()}`
+}
+
+export function menuSiblingHref(
+	menuId: string,
+	item: { id: string; recipeId: string; scaleMultiplier: number | null },
+) {
+	const params = new URLSearchParams()
+	if (item.scaleMultiplier != null && item.scaleMultiplier !== 1) {
+		params.set('scale', formatScaleMultiplier(item.scaleMultiplier))
+	}
+	params.set('menuId', menuId)
+	params.set('menuItemId', item.id)
+	return `/recipes/${item.recipeId}?${params.toString()}`
+}
+
+export function findNextUncookedDish(
+	mealContext: MealDishContext,
+	activeItemId: string,
+) {
+	if (mealContext.items.length < 2) return null
+	const activeIndex = mealContext.items.findIndex(
+		(item) => item.id === activeItemId,
+	)
+	const ordered =
+		activeIndex >= 0
+			? [
+					...mealContext.items.slice(activeIndex + 1),
+					...mealContext.items.slice(0, activeIndex),
+				]
+			: mealContext.items
+	return ordered.find((item) => !item.cooked) ?? null
+}
+
+export function findActiveMenuItem(
+	menuContext: MenuDishContext,
+	activeRecipeId: string,
+	requestedItemId: string | null,
+) {
+	return (
+		(requestedItemId
+			? menuContext.items.find(
+					(item) =>
+						item.id === requestedItemId && item.recipeId === activeRecipeId,
+				)
+			: undefined) ??
+		menuContext.items.find((item) => item.recipeId === activeRecipeId) ??
+		null
+	)
 }
 
 export function findActiveMealItem(
@@ -60,9 +120,16 @@ export function mealItemCookedFetcherKey(itemId: string) {
  */
 export function useMealItemCooked(
 	activeItem: MealDishContext['items'][number] | null,
-	{ showErrorToast = true }: { showErrorToast?: boolean } = {},
+	{
+		showErrorToast = true,
+		onMarkedCooked,
+	}: { showErrorToast?: boolean; onMarkedCooked?: () => void } = {},
 ) {
-	const fetcher = useFetcher<{ status?: string }>({
+	const fetcher = useFetcher<{
+		status?: string
+		cooked?: boolean
+		clearedToTry?: boolean
+	}>({
 		key: activeItem
 			? mealItemCookedFetcherKey(activeItem.id)
 			: 'meal-item-cooked:none',
@@ -74,6 +141,14 @@ export function useMealItemCooked(
 			toast.error('Couldn’t update cooked status. Try again.', {
 				id: 'meal-item-cooked-error',
 			})
+			return
+		}
+		if (result.cooked) {
+			if (result.clearedToTry) {
+				toast.success('Marked cooked · removed from To try', {
+					id: 'meal-item-cooked-done',
+				})
+			}
 		}
 	})
 
@@ -86,12 +161,14 @@ export function useMealItemCooked(
 
 	function toggleCooked() {
 		if (!activeItem) return
+		const nextCooked = !cooked
 		haptic(cooked ? 'selection' : 'success')
+		if (nextCooked) onMarkedCooked?.()
 		void fetcher.submit(
 			{
 				intent: 'setItemCooked',
 				itemId: activeItem.id,
-				cooked: String(!cooked),
+				cooked: String(nextCooked),
 			},
 			{ method: 'POST', action: '/plan' },
 		)
@@ -116,25 +193,7 @@ export function useMealItemCooked(
  * so Back returns straight to `/plan`, while preserving each dish's scale
  * multiplier and local cooking progress.
  */
-export function MealDishSwitcher({
-	mealContext,
-	activeRecipeId,
-}: {
-	mealContext: MealDishContext
-	activeRecipeId: string
-}) {
-	const location = useLocation()
-	const [searchParams] = useSearchParams()
-	const requestedItemId = searchParams.get('mealItemId')
-	const activeItem = findActiveMealItem(
-		mealContext,
-		activeRecipeId,
-		requestedItemId,
-	)
-	const { optimisticItemId, optimisticCooked } = useMealItemCooked(activeItem, {
-		showErrorToast: false,
-	})
-	const navRef = useRef<HTMLElement>(null)
+function useStickyHeaderTop() {
 	const [stickyTop, setStickyTop] = useState<number>(0)
 
 	useLayoutEffect(() => {
@@ -155,6 +214,30 @@ export function MealDishSwitcher({
 		}
 	}, [])
 
+	return stickyTop
+}
+
+export function MealDishSwitcher({
+	mealContext,
+	activeRecipeId,
+}: {
+	mealContext: MealDishContext
+	activeRecipeId: string
+}) {
+	const location = useLocation()
+	const [searchParams] = useSearchParams()
+	const requestedItemId = searchParams.get('mealItemId')
+	const activeItem = findActiveMealItem(
+		mealContext,
+		activeRecipeId,
+		requestedItemId,
+	)
+	const { optimisticItemId, optimisticCooked } = useMealItemCooked(activeItem, {
+		showErrorToast: false,
+	})
+	const navRef = useRef<HTMLElement>(null)
+	const stickyTop = useStickyHeaderTop()
+
 	const isCooked = (item: { id: string; cooked: boolean }) =>
 		optimisticItemId === item.id && optimisticCooked !== null
 			? optimisticCooked
@@ -166,7 +249,7 @@ export function MealDishSwitcher({
 			aria-label="Meal dishes"
 			data-testid="meal-dish-switcher"
 			style={{ top: stickyTop }}
-			className="bg-background border-border/60 wide:mx-0 wide:px-0 sticky z-30 -mx-4 mb-4 flex items-center border-b px-4 py-1.5 sm:-mx-8 sm:px-8 print:hidden"
+			className="bg-background border-border/60 phone:-mt-4 phone:mb-0 wide:mx-0 wide:px-0 sticky z-30 -mx-4 mb-4 flex items-center border-b px-4 py-1.5 sm:-mx-8 sm:px-8 print:hidden"
 		>
 			<div className="-m-1 flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden">
 				{mealContext.items.map((item) => {
@@ -177,7 +260,7 @@ export function MealDishSwitcher({
 					return (
 						<Link
 							key={item.id}
-							to={siblingHref(mealContext.id, item)}
+							to={mealSiblingHref(mealContext.id, item)}
 							replace
 							state={location.state}
 							aria-current={active ? 'page' : undefined}
@@ -194,6 +277,67 @@ export function MealDishSwitcher({
 							) : null}
 							<span className="max-w-[14rem] truncate">{item.recipeTitle}</span>
 							{item.scaleMultiplier !== 1 ? (
+								<span className="text-muted-foreground text-xs tabular-nums">
+									{formatScaleMultiplier(item.scaleMultiplier)}×
+								</span>
+							) : null}
+						</Link>
+					)
+				})}
+			</div>
+		</nav>
+	)
+}
+
+/**
+ * Slim single-row sticky sibling switcher rendered when a Recipe is opened
+ * from a household Menu with 2+ Recipe cards.
+ */
+export function MenuDishSwitcher({
+	menuContext,
+	activeRecipeId,
+}: {
+	menuContext: MenuDishContext
+	activeRecipeId: string
+}) {
+	const location = useLocation()
+	const [searchParams] = useSearchParams()
+	const requestedItemId = searchParams.get('menuItemId')
+	const activeItem = findActiveMenuItem(
+		menuContext,
+		activeRecipeId,
+		requestedItemId,
+	)
+	const stickyTop = useStickyHeaderTop()
+
+	return (
+		<nav
+			aria-label="Menu dishes"
+			data-testid="menu-dish-switcher"
+			style={{ top: stickyTop }}
+			className="bg-background border-border/60 phone:-mt-4 phone:mb-0 wide:mx-0 wide:px-0 sticky z-30 -mx-4 mb-4 flex items-center border-b px-4 py-1.5 sm:-mx-8 sm:px-8 print:hidden"
+		>
+			<div className="-m-1 flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden">
+				{menuContext.items.map((item) => {
+					const active = activeItem
+						? item.id === activeItem.id
+						: item.recipeId === activeRecipeId
+					return (
+						<Link
+							key={item.id}
+							to={menuSiblingHref(menuContext.id, item)}
+							replace
+							state={location.state}
+							aria-current={active ? 'page' : undefined}
+							className={cn(
+								'desktop:min-h-9 flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap transition-colors',
+								active
+									? 'border-primary/30 bg-primary-tint text-primary font-medium'
+									: 'border-border bg-card text-foreground hover:bg-muted',
+							)}
+						>
+							<span className="max-w-[14rem] truncate">{item.recipeTitle}</span>
+							{item.scaleMultiplier != null && item.scaleMultiplier !== 1 ? (
 								<span className="text-muted-foreground text-xs tabular-nums">
 									{formatScaleMultiplier(item.scaleMultiplier)}×
 								</span>

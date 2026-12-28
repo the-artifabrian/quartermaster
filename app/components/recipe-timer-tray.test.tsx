@@ -989,13 +989,15 @@ describe('selectFeaturedTimer', () => {
 })
 
 describe('RecipeTimerTray UI', () => {
-	test('collapses single running timer into compact pill with inline Pause/Stop and expands on tap with +1m and Recipe link', () => {
+	test('collapses single running timer into compact pill with inline Pause/+1m and Recipe title off-Recipe, expanding on tap with Stop and Meal link', () => {
 		const timer = makeTimer({
 			id: 't1',
 			recipeId: 'r1',
 			recipeTitle: 'Herb Roast',
 			label: 'Step 4 · 12 min',
 			endsAt: 100_000 + 720_000,
+			mealId: 'm1',
+			mealItemId: 'mi1',
 		})
 		const onPause = vi.fn()
 		const onCancel = vi.fn()
@@ -1017,19 +1019,90 @@ describe('RecipeTimerTray UI', () => {
 		const pill = screen.getByTestId('recipe-timer-summary')
 		expect(pill).toHaveTextContent('12:00')
 		expect(pill).toHaveTextContent('Step 4')
-		// Inline quick actions on collapsed single-timer pill
+		// Truncated Recipe title shows off-Recipe on collapsed pill
+		expect(screen.getByTestId('recipe-timer-summary-recipe')).toHaveTextContent(
+			'Herb Roast',
+		)
+		// Inline quick actions on collapsed single-timer pill: Pause + +1m (Stop lives inside expanded tray)
 		expect(screen.getByRole('button', { name: /Pause/ })).toBeVisible()
-		expect(screen.getByRole('button', { name: /Stop/ })).toBeVisible()
-		// +1m card stack is collapsed until tapped
-		expect(screen.queryByRole('button', { name: /Add 1 minute/ })).toBeNull()
+		expect(screen.getByRole('button', { name: /Add 1 minute/ })).toBeVisible()
+		expect(screen.queryByRole('button', { name: /Stop/ })).toBeNull()
 
 		fireEvent.click(pill)
 		expect(screen.getByTestId('recipe-timer-pill')).toBeVisible()
-		expect(screen.getByRole('button', { name: /Add 1 minute/ })).toBeVisible()
+		expect(screen.getByRole('button', { name: /Stop/ })).toBeVisible()
 		expect(screen.getByRole('link', { name: 'Herb Roast' })).toHaveAttribute(
 			'href',
-			'/recipes/r1',
+			'/recipes/r1?mealId=m1&mealItemId=mi1',
 		)
+	})
+
+	test('raises ringing timer tray above bottom sheets (data-has-done + z-70)', () => {
+		const done = makeTimer({
+			id: 't-done',
+			status: 'done',
+			endsAt: null,
+			remainingSeconds: 0,
+		})
+		render(
+			<MemoryRouter initialEntries={['/recipes/r1']}>
+				<RecipeTimerTray
+					timers={[done]}
+					now={100_000}
+					onPause={vi.fn()}
+					onResume={vi.fn()}
+					onAddMinute={vi.fn()}
+					onCancel={vi.fn()}
+					onDismissDone={vi.fn()}
+				/>
+			</MemoryRouter>,
+		)
+		const tray = screen.getByTestId('recipe-timer-tray')
+		expect(tray).toHaveAttribute('data-has-done', 'true')
+		expect(tray.className).toContain('z-70')
+	})
+
+	test('restore brings back a stopped running timer with its remaining wall-clock time', () => {
+		using _env = setupEnv()
+		vi.useFakeTimers({ now: 100_000 })
+		const { result } = renderHook(() =>
+			useRecipeTimers({ userId: 'u1', householdId: 'h1' }),
+		)
+
+		act(() => {
+			result.current.start({
+				recipeId: 'r1',
+				recipeTitle: 'Herb Roast',
+				label: 'Step 1 · 10 min',
+				durationSeconds: 600,
+				mealId: 'm1',
+				mealItemId: 'mi1',
+			})
+		})
+		const started = result.current.timers[0]!
+		expect(started.mealId).toBe('m1')
+		expect(started.mealItemId).toBe('mi1')
+
+		let removed: RecipeTimer | null = null
+		act(() => {
+			removed = result.current.cancel(started.id)
+		})
+		expect(result.current.timers).toEqual([])
+		expect(removed).not.toBeNull()
+
+		act(() => {
+			vi.advanceTimersByTime(2_000)
+			result.current.restore(removed!)
+		})
+		expect(result.current.timers).toHaveLength(1)
+		expect(result.current.timers[0]!).toMatchObject({
+			id: started.id,
+			status: 'running',
+			endsAt: started.endsAt,
+			remainingSeconds: 598,
+			mealId: 'm1',
+			mealItemId: 'mi1',
+		})
 	})
 
 	test('collapses multiple timers with +N badge and auto-expands with consistent Stop on done (Web & native)', () => {

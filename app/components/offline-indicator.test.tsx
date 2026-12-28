@@ -57,9 +57,11 @@ describe('OfflineIndicator', () => {
 		expect(env.dismissSpy).not.toHaveBeenCalled()
 	})
 
-	test('suppresses the floating offline toast on /shopping', () => {
+	test('suppresses the floating offline toast on /shopping and /staples', () => {
 		using env = setupOfflineTest(false)
 		renderAt('/shopping')
+		expect(env.warningSpy).not.toHaveBeenCalled()
+		renderAt('/staples')
 		expect(env.warningSpy).not.toHaveBeenCalled()
 	})
 

@@ -412,15 +412,22 @@ export const shoppingActions = {
 			return true
 		})
 
+		let addedItemIds: string[] = []
 		if (newItems.length > 0) {
-			await prisma.shoppingListItem.createMany({
-				data: newItems.map(({ canonicalName, fromNote, ...line }) => ({
-					...line,
-					listId: shoppingList.id,
-					source: 'manual' as const,
-					horizon,
-				})),
-			})
+			const created = await prisma.$transaction(
+				newItems.map(({ canonicalName, fromNote, ...line }) =>
+					prisma.shoppingListItem.create({
+						data: {
+							...line,
+							listId: shoppingList.id,
+							source: 'manual' as const,
+							horizon,
+						},
+						select: { id: true },
+					}),
+				),
+			)
+			addedItemIds = created.map((row) => row.id)
 
 			void emitHouseholdEvent({
 				originClientId: formData.get('originClientId'),
@@ -434,6 +441,7 @@ export const shoppingActions = {
 		return {
 			status: 'success' as const,
 			addedCount: newItems.length,
+			addedItemIds,
 			moveItemIds,
 			horizon,
 		}

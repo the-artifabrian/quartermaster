@@ -185,7 +185,7 @@ test('a Meal joining a row added from Recipe detail shows the summed amount', as
 		.getByRole('link', { name: 'Shopping', exact: true })
 		.filter({ visible: true })
 		.click()
-	const row = page.getByRole('group', { name: /^leeks? shopping item$/ })
+	const row = page.getByRole('group', { name: /^leeks? [Ss]hopping item$/ })
 	await expect(row).toHaveCount(1)
 	// The amount line is the summed amount alone.
 	await expect(row.getByText('4', { exact: true })).toBeVisible()
@@ -908,7 +908,7 @@ test('From Staples is removed; switching to Staples lets Need add, move from Lat
 	await page.goto('/shopping')
 	const shoppingSwitch = (name: 'Shopping' | 'Staples') =>
 		page
-			.getByRole('navigation', { name: 'Shopping' })
+			.getByRole('navigation', { name: 'Shopping and Staples' })
 			.getByRole('link', { name, exact: true })
 	await hydrated(shoppingSwitch('Staples'))
 
@@ -1016,9 +1016,9 @@ test('Next shop and Later stay usable and search-revealable on phone and desktop
 
 		await laterToggle.click()
 		await expect(laterToggle).toHaveAttribute('aria-expanded', 'true')
-		await expect(page.getByPlaceholder('Add to Later…')).toBeVisible()
+		await expect(page.getByPlaceholder('Add to Later…')).toHaveCount(0)
 		const laterGroup = page.getByRole('group', {
-			name: `${itemName} shopping item`,
+			name: `${itemName} Shopping item`,
 		})
 		await expect(
 			laterGroup.getByRole('button', { name: /^Uncheck / }),
@@ -1035,7 +1035,7 @@ test('Next shop and Later stay usable and search-revealable on phone and desktop
 
 		const nextSection = page.getByTestId('next-shopping-items')
 		const movedGroup = nextSection.getByRole('group', {
-			name: `${itemName} shopping item`,
+			name: `${itemName} Shopping item`,
 		})
 		await expect(movedGroup).toBeVisible({ timeout: 10_000 })
 		await expect(
@@ -1046,8 +1046,10 @@ test('Next shop and Later stay usable and search-revealable on phone and desktop
 		expect(movedBox!.x).toBeGreaterThanOrEqual(0)
 		expect(movedBox!.x + movedBox!.width).toBeLessThanOrEqual(viewport.width)
 
-		// A search reveals a collapsed Later match without changing the stored
-		// expansion preference; clearing it collapses Later again.
+		// Collapse Later again (its expanded state now persists in sessionStorage),
+		// then verify search temporarily reveals a collapsed match without
+		// changing the stored preference.
+		await page.evaluate(() => sessionStorage.clear())
 		await page.goto('/shopping')
 		// The field waits behind the magnifier.
 		await waitForHydration(page)
@@ -1294,7 +1296,7 @@ test('the phone add sheet opens without the last item’s warning, and checks th
 	const addItem = page.getByRole('button', { name: 'Add an item' })
 	const sheet = page.getByRole('dialog', { name: 'Add to Shopping' })
 	const name = sheet.getByPlaceholder('Add an item…')
-	const warning = sheet.getByText('Milk is already on Shopping')
+	const warning = sheet.getByText('Milk already on list')
 
 	await addItem.click()
 	await expect(name).toBeFocused()

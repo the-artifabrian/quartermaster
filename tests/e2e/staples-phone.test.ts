@@ -512,7 +512,7 @@ test.describe('the search row', () => {
 		await expect(addStaple(page)).toHaveCount(1)
 	})
 
-	test('the offline notice opens below it, at rest and scrolled', async ({
+	test('the inline offline strip replaces the toast, and --pinned-header-bottom hugs the pinned row when scrolled', async ({
 		page,
 		login,
 	}) => {
@@ -521,19 +521,31 @@ test.describe('the search row', () => {
 		await page.goto('/staples')
 		await hydrated(searchField(page))
 		await page.context().setOffline(true)
-		await offlineNotice(page)
+		const strip = page.getByTestId('staples-offline-strip')
+		await expect(strip).toBeVisible()
+		await expect(
+			page
+				.locator('[data-sonner-toast]')
+				.filter({ hasText: "You're offline" }),
+		).toHaveCount(0)
 		for (const y of [0, 900]) {
 			await scrollTo(page, y)
 			const row = await box(pinnedRow(page))
 			if (y > 0) expect(row.y).toBe((await pinnedPlace(page)).top)
 			else expect(row.y).toBeGreaterThan(60)
-			expect((await offlineNotice(page)).y).toBeGreaterThanOrEqual(
-				row.y + row.height,
+			const pinnedBottom = await page.evaluate(() =>
+				parseFloat(
+					getComputedStyle(document.documentElement).getPropertyValue(
+						'--pinned-header-bottom',
+					),
+				),
 			)
+			expect(pinnedBottom).toBeGreaterThanOrEqual(row.y + row.height - 1)
+			expect(pinnedBottom).toBeLessThanOrEqual(row.y + row.height + 2)
 		}
 	})
 
-	test('with the demo banner, the offline notice opens below it at rest', async ({
+	test('with the demo banner, the inline offline strip replaces the toast and sits below the demo banner', async ({
 		page,
 		login,
 	}) => {
@@ -545,11 +557,19 @@ test.describe('the search row', () => {
 		await seedStaples(user.householdId, many(30))
 		await page.goto('/staples')
 		await hydrated(searchField(page))
-		await expect(page.getByRole('region', { name: 'Demo' })).toBeVisible()
+		const demoBanner = page.getByRole('region', { name: 'Demo' })
+		await expect(demoBanner).toBeVisible()
 		await page.context().setOffline(true)
-		const notice = await offlineNotice(page)
-		const row = await box(pinnedRow(page))
-		expect(notice.y).toBeGreaterThanOrEqual(row.y + row.height)
+		const strip = page.getByTestId('staples-offline-strip')
+		await expect(strip).toBeVisible()
+		await expect(
+			page
+				.locator('[data-sonner-toast]')
+				.filter({ hasText: "You're offline" }),
+		).toHaveCount(0)
+		const bannerBox = await box(demoBanner)
+		const stripBox = await box(strip)
+		expect(stripBox.y).toBeGreaterThanOrEqual(bannerBox.y + bannerBox.height)
 	})
 
 	for (const width of [335, 390, 700]) {
@@ -910,7 +930,9 @@ test.describe('ShoppingTitle fits beside trailing controls at 320px and 390px', 
 			await page.setViewportSize({ width, height: 844 })
 
 			await page.goto('/staples')
-			const staplesNav = page.getByRole('navigation', { name: 'Shopping' })
+			const staplesNav = page.getByRole('navigation', {
+				name: 'Shopping and Staples',
+			})
 			const addButton = page.getByRole('button', { name: 'Add Staple' }).first()
 			await expect(staplesNav).toBeVisible()
 			const staplesNavBox = (await staplesNav.boundingBox())!
@@ -925,7 +947,9 @@ test.describe('ShoppingTitle fits beside trailing controls at 320px and 390px', 
 			}
 
 			await page.goto('/shopping')
-			const shoppingNav = page.getByRole('navigation', { name: 'Shopping' })
+			const shoppingNav = page.getByRole('navigation', {
+				name: 'Shopping and Staples',
+			})
 			const searchButton = page.getByRole('button', { name: 'Search Shopping' })
 			await expect(shoppingNav).toBeVisible()
 			await expect(searchButton).toBeVisible()

@@ -750,7 +750,7 @@ test.describe('tapping the open tab again', () => {
 		await login()
 		const shoppingSwitch = (name: 'Shopping' | 'Staples') =>
 			page
-				.getByRole('navigation', { name: 'Shopping' })
+				.getByRole('navigation', { name: 'Shopping and Staples' })
 				.getByRole('link', { name, exact: true })
 
 		await page.goto('/shopping')
@@ -837,7 +837,7 @@ test.describe('tapping the open tab again', () => {
 			page.getByTestId('desktop-nav-shopping-activity-dot'),
 		).toBeVisible()
 		await page
-			.getByRole('navigation', { name: 'Shopping' })
+			.getByRole('navigation', { name: 'Shopping and Staples' })
 			.getByRole('link', { name: /^Shopping\s*, new changes$/ })
 			.click()
 		await expect(page).toHaveURL('/shopping')

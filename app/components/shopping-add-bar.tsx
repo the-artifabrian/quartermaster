@@ -266,7 +266,7 @@ export function ShoppingAddBar({
 			    toasts sit above it (tailwind.css, "Undo toasts"). */}
 			<div
 				data-shopping-add-bar=""
-				className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+var(--bottom-nav-inset)+1px)] z-40 flex justify-end px-4 py-3"
+				className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+var(--bottom-nav-inset)+1px)] z-45 flex justify-end px-4 py-3"
 			>
 				<button
 					type="button"
@@ -289,6 +289,7 @@ export function ShoppingAddBar({
 					<>
 						{showWarning && (
 							<WarningBanner
+								compact
 								actionData={warningData}
 								onDismiss={() => setWarningDismissed(true)}
 								onMoved={() => {
@@ -492,7 +493,7 @@ export function ShoppingAddBar({
 											{line.undo === 'changed'
 												? 'It changed since you added it, so it stays.'
 												: line.undo === 'sent'
-													? 'Already sent to Shopping — remove it from the list.'
+													? 'Already sent to Shopping. Remove it from the list.'
 													: 'Couldn’t take it back. Try again.'}
 										</p>
 									)}

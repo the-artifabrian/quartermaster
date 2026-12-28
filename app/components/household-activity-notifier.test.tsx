@@ -85,25 +85,29 @@ describe('HouseholdActivityNotifier', () => {
 		vi.useRealTimers()
 	})
 
-	test('suppresses View action when already on /shopping', async () => {
+	test('silences all shopping_list_* co-shopping toasts when already on /shopping', async () => {
 		renderNotifier('/shopping')
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(10)
 		})
 
-		emit({
-			type: 'shopping_list_item_added',
-			payload: { name: 'Milk' },
-		})
+		for (const type of [
+			'shopping_list_item_added',
+			'shopping_list_item_edited',
+			'shopping_list_item_deleted',
+			'shopping_list_item_toggled',
+			'shopping_list_generated',
+			'shopping_list_cleared',
+			'shopping_list_restored',
+		]) {
+			emit({ type, payload: { name: 'Milk' } })
+		}
 
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(350)
 		})
 
-		expect(toastMock).toHaveBeenCalledTimes(1)
-		expect(toastMock).toHaveBeenCalledWith('Alex added Milk to Shopping', {
-			action: undefined,
-		})
+		expect(toastMock).not.toHaveBeenCalled()
 	})
 
 	test('keeps View action when on a different route (/plan)', async () => {

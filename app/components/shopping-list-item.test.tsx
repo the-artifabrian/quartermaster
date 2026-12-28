@@ -104,12 +104,91 @@ describe('ShoppingListItemCard', () => {
 		takeBackSpy.mockRestore()
 	})
 
-	test('shows quiet visible pending indicator for queued checks', async () => {
+	test('shows quiet visible pending indicator and pauses online-only mutations for queued checks', async () => {
 		renderCard(
 			makeItem({ id: 'item-queued' }),
 			makeChecks({ state: () => 'queued' }),
 		)
 		expect(await screen.findByText('Waiting to sync')).toBeVisible()
+		const trigger = screen.getByRole('button', { name: 'Item actions' })
+		expect(trigger).not.toBeDisabled()
+		await userEvent.click(trigger)
+		expect(
+			await screen.findByText('Waiting to sync · try again once synced'),
+		).toBeVisible()
+		expect(screen.getByRole('menuitem', { name: 'Move to Later' })).toHaveAttribute(
+			'data-disabled',
+		)
+		expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveAttribute(
+			'data-disabled',
+		)
+		expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute(
+			'data-disabled',
+		)
+	})
+
+	test('disables online-only mutations and shows offline note when navigator is offline', async () => {
+		const original = Object.getOwnPropertyDescriptor(
+			Navigator.prototype,
+			'onLine',
+		)
+		Object.defineProperty(navigator, 'onLine', {
+			configurable: true,
+			get: () => false,
+		})
+		try {
+			renderCard(makeItem({ id: 'item-offline' }))
+			await userEvent.click(
+				await screen.findByRole('button', { name: 'Item actions' }),
+			)
+			expect(
+				await screen.findByText('Offline · reconnect to edit, move, or delete'),
+			).toBeVisible()
+			expect(
+				screen.getByRole('menuitem', { name: 'Move to Later' }),
+			).toHaveAttribute('data-disabled')
+			expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveAttribute(
+				'data-disabled',
+			)
+			expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute(
+				'data-disabled',
+			)
+		} finally {
+			if (original)
+				Object.defineProperty(Navigator.prototype, 'onLine', original)
+		}
+	})
+
+	test('allows deleting an individual checked item via menu and uses capitalized Shopping item aria-label', async () => {
+		renderCard(makeItem({ id: 'item-checked', name: 'Oats', checked: true }))
+		expect(
+			await screen.findByRole('group', { name: 'Oats Shopping item' }),
+		).toBeVisible()
+		await userEvent.click(screen.getByRole('button', { name: 'Item actions' }))
+		expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull()
+		expect(
+			await screen.findByRole('menuitem', { name: 'Delete' }),
+		).toBeVisible()
+	})
+
+	test('highlights live-added rows briefly with bg-primary-tint when unchecked', async () => {
+		const Stub = createRoutesStub([
+			{
+				path: '/shopping',
+				Component: () => (
+					<ShoppingListItemCard
+						item={makeItem({ name: 'Pears' })}
+						checks={makeChecks()}
+						isLiveAdded
+					/>
+				),
+			},
+		])
+		render(<Stub initialEntries={['/shopping']} />)
+		const group = await screen.findByRole('group', {
+			name: 'Pears Shopping item',
+		})
+		expect(group.querySelector('.bg-primary-tint')).not.toBeNull()
 	})
 
 	test('shows subtle provenance cue for 1 Meal and multiple Meals, and places provenance above Delete in menu', async () => {

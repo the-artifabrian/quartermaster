@@ -44,7 +44,7 @@ export function ShoppingSwitch({
 	}, [])
 	return (
 		<SegmentedLinks
-			aria-label="Shopping"
+			aria-label="Shopping and Staples"
 			links={[
 				{
 					to: PATHS.shopping,
@@ -103,7 +103,7 @@ export function ShoppingTitle({
 	const showShoppingDot = useHasShoppingActivityDot()
 	return (
 		<nav
-			aria-label="Shopping"
+			aria-label="Shopping and Staples"
 			className={cn(
 				'flex min-w-0 items-center gap-4 max-[22.5rem]:gap-3',
 				className,
@@ -132,14 +132,11 @@ export function ShoppingTitle({
 						<span className="relative">
 							{LABELS[view]}
 							{view === 'shopping' && !current && showShoppingDot && (
-								<>
-									<span
-										aria-hidden="true"
-										data-testid="shopping-title-activity-dot"
-										className="bg-primary absolute top-0.5 -right-2.5 size-2 rounded-full"
-									/>
-									<span className="sr-only">, new changes</span>
-								</>
+								<span
+									aria-hidden="true"
+									data-testid="shopping-title-activity-dot"
+									className="bg-primary absolute -top-0.5 -right-2.5 size-2 rounded-full"
+								/>
 							)}
 						</span>
 					</Link>

@@ -116,17 +116,46 @@ export async function action({ request }: Route.ActionArgs) {
 		// A row already in Next shop is left alone, a Later one moves up, and a
 		// checked one comes back rather than arriving twice.
 		let shoppingEffect: NextShopRestockEffect
+		let addedItem: {
+			id: string
+			name: string
+			quantity: string | null
+			unit: string | null
+			checkVersion: number
+		} | null = null
 		try {
-			shoppingEffect = await prisma.$transaction(async (tx) => {
+			const outcome = await prisma.$transaction(async (tx) => {
 				const shoppingList = await ensureShoppingList(tx, {
 					userId,
 					householdId,
 				})
-				return resolveNextShopRestockTarget(tx, {
+				const effect = await resolveNextShopRestockTarget(tx, {
 					listId: shoppingList.id,
 					name: staple.displayName,
 				})
+				const item =
+					effect === 'added'
+						? await tx.shoppingListItem.findFirst({
+								where: {
+									listId: shoppingList.id,
+									name: staple.displayName,
+									checked: false,
+									horizon: NEXT_SHOP,
+								},
+								orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+								select: {
+									id: true,
+									name: true,
+									quantity: true,
+									unit: true,
+									checkVersion: true,
+								},
+							})
+						: null
+				return { effect, item }
 			})
+			shoppingEffect = outcome.effect
+			addedItem = outcome.item
 		} catch {
 			return data(
 				{
@@ -153,6 +182,7 @@ export async function action({ request }: Route.ActionArgs) {
 			status: 'success' as const,
 			action: 'add-staple-to-shop' as const,
 			shoppingEffect,
+			...(addedItem ? { item: addedItem } : {}),
 			message:
 				shoppingEffect === 'added'
 					? `${staple.displayName} was added to Next shop.`

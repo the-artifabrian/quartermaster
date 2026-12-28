@@ -113,7 +113,7 @@ for (const screen of SCREENS) {
 			await expect.poll(() => titleText(page)).toBe('Shopping')
 			await expect(
 				page.getByText(
-					'Clear the checked rows when you are home, or add what you forgot.',
+					'Clear the checked items when you are home, or add what you forgot.',
 				),
 			).toBeVisible()
 			await expect(heading.getByText('4 of 4', { exact: true })).toBeVisible()
@@ -221,7 +221,7 @@ for (const screen of SCREENS) {
 				.toEqual({ quantity: '3' })
 		})
 
-		test('from 15 rows the search field waits behind a magnifier, opens focused with Done, and Escape puts it away', async ({
+		test('from 12 rows the search field waits behind a magnifier, opens focused with Done, and Escape puts it away', async ({
 			page,
 			login,
 		}) => {
@@ -251,7 +251,7 @@ for (const screen of SCREENS) {
 			}
 			await field.fill('lime')
 			await expect(
-				page.getByRole('group', { name: /shopping item$/ }),
+				page.getByRole('group', { name: /Shopping item$/i }),
 			).toHaveCount(3)
 			// A search narrows the list, keeping the heading clean.
 			expect(await titleText(page)).toBe('Shopping')
@@ -260,7 +260,7 @@ for (const screen of SCREENS) {
 			await expect(field).toBeHidden()
 			await expect(magnifier).toBeFocused()
 			await expect(
-				page.getByRole('group', { name: /shopping item$/ }),
+				page.getByRole('group', { name: /Shopping item$/i }),
 			).toHaveCount(15)
 
 			await press(magnifier, screen.touch)
@@ -268,7 +268,7 @@ for (const screen of SCREENS) {
 			await press(page.getByRole('button', { name: 'Done' }), screen.touch)
 			await expect(field).toBeHidden()
 			await expect(
-				page.getByRole('group', { name: /shopping item$/ }),
+				page.getByRole('group', { name: /Shopping item$/i }),
 			).toHaveCount(15)
 		})
 
@@ -531,7 +531,9 @@ for (const screen of POPOVER_SCREENS) {
 			).toHaveCount(0)
 
 			// Switch Shopping -> Staples via the segmented switch; Shopping stays active.
-			const switcher = page.getByRole('navigation', { name: 'Shopping' })
+			const switcher = page.getByRole('navigation', {
+				name: 'Shopping and Staples',
+			})
 			await press(
 				switcher.getByRole('link', { name: 'Staples', exact: true }),
 				screen.touch,

@@ -163,10 +163,6 @@ export function StepTimerPills({
 	isTimerActive?: (match: TimeMatch) => boolean
 	getTimerForCue?: (match: TimeMatch) => RecipeTimer | undefined
 	timerNow?: number
-	onPauseTimer?: (id: string) => void
-	onResumeTimer?: (id: string) => void
-	onExtendTimer?: (id: string) => void
-	onDismissTimer?: (id: string) => void
 }) {
 	const cues = getStepTimerCues(content)
 	if (cues.length === 0) return null
@@ -274,10 +270,10 @@ export function StepTimerPills({
 						className={cn(
 							'focus-visible:ring-ring inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none active:scale-[0.98]',
 							isDone
-								? 'border-primary/50 bg-primary-tint text-primary hover:bg-muted font-semibold'
+								? 'border-primary/50 bg-primary-tint text-primary hover:bg-primary-tint/80 font-semibold'
 								: isPaused
 									? 'border-border bg-card text-muted-foreground hover:bg-muted font-medium'
-									: 'border-primary/35 bg-primary-tint text-primary hover:bg-muted font-semibold',
+									: 'border-primary/35 bg-primary-tint text-primary hover:bg-primary-tint/80 font-semibold',
 						)}
 					>
 						<Icon

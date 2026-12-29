@@ -124,6 +124,7 @@ describe('MealDishSwitcher', () => {
 		const activeTab = screen.getByRole('link', { name: 'Roast Chicken' })
 		const inactiveTab = screen.getByRole('link', { name: /Herb Potatoes/ })
 		expect(activeTab).toHaveAttribute('aria-current', 'page')
+		expect(activeTab.className).toContain('focus-visible:ring-inset')
 		expect(activeTab.className).toContain('text-foreground')
 		expect(activeTab.className).not.toContain('bg-card')
 		expect(activeTab.className).not.toContain('rounded-full')

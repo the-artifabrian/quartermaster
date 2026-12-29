@@ -329,7 +329,7 @@ export function RecipeIngredientsControls({
 		<div className="phone:mb-0 mb-4 min-w-0">
 			{/* Scale and Metric align on the Ingredients heading baseline and wrap
 			    cleanly when a narrow 320px phone cannot fit all three on one line. */}
-			<div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+			<div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
 				<button
 					type="button"
 					aria-label="Ingredients"
@@ -355,7 +355,7 @@ export function RecipeIngredientsControls({
 					Ingredients
 				</h2>
 
-				<div className="flex shrink-0 items-center gap-1">
+				<div className="-mx-2.5 flex shrink-0 items-center gap-1">
 					<ResponsiveOverlay
 						open={open}
 						onOpenChange={handleOpenChange}

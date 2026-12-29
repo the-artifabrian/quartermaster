@@ -160,7 +160,7 @@ export default function SharedMenu({ loaderData }: Route.ComponentProps) {
 					{menu.description}
 				</p>
 			)}
-			<div className="mt-5">
+			<div className="mt-5 print:hidden">
 				{savedMenuId ? (
 					<Button asChild className={phoneButton}>
 						<PushLink to={`/recipes/menus/${savedMenuId}`}>
@@ -179,10 +179,17 @@ export default function SharedMenu({ loaderData }: Route.ComponentProps) {
 					</save.Form>
 				) : (
 					<div className="flex flex-col gap-2 sm:flex-row">
-						<Button asChild className={phoneButton}>
+						<Button
+							asChild
+							className="phone:h-12 phone:max-sm:w-full font-semibold sm:w-auto"
+						>
 							<Link to={`/signup?${redirectQuery}`}>Sign up</Link>
 						</Button>
-						<Button asChild variant="outline" className={phoneButton}>
+						<Button
+							asChild
+							variant="outline"
+							className="phone:h-12 phone:max-sm:w-full font-semibold sm:w-auto"
+						>
 							<Link to={`/login?${redirectQuery}`}>Log in</Link>
 						</Button>
 					</div>

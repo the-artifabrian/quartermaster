@@ -304,7 +304,7 @@ export function SharedRecipeView({
 						</Button>
 					</div>
 				) : (
-					<div className="border-border/50 mt-10 border-t pt-6 pb-8">
+					<div className="border-border/50 mt-10 border-t pt-6 pb-8 print:hidden">
 						{isLoggedIn ? (
 							<>
 								{alreadySaved ? (
@@ -351,14 +351,14 @@ export function SharedRecipeView({
 							<div className="flex flex-col gap-2 sm:flex-row">
 								<Button
 									asChild
-									className="phone:h-12 phone:w-full font-semibold"
+									className="phone:h-12 phone:max-sm:w-full font-semibold sm:w-auto"
 								>
 									<Link to="/signup">Sign up</Link>
 								</Button>
 								<Button
 									asChild
 									variant="outline"
-									className="phone:h-12 phone:w-full font-semibold"
+									className="phone:h-12 phone:max-sm:w-full font-semibold sm:w-auto"
 								>
 									<Link to="/login">Log in</Link>
 								</Button>

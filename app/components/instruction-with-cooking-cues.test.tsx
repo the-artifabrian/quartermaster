@@ -246,6 +246,7 @@ describe('StepTimerPills', () => {
 		expect(pill).toHaveAttribute('data-timer-status', 'running')
 		expect(pill).toHaveTextContent('09:00')
 		expect(pill.className).not.toContain('hover:bg-primary/10')
+		expect(pill.className).toContain('hover:bg-primary-tint/80')
 		expect(
 			screen.queryByRole('button', { name: 'Pause 10 min timer' }),
 		).toBeNull()

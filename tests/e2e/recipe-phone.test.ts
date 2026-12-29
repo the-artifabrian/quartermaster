@@ -187,7 +187,7 @@ test('Share in More actions copies the public link', async ({
 	)
 })
 
-test('More actions holds Edit, Share, Copy Recipe, Print, hides Suggest when complete, and shows Reset cooking checks once a row is checked', async ({
+test('More actions holds Edit, Share, Copy Recipe, Print, hides Fill in times & description when complete, and shows Reset cooking checks once a row is checked', async ({
 	page,
 	login,
 }) => {

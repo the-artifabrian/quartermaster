@@ -52,7 +52,7 @@ export function EnhanceRecipeModal({
 			open={open && activeSuggestions != null}
 			onClose={onClose}
 			labelledBy="enhance-title"
-			title="Suggest description & times"
+			title="Fill in times & description"
 		>
 			{activeSuggestions ? (
 				<EnhanceSuggestions

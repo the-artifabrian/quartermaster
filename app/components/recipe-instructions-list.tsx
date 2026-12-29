@@ -65,10 +65,6 @@ export function RecipeInstructionsList({
 	isTimerActive,
 	getTimerForCue,
 	timerNow,
-	onPauseTimer,
-	onResumeTimer,
-	onExtendTimer,
-	onDismissTimer,
 }: {
 	instructions: Array<{ id: string; content: string }>
 	checkedSteps: Set<string>
@@ -82,13 +78,16 @@ export function RecipeInstructionsList({
 		stepIndex: number,
 	) => RecipeTimer | undefined
 	timerNow?: number
-	onPauseTimer?: (id: string) => void
-	onResumeTimer?: (id: string) => void
-	onExtendTimer?: (id: string) => void
-	onDismissTimer?: (id: string) => void
 }) {
 	const listRef = useRef<HTMLOListElement>(null)
 	const scrollFrameRef = useRef<number | null>(null)
+	const pendingScrollRef = useRef<{
+		id: string
+		nextId: string
+		baselineChecked: Set<string>
+	} | null>(null)
+	const checkedStepsRef = useRef(checkedSteps)
+	checkedStepsRef.current = checkedSteps
 
 	useEffect(() => {
 		return () => {
@@ -96,23 +95,44 @@ export function RecipeInstructionsList({
 				window.cancelAnimationFrame(scrollFrameRef.current)
 				scrollFrameRef.current = null
 			}
+			pendingScrollRef.current = null
 		}
 	}, [])
 
 	function handleToggle(id: string) {
-		const nextId = findNextUncheckedStepId(instructions, checkedSteps, id)
+		const pending = pendingScrollRef.current
+		const isDoubleTap = pending?.id === id
+		const nextId = isDoubleTap
+			? null
+			: findNextUncheckedStepId(instructions, checkedSteps, id)
 		onToggleStep(id)
-		if (!nextId) return
 		if (scrollFrameRef.current !== null) {
 			window.cancelAnimationFrame(scrollFrameRef.current)
+			scrollFrameRef.current = null
+		}
+		if (!nextId) {
+			pendingScrollRef.current = null
+			return
+		}
+		pendingScrollRef.current = {
+			id,
+			nextId,
+			baselineChecked: checkedSteps,
 		}
 		scrollFrameRef.current = window.requestAnimationFrame(() => {
 			scrollFrameRef.current = null
+			const intent = pendingScrollRef.current
+			pendingScrollRef.current = null
+			if (!intent || intent.id !== id) return
+			const latestChecked = checkedStepsRef.current
+			if (latestChecked !== intent.baselineChecked && !latestChecked.has(id)) {
+				return
+			}
 			const listEl = listRef.current
 			if (!listEl) return
 			const nextEl = Array.from(
 				listEl.querySelectorAll<HTMLElement>('[data-step-id]'),
-			).find((el) => el.getAttribute('data-step-id') === nextId)
+			).find((el) => el.getAttribute('data-step-id') === intent.nextId)
 			if (!nextEl) return
 			const rect = nextEl.getBoundingClientRect()
 			const navBarBottom = parseCssPixels(
@@ -133,9 +153,11 @@ export function RecipeInstructionsList({
 			const prefersReducedMotion =
 				typeof window.matchMedia === 'function' &&
 				window.matchMedia('(prefers-reduced-motion: reduce)').matches
+			const block =
+				rect.height > window.innerHeight - navBarBottom ? 'start' : 'center'
 			nextEl.scrollIntoView({
 				behavior: prefersReducedMotion ? 'auto' : 'smooth',
-				block: 'center',
+				block,
 			})
 		})
 	}
@@ -242,10 +264,6 @@ export function RecipeInstructionsList({
 												: undefined
 										}
 										timerNow={timerNow}
-										onPauseTimer={onPauseTimer}
-										onResumeTimer={onResumeTimer}
-										onExtendTimer={onExtendTimer}
-										onDismissTimer={onDismissTimer}
 									/>
 								) : null}
 							</div>

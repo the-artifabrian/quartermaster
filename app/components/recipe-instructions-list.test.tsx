@@ -213,6 +213,7 @@ describe('RecipeInstructionsList', () => {
 			return rafQueue.length
 		})
 		vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+		const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
 		const scrollIntoView = vi.fn()
 		HTMLElement.prototype.scrollIntoView = scrollIntoView
 
@@ -335,7 +336,64 @@ describe('RecipeInstructionsList', () => {
 			)
 			rafQueue.splice(0).forEach((cb) => cb(0))
 			expect(scrollIntoView).not.toHaveBeenCalled()
+
+			// Rapid double-tap on the same step before checkedSteps commits cancels scrolling.
+			scrollIntoView.mockClear()
+			rerender(
+				<RecipeInstructionsList
+					instructions={steps}
+					checkedSteps={new Set()}
+					onToggleStep={onToggleStep}
+				/>,
+			)
+			fireEvent.click(
+				screen.getByRole('checkbox', { name: 'Mark step 1 done' }),
+			)
+			fireEvent.click(
+				screen.getByRole('checkbox', { name: 'Mark step 1 done' }),
+			)
+			rafQueue.splice(0).forEach((cb) => cb(0))
+			expect(scrollIntoView).not.toHaveBeenCalled()
+
+			// Tall step taller than available viewport uses block: 'start' to avoid clipping top under nav bar.
+			scrollIntoView.mockClear()
+			rectSpy.mockImplementation(function (this: HTMLElement) {
+				const stepId = this.getAttribute('data-step-id')
+				if (stepId === 's2') {
+					return {
+						top: 600,
+						bottom: 1400,
+						left: 0,
+						right: 300,
+						width: 300,
+						height: 800,
+						x: 0,
+						y: 600,
+						toJSON: () => ({}),
+					}
+				}
+				return {
+					top: 150,
+					bottom: 220,
+					left: 0,
+					right: 300,
+					width: 300,
+					height: 70,
+					x: 0,
+					y: 150,
+					toJSON: () => ({}),
+				}
+			})
+			fireEvent.click(
+				screen.getByRole('checkbox', { name: 'Mark step 1 done' }),
+			)
+			rafQueue.splice(0).forEach((cb) => cb(0))
+			expect(scrollIntoView).toHaveBeenCalledWith({
+				behavior: 'auto',
+				block: 'start',
+			})
 		} finally {
+			HTMLElement.prototype.scrollIntoView = originalScrollIntoView
 			vi.unstubAllGlobals()
 			Object.defineProperty(window, 'innerHeight', {
 				configurable: true,

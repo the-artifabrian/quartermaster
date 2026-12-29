@@ -157,7 +157,7 @@ export function IngredientList({
 											to={`/recipes/${ingredient.linkedRecipeId}`}
 											className={cn(
 												'text-primary decoration-primary/30 hover:decoration-primary/60 underline underline-offset-2',
-												isChecked && 'text-faint phone:decoration-faint/60',
+												isChecked && 'text-faint',
 											)}
 											onClick={(e) => e.stopPropagation()}
 										>

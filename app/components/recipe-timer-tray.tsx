@@ -800,19 +800,36 @@ function ActiveRecipeTimersProvider({
 }) {
 	const recipeTimers = useRecipeTimers({ userId, householdId })
 	const [expanded, setExpanded] = useState(false)
-	const [focusedTimerId, setFocusedTimerId] = useState<string | null>(null)
+	const [focusedTarget, setFocusedTarget] = useState<{
+		id: string
+		seq: number
+	} | null>(null)
+	const returnFocusRef = useRef<HTMLElement | null>(null)
 	const focusTimer = useCallback((id: string) => {
 		haptic('selection')
+		if (
+			typeof document !== 'undefined' &&
+			document.activeElement instanceof HTMLElement
+		) {
+			returnFocusRef.current = document.activeElement
+		}
 		setExpanded(true)
-		setFocusedTimerId(id)
+		setFocusedTarget((current) => ({ id, seq: (current?.seq ?? 0) + 1 }))
 	}, [])
 	const handleExpandedChange = useCallback((next: boolean) => {
 		setExpanded(next)
-		if (!next) setFocusedTimerId(null)
+		if (!next) {
+			setFocusedTarget(null)
+			const opener = returnFocusRef.current
+			returnFocusRef.current = null
+			if (opener?.isConnected) {
+				requestAnimationFrame(() => opener.focus({ preventScroll: true }))
+			}
+		}
 	}, [])
 	const handleCancel = useCallback(
 		(id: string) => {
-			setFocusedTimerId((current) => (current === id ? null : current))
+			setFocusedTarget((current) => (current?.id === id ? null : current))
 			const removed = recipeTimers.cancel(id)
 			const canUndo =
 				removed !== null &&
@@ -839,7 +856,7 @@ function ActiveRecipeTimersProvider({
 	)
 	const handleDismissDone = useCallback(
 		(id: string) => {
-			setFocusedTimerId((current) => (current === id ? null : current))
+			setFocusedTarget((current) => (current?.id === id ? null : current))
 			recipeTimers.dismissDone(id)
 		},
 		[recipeTimers],
@@ -856,7 +873,8 @@ function ActiveRecipeTimersProvider({
 				now={recipeTimers.now}
 				expanded={expanded}
 				onExpandedChange={handleExpandedChange}
-				focusedTimerId={focusedTimerId}
+				focusedTimerId={focusedTarget?.id ?? null}
+				focusedSeq={focusedTarget?.seq ?? 0}
 				onPause={recipeTimers.pause}
 				onResume={recipeTimers.resume}
 				onAddMinute={recipeTimers.extendMinute}
@@ -907,6 +925,7 @@ export function RecipeTimerTray({
 	expanded: controlledExpanded,
 	onExpandedChange,
 	focusedTimerId,
+	focusedSeq = 0,
 	onPause,
 	onResume,
 	onAddMinute,
@@ -918,6 +937,7 @@ export function RecipeTimerTray({
 	expanded?: boolean
 	onExpandedChange?: (expanded: boolean) => void
 	focusedTimerId?: string | null
+	focusedSeq?: number
 	onPause: (id: string) => void
 	onResume: (id: string) => void
 	onAddMinute: (id: string) => void
@@ -955,12 +975,17 @@ export function RecipeTimerTray({
 	}, [timers, location.pathname, setExpanded])
 
 	const focusedRowRef = useRef<HTMLDivElement>(null)
+	const summaryButtonRef = useRef<HTMLButtonElement>(null)
+	const restoreSummaryOnCollapseRef = useRef(false)
 	useEffect(() => {
 		if (expanded && focusedTimerId) {
 			focusedRowRef.current?.scrollIntoView({ block: 'nearest' })
 			focusedRowRef.current?.focus({ preventScroll: true })
+		} else if (!expanded && restoreSummaryOnCollapseRef.current) {
+			restoreSummaryOnCollapseRef.current = false
+			summaryButtonRef.current?.focus({ preventScroll: true })
 		}
-	}, [expanded, focusedTimerId])
+	}, [expanded, focusedTimerId, focusedSeq])
 
 	if (timers.length === 0) return null
 
@@ -989,7 +1014,18 @@ export function RecipeTimerTray({
 				{liveAnnouncement}
 			</div>
 			{expanded ? (
-				<div className="qm-glass text-foreground overflow-hidden rounded-[24px]">
+				<div
+					className="qm-glass text-foreground overflow-hidden rounded-[24px]"
+					onKeyDown={(event) => {
+						if (event.key === 'Escape') {
+							event.stopPropagation()
+							if (!focusedTimerId) {
+								restoreSummaryOnCollapseRef.current = true
+							}
+							setExpanded(false)
+						}
+					}}
+				>
 					<div className="border-border/40 flex items-center justify-between border-b px-3 py-1.5">
 						<span className="text-foreground/75 text-label font-semibold">
 							{timers.length === 1 ? 'Timer' : `Timers (${timers.length})`}
@@ -1015,6 +1051,8 @@ export function RecipeTimerTray({
 								<div
 									key={timer.id}
 									ref={isFocused ? focusedRowRef : undefined}
+									role={isFocused ? 'group' : undefined}
+									aria-label={isFocused ? label.primary : undefined}
 									tabIndex={isFocused ? -1 : undefined}
 									data-testid="recipe-timer-pill"
 									data-timer-status={timer.status}
@@ -1141,6 +1179,7 @@ export function RecipeTimerTray({
 					)}
 				>
 					<button
+						ref={summaryButtonRef}
 						type="button"
 						data-testid="recipe-timer-summary"
 						aria-expanded={false}

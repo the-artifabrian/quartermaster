@@ -245,7 +245,7 @@ test('Multi-dish Meal switcher switches siblings via replace, keeps scale/checks
 			.filter({ hasText: 'chicken thighs' }),
 	).toHaveAttribute('aria-checked', 'true')
 
-	// Finish bar offers Next: Lemon Potatoes → before marking cooked.
+	// Finish bar offers Next: Lemon Potatoes before marking cooked.
 	const finishBar = page.getByTestId('cooking-finish-actions')
 	await expect(
 		finishBar.getByRole('link', { name: /Next: Lemon Potatoes/ }),
@@ -762,7 +762,7 @@ test('Single-dish Plan meal uses cook-first layout, Now rail, clears To try on M
 	await tempCue.press('Enter')
 	await expect(page.getByTestId('inline-temperature-alt')).toHaveText('(325°F)')
 
-	// Checking step 1 activates the quiet "Now" left rail on step 2.
+	// Checking step 1 moves active step styling to step 2.
 	const step1 = page.locator('[data-step-id]').nth(0)
 	const step2 = page.locator('[data-step-id]').nth(1)
 	await step1.getByRole('checkbox').click()

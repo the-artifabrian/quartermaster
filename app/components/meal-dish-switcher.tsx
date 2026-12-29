@@ -275,7 +275,7 @@ export function MealDishSwitcher({
 							state={location.state}
 							aria-current={active ? 'page' : undefined}
 							className={cn(
-								'desktop:min-h-10 focus-visible:ring-ring relative flex min-h-11 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none',
+								'desktop:min-h-10 focus-visible:ring-ring relative flex min-h-11 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
 								active
 									? 'text-foreground after:bg-foreground font-semibold after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px]'
 									: 'text-muted-foreground hover:text-foreground font-normal',
@@ -345,7 +345,7 @@ export function MenuDishSwitcher({
 							state={location.state}
 							aria-current={active ? 'page' : undefined}
 							className={cn(
-								'desktop:min-h-10 focus-visible:ring-ring relative flex min-h-11 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none',
+								'desktop:min-h-10 focus-visible:ring-ring relative flex min-h-11 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
 								active
 									? 'text-foreground after:bg-foreground font-semibold after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px]'
 									: 'text-muted-foreground hover:text-foreground font-normal',

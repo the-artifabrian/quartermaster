@@ -47,22 +47,29 @@ export function WarningBanner({
 			<div
 				className={
 					compact
-						? 'bg-muted mb-2 flex items-center gap-2 rounded-md pr-1 pl-2.5 text-sm'
-						: 'bg-muted mb-3 flex items-center gap-2 rounded-md pr-1 pl-3 text-sm'
+						? 'bg-muted mb-2 flex flex-wrap items-center gap-x-2 rounded-md pr-1 pl-2.5 text-sm min-[360px]:flex-nowrap'
+						: 'bg-muted mb-3 flex flex-wrap items-center gap-x-2 rounded-md py-1 pr-1 pl-3 text-sm sm:flex-nowrap sm:py-0'
 				}
 			>
 				<p
 					className={
 						compact
-							? 'text-foreground min-w-0 flex-1 truncate font-medium'
-							: 'text-foreground min-w-0 flex-1 font-medium'
+							? 'text-foreground order-1 min-w-0 flex-1 py-1 font-medium min-[360px]:truncate min-[360px]:py-0'
+							: 'text-foreground order-1 min-w-0 flex-1 py-1 font-medium sm:py-0'
 					}
 				>
 					{compact
 						? `${actionData.existingName as string} in ${existingLabel}`
 						: `${actionData.existingName as string} is already in ${existingLabel}.`}
 				</p>
-				<moveFetcher.Form method="POST" className="shrink-0">
+				<moveFetcher.Form
+					method="POST"
+					className={
+						compact
+							? 'order-3 shrink-0 basis-full min-[360px]:order-2 min-[360px]:basis-auto'
+							: 'order-3 shrink-0 basis-full sm:order-2 sm:basis-auto'
+					}
+				>
 					<HouseholdClientInput />
 					<input type="hidden" name="intent" value="move" />
 					<input
@@ -74,7 +81,11 @@ export function WarningBanner({
 					<button
 						type="submit"
 						disabled={moveFetcher.state !== 'idle'}
-						className="text-primary hover:text-primary/80 inline-flex min-h-11 items-center px-1.5 font-semibold whitespace-nowrap underline underline-offset-2 disabled:opacity-50"
+						className={
+							compact
+								? 'text-primary hover:text-primary/80 inline-flex min-h-11 items-center font-semibold whitespace-nowrap underline underline-offset-2 disabled:opacity-50 min-[360px]:px-1.5'
+								: 'text-primary hover:text-primary/80 inline-flex min-h-11 items-center font-semibold whitespace-nowrap underline underline-offset-2 disabled:opacity-50 sm:px-1.5'
+						}
 					>
 						Move to {targetLabel}
 					</button>
@@ -83,7 +94,11 @@ export function WarningBanner({
 					type="button"
 					onClick={onDismiss}
 					aria-label="Cancel"
-					className="text-muted-foreground hover:text-foreground inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full"
+					className={
+						compact
+							? 'text-muted-foreground hover:text-foreground order-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full min-[360px]:order-3'
+							: 'text-muted-foreground hover:text-foreground order-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full sm:order-3'
+					}
 				>
 					<Icon name="cross-1" size="sm" />
 				</button>
@@ -99,15 +114,15 @@ export function WarningBanner({
 			<div
 				className={
 					compact
-						? 'bg-muted mb-2 flex items-center gap-2 rounded-md pr-1 pl-2.5 text-sm'
-						: 'bg-muted mb-3 flex items-center gap-2 rounded-md pr-1 pl-3 text-sm'
+						? 'bg-muted mb-2 flex flex-wrap items-center gap-x-2 rounded-md pr-1 pl-2.5 text-sm min-[360px]:flex-nowrap'
+						: 'bg-muted mb-3 flex flex-wrap items-center gap-x-2 rounded-md py-1 pr-1 pl-3 text-sm sm:flex-nowrap sm:py-0'
 				}
 			>
 				<p
 					className={
 						compact
-							? 'text-foreground min-w-0 flex-1 truncate font-medium'
-							: 'text-foreground min-w-0 flex-1 font-medium'
+							? 'text-foreground order-1 min-w-0 flex-1 py-1 font-medium min-[360px]:truncate min-[360px]:py-0'
+							: 'text-foreground order-1 min-w-0 flex-1 py-1 font-medium sm:py-0'
 					}
 				>
 					{compact
@@ -115,20 +130,39 @@ export function WarningBanner({
 						: `${actionData.existingName as string} is already on Shopping${qty ? ` (${qty})` : ''}.`}
 				</p>
 				{onAddAnyway ? (
-					<button
-						type="button"
-						disabled={addAnywayDisabled}
-						onClick={() => {
-							if (addAnywayDisabled || addAnywaySentRef.current) return
-							addAnywaySentRef.current = true
-							onAddAnyway()
-						}}
-						className="text-primary hover:text-primary/80 inline-flex min-h-11 shrink-0 items-center px-1.5 font-semibold whitespace-nowrap underline underline-offset-2 disabled:opacity-50"
+					<div
+						className={
+							compact
+								? 'order-3 shrink-0 basis-full min-[360px]:order-2 min-[360px]:basis-auto'
+								: 'order-3 shrink-0 basis-full sm:order-2 sm:basis-auto'
+						}
 					>
-						Add anyway
-					</button>
+						<button
+							type="button"
+							disabled={addAnywayDisabled}
+							onClick={() => {
+								if (addAnywayDisabled || addAnywaySentRef.current) return
+								addAnywaySentRef.current = true
+								onAddAnyway()
+							}}
+							className={
+								compact
+									? 'text-primary hover:text-primary/80 inline-flex min-h-11 shrink-0 items-center font-semibold whitespace-nowrap underline underline-offset-2 disabled:opacity-50 min-[360px]:px-1.5'
+									: 'text-primary hover:text-primary/80 inline-flex min-h-11 shrink-0 items-center font-semibold whitespace-nowrap underline underline-offset-2 disabled:opacity-50 sm:px-1.5'
+							}
+						>
+							Add anyway
+						</button>
+					</div>
 				) : (
-					<forceFetcher.Form method="POST" className="shrink-0">
+					<forceFetcher.Form
+						method="POST"
+						className={
+							compact
+								? 'order-3 shrink-0 basis-full min-[360px]:order-2 min-[360px]:basis-auto'
+								: 'order-3 shrink-0 basis-full sm:order-2 sm:basis-auto'
+						}
+					>
 						<HouseholdClientInput />
 						<input type="hidden" name="intent" value="add" />
 						<input type="hidden" name="force" value="true" />
@@ -163,7 +197,11 @@ export function WarningBanner({
 						<button
 							type="submit"
 							disabled={addAnywayDisabled || forceFetcher.state !== 'idle'}
-							className="text-primary hover:text-primary/80 inline-flex min-h-11 items-center px-1.5 font-semibold whitespace-nowrap underline underline-offset-2 disabled:opacity-50"
+							className={
+								compact
+									? 'text-primary hover:text-primary/80 inline-flex min-h-11 items-center font-semibold whitespace-nowrap underline underline-offset-2 disabled:opacity-50 min-[360px]:px-1.5'
+									: 'text-primary hover:text-primary/80 inline-flex min-h-11 items-center font-semibold whitespace-nowrap underline underline-offset-2 disabled:opacity-50 sm:px-1.5'
+							}
 						>
 							Add anyway
 						</button>
@@ -173,7 +211,11 @@ export function WarningBanner({
 					type="button"
 					onClick={onDismiss}
 					aria-label="Cancel"
-					className="text-muted-foreground hover:text-foreground inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full"
+					className={
+						compact
+							? 'text-muted-foreground hover:text-foreground order-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full min-[360px]:order-3'
+							: 'text-muted-foreground hover:text-foreground order-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full sm:order-3'
+					}
 				>
 					<Icon name="cross-1" size="sm" />
 				</button>

@@ -549,7 +549,7 @@ function AddMealControl({
 				) : (
 					<section
 						aria-label={`Add Meal for ${dateLabel}`}
-						className="border-border/60 animate-fade-up-reveal my-2 border-t border-b py-3 print:hidden"
+						className="border-border animate-fade-up-reveal [[data-tinted]_&]:border-primary/20 my-2 border-t border-b py-3 print:hidden"
 					>
 						{renderFields(false)}
 					</section>

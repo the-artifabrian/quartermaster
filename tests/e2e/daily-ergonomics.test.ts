@@ -264,7 +264,15 @@ test('Move Undo toast dismisses on sheet open, phone Add Meal avoids autoFocus, 
 
 	await page.goto(`/plan?weekStart=${weekStartStr}&day=${todayStr}`)
 	const mobile = page.getByTestId('mobile-plan')
-	await expect(mobile.getByText('On Shopping')).toBeVisible()
+	const actions = mobile.getByRole('button', {
+		name: 'Meal actions for Garlic Pasta',
+	})
+	await hydrated(actions)
+	await actions.click()
+	await expect(
+		page.getByRole('menuitem', { name: 'On Shopping' }),
+	).toBeVisible()
+	await page.keyboard.press('Escape')
 
 	// Phone Add Meal sheet does not autoFocus the search input.
 	const addBtn = page.getByRole('button', { name: /^Add Meal to/ })
@@ -279,9 +287,6 @@ test('Move Undo toast dismisses on sheet open, phone Add Meal avoids autoFocus, 
 
 	// Edit details with a changed date + invalid guests fails Zod validation
 	// without closing the form or losing edits.
-	const actions = mobile.getByRole('button', {
-		name: 'Meal actions for Garlic Pasta',
-	})
 	await actions.click()
 	await page.getByRole('menuitem', { name: 'Edit details' }).click()
 	const editSheet = page.getByRole('dialog', { name: 'Edit details' })

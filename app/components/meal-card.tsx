@@ -812,7 +812,7 @@ export function MealCard({
 						{ method: 'POST' },
 					)
 				}}
-				className="text-primary hover:text-primary/80 desktop:min-h-0 desktop:py-0 -my-2 inline-flex min-h-11 shrink-0 items-center py-2 font-semibold underline-offset-2 hover:underline disabled:opacity-50"
+				className="text-primary hover:text-primary/80 desktop:min-h-0 desktop:py-0 ring-ring ring-offset-background -my-2 inline-flex min-h-11 shrink-0 items-center rounded-sm py-2 font-semibold underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:opacity-50"
 			>
 				Update Shopping
 			</button>,
@@ -897,7 +897,7 @@ export function MealCard({
 						// Opened in place, it keeps a sideways drag from stepping the day.
 						<div
 							data-no-day-swipe=""
-							className="border-border/60 mt-1 border-t border-b py-3 print:hidden"
+							className="border-border [[data-tinted]_&]:border-primary/20 mt-1 border-t border-b py-3 print:hidden"
 						>
 							<MealDetailsForm
 								key={detailsOpens}
@@ -1173,7 +1173,7 @@ export function MealCard({
 								<div
 									ref={recipePanelRef}
 									data-no-day-swipe=""
-									className="border-border/60 animate-fade-up-reveal mt-2 border-t border-b py-3 print:hidden"
+									className="border-border animate-fade-up-reveal [[data-tinted]_&]:border-primary/20 mt-2 border-t border-b py-3 print:hidden"
 								>
 									{renderRecipePicker(false)}
 								</div>

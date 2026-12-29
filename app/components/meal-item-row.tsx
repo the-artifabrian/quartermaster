@@ -20,9 +20,9 @@ import {
 import { PushLink } from './push-link.tsx'
 
 /**
- * In the agenda a Meal's rows share two left edges: the cooked circle (and
- * the icon of a note row) on the content edge, and every title 32px in. On
- * paper the circle keeps its room, unseen, so the titles keep that edge.
+ * In the agenda a Meal's rows share two left edges: the cooked circle on
+ * the content edge, and every title 32px in. On paper the circle keeps its
+ * room, unseen, so the titles keep that edge.
  */
 export const COOKED_TOGGLE =
 	'-ml-3 -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center desktop:mx-0 desktop:-ml-1 desktop:min-h-0 desktop:min-w-0 desktop:p-1 print:invisible'
@@ -359,10 +359,11 @@ export function NoteRow({
 			{note.shoppingLines.length > 0 ? (
 				<ul className="mt-1 space-y-0.5">
 					{note.shoppingLines.map((line) => (
-						<li key={line.id} className="flex items-baseline gap-1 text-xs">
-							<span className="min-w-0 break-words">{line.name}</span>
+						<li key={line.id} className="text-xs break-words">
+							{line.name}
 							{line.quantity || line.unit ? (
-								<span className="shrink-0 tabular-nums">
+								<span className="tabular-nums">
+									{' '}
 									· {[line.quantity, line.unit].filter(Boolean).join(' ')}
 								</span>
 							) : null}

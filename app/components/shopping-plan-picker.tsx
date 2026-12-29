@@ -675,7 +675,7 @@ export function ShoppingPlanPicker({
 												disabled={isRefreshing}
 												onClick={() => refreshChangedMeal(meal.id)}
 												aria-label={`Update ${meal.title} on Shopping`}
-												className="text-primary hover:text-primary/80 desktop:min-h-8 flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold whitespace-nowrap disabled:opacity-50"
+												className="text-primary hover:text-primary/80 desktop:min-h-8 ring-ring ring-offset-background flex min-h-11 shrink-0 items-center rounded-sm px-1 text-sm font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:opacity-50"
 											>
 												{isUpdatingMeal ? 'Updating…' : 'Update'}
 											</button>

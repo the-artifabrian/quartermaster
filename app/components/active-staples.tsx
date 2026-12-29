@@ -507,7 +507,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 				<StapleSuggestions
 					held={heldNames}
 					heading="No Staples yet"
-					lead="Tap the ones your Household usually has, or add your own. Tap Need on one to put it on Next shop."
+					lead="Tap what you usually keep, or add your own."
 				/>
 			) : (
 				<div className="flex flex-col items-center justify-center py-16 text-center">

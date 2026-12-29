@@ -284,7 +284,7 @@ test('a restarted worker serves the page its own cached data offline', async ({
 	const staplesStrip = page.getByTestId('staples-offline-strip')
 	await expect(staplesStrip).toBeVisible()
 	await expect(staplesStrip).toContainText(
-		'Adding a new Staple needs a connection.',
+		'Offline · restocks sync when you reconnect',
 	)
 	const staplesNavBox = await shoppingNav.boundingBox()
 	const staplesStripBox = await staplesStrip.boundingBox()

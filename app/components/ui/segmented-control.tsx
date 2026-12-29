@@ -224,7 +224,7 @@ function Pill({
 				transform: `translateX(${index * 100}%)`,
 			}}
 		>
-			<span className="bg-card dark:bg-card block size-full rounded-md shadow-xs" />
+			<span className="bg-card dark:bg-foreground/14 block size-full rounded-md shadow-xs dark:ring-1 dark:ring-white/10" />
 		</span>
 	)
 }

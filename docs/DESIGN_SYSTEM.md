@@ -263,7 +263,7 @@ each screen:
   notice, Import's buttons, the Recipe form's ingredient and step helpers, a
   Menu's Add to Plan form, and the Menu form's Add shopping line and Move to….
   `wide`, `pill` and `icon` set no size. On a phone an icon that would follow
-  the label's size (`1em`) has a fixed size, and the spinner, tick and cross of
+  the label's size (`1em`) has a fixed size, and the spinner and tick of
   `StatusButton` and `PendingButton` hold 14px at every width.
 - **Fields.** The field helpers in `app/components/forms.tsx` carry the sizes,
   so a screen adds none. A label (`Field`, `TextareaField`, `OTPField`) is the

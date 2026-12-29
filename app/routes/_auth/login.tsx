@@ -241,7 +241,10 @@ export default function LoginPage({ actionData }: Route.ComponentProps) {
 						</div>
 						<div className="phone:pt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-6">
 							<Link
-								className={cn('text-primary font-medium', signedOutLinkClass)}
+								className={cn(
+									'text-primary font-medium underline-offset-4 hover:underline',
+									signedOutLinkClass,
+								)}
 								to={
 									redirectTo
 										? `/signup?redirectTo=${encodeURIComponent(redirectTo)}`
@@ -471,9 +474,11 @@ function PasskeyLoginButton({
 					<span>{message}</span>
 				</span>
 			</StatusButton>
-			<div className="mt-2">
-				<ErrorList errors={[shownError]} id="passkey-login-button-error" />
-			</div>
+			{shownError ? (
+				<div className="mt-2">
+					<ErrorList errors={[shownError]} id="passkey-login-button-error" />
+				</div>
+			) : null}
 		</>
 	)
 }

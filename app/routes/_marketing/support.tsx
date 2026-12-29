@@ -35,7 +35,7 @@ const faqs = [
 	{
 		question: 'Which features use AI?',
 		answer:
-			'AI import and Suggest description & times send the content you choose to Anthropic. Voice input sends audio to Groq for transcription, then may send the transcript to Anthropic to pick out Shopping items. These tools are optional, and everything else works without them.',
+			'AI import and Fill in times & description send the content you choose to Anthropic. Voice input sends audio to Groq for transcription, then may send the transcript to Anthropic to pick out Shopping items. These tools are optional, and everything else works without them.',
 	},
 	{
 		question: 'How do I delete my account?',

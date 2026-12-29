@@ -178,17 +178,26 @@ export default function TwoFactorRoute({
 	const lastSubmissionIntent = fields.intent.value
 
 	const [copied, setCopied] = useState(false)
+	const [copyFailed, setCopyFailed] = useState(false)
 	const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+	const manualInputRef = useRef<HTMLInputElement>(null)
 	useEffect(() => () => clearTimeout(copyTimer.current), [])
+	useEffect(() => {
+		if (!copyFailed) return
+		manualInputRef.current?.focus()
+		manualInputRef.current?.select()
+	}, [copyFailed])
 
-	async function copyKey() {
+	async function copySetupLink() {
 		clearTimeout(copyTimer.current)
 		try {
 			await navigator.clipboard.writeText(loaderData.otpUri)
+			setCopyFailed(false)
 			setCopied(true)
 			copyTimer.current = setTimeout(() => setCopied(false), 2000)
 		} catch {
 			setCopied(false)
+			setCopyFailed(true)
 		}
 	}
 
@@ -206,24 +215,40 @@ export default function TwoFactorRoute({
 					Scan this QR code with your authenticator app.
 				</p>
 				<p className="text-muted-foreground text-base">
-					If you can&apos;t scan it, copy this key into your app instead:
+					If you can&apos;t scan it, copy this setup link into your app instead:
 				</p>
-				<div className="border-border/40 flex w-full max-w-md items-center gap-3 border-y py-3">
-					<code
-						className="ph-no-capture text-muted-foreground min-w-0 flex-1 truncate text-sm"
-						aria-label="One-time Password URI"
-					>
-						{loaderData.otpUri}
-					</code>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						className="shrink-0"
-						onClick={() => void copyKey()}
-					>
-						{copied ? 'Copied' : 'Copy key'}
-					</Button>
+				<div className="border-border/40 flex w-full max-w-md flex-col gap-2 border-y py-3">
+					<div className="flex min-w-0 items-center gap-3">
+						<code
+							className="ph-no-capture text-muted-foreground min-w-0 flex-1 truncate text-sm"
+							aria-label="One-time Password URI"
+						>
+							{loaderData.otpUri}
+						</code>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="shrink-0"
+							onClick={() => void copySetupLink()}
+						>
+							{copied ? 'Copied' : 'Copy setup link'}
+						</Button>
+						<span role="status" aria-live="polite" className="sr-only">
+							{copied ? 'Setup link copied.' : ''}
+						</span>
+					</div>
+					{copyFailed ? (
+						<input
+							ref={manualInputRef}
+							type="text"
+							readOnly
+							value={loaderData.otpUri}
+							aria-label="Setup link"
+							className="ph-no-capture bg-background min-h-11 w-full min-w-0 rounded border px-2 py-1 text-base"
+							onFocus={(event) => event.currentTarget.select()}
+						/>
+					) : null}
 				</div>
 				<p className="text-muted-foreground text-base">
 					Then enter the code the app shows. From now on, logging in asks for a

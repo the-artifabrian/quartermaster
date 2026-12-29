@@ -2,7 +2,6 @@ import { LibrarySwitch, LibraryTitle } from '#app/components/library-switch.tsx'
 import { MenuCard } from '#app/components/menu-card.tsx'
 import { RecipeCardGrid } from '#app/components/recipe-card.tsx'
 import { Button } from '#app/components/ui/button.tsx'
-import { Icon } from '#app/components/ui/icon.tsx'
 import {
 	TabTitle,
 	TitleAddButton,
@@ -73,16 +72,11 @@ export default function MenusIndex({ loaderData }: Route.ComponentProps) {
 			<div>
 				<TitleRow className="container-grid py-3 md:py-4">
 					<LibraryTitle active="menus" className="md:hidden" />
-					<TabTitle className="max-md:hidden">
-						Menus{' '}
-						<span className="text-muted-foreground text-base font-normal">
-							({menus.length})
-						</span>
-					</TabTitle>
+					<TabTitle className="max-md:hidden">Menus</TabTitle>
 					<TitleAddButton
 						asChild
 						aria-label="New Menu"
-						className="sm:h-auto sm:w-auto sm:rounded-lg sm:px-4 sm:py-2"
+						className="sm:h-auto sm:w-auto sm:rounded-lg sm:px-4 sm:py-2 sm:[&_svg]:hidden"
 					>
 						<PushLink to="/recipes/menus/new">
 							<span className="hidden sm:inline">New Menu</span>
@@ -95,7 +89,7 @@ export default function MenusIndex({ loaderData }: Route.ComponentProps) {
 				<LibrarySwitch active="menus" className="max-md:hidden" />
 
 				{menus.length > 0 ? (
-					<RecipeCardGrid>
+					<RecipeCardGrid className="md:gap-x-8 md:gap-y-0">
 						{menus.map((menu) => (
 							<MenuCard
 								key={menu.id}
@@ -114,10 +108,7 @@ export default function MenusIndex({ loaderData }: Route.ComponentProps) {
 							Create a Menu for Recipes and notes you serve together.
 						</p>
 						<Button asChild className="mt-6">
-							<PushLink to="/recipes/menus/new">
-								<Icon name="plus" size="sm" />
-								New Menu
-							</PushLink>
+							<PushLink to="/recipes/menus/new">New Menu</PushLink>
 						</Button>
 					</div>
 				)}

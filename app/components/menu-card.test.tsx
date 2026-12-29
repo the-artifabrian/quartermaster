@@ -78,4 +78,28 @@ describe('MenuCard', () => {
 		expect(screen.getByText('4 guests')).toBeInTheDocument()
 		expect(screen.getByText('guests')).toBeInTheDocument()
 	})
+
+	test('prefers description over recipe names on both phone and desktop', () => {
+		const router = createMemoryRouter(
+			[
+				{
+					id: 'root',
+					path: '/',
+					element: (
+						<MenuCard
+							id="menu-3"
+							title="Sunday Table"
+							description="Easy late lunch"
+							recipes={[{ title: 'Roast Chicken' }, { title: 'Green Salad' }]}
+						/>
+					),
+				},
+			],
+			{ initialEntries: ['/'] },
+		)
+		render(<RouterProvider router={router} />)
+
+		expect(screen.getAllByText('Easy late lunch')).toHaveLength(2)
+		expect(screen.queryByText('Roast Chicken, Green Salad')).toBeNull()
+	})
 })

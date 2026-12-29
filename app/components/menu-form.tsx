@@ -8,7 +8,7 @@ import {
 } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
 import { createId } from '@paralleldrive/cuid2'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Form, useActionData } from 'react-router'
 import {
 	RecipePicker,
@@ -53,6 +53,8 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from './ui/dropdown-menu.tsx'
 import { Icon } from './ui/icon.tsx'
@@ -576,9 +578,15 @@ function MenuSectionCard({
 	})
 
 	return (
-		// Multi-section Menus keep a quiet tinted band with hairline-divided rows
-		// inside instead of nested bordered cards.
-		<li className={solo ? undefined : 'bg-muted/40 rounded-lg px-3.5 py-3'}>
+		// Multi-section Menus separate sections with hairlines instead of
+		// nested bordered or tinted cards.
+		<li
+			className={
+				solo || sectionIndex === 0
+					? undefined
+					: 'border-border/50 border-t pt-5'
+			}
+		>
 			<input key={idKey} {...idProps} />
 			{!solo ? (
 				<div className="mb-1.5 flex items-center justify-between gap-2">
@@ -777,6 +785,13 @@ function MenuItemRow({
 	const { key: noteKey, ...noteProps } = getInputProps(item.note, {
 		type: 'text',
 	})
+	const hasNote = Boolean(item.note.value?.trim() || item.note.errors?.length)
+	const [noteOpen, setNoteOpen] = useState(hasNote)
+	const showNote = noteOpen || hasNote
+	const noteInputRef = useRef<HTMLInputElement>(null)
+	useEffect(() => {
+		if (noteOpen && !hasNote) noteInputRef.current?.focus()
+	}, [noteOpen, hasNote])
 
 	return (
 		<li className="py-3.5 first:pt-2 last:pb-1">
@@ -784,7 +799,7 @@ function MenuItemRow({
 			<input key={kindKey} {...kindProps} />
 			<input key={recipeIdKey} {...recipeIdProps} />
 			{/* On a phone the name has the row beside the 36px thumb and its
-			    gap to itself, and the scale field and Remove wrap under it at
+			    gap to itself, and the scale field and menu wrap under it at
 			    the right. */}
 			<div className="phone:flex-wrap flex items-start gap-3">
 				{missing ? (
@@ -820,15 +835,17 @@ function MenuItemRow({
 						×
 					</span>
 				</label>
-				<Button
-					variant="ghost"
-					size="icon"
-					className="shrink-0"
-					{...form.remove.getButtonProps({ name: itemsName, index })}
-					aria-label={`Remove ${title} from Menu`}
-				>
-					<Icon name="trash" size="sm" />
-				</Button>
+				<MenuRowActionsMenu
+					form={form}
+					itemsName={itemsName}
+					rowId={item.id.value ?? ''}
+					index={index}
+					itemCount={itemCount}
+					label={title}
+					sectionIndex={sectionIndex}
+					sectionLabels={sectionLabels}
+					onMoveToSection={onMoveToSection}
+				/>
 			</div>
 			{recipeYield && derivedTarget != null ? (
 				<p className="text-muted-foreground text-label mt-1 text-right break-words">
@@ -854,30 +871,26 @@ function MenuItemRow({
 					/>
 				</div>
 			) : null}
-			<Input
-				key={noteKey}
-				{...noteProps}
-				placeholder="Note (optional), like serve at room temperature"
-				aria-label={`Note for ${title}`}
-				className="mt-2"
-			/>
-			{/* Labelled, keyboard-reachable ordering controls. They work on a
-			    phone, where pointer drag doesn't. */}
-			<div className="mt-2 flex items-center gap-1">
-				<ReorderButtons
-					form={form}
-					name={itemsName}
-					index={index}
-					count={itemCount}
-					label={title}
+			{showNote ? (
+				<Input
+					ref={noteInputRef}
+					key={noteKey}
+					{...noteProps}
+					placeholder="Note (optional), like serve at room temperature"
+					aria-label={`Note for ${title}`}
+					className="mt-2"
 				/>
-				<MoveToSectionMenu
-					label={title}
-					sectionIndex={sectionIndex}
-					sectionLabels={sectionLabels}
-					onMoveToSection={onMoveToSection}
-				/>
-			</div>
+			) : (
+				<button
+					type="button"
+					aria-expanded={false}
+					onClick={() => setNoteOpen(true)}
+					className="text-muted-foreground hover:text-foreground text-label relative mt-1.5 flex min-h-9 items-center gap-1 rounded-md px-1 font-medium transition-colors before:absolute before:inset-x-0 before:-top-1 before:-bottom-1 before:content-['']"
+				>
+					<Icon name="plus" size="xs" />
+					Note
+				</button>
+			)}
 			{/* Separate lists so each input's aria-describedby resolves */}
 			<ErrorList errors={itemMeta.errors} id={itemMeta.errorId} focusable />
 			<ErrorList
@@ -894,44 +907,115 @@ function MenuItemRow({
 	)
 }
 
-/** Moves a card to another section from a menu, with no nested drag. */
-function MoveToSectionMenu({
+/** Trailing row actions menu for Menu Recipe and note rows. */
+function MenuRowActionsMenu({
+	form,
+	itemsName,
+	rowId,
+	index,
+	itemCount,
 	label,
 	sectionIndex,
 	sectionLabels,
 	onMoveToSection,
 }: {
+	form: MenuFormMetadata
+	itemsName: string
+	rowId: string
+	index: number
+	itemCount: number
 	label: string
 	sectionIndex: number
 	sectionLabels: string[]
 	onMoveToSection: (toSection: number) => void
 }) {
-	if (sectionLabels.length <= 1) return null
+	const movingFocusRef = useRef(false)
+	const refocusTrigger = () => {
+		let attempts = 0
+		const tick = () => {
+			const target = Array.from(
+				document
+					.getElementById(form.id)
+					?.querySelectorAll<HTMLButtonElement>('[data-menu-row-actions]') ??
+					[],
+			).find((el) => el.getAttribute('data-menu-row-actions') === rowId)
+			if (target) {
+				target.focus()
+				return
+			}
+			if (++attempts < 4) requestAnimationFrame(tick)
+		}
+		requestAnimationFrame(tick)
+	}
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<Button
 					type="button"
 					variant="ghost"
-					size="sm"
-					className={cn('text-muted-foreground', buttonLabelClass)}
-					aria-label={`Move ${label} to another section`}
+					size="icon"
+					data-menu-row-actions={rowId}
+					className="shrink-0"
+					aria-label={`${label} actions`}
 				>
-					Move to…
+					<Icon name="dots-horizontal" size="sm" />
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="start">
-				{sectionLabels.map((sectionLabel, target) =>
-					target === sectionIndex ? null : (
-						<DropdownMenuItem
-							key={target}
-							className="text-item-name phone:min-h-11"
-							onSelect={() => onMoveToSection(target)}
-						>
-							{sectionLabel}
-						</DropdownMenuItem>
-					),
-				)}
+			<DropdownMenuContent
+				align="end"
+				onCloseAutoFocus={(event) => {
+					if (movingFocusRef.current) {
+						event.preventDefault()
+						movingFocusRef.current = false
+					}
+				}}
+			>
+				<DropdownMenuItem
+					disabled={index === 0}
+					onSelect={() => {
+						movingFocusRef.current = true
+						form.reorder({ name: itemsName, from: index, to: index - 1 })
+						refocusTrigger()
+					}}
+				>
+					Move up
+				</DropdownMenuItem>
+				<DropdownMenuItem
+					disabled={index === itemCount - 1}
+					onSelect={() => {
+						movingFocusRef.current = true
+						form.reorder({ name: itemsName, from: index, to: index + 1 })
+						refocusTrigger()
+					}}
+				>
+					Move down
+				</DropdownMenuItem>
+				{sectionLabels.length > 1 ? (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuLabel className="text-muted-foreground text-label font-semibold">
+							Move to…
+						</DropdownMenuLabel>
+						{sectionLabels.map((sectionLabel, target) =>
+							target === sectionIndex ? null : (
+								<DropdownMenuItem
+									key={target}
+									className="text-item-name phone:min-h-11"
+									onSelect={() => onMoveToSection(target)}
+								>
+									{sectionLabel}
+								</DropdownMenuItem>
+							),
+						)}
+					</>
+				) : null}
+				<DropdownMenuSeparator />
+				<DropdownMenuItem
+					variant="destructive"
+					onSelect={() => form.remove({ name: itemsName, index })}
+				>
+					Remove
+				</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	)
@@ -982,10 +1066,7 @@ function MenuNoteRow({
 		<li className="py-3.5 first:pt-2 last:pb-1">
 			<input key={idKey} {...idProps} />
 			<input key={kindKey} {...kindProps} />
-			<div className="flex items-start gap-3">
-				<span className="bg-muted/70 flex size-9 shrink-0 items-center justify-center rounded-md">
-					<Icon name="pencil-2" className="text-muted-foreground size-4" />
-				</span>
+			<div className="flex items-start gap-2">
 				<div className="min-w-0 flex-1">
 					<Textarea
 						key={textKey}
@@ -996,15 +1077,17 @@ function MenuNoteRow({
 					/>
 					<ErrorList errors={item.text.errors} id={item.text.errorId} />
 				</div>
-				<Button
-					variant="ghost"
-					size="icon"
-					className="shrink-0"
-					{...form.remove.getButtonProps({ name: itemsName, index })}
-					aria-label={`Remove ${label} from Menu`}
-				>
-					<Icon name="trash" size="sm" />
-				</Button>
+				<MenuRowActionsMenu
+					form={form}
+					itemsName={itemsName}
+					rowId={item.id.value ?? ''}
+					index={index}
+					itemCount={itemCount}
+					label={label}
+					sectionIndex={sectionIndex}
+					sectionLabels={sectionLabels}
+					onMoveToSection={onMoveToSection}
+				/>
 			</div>
 			{lineList.length > 0 ? (
 				<ul className="mt-2 space-y-2">
@@ -1019,19 +1102,14 @@ function MenuNoteRow({
 					))}
 				</ul>
 			) : null}
-			<div className="mt-2 flex flex-wrap items-center gap-1">
+			<div className="mt-2">
 				{/* Ordinary Shopping lines, so supporting purchases travel with the
 				    Menu: a required name, and an optional quantity and unit. */}
 				<Button
 					type="button"
 					variant="ghost"
 					size="sm"
-					// On a phone it has a row to itself, so the arrows and Move to…
-					// stay together under it as they do on a Recipe card.
-					className={cn(
-						'text-muted-foreground phone:w-full phone:justify-start',
-						buttonLabelClass,
-					)}
+					className={cn('text-muted-foreground', buttonLabelClass)}
 					onClick={() =>
 						form.insert({
 							name: item.shoppingLines.name,
@@ -1042,19 +1120,6 @@ function MenuNoteRow({
 					<Icon name="cart" size="sm" />
 					Add shopping line
 				</Button>
-				<ReorderButtons
-					form={form}
-					name={itemsName}
-					index={index}
-					count={itemCount}
-					label={label}
-				/>
-				<MoveToSectionMenu
-					label={label}
-					sectionIndex={sectionIndex}
-					sectionLabels={sectionLabels}
-					onMoveToSection={onMoveToSection}
-				/>
 			</div>
 			<ErrorList errors={itemMeta.errors} id={itemMeta.errorId} focusable />
 			<ErrorList

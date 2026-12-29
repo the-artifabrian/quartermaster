@@ -434,9 +434,6 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 					{progress.hint ? (
 						<p className="text-muted-foreground text-label">{progress.hint}</p>
 					) : null}
-					<p className="text-muted-foreground text-label">
-						It opens as soon as it’s saved.
-					</p>
 				</div>
 			) : null}
 
@@ -447,7 +444,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 			    the bare path and replaces this history entry, so Back or a
 			    reload never offers it again. */}
 			{offerShared ? (
-				<div className="bg-muted/40 mb-6 rounded-lg p-4">
+				<div className="border-border/50 mb-6 border-y py-3.5">
 					<h2 className="font-medium">Import this Recipe?</h2>
 					<p className="text-muted-foreground text-label mt-1 wrap-anywhere">
 						{sharedUrl}
@@ -485,7 +482,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 			) : null}
 
 			{existing && !progress ? (
-				<div role="status" className="bg-muted/40 mb-6 rounded-lg p-4">
+				<div role="status" className="border-border/50 mb-6 border-y py-3.5">
 					<p className="font-medium">Already in your Recipes</p>
 					<p className="text-muted-foreground text-label mt-1 wrap-anywhere">
 						It’s saved as “{existing.title}”.
@@ -541,7 +538,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 
 					<div className="space-y-2">
 						<p className="text-muted-foreground text-label font-semibold">
-							Screenshots
+							Screenshots (up to {MAX_IMPORT_IMAGE_COUNT})
 						</p>
 						<div className="flex flex-wrap items-center gap-2.5">
 							{selectedImages.map((image, index) => (
@@ -604,7 +601,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 								{selectedImages.length < MAX_IMPORT_IMAGE_COUNT ? (
 									<label
 										htmlFor="image"
-										className="border-border/80 bg-muted/30 hover:bg-muted/60 text-muted-foreground hover:text-foreground ring-ring ring-offset-background flex size-[72px] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs transition-colors peer-focus-visible:ring-2"
+										className="border-border bg-muted/40 hover:bg-muted/60 text-muted-foreground hover:text-foreground ring-ring ring-offset-background flex size-[72px] cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border text-xs transition-colors peer-focus-visible:ring-2"
 									>
 										<Icon name="plus" size="sm" />
 										<span>Add</span>
@@ -621,21 +618,13 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 							<p role="status" className="text-muted-foreground text-label">
 								Only your screenshots will be imported.
 							</p>
-						) : (
-							<p className="text-muted-foreground text-label">
-								Optional. Add up to {MAX_IMPORT_IMAGE_COUNT} screenshots of a
-								Recipe.
-							</p>
-						)}
+						) : null}
 					</div>
 
 					<div className="border-border/50 flex min-h-11 items-center justify-between gap-4 border-t pt-4">
 						<label htmlFor="save-to-try" className="min-w-0 flex-1">
 							<span className="text-foreground block text-base font-medium">
 								Save to try
-							</span>
-							<span className="text-muted-foreground text-label block">
-								Keeps it easy to find until you cook it.
 							</span>
 						</label>
 						<Switch

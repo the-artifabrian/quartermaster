@@ -179,12 +179,9 @@ test.describe('errors that hold Save back', () => {
 			'true',
 		)
 
-		// Remove the empty row: "ingredient 2" moves up to the first place.
-		await page
-			.getByLabel('Ingredient 1 name')
-			.locator('xpath=ancestor::div[contains(@class,"rounded-lg")][1]')
-			.getByRole('button', { name: 'Remove ingredient' })
-			.tap()
+		// Remove the empty row via its actions menu: "ingredient 2" moves up.
+		await page.getByRole('button', { name: 'Ingredient 1 actions' }).tap()
+		await page.getByRole('menuitem', { name: 'Remove' }).tap()
 		await expect(
 			page.getByText('Name this ingredient, or remove it'),
 		).toBeHidden()

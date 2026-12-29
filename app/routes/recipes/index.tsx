@@ -21,7 +21,6 @@ import {
 } from '#app/components/ui/title-add-button.tsx'
 import { usePinnedHeaderOffset } from '#app/hooks/use-pinned-header-offset.ts'
 import { prisma } from '#app/utils/db.server.ts'
-import { formatDuration } from '#app/utils/format-duration.ts'
 import { requireUserWithHousehold } from '#app/utils/household.server.ts'
 import { cn } from '#app/utils/misc.tsx'
 import {
@@ -310,17 +309,14 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	const navigationType = useNavigationType()
 	const intendedParams = useRef(searchParams)
 
-	const secondaryFilterCount = countSecondaryRecipeFilters({
-		maxTime,
-		quality,
-		metadataFilters,
-	})
-	const [filtersOpen, setFiltersOpen] = useState(() =>
-		shouldOpenSecondaryRecipeFiltersOnLoad({
-			maxTime,
-			quality,
-			metadataFilters,
-		}),
+	const hasNonSearchFilters = Boolean(
+		quality === 'flagged' ||
+		favoritesOnly ||
+		toTryOnly ||
+		maxTime ||
+		RECIPE_METADATA_DIMENSIONS.some(
+			(dimension) => metadataFilters[dimension].length > 0,
+		),
 	)
 	const toolsRef = useRef<HTMLDivElement>(null)
 	usePinnedHeaderOffset(toolsRef)
@@ -333,24 +329,6 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	const untimedCount = maxTime
 		? recipes.filter((r) => r.totalTime == null).length
 		: 0
-	const restrictions = [
-		...(favoritesOnly ? ['Favorites'] : []),
-		...(toTryOnly ? ['To try'] : []),
-		...(maxTime ? [`${formatDuration(maxTime)} or less`] : []),
-		...(quality === 'flagged' ? ['Flagged Recipes'] : []),
-		...RECIPE_METADATA_DIMENSIONS.flatMap((dimension) => {
-			const names = metadataOptions
-				.filter(
-					(option) =>
-						option.dimension === dimension &&
-						metadataFilters[dimension].includes(option.nameKey),
-				)
-				.map((option) => option.name)
-			return names.length
-				? [`${RECIPE_METADATA_LABELS[dimension]}: ${names.join(', ')}`]
-				: []
-		}),
-	]
 
 	// Back/Forward restores the URL's query; pending typing must not undo it.
 	useEffect(() => {
@@ -478,15 +456,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 			<div>
 				<TitleRow className="container-grid py-3 max-md:pb-0 md:py-4">
 					<LibraryTitle active="recipes" className="md:hidden" />
-					<TabTitle className="max-md:hidden">
-						Recipes{' '}
-						<span className="text-muted-foreground text-base font-normal">
-							{/* While searching or filtering, the count says what you see. */}
-							{hasFilters && displayRecipes.length !== totalRecipeCount
-								? `(${displayRecipes.length} of ${totalRecipeCount})`
-								: `(${totalRecipeCount})`}
-						</span>
-					</TabTitle>
+					<TabTitle className="max-md:hidden">Recipes</TabTitle>
 					<div className="flex gap-2">
 						<DropdownMenu modal={false}>
 							<DropdownMenuTrigger asChild>
@@ -530,85 +500,61 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 				{/* On a phone this wrapper steps aside, so the search row pins for
 				    the whole list rather than only inside it. */}
 				<div className="max-md:contents md:mb-3 md:space-y-1.5">
-					{/* On a phone the search row, and the chips while open, stay
-					    pinned under the status bar, opaque, edge to edge. */}
+					{/* On a phone the search row and the chip strip stay pinned under
+					    the status bar, opaque, edge to edge. */}
 					<div
 						ref={toolsRef}
 						data-pinned-header=""
 						data-recipes-tools=""
-						data-filters-open={filtersOpen ? '' : undefined}
-						className="max-md:bg-background max-md:border-border max-md:sticky max-md:top-(--safe-top) max-md:z-30 max-md:-mx-4 max-md:border-b max-md:px-4 max-md:py-3.5 sm:max-md:-mx-8 sm:max-md:px-8 md:space-y-1.5"
+						className="max-md:bg-background max-md:border-border max-md:sticky max-md:top-(--safe-top) max-md:z-30 max-md:-mx-4 max-md:border-b max-md:px-4 max-md:py-3.5 sm:max-md:-mx-8 sm:max-md:px-8 md:space-y-2"
 					>
-						<div className="flex items-center gap-2">
-							<div className="relative flex-1">
-								<Icon
-									name="magnifying-glass"
-									className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-									size="sm"
-								/>
-								<Input
-									ref={searchRef}
-									type="search"
-									inputMode="search"
-									enterKeyHint="search"
-									placeholder="Search by name or ingredient"
-									aria-label="Search by name or ingredient"
-									value={searchInput}
-									onChange={(e) => {
-										setSearchInput(e.target.value)
-										handleSearchChange(e.target.value)
-									}}
-									// The clear button below replaces the browser's own.
-									className={cn(
-										'pl-9 [&::-webkit-search-cancel-button]:hidden',
-										searchInput && 'pr-11',
-									)}
-								/>
-								{searchInput ? (
-									<button
-										type="button"
-										aria-label="Clear the search field"
-										// Focus stays in the field, so the keyboard stays up.
-										onMouseDown={(e) => e.preventDefault()}
-										onClick={() => {
-											handleClearSearch()
-											searchRef.current?.focus()
-										}}
-										className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 flex w-11 items-center justify-center transition-opacity active:opacity-60"
-									>
-										<Icon name="cross-1" size="sm" />
-									</button>
-								) : null}
-							</div>
-							<button
-								type="button"
-								onClick={() => setFiltersOpen((o) => !o)}
-								aria-expanded={filtersOpen}
-								aria-label={
-									secondaryFilterCount > 0
-										? `Toggle filters (${secondaryFilterCount} active)`
-										: 'Toggle filters'
-								}
+						<div className="relative">
+							<Icon
+								name="magnifying-glass"
+								className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+								size="sm"
+							/>
+							<Input
+								ref={searchRef}
+								type="search"
+								inputMode="search"
+								enterKeyHint="search"
+								placeholder="Search by name or ingredient"
+								aria-label="Search by name or ingredient"
+								value={searchInput}
+								onChange={(e) => {
+									setSearchInput(e.target.value)
+									handleSearchChange(e.target.value)
+								}}
+								// The clear button below replaces the browser's own.
 								className={cn(
-									// The field's shape and height, so the two read as one row.
-									'relative flex size-11 shrink-0 items-center justify-center rounded-md border transition-colors md:hidden',
-									filtersOpen || secondaryFilterCount > 0
-										? 'border-primary/30 bg-primary-tint text-primary'
-										: 'border-input bg-background text-muted-foreground',
+									'pl-9 [&::-webkit-search-cancel-button]:hidden',
+									searchInput && 'pr-11',
 								)}
-							>
-								<Icon name="mixer-horizontal" size="sm" />
-								{secondaryFilterCount > 0 && (
-									<span className="bg-primary-fill text-primary-foreground absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-bold">
-										{secondaryFilterCount}
-									</span>
-								)}
-							</button>
+							/>
+							{searchInput ? (
+								<button
+									type="button"
+									aria-label="Clear the search field"
+									// Focus stays in the field, so the keyboard stays up.
+									onMouseDown={(e) => e.preventDefault()}
+									onClick={() => {
+										handleClearSearch()
+										searchRef.current?.focus()
+									}}
+									className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 flex w-11 items-center justify-center transition-opacity active:opacity-60"
+								>
+									<Icon name="cross-1" size="sm" />
+								</button>
+							) : null}
 						</div>
 
-						{/* Mobile 1-tap quick pills for Favorites and To try, always
-						    visible under the search bar. */}
-						<div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
+						{/* One filter strip for phone and desktop: horizontally
+						    scrollable on a phone, wrapping cleanly from md up. */}
+						<div
+							data-recipes-chips=""
+							className="flex flex-nowrap items-center gap-2 overflow-x-auto max-md:-mx-4 max-md:mt-2 max-md:[scrollbar-width:none] max-md:px-4 sm:max-md:-mx-8 sm:max-md:px-8 md:flex-wrap md:gap-1.5 md:overflow-visible max-md:[&::-webkit-scrollbar]:hidden"
+						>
 							<Chip
 								onClick={handleFavoritesToggle}
 								aria-label={
@@ -617,7 +563,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								pressed={favoritesOnly}
 								tone="tint"
 								icon={favoritesOnly ? 'heart-filled' : 'heart'}
-								className="shrink-0"
+								className={cn('shrink-0', filterCompact)}
 							>
 								Favorites
 							</Chip>
@@ -627,22 +573,10 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								pressed={toTryOnly}
 								tone="tint"
 								icon={toTryOnly ? 'bookmark-filled' : 'bookmark'}
-								className="shrink-0"
+								className={cn('shrink-0', filterCompact)}
 							>
 								To try
 							</Chip>
-						</div>
-
-						{/* Secondary filters wrap cleanly on both phone (when open)
-						    and desktop. On desktop Favorites and To try live inline
-						    here too. */}
-						<div
-							data-recipes-chips=""
-							className={cn(
-								'flex-wrap items-center gap-2 max-md:mt-2 md:flex md:gap-1.5',
-								filtersOpen ? 'flex' : 'hidden',
-							)}
-						>
 							<ChipSelect
 								value={sort}
 								onChange={(e) => handleSortChange(e.target.value)}
@@ -670,28 +604,6 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								<option value="60">1 hour or less</option>
 								<option value="120">2 hours or less</option>
 							</ChipSelect>
-							<Chip
-								onClick={handleFavoritesToggle}
-								aria-label={
-									favoritesOnly ? 'Show all Recipes' : 'Show favorites only'
-								}
-								pressed={favoritesOnly}
-								tone="tint"
-								icon={favoritesOnly ? 'heart-filled' : 'heart'}
-								className={cn('hidden shrink-0 md:inline-flex', filterCompact)}
-							>
-								Favorites
-							</Chip>
-							<Chip
-								onClick={handleToTryToggle}
-								aria-label={toTryOnly ? 'Show all Recipes' : 'Show To try only'}
-								pressed={toTryOnly}
-								tone="tint"
-								icon={toTryOnly ? 'bookmark-filled' : 'bookmark'}
-								className={cn('hidden shrink-0 md:inline-flex', filterCompact)}
-							>
-								To try
-							</Chip>
 							{RECIPE_METADATA_DIMENSIONS.map((dimension) => {
 								const options = metadataOptions.filter(
 									(option) => option.dimension === dimension,
@@ -738,38 +650,23 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 					{hasFilters && (
 						<div
 							data-recipes-filtered=""
-							className="text-label text-muted-foreground flex flex-wrap items-center justify-between gap-x-3"
+							className="text-label text-muted-foreground flex items-center gap-x-1.5 py-0.5"
 						>
-							{/* On a phone the count leads, since the title has none. Wider,
-							    the title carries it, so the line names the filters, or
-							    counts for a search alone. */}
-							<p className="flex flex-wrap gap-x-1.5 py-2">
-								<span
-									className={cn(
-										'font-semibold',
-										restrictions.length > 0 && 'md:hidden',
-									)}
-								>
-									{displayRecipes.length} of {totalRecipeCount}{' '}
-									{totalRecipeCount === 1 ? 'Recipe' : 'Recipes'}
+							<span className="font-semibold tabular-nums">
+								{displayRecipes.length} of {totalRecipeCount}
+							</span>
+							{untimedCount > 0 ? (
+								<span className="before:mr-1.5 before:content-['·']">
+									{untimedCount} untimed
 								</span>
-								{restrictions.length > 0 ? (
-									<span className="max-md:before:mr-1.5 max-md:before:content-['·']">
-										{restrictions.join(' · ')}
-									</span>
-								) : null}
-								{untimedCount > 0 ? (
-									<span className="text-muted-foreground before:mr-1.5 before:content-['·']">
-										includes {untimedCount} untimed
-									</span>
-								) : null}
-							</p>
+							) : null}
+							<span aria-hidden="true">·</span>
 							<button
 								type="button"
 								onClick={handleClearFilters}
-								className="text-primary min-h-11 font-semibold transition-opacity active:opacity-60"
+								className="text-primary desktop:min-h-8 inline-flex min-h-11 items-center font-semibold transition-opacity active:opacity-60"
 							>
-								Clear search and filters
+								Clear
 							</button>
 						</div>
 					)}
@@ -794,36 +691,16 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 				) : search ? (
 					<SearchEmptyState
 						query={search}
-						restricted={restrictions.length > 0}
+						restricted={hasNonSearchFilters}
 						onClearSearch={
-							restrictions.length ? handleClearFilters : handleClearSearch
+							hasNonSearchFilters ? handleClearFilters : handleClearSearch
 						}
 					/>
 				) : hasFilters ? (
-					// "Clear search and filters" above the list is the way out.
 					<div className="flex flex-col items-center justify-center py-16 text-center">
 						<h2 className="font-serif text-xl">
 							No Recipes match these filters
 						</h2>
-						{maxTime || favoritesOnly || toTryOnly ? (
-							<p className="text-muted-foreground mt-2 max-w-sm">
-								{(() => {
-									const off =
-										favoritesOnly && toTryOnly
-											? 'Favorites or To try'
-											: toTryOnly
-												? 'To try'
-												: favoritesOnly
-													? 'Favorites'
-													: null
-									if (maxTime && off) {
-										return `Try a longer time, or turn ${off} off.`
-									}
-									if (maxTime) return 'Try a longer time.'
-									return `Turn ${off} off.`
-								})()}
-							</p>
-						) : null}
 					</div>
 				) : (
 					<div className="flex flex-col items-center justify-center py-16 text-center">

@@ -68,9 +68,10 @@ test('convert to heading drops fields, converting back restores them', async () 
 		{ name: 'salt', sortKey: 'k2' },
 	])
 
-	// Expand the collapsed row, then convert it to a heading
+	// Expand the collapsed row, then convert it to a heading via row menu
 	await user.click(screen.getByText('1 cup flour, sifted'))
-	await user.click(screen.getByRole('button', { name: 'Make heading' }))
+	await user.click(screen.getByRole('button', { name: 'Ingredient 1 actions' }))
+	await user.click(screen.getByRole('menuitem', { name: 'Make heading' }))
 
 	let state = getState()
 	expect(state[0]).toMatchObject({ name: 'flour', isHeading: true })
@@ -78,7 +79,8 @@ test('convert to heading drops fields, converting back restores them', async () 
 	expect(state[0]!.linkedRecipeId).toBeUndefined()
 
 	// Converting back restores everything the heading couldn't carry
-	await user.click(screen.getByRole('button', { name: 'Make ingredient' }))
+	await user.click(screen.getByRole('button', { name: 'Heading actions' }))
+	await user.click(screen.getByRole('menuitem', { name: 'Make ingredient' }))
 
 	state = getState()
 	expect(state[0]).toMatchObject({
@@ -99,7 +101,8 @@ test('headings created via Add Heading convert to empty ingredients', async () =
 		{ name: 'salt', sortKey: 'k2' },
 	])
 
-	await user.click(screen.getByRole('button', { name: 'Make ingredient' }))
+	await user.click(screen.getByRole('button', { name: 'Heading actions' }))
+	await user.click(screen.getByRole('menuitem', { name: 'Make ingredient' }))
 
 	const state = getState()
 	expect(state[0]).toMatchObject({ name: 'Sauce', isHeading: false })
@@ -125,17 +128,17 @@ test('tucks notes and link behind + Note / link toggle, supports Up/Down reorder
 	).toBeVisible()
 	expect(screen.getByRole('button', { name: 'Link Recipe' })).toBeVisible()
 
-	expect(
-		screen.getByRole('button', { name: 'Move ingredient 1 up' }),
-	).toBeDisabled()
-	await user.click(
-		screen.getByRole('button', { name: 'Move ingredient 1 down' }),
+	await user.click(screen.getByRole('button', { name: 'Ingredient 1 actions' }))
+	expect(screen.getByRole('menuitem', { name: 'Move up' })).toHaveAttribute(
+		'aria-disabled',
+		'true',
 	)
+	await user.click(screen.getByRole('menuitem', { name: 'Move down' }))
 	expect(getState().map((row) => row.name)).toEqual(['sugar', 'flour'])
-	// Moving to the bottom disables Down; focus shifts to Up on the moved row.
+	// Focus moves to the reordered row's actions trigger.
 	await waitFor(() =>
 		expect(
-			screen.getByRole('button', { name: 'Move ingredient 2 up' }),
+			screen.getByRole('button', { name: 'Ingredient 2 actions' }),
 		).toHaveFocus(),
 	)
 

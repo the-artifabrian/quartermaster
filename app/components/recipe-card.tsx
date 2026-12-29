@@ -42,6 +42,7 @@ export function RecipeCard({
 				? 'Time unknown'
 				: null
 	const hasPhoneMeta = Boolean(toTry || phoneTime || description)
+	const hasDesktopFooter = Boolean(phoneTime || isFavorite || toTry)
 
 	return (
 		<PushLink
@@ -66,48 +67,6 @@ export function RecipeCard({
 					!imageObjectKey && 'md:bg-muted max-md:hidden',
 				)}
 			>
-				<div
-					aria-hidden="true"
-					className="absolute top-2 right-2 z-10 hidden items-center gap-1 md:flex"
-				>
-					{isFavorite || toTry ? (
-						imageObjectKey ? (
-							// On a photo the icons sit on a paper disc/pill, so a light photo
-							// can't swallow them.
-							<span
-								data-favorite-disc=""
-								className={cn(
-									'bg-background flex h-7 items-center justify-center gap-1 rounded-full shadow-sm',
-									isFavorite && toTry ? 'px-2' : 'w-7',
-								)}
-							>
-								{isFavorite ? (
-									<Icon name="heart-filled" className="text-primary size-4" />
-								) : null}
-								{toTry ? (
-									<Icon
-										name="bookmark-filled"
-										data-to-try=""
-										className="text-primary size-4"
-									/>
-								) : null}
-							</span>
-						) : (
-							<>
-								{isFavorite ? (
-									<Icon name="heart-filled" className="text-primary size-4" />
-								) : null}
-								{toTry ? (
-									<Icon
-										name="bookmark-filled"
-										data-to-try=""
-										className="text-primary size-4"
-									/>
-								) : null}
-							</>
-						)
-					) : null}
-				</div>
 				{imageObjectKey ? (
 					<Img
 						src={`/resources/images?objectKey=${encodeURIComponent(imageObjectKey)}`}
@@ -131,26 +90,18 @@ export function RecipeCard({
 							{/* Its own element, so the name reads as itself apart from the
 							    status icons' words. */}
 							<span>{title}</span>
-							{(isFavorite || toTry) && (
+							{/* On a phone only the heart follows the name; To try sits
+							    in the metadata row below. On desktop both sit in the
+							    footer metadata row beside cook time. */}
+							{isFavorite && (
 								<>
-									{/* On a phone only the heart follows the name; To try sits
-									    in the metadata row below to keep the title wide. On
-									    desktop both sit in the card slot above, so only the
-									    screen-reader labels stay here after the title. */}
-									{isFavorite && (
-										<>
-											<Icon
-												name="heart-filled"
-												data-favorite=""
-												aria-hidden="true"
-												className="text-primary ml-2 inline-block size-3.5 align-baseline md:hidden"
-											/>
-											<span className="sr-only"> Favorite</span>
-										</>
-									)}
-									{toTry && (
-										<span className="sr-only hidden md:inline"> To try</span>
-									)}
+									<Icon
+										name="heart-filled"
+										data-favorite=""
+										aria-hidden="true"
+										className="text-primary ml-2 inline-block size-3.5 align-baseline md:hidden"
+									/>
+									<span className="sr-only md:hidden"> Favorite</span>
 								</>
 							)}
 						</span>
@@ -169,7 +120,7 @@ export function RecipeCard({
 				{hasPhoneMeta ? (
 					<p
 						data-recipe-meta=""
-						className="text-muted-foreground mt-[3px] flex min-w-0 items-center gap-2.5 text-[0.90625rem] leading-snug md:hidden"
+						className="text-muted-foreground mt-[3px] flex min-w-0 items-center gap-2 text-sm leading-snug md:hidden"
 					>
 						{toTry || phoneTime ? (
 							<span className={cn('shrink-0', !toTry && 'font-semibold')}>
@@ -200,14 +151,35 @@ export function RecipeCard({
 					</p>
 				)}
 
-				{(totalTime != null || showUnknownTime) && (
-					<div className="mt-auto hidden items-center gap-3 pt-2 md:flex">
-						<span className="text-muted-foreground text-label flex items-center gap-1">
-							<Icon name="clock" size="xs" />
-							{totalTime != null ? formatDuration(totalTime) : 'Time unknown'}
-						</span>
+				{hasDesktopFooter ? (
+					<div className="text-muted-foreground text-label mt-auto hidden flex-wrap items-center gap-x-1.5 pt-2 md:flex">
+						{phoneTime ? (
+							<span className="tabular-nums">{phoneTime}</span>
+						) : null}
+						{phoneTime && (toTry || isFavorite) ? (
+							<span aria-hidden="true">·</span>
+						) : null}
+						{toTry ? (
+							<span data-to-try="" className="font-normal">
+								To try
+							</span>
+						) : null}
+						{toTry && isFavorite ? <span aria-hidden="true">·</span> : null}
+						{isFavorite ? (
+							<span
+								data-favorite=""
+								className="text-primary inline-flex items-center gap-1"
+							>
+								<Icon
+									name="heart-filled"
+									aria-hidden="true"
+									className="size-3.5 shrink-0"
+								/>
+								<span className="sr-only">Favorite</span>
+							</span>
+						) : null}
 					</div>
-				)}
+				) : null}
 			</div>
 		</PushLink>
 	)

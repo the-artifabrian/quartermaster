@@ -15,6 +15,13 @@ import {
 } from '#app/utils/recipe-validation.ts'
 import { ErrorList, withoutRemoveOffer } from './forms.tsx'
 import { Button } from './ui/button.tsx'
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from './ui/dropdown-menu.tsx'
 import { Icon } from './ui/icon.tsx'
 import { Input } from './ui/input.tsx'
 import { ResponsiveOverlay } from './ui/responsive-overlay.tsx'
@@ -312,7 +319,6 @@ export function IngredientFields({
 		fromIndex: number,
 		toIndex: number,
 		sortKey: string,
-		preferred: 'up' | 'down',
 	) => {
 		if (toIndex < 0 || toIndex >= ingredients.length || fromIndex === toIndex) {
 			return
@@ -321,13 +327,10 @@ export function IngredientFields({
 		const [moved] = updated.splice(fromIndex, 1)
 		updated.splice(toIndex, 0, moved!)
 		onChange(updated)
-		const twin = preferred === 'up' ? 'down' : 'up'
 		const refocus = (attemptsLeft: number) => {
-			const find = (direction: 'up' | 'down') =>
-				listRef.current?.querySelector<HTMLButtonElement>(
-					`[data-move-${direction}="${sortKey}"]:not(:disabled)`,
-				)
-			const target = find(preferred) ?? find(twin)
+			const target = listRef.current?.querySelector<HTMLButtonElement>(
+				`[data-row-menu="${sortKey}"]`,
+			)
 			if (target) {
 				target.focus()
 				return
@@ -382,20 +385,10 @@ export function IngredientFields({
 										canMoveUp={index > 0}
 										canMoveDown={index < ingredients.length - 1}
 										onMoveUp={() =>
-											moveIngredient(
-												index,
-												index - 1,
-												ingredient.sortKey!,
-												'up',
-											)
+											moveIngredient(index, index - 1, ingredient.sortKey!)
 										}
 										onMoveDown={() =>
-											moveIngredient(
-												index,
-												index + 1,
-												ingredient.sortKey!,
-												'down',
-											)
+											moveIngredient(index, index + 1, ingredient.sortKey!)
 										}
 									/>
 								) : (
@@ -423,20 +416,10 @@ export function IngredientFields({
 										canMoveUp={index > 0}
 										canMoveDown={index < ingredients.length - 1}
 										onMoveUp={() =>
-											moveIngredient(
-												index,
-												index - 1,
-												ingredient.sortKey!,
-												'up',
-											)
+											moveIngredient(index, index - 1, ingredient.sortKey!)
 										}
 										onMoveDown={() =>
-											moveIngredient(
-												index,
-												index + 1,
-												ingredient.sortKey!,
-												'down',
-											)
+											moveIngredient(index, index + 1, ingredient.sortKey!)
 										}
 										onEnterAppend={addIngredient}
 									/>
@@ -519,6 +502,7 @@ function SortableIngredientRow({
 }) {
 	const id = useId()
 	const errorId = `${id}-errors`
+	const movingFocusRef = useRef(false)
 	const hasExtraContent = Boolean(
 		ingredient.notes?.trim() ||
 		ingredient.linkedRecipeId ||
@@ -574,27 +558,64 @@ function SortableIngredientRow({
 								<Icon name="chevron-down" size="sm" />
 							</button>
 						)}
-						<Button
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={onConvertToHeading}
-							className="text-muted-foreground -my-1.5 text-base whitespace-nowrap"
-						>
-							Make heading
-						</Button>
 						<div className="flex-1" />
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							onClick={onRemove}
-							disabled={!canRemove}
-							className={cn('-my-1.5', !canRemove && 'opacity-30')}
-							aria-label="Remove ingredient"
-						>
-							<Icon name="cross-1" size="sm" />
-						</Button>
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									data-row-menu={sortKey}
+									className="-my-1.5 shrink-0"
+									aria-label={`Ingredient ${number} actions`}
+								>
+									<Icon name="dots-horizontal" size="sm" />
+								</Button>
+							</DropdownMenuTrigger>
+							<DropdownMenuContent
+								align="end"
+								onCloseAutoFocus={(event) => {
+									if (movingFocusRef.current) {
+										event.preventDefault()
+										movingFocusRef.current = false
+									}
+								}}
+							>
+								<DropdownMenuItem onSelect={onConvertToHeading}>
+									Make heading
+								</DropdownMenuItem>
+								{canReorder ? (
+									<>
+										<DropdownMenuItem
+											disabled={!canMoveUp}
+											onSelect={() => {
+												movingFocusRef.current = true
+												onMoveUp()
+											}}
+										>
+											Move up
+										</DropdownMenuItem>
+										<DropdownMenuItem
+											disabled={!canMoveDown}
+											onSelect={() => {
+												movingFocusRef.current = true
+												onMoveDown()
+											}}
+										>
+											Move down
+										</DropdownMenuItem>
+									</>
+								) : null}
+								<DropdownMenuSeparator />
+								<DropdownMenuItem
+									variant="destructive"
+									disabled={!canRemove}
+									onSelect={onRemove}
+								>
+									Remove
+								</DropdownMenuItem>
+							</DropdownMenuContent>
+						</DropdownMenu>
 					</div>
 					<div className="grid grid-cols-[5rem_4.5rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[5.5rem_5.5rem_minmax(0,1fr)]">
 						<Input
@@ -673,48 +694,17 @@ function SortableIngredientRow({
 							(field) => !(ROW_FIELDS as readonly string[]).includes(field),
 						)}
 					/>
-					<div className="flex items-center gap-1">
-						{!showExtras ? (
-							<button
-								type="button"
-								aria-expanded={false}
-								onClick={() => setExtrasOpen(true)}
-								className="text-muted-foreground hover:text-foreground text-label relative flex min-h-9 items-center gap-1 rounded-md px-1 font-medium transition-colors before:absolute before:inset-x-0 before:-top-1 before:-bottom-1 before:content-['']"
-							>
-								<Icon name="plus" size="xs" />
-								{allowRecipeLinks ? 'Note / link' : 'Note'}
-							</button>
-						) : null}
-						<div className="flex-1" />
-						{canReorder ? (
-							<>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									data-move-up={sortKey}
-									disabled={!canMoveUp}
-									aria-label={`Move ingredient ${number} up`}
-									onClick={onMoveUp}
-									className={cn('-my-1.5', !canMoveUp && 'opacity-30')}
-								>
-									<Icon name="arrow-up" size="sm" />
-								</Button>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									data-move-down={sortKey}
-									disabled={!canMoveDown}
-									aria-label={`Move ingredient ${number} down`}
-									onClick={onMoveDown}
-									className={cn('-my-1.5', !canMoveDown && 'opacity-30')}
-								>
-									<Icon name="arrow-down" size="sm" />
-								</Button>
-							</>
-						) : null}
-					</div>
+					{!showExtras ? (
+						<button
+							type="button"
+							aria-expanded={false}
+							onClick={() => setExtrasOpen(true)}
+							className="text-muted-foreground hover:text-foreground text-label relative flex min-h-9 items-center gap-1 rounded-md px-1 font-medium transition-colors before:absolute before:inset-x-0 before:-top-1 before:-bottom-1 before:content-['']"
+						>
+							<Icon name="plus" size="xs" />
+							{allowRecipeLinks ? 'Note / link' : 'Note'}
+						</button>
+					) : null}
 				</div>
 			) : (
 				<div className="flex items-center gap-2">
@@ -988,6 +978,7 @@ function SortableHeadingRow({
 }) {
 	const id = useId()
 	const errorId = `${id}-errors`
+	const movingFocusRef = useRef(false)
 	// The save schema says "ingredient" for any row; this one is a heading.
 	const messages = rowMessages(
 		errors &&
@@ -1022,73 +1013,22 @@ function SortableHeadingRow({
 			ref={setNodeRef}
 			style={style}
 			className={cn(
-				'border-primary/30 bg-primary-tint phone:border-l-0 flex flex-col gap-1 rounded-lg border-l-4 px-2 py-3 first:pt-2 last:pb-2',
+				'flex flex-col gap-1 pt-4 pb-3 first:pt-2 last:pb-2',
 				isDragging && 'shadow-warm-lg z-10 opacity-80',
 			)}
 		>
-			<div className="space-y-2">
-				<div className="flex items-center gap-1">
-					<button
-						type="button"
-						// 44px to grab with a thumb; the negative margins keep the row's
-						// height. Hold to pick up; a swipe still scrolls.
-						className="text-muted-foreground/70 hover:text-muted-foreground active:bg-muted -my-1.5 -ml-1.5 flex size-11 shrink-0 cursor-grab touch-manipulation items-center justify-center rounded-md select-none active:cursor-grabbing"
-						aria-label="Reorder heading"
-						{...attributes}
-						{...listeners}
-					>
-						<DragGripIcon />
-					</button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={onConvertToIngredient}
-						className="text-muted-foreground -my-1.5 text-base whitespace-nowrap"
-					>
-						Make ingredient
-					</Button>
-					<div className="flex-1" />
-					{canReorder ? (
-						<>
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								data-move-up={sortKey}
-								disabled={!canMoveUp}
-								aria-label="Move heading up"
-								onClick={onMoveUp}
-								className={cn('-my-1.5 shrink-0', !canMoveUp && 'opacity-30')}
-							>
-								<Icon name="arrow-up" size="sm" />
-							</Button>
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								data-move-down={sortKey}
-								disabled={!canMoveDown}
-								aria-label="Move heading down"
-								onClick={onMoveDown}
-								className={cn('-my-1.5 shrink-0', !canMoveDown && 'opacity-30')}
-							>
-								<Icon name="arrow-down" size="sm" />
-							</Button>
-						</>
-					) : null}
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						onClick={onRemove}
-						disabled={!canRemove}
-						className={cn('-my-1.5 shrink-0', !canRemove && 'opacity-30')}
-						aria-label="Remove heading"
-					>
-						<Icon name="cross-1" size="sm" />
-					</Button>
-				</div>
+			<div className="flex items-center gap-1">
+				<button
+					type="button"
+					// 44px to grab with a thumb; the negative margins keep the row's
+					// height. Hold to pick up; a swipe still scrolls.
+					className="text-muted-foreground/70 hover:text-muted-foreground active:bg-muted -my-1.5 -ml-1.5 flex size-11 shrink-0 cursor-grab touch-manipulation items-center justify-center rounded-md select-none active:cursor-grabbing"
+					aria-label="Reorder heading"
+					{...attributes}
+					{...listeners}
+				>
+					<DragGripIcon />
+				</button>
 				<Input
 					id={`${id}-heading`}
 					data-name-input={sortKey}
@@ -1097,8 +1037,65 @@ function SortableHeadingRow({
 					{...invalidProps(errors, 'name', errorId)}
 					value={ingredient.name}
 					onChange={(e) => onUpdate('name', e.target.value)}
-					className="font-semibold"
+					className="min-w-0 flex-1 font-semibold"
 				/>
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							data-row-menu={sortKey}
+							className="-my-1.5 shrink-0"
+							aria-label="Heading actions"
+						>
+							<Icon name="dots-horizontal" size="sm" />
+						</Button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent
+						align="end"
+						onCloseAutoFocus={(event) => {
+							if (movingFocusRef.current) {
+								event.preventDefault()
+								movingFocusRef.current = false
+							}
+						}}
+					>
+						<DropdownMenuItem onSelect={onConvertToIngredient}>
+							Make ingredient
+						</DropdownMenuItem>
+						{canReorder ? (
+							<>
+								<DropdownMenuItem
+									disabled={!canMoveUp}
+									onSelect={() => {
+										movingFocusRef.current = true
+										onMoveUp()
+									}}
+								>
+									Move up
+								</DropdownMenuItem>
+								<DropdownMenuItem
+									disabled={!canMoveDown}
+									onSelect={() => {
+										movingFocusRef.current = true
+										onMoveDown()
+									}}
+								>
+									Move down
+								</DropdownMenuItem>
+							</>
+						) : null}
+						<DropdownMenuSeparator />
+						<DropdownMenuItem
+							variant="destructive"
+							disabled={!canRemove}
+							onSelect={onRemove}
+						>
+							Remove
+						</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
 			</div>
 			{messages.length ? (
 				<div className="pt-1">

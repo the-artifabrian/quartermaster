@@ -242,6 +242,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 	)
 	const [toTry, setToTry] = useState(Boolean(recipe?.toTry))
 	const toTryId = useId()
+	const photoInputId = useId()
 	const [details, setDetails] = useState({
 		description: recipe?.description ?? '',
 		sourceUrl: recipe?.sourceUrl ?? '',
@@ -558,7 +559,7 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 				defaultOpen={false}
 			>
 				<div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-					<div className="border-border/60 bg-muted/30 relative aspect-[4/3] w-full overflow-hidden rounded-lg border-2 border-dashed sm:w-40">
+					<div className="border-border bg-muted/40 relative aspect-[4/3] w-full overflow-hidden rounded-lg border sm:w-40">
 						{imagePreview?.startsWith('data:') ? (
 							// A photo just picked: there are no resizes to choose from yet.
 							<img
@@ -586,29 +587,37 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 							name="removePhoto"
 							value={removePhoto ? 'true' : ''}
 						/>
-						<Input
+						<input
 							ref={photoInput}
+							id={photoInputId}
 							type="file"
 							name="image"
 							accept="image/jpeg,image/png,image/webp"
 							onChange={handleImageChange}
-							className="max-w-full text-base"
+							className="sr-only"
 							aria-invalid={form.allErrors.image ? true : undefined}
 						/>
-						<p className="text-muted-foreground text-label">
-							JPG, PNG or WebP. Large photos are resized.
-						</p>
-						{imagePreview ? (
+						<div className="flex flex-wrap items-center gap-2">
 							<Button
 								type="button"
-								variant="ghost"
-								size="sm"
-								className="text-muted-foreground hover:text-foreground-destructive -ml-3 text-base"
-								onClick={handleRemovePhoto}
+								variant="outline"
+								disabled={preparingPhoto}
+								onClick={() => photoInput.current?.click()}
 							>
-								Remove photo
+								{imagePreview ? 'Change photo' : 'Choose photo'}
 							</Button>
-						) : null}
+							{imagePreview ? (
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="text-muted-foreground hover:text-foreground-destructive text-base"
+									onClick={handleRemovePhoto}
+								>
+									Remove photo
+								</Button>
+							) : null}
+						</div>
 						<ErrorList errors={form.allErrors.image} />
 					</div>
 				</div>
@@ -769,10 +778,6 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 								className="min-w-0 flex-1"
 							/>
 						</div>
-						<p className="text-muted-foreground text-label">
-							Optional, like 4 servings or 2 dough balls. Leave both blank if
-							you’re not sure.
-						</p>
 						<ErrorList
 							id={fields.yieldAmount.errorId}
 							errors={fields.yieldAmount.errors}
@@ -818,9 +823,6 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 				<label htmlFor={toTryId} className="min-w-0 flex-1">
 					<span className="text-foreground block text-base font-medium">
 						Save to try
-					</span>
-					<span className="text-muted-foreground text-label block">
-						Keeps it easy to find until you cook it.
 					</span>
 				</label>
 				<Switch id={toTryId} checked={toTry} onCheckedChange={setToTry} />

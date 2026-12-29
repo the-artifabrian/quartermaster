@@ -90,7 +90,7 @@ test('Menu critical path: build, reorder, save, reopen, missing recipe, recover'
 		await pickerSearch().fill(title)
 		await pickerOption(title).click()
 		await expect(
-			page.getByRole('button', { name: `Remove ${title} from Menu` }),
+			page.getByRole('button', { name: `${title} actions` }),
 		).toBeVisible()
 	}
 	// Every Recipe edits the same multiplier; known yield remains explanatory.
@@ -106,7 +106,7 @@ test('Menu critical path: build, reorder, save, reopen, missing recipe, recover'
 	await pickerSearch().fill('Orange Cake')
 	await pickerOption('Orange Cake').click()
 	await expect(
-		page.getByRole('button', { name: 'Remove Orange Cake from Menu' }),
+		page.getByRole('button', { name: 'Orange Cake actions' }),
 	).toBeVisible()
 
 	// 4. A note card with one ordinary Shopping line
@@ -119,13 +119,13 @@ test('Menu critical path: build, reorder, save, reopen, missing recipe, recover'
 	await page.getByLabel('Shopping line 1 quantity').fill('2')
 	await page.getByLabel('Shopping line 1 unit').fill('bunches')
 
-	// 5. Reorder within the section and move across sections explicitly
-	await page.getByRole('button', { name: /^Move note .* up$/ }).click()
-	await page
-		.getByRole('button', { name: 'Move Tomato Sumac Salad to another section' })
-		.click()
+	// 5. Reorder within the section and move across sections via row menus
+	await page.getByRole('button', { name: /^note .* actions$/ }).click()
+	await page.getByRole('menuitem', { name: 'Move up' }).click()
+	await page.getByRole('button', { name: 'Tomato Sumac Salad actions' }).click()
 	await page.getByRole('menuitem', { name: 'Dessert' }).click()
-	await page.getByRole('button', { name: 'Move Hummus down' }).first().click()
+	await page.getByRole('button', { name: 'Hummus actions' }).first().click()
+	await page.getByRole('menuitem', { name: 'Move down' }).click()
 
 	// 6. One explicit atomic save
 	await page.getByRole('button', { name: 'Save', exact: true }).click()

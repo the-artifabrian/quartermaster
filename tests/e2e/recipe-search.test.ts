@@ -37,17 +37,18 @@ for (const width of [390, 1280]) {
 			name: 'Search by name or ingredient',
 		})
 		const reset = page
-			.getByRole('button', { name: 'Clear search and filters', exact: true })
+			.getByRole('button', { name: 'Clear', exact: true })
 			.first()
+		const filteredLine = page.locator('[data-recipes-filtered]')
 		await page.goto('/recipes?favorites=true&search=Walnut&sort=alphabetical')
 		await expect(page.getByText('Your filters may be hiding it.')).toBeVisible()
+		await expect(filteredLine).toContainText('0 of 4')
 		await expect(
-			page.getByText('Favorites', { exact: true }).last(),
-		).toBeVisible()
-		if (width === 390)
-			await expect(
-				page.getByRole('button', { name: 'Toggle filters' }),
-			).toHaveAttribute('aria-expanded', 'false')
+			page.getByRole('button', { name: 'Show all Recipes' }),
+		).toHaveAttribute('aria-pressed', 'true')
+		await expect(
+			page.getByRole('button', { name: /^Toggle filters/ }),
+		).toHaveCount(0)
 		await reset.focus()
 		await reset.press('Enter')
 		await expect(page).toHaveURL(/\/recipes\?sort=alphabetical$/)
@@ -58,8 +59,8 @@ for (const width of [390, 1280]) {
 		await expect(page.getByText('Time unknown')).toHaveCount(0)
 
 		await page.goto('/recipes?maxTime=30')
-		await expect(page.getByText('30 min or less').last()).toBeVisible()
-		await expect(page.getByText('includes 1 untimed')).toBeVisible()
+		await expect(filteredLine).toContainText('3 of 4')
+		await expect(filteredLine).toContainText('1 untimed')
 		await expect(
 			page.getByText('Time unknown').filter({ visible: true }),
 		).toBeVisible()
@@ -76,13 +77,6 @@ for (const width of [390, 1280]) {
 		await expect(page).toHaveURL(/\/recipes$/)
 		await expect(search).toHaveValue('')
 
-		// Wait for filter bar toggle only if currently collapsed
-		if (width === 390) {
-			const toggle = page.getByRole('button', { name: 'Toggle filters' })
-			if ((await toggle.getAttribute('aria-expanded')) === 'false') {
-				await toggle.click()
-			}
-		}
 		await search.fill('Walnut')
 		await page.getByRole('button', { name: 'Show favorites only' }).click()
 		await expect(page).toHaveURL(/search=Walnut&favorites=true/)
@@ -107,8 +101,9 @@ for (const width of [390, 1280]) {
 		).toBeVisible()
 
 		await page.goto('/recipes?quality=flagged')
+		await expect(filteredLine).toContainText('0 of 4')
 		await expect(
-			page.getByText('Flagged Recipes', { exact: true }),
+			page.getByRole('heading', { name: 'No Recipes match these filters' }),
 		).toBeVisible()
 		await reset.click()
 		await expect(
@@ -124,7 +119,7 @@ test.describe('in the iOS app on a phone', () => {
 		userAgent: SHELL_UA,
 	})
 
-	test('Recipes search and its filter button are 44px', async ({
+	test('Recipes search and its filter chips are 44px', async ({
 		page,
 		login,
 	}) => {
@@ -133,9 +128,12 @@ test.describe('in the iOS app on a phone', () => {
 		const search = page.getByRole('searchbox', {
 			name: 'Search by name or ingredient',
 		})
-		const filters = page.getByRole('button', { name: 'Toggle filters' })
+		const favorites = page.getByRole('button', { name: 'Show favorites only' })
 		await expect(search).toBeVisible()
 		expect((await search.boundingBox())!.height).toBe(44)
-		expect(await filters.boundingBox()).toMatchObject({ width: 44, height: 44 })
+		expect((await favorites.boundingBox())!.height).toBe(44)
+		await expect(
+			page.getByRole('button', { name: /^Toggle filters/ }),
+		).toHaveCount(0)
 	})
 })

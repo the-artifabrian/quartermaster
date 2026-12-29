@@ -87,4 +87,74 @@ test('Menu editing uses multipliers for every Recipe and keeps yield explanatory
 	await user.type(knownMultiplier, '2')
 	await user.tab()
 	expect(screen.getByText('Makes 24 pieces')).toBeInTheDocument()
+
+	// Optional dish notes start tucked behind + Note until tapped.
+	expect(
+		screen.queryByRole('textbox', { name: 'Note for Pepper parcels' }),
+	).toBeNull()
+	await user.click(screen.getAllByRole('button', { name: 'Note' })[0]!)
+	expect(
+		screen.getByRole('textbox', { name: 'Note for Pepper parcels' }),
+	).toBeVisible()
+})
+
+test('Menu row actions tuck move, cross-section move, and remove into the trailing menu', async () => {
+	const user = userEvent.setup()
+	const recipes = [
+		{
+			id: 'r1',
+			title: 'Salad',
+			totalTime: null,
+			yieldAmount: null,
+			yieldLabel: null,
+			isFavorite: false,
+			image: null,
+		},
+	]
+	const Stub = createRoutesStub([
+		{
+			path: '/',
+			Component: () => (
+				<MenuForm
+					menu={{ id: 'menu', title: 'Supper' }}
+					builder={{
+						recipes,
+						sections: [
+							{
+								id: 's1',
+								name: 'Mains',
+								items: [
+									{
+										id: 'i1',
+										kind: 'recipe',
+										recipeId: 'r1',
+										recipeTitle: 'Salad',
+										scaleMultiplier: 1,
+										note: null,
+									},
+									{
+										id: 'i2',
+										kind: 'note',
+										text: 'Lemon water',
+										shoppingLines: [],
+									},
+								],
+							},
+							{ id: 's2', name: 'Dessert', items: [] },
+						],
+					}}
+				/>
+			),
+		},
+	])
+	render(<Stub />)
+
+	await user.click(screen.getByRole('button', { name: 'Salad actions' }))
+	expect(screen.getByRole('menuitem', { name: 'Move up' })).toHaveAttribute(
+		'aria-disabled',
+		'true',
+	)
+	expect(screen.getByRole('menuitem', { name: 'Move down' })).toBeVisible()
+	expect(screen.getByRole('menuitem', { name: 'Dessert' })).toBeVisible()
+	expect(screen.getByRole('menuitem', { name: 'Remove' })).toBeVisible()
 })

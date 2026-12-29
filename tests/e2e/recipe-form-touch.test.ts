@@ -204,10 +204,6 @@ test('Recipes filters and Settings controls are thumb-sized on a phone', async (
 }) => {
 	await login()
 	await page.goto('/recipes')
-	await page
-		.getByRole('button', { name: /filter/i })
-		.first()
-		.click()
 	await expectThumbSized(page.getByRole('combobox', { name: 'Sort Recipes' }))
 	await expectThumbSized(
 		page.getByRole('button', { name: 'Show favorites only' }),

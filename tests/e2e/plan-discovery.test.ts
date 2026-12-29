@@ -126,10 +126,10 @@ test('marking a Recipe To try works from detail, filters Recipes, and clears whe
 		)
 		.toBe(false)
 
-	// No longer shows in Recipes?toTry=true, and empty copy omits time hint
+	// No longer shows in Recipes?toTry=true, and empty copy omits prescriptive hint
 	await page.goto('/recipes?toTry=true')
 	await expect(page.getByText('No Recipes match these filters')).toBeVisible()
-	await expect(page.getByText('Turn To try off.')).toBeVisible()
+	await expect(page.getByText('Turn To try off.')).toHaveCount(0)
 })
 
 test('New/Edit and Import expose Save to try with expected defaults', async ({

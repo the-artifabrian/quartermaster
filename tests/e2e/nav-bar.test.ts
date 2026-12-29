@@ -789,11 +789,14 @@ test('Return in an ingredient or a Menu builder field does not save; in a Recipe
 	)
 	// Remove the empty row that Enter in the ingredient name appended so the
 	// title's Enter test exercises saving cleanly.
-	const removeButtons = page.getByRole('button', {
-		name: 'Remove ingredient',
+	const secondActions = page.getByRole('button', {
+		name: 'Ingredient 2 actions',
 		exact: true,
 	})
-	if ((await removeButtons.count()) > 1) await removeButtons.nth(1).click()
+	if ((await secondActions.count()) > 0) {
+		await secondActions.click()
+		await page.getByRole('menuitem', { name: 'Remove', exact: true }).click()
+	}
 	// The title saves on Return, as it did when the form had its own Save.
 	await title.press('Enter')
 	await expect(page).toHaveURL(/\/recipes\/(?!new)[^/]+$/)

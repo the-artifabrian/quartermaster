@@ -187,9 +187,11 @@ test('Remove photo clears the saved preview and posts removePhoto=true; picking 
 	expect(removeInput).toHaveValue('')
 	await user.click(screen.getByText('Photo', { exact: true }))
 	expect(screen.getByRole('img', { name: 'Recipe preview' })).toBeVisible()
+	expect(screen.getByRole('button', { name: 'Change photo' })).toBeVisible()
 
 	await user.click(screen.getByRole('button', { name: 'Remove photo' }))
 	expect(screen.queryByRole('img', { name: 'Recipe preview' })).toBeNull()
+	expect(screen.getByRole('button', { name: 'Choose photo' })).toBeVisible()
 	expect(removeInput).toHaveValue('true')
 
 	const fileInput = container.querySelector<HTMLInputElement>(

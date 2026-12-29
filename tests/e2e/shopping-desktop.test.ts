@@ -115,7 +115,7 @@ for (const screen of SCREENS) {
 				page.getByText(
 					'Clear the checked items when you are home, or add what you forgot.',
 				),
-			).toBeVisible()
+			).toHaveCount(0)
 			await expect(heading.getByText('4 of 4', { exact: true })).toBeVisible()
 			await expect
 				.poll(() => namesIn(page, 'checked'))

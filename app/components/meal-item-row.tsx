@@ -339,32 +339,37 @@ export function ItemRow({
  * A frozen snapshot note card: read-only text plus its ordinary
  * Shopping lines, compact enough for the planner's day columns.
  */
-export function NoteRow({ note }: { note: PlanMealNote }) {
+export function NoteRow({
+	note,
+	layout = 'agenda',
+}: {
+	note: PlanMealNote
+	layout?: MealLayout
+}) {
 	return (
-		<div className="text-muted-foreground flex items-start gap-3">
-			<span className="flex w-5 shrink-0 justify-center pt-0.5">
-				<Icon name="pencil-2" className="size-3.5" />
-			</span>
-			<div className="min-w-0 flex-1">
-				<p className="text-[13px] leading-snug break-words whitespace-pre-wrap">
-					{note.text}
-				</p>
-				{note.shoppingLines.length > 0 ? (
-					<ul className="mt-1 space-y-0.5">
-						{note.shoppingLines.map((line) => (
-							<li key={line.id} className="flex items-baseline gap-1 text-xs">
-								<Icon name="cart" className="size-3 shrink-0 translate-y-px" />
-								<span className="min-w-0 break-words">{line.name}</span>
-								{line.quantity || line.unit ? (
-									<span className="shrink-0 tabular-nums">
-										{[line.quantity, line.unit].filter(Boolean).join(' ')}
-									</span>
-								) : null}
-							</li>
-						))}
-					</ul>
-				) : null}
-			</div>
+		<div
+			className={cn(
+				'text-muted-foreground min-w-0',
+				layout === 'agenda' && 'pl-8',
+			)}
+		>
+			<p className="text-[13px] leading-snug break-words whitespace-pre-wrap">
+				{note.text}
+			</p>
+			{note.shoppingLines.length > 0 ? (
+				<ul className="mt-1 space-y-0.5">
+					{note.shoppingLines.map((line) => (
+						<li key={line.id} className="flex items-baseline gap-1 text-xs">
+							<span className="min-w-0 break-words">{line.name}</span>
+							{line.quantity || line.unit ? (
+								<span className="shrink-0 tabular-nums">
+									· {[line.quantity, line.unit].filter(Boolean).join(' ')}
+								</span>
+							) : null}
+						</li>
+					))}
+				</ul>
+			) : null}
 		</div>
 	)
 }

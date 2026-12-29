@@ -15,6 +15,7 @@ import {
 } from '#app/components/ui/dropdown-menu.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
+import { Label } from '#app/components/ui/label.tsx'
 import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { type ShoppingListItem } from '#app/generated/prisma/client.ts'
 import { parseAmount } from '#app/utils/fractions.ts'
@@ -203,12 +204,6 @@ export function ShoppingListItemCard({
 			: undefined)
 	const isQueuedAdd = Boolean(queuedKey)
 	const isQueuedCheck = checkState === 'queued'
-	const provenanceCue =
-		mealSources.length > 1
-			? `${mealSources.length} Meals`
-			: mealSources.length === 1 || display.combined
-				? 'From Plan'
-				: null
 	// Read only inside client-opened overlays so SSR and hydration never drift.
 	const overlayToday = menuOpen || isEditing ? loadedToday(undefined) : ''
 
@@ -343,7 +338,7 @@ export function ShoppingListItemCard({
 					<ShoppingProvenanceList
 						sources={mealSources}
 						today={overlayToday}
-						className="bg-muted/40 rounded-md px-2.5 py-2"
+						className="border-border/50 border-t pt-3"
 					/>
 				) : null}
 				{editInSheet ? (
@@ -508,16 +503,6 @@ export function ShoppingListItemCard({
 										quantity={display.quantity}
 										unit={display.unit}
 									/>
-								</span>
-							)}
-							{provenanceCue && (
-								<span
-									className={cn(
-										'inline text-xs print:md:hidden',
-										optimisticChecked ? 'text-faint' : 'text-muted-foreground',
-									)}
-								>
-									{provenanceCue}
 								</span>
 							)}
 							{(isQueuedAdd || isQueuedCheck) && (
@@ -749,12 +734,9 @@ function EditField({
 	if (!show) return children
 	return (
 		<div className={className}>
-			<label
-				htmlFor={id}
-				className="text-muted-foreground mb-1 block text-xs font-medium"
-			>
+			<Label htmlFor={id} className="mb-1.5 block">
 				{label}
-			</label>
+			</Label>
 			{children}
 		</div>
 	)

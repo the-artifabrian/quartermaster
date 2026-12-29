@@ -5,6 +5,7 @@ import { useIsOnline } from '#app/components/offline-indicator.tsx'
 import { WarningBanner } from '#app/components/shopping-warning-banner.tsx'
 import { BottomSheet } from '#app/components/ui/bottom-sheet.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
+import { Input } from '#app/components/ui/input.tsx'
 import { useShoppingQuickAdd } from '#app/hooks/use-shopping-quick-add.ts'
 import {
 	getHouseholdClientId,
@@ -370,7 +371,7 @@ export function ShoppingAddBar({
 							<input type="hidden" name="intent" value="add" />
 							<input type="hidden" name="horizon" value={NEXT_SHOP} />
 							<div className="flex items-center gap-2">
-								<input
+								<Input
 									ref={inputRef}
 									name="name"
 									value={name}
@@ -381,8 +382,7 @@ export function ShoppingAddBar({
 									placeholder="Add an item…"
 									enterKeyHint="go"
 									autoCapitalize="none"
-									// 16px, so iOS doesn't zoom the page into the field.
-									className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 focus:ring-primary/20 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-3 text-base outline-none focus:ring-1"
+									className="min-w-0 flex-1"
 								/>
 								<button
 									type="button"
@@ -421,16 +421,16 @@ export function ShoppingAddBar({
 							</div>
 							{showQty ? (
 								<div className="mt-2 flex items-center gap-2">
-									<input
+									<Input
 										ref={qtyInputRef}
 										name="quantity"
 										value={quantity}
 										onChange={(e) => setQuantity(e.target.value)}
 										placeholder="Qty"
 										enterKeyHint="go"
-										className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 h-11 w-20 rounded-lg border bg-transparent px-2 text-base outline-none"
+										className="w-20 px-2"
 									/>
-									<input
+									<Input
 										name="unit"
 										value={unit}
 										onChange={(e) => setUnit(e.target.value)}
@@ -438,7 +438,7 @@ export function ShoppingAddBar({
 										enterKeyHint="go"
 										autoCapitalize="none"
 										autoCorrect="off"
-										className="border-border/50 placeholder:text-muted-foreground focus:border-primary/30 h-11 min-w-0 flex-1 rounded-lg border bg-transparent px-2 text-base outline-none"
+										className="min-w-0 flex-1 px-2"
 									/>
 									<button
 										type="button"

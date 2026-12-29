@@ -254,7 +254,7 @@ test('shows inline offline strip and Waiting to sync cue on queued Staple rows, 
 	const user = userEvent.setup()
 
 	expect(screen.getByTestId('staples-offline-strip')).toHaveTextContent(
-		/Offline · Need queues until you reconnect\. Adding a new Staple needs a connection\./,
+		/Offline · restocks sync when you reconnect/,
 	)
 
 	// Guard offline re-tap on a Staple already onShoppingList.

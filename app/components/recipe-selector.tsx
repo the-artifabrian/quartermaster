@@ -1,7 +1,7 @@
 import { Img } from 'openimg/react'
 import { useRef, useState } from 'react'
 import { Button } from '#app/components/ui/button.tsx'
-import { Chip, ChipSelect } from '#app/components/ui/chip.tsx'
+import { Chip, chipClassName, ChipSelect } from '#app/components/ui/chip.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { Input } from '#app/components/ui/input.tsx'
 import { formatDuration } from '#app/utils/format-duration.ts'
@@ -407,21 +407,11 @@ function ItemSelector({
 								: 'Toggle filters'
 						}
 						className={cn(
-							'focus-visible:border-primary focus-visible:ring-ring/20 relative flex size-11 shrink-0 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50',
-							filtersOpen || activeFilterCount > 0
-								? 'border-primary/30 bg-primary-tint text-primary'
-								: 'border-input bg-background text-muted-foreground hover:text-foreground',
+							chipClassName(filtersOpen || activeFilterCount > 0, 'tint'),
+							'shrink-0 px-3 whitespace-nowrap',
 						)}
 					>
-						<Icon name="mixer-horizontal" size="sm" />
-						{activeFilterCount > 0 ? (
-							<span
-								aria-hidden="true"
-								className="bg-primary-fill text-primary-foreground absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-bold"
-							>
-								{activeFilterCount}
-							</span>
-						) : null}
+						{activeFilterCount > 0 ? `Filter · ${activeFilterCount}` : 'Filter'}
 					</button>
 				) : null}
 				{showClose && (
@@ -600,6 +590,7 @@ function ItemSelector({
 										key={recipe.id}
 										recipe={recipe}
 										disabled={isPendingMenu}
+										inFavoritesGroup={hasMenus || rest.length > 0}
 										matchedIngredients={matchedIngredients}
 										referenceDate={referenceDate}
 										onPick={(pickedRecipe) =>
@@ -680,9 +671,6 @@ function MenuOption({
 					!pending && 'disabled:opacity-70',
 				)}
 			>
-				<span className="bg-muted/70 flex size-9 shrink-0 items-center justify-center rounded-md">
-					<Icon name="rows" className="text-muted-foreground size-4" />
-				</span>
 				<div className="min-w-0 flex-1">
 					<p className="text-list-name truncate font-medium">{menu.title}</p>
 					{pending ? (
@@ -699,7 +687,7 @@ function MenuOption({
 			{error ? (
 				<p
 					role="alert"
-					className="text-foreground-destructive px-2 pb-1.5 pl-[3.375rem] text-sm"
+					className="text-foreground-destructive px-2 pb-1.5 text-sm"
 				>
 					{error}
 				</p>
@@ -711,12 +699,14 @@ function MenuOption({
 function RecipeOption({
 	recipe,
 	disabled = false,
+	inFavoritesGroup = false,
 	matchedIngredients,
 	referenceDate,
 	onPick,
 }: {
 	recipe: RecipeSelectorRecipe
 	disabled?: boolean
+	inFavoritesGroup?: boolean
 	matchedIngredients: string[]
 	referenceDate: string
 	onPick: (recipe: RecipeSelectorRecipe) => void
@@ -742,7 +732,7 @@ function RecipeOption({
 				<div className="flex items-center justify-between gap-2">
 					<p className="text-list-name min-w-0 truncate font-medium">
 						{recipe.title}
-						{recipe.isFavorite && (
+						{recipe.isFavorite && !inFavoritesGroup && (
 							<>
 								<Icon
 									name="heart-filled"
@@ -763,14 +753,11 @@ function RecipeOption({
 							</>
 						)}
 					</p>
-					<span className="inline-flex shrink-0 items-center gap-1.5">
-						{totalTime != null && (
-							<span className="text-muted-foreground inline-flex items-center gap-0.5 text-xs">
-								<Icon name="clock" className="size-3" />
-								{formatDuration(totalTime)}
-							</span>
-						)}
-					</span>
+					{totalTime != null && (
+						<span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+							{formatDuration(totalTime)}
+						</span>
+					)}
 				</div>
 				{cue ? (
 					<p className="text-muted-foreground truncate text-xs">{cue}</p>

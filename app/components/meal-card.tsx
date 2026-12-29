@@ -1,5 +1,12 @@
 import { Img } from 'openimg/react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+	Fragment,
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
 import { useFetcher, useSearchParams } from 'react-router'
 import {
 	addedToExistingMessage,
@@ -310,7 +317,9 @@ export function MealCard({
 	const hasOtherLabelText = Boolean(
 		meal.label || timeText || meal.guestCount != null || meal.sourceMenu,
 	)
-	const hasLabelText = hasOtherLabelText || meal.addedToShopping
+	const hasLabelText =
+		hasOtherLabelText ||
+		Boolean(meal.addedToShopping && meal.shoppingNeedsUpdate)
 	const shownRows = rows.filter(
 		(row) => !(row.kind === 'recipe' && hidden.has(row.item.id)),
 	)
@@ -618,6 +627,14 @@ export function MealCard({
 						{meal.addedToShopping ? 'Update Shopping' : 'Add to Shopping'}
 					</DropdownMenuItem>
 				)}
+				{!isText && meal.addedToShopping && !meal.shoppingNeedsUpdate && (
+					<DropdownMenuItem asChild>
+						<PushLink to="/shopping">
+							<Icon name="cart" size="sm" />
+							On Shopping
+						</PushLink>
+					</DropdownMenuItem>
+				)}
 				<DropdownMenuSeparator />
 				{/* A Meal on Shopping asks what to do with its amounts there. */}
 				{meal.addedToShopping ? (
@@ -757,6 +774,51 @@ export function MealCard({
 		</button>
 	)
 
+	const metadataItems: ReactNode[] = []
+	if (meal.label) {
+		metadataItems.push(<span key="label">{mealLabelText(meal.label)}</span>)
+	}
+	if (timeText) {
+		metadataItems.push(<span key="time">{timeText}</span>)
+	}
+	if (meal.guestCount != null) {
+		metadataItems.push(<span key="guests">{meal.guestCount} guests</span>)
+	}
+	// Where the snapshot came from: a link, not live data.
+	if (meal.sourceMenu) {
+		metadataItems.push(
+			<PushLink
+				key="menu"
+				to={`/recipes/menus/${meal.sourceMenu.id}`}
+				className="hover:text-foreground inline-flex max-w-full min-w-0 items-center transition-colors"
+			>
+				<span className="truncate">{meal.sourceMenu.title}</span>
+			</PushLink>,
+		)
+	}
+	if (meal.addedToShopping && meal.shoppingNeedsUpdate) {
+		metadataItems.push(
+			<button
+				key="update-shopping"
+				type="button"
+				disabled={addToShoppingFetcher.state !== 'idle'}
+				onClick={() => {
+					void addToShoppingFetcher.submit(
+						{
+							intent: 'refreshMealShopping',
+							mealId: meal.id,
+							originClientId: getHouseholdClientId(),
+						},
+						{ method: 'POST' },
+					)
+				}}
+				className="text-primary hover:text-primary/80 desktop:min-h-0 desktop:py-0 -my-2 inline-flex min-h-11 shrink-0 items-center py-2 font-semibold underline-offset-2 hover:underline disabled:opacity-50"
+			>
+				Update Shopping
+			</button>,
+		)
+	}
+
 	return (
 		<div
 			ref={cardRef}
@@ -781,63 +843,16 @@ export function MealCard({
 					)}
 				>
 					<div className="text-muted-foreground text-label flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 font-semibold">
-						{meal.label ? <span>{mealLabelText(meal.label)}</span> : null}
-						{timeText && (
-							<span className="inline-flex items-center gap-0.5">
-								<Icon name="clock" className="size-3" />
-								{timeText}
-							</span>
-						)}
-						{meal.guestCount != null && <span>· {meal.guestCount} guests</span>}
-						{/* Where the snapshot came from: a link, not live data. */}
-						{meal.sourceMenu && (
-							<PushLink
-								to={`/recipes/menus/${meal.sourceMenu.id}`}
-								className="hover:text-foreground inline-flex max-w-full min-w-0 items-center gap-0.5 transition-colors"
-							>
-								<Icon name="rows" className="size-3 shrink-0" />
-								<span className="truncate">{meal.sourceMenu.title}</span>
-							</PushLink>
-						)}
-						{meal.addedToShopping &&
-							(meal.shoppingNeedsUpdate ? (
-								<span className="inline-flex shrink-0 items-center gap-1">
-									{hasOtherLabelText ? (
-										<span aria-hidden="true" className="font-normal">
-											·
-										</span>
-									) : null}
-									<button
-										type="button"
-										disabled={addToShoppingFetcher.state !== 'idle'}
-										onClick={() => {
-											void addToShoppingFetcher.submit(
-												{
-													intent: 'refreshMealShopping',
-													mealId: meal.id,
-													originClientId: getHouseholdClientId(),
-												},
-												{ method: 'POST' },
-											)
-										}}
-										className="text-primary hover:text-primary/80 desktop:min-h-0 desktop:py-0 -my-2 inline-flex min-h-11 items-center gap-1 py-2 font-semibold underline-offset-2 hover:underline disabled:opacity-50"
-									>
-										<Icon name="update" className="size-3 shrink-0" />
-										Update Shopping
-									</button>
-								</span>
-							) : (
-								<span className="inline-flex shrink-0 items-center gap-1 font-normal">
-									{hasOtherLabelText ? <span aria-hidden="true">·</span> : null}
-									<PushLink
-										to="/shopping"
-										className="hover:text-foreground desktop:min-h-0 desktop:py-0 -my-2 inline-flex min-h-11 items-center gap-1 py-2 underline-offset-2 transition-colors hover:underline"
-									>
-										<Icon name="cart" className="size-3 shrink-0" />
-										On Shopping
-									</PushLink>
-								</span>
-							))}
+						{metadataItems.map((node, index) => (
+							<Fragment key={index}>
+								{index > 0 ? (
+									<span aria-hidden="true" className="font-normal">
+										·
+									</span>
+								) : null}
+								{node}
+							</Fragment>
+						))}
 					</div>
 
 					{/* Add Recipe is a + beside the dots. */}
@@ -882,7 +897,7 @@ export function MealCard({
 						// Opened in place, it keeps a sideways drag from stepping the day.
 						<div
 							data-no-day-swipe=""
-							className="border-border/50 bg-background mt-1 rounded-md border p-3 print:hidden"
+							className="border-border/60 mt-1 border-t border-b py-3 print:hidden"
 						>
 							<MealDetailsForm
 								key={detailsOpens}
@@ -1132,7 +1147,7 @@ export function MealCard({
 										onRemove={day ? undefined : focusDotsAfterRemove}
 									/>
 								) : (
-									<NoteRow note={row.note} />
+									<NoteRow note={row.note} layout={layout} />
 								)}
 							</RowCollapse>
 						)
@@ -1158,7 +1173,7 @@ export function MealCard({
 								<div
 									ref={recipePanelRef}
 									data-no-day-swipe=""
-									className="bg-card animate-fade-up-reveal shadow-warm-lg mt-2 rounded-lg border p-3 print:hidden"
+									className="border-border/60 animate-fade-up-reveal mt-2 border-t border-b py-3 print:hidden"
 								>
 									{renderRecipePicker(false)}
 								</div>

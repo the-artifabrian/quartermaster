@@ -490,7 +490,12 @@ function AddMealControl({
 				aria-label={`Add Meal to ${dateLabel}`}
 			/>
 		) : presentation === 'empty' ? (
-			<Button type="button" onClick={openComposer} className="w-full">
+			<Button
+				type="button"
+				variant="secondary"
+				onClick={openComposer}
+				className="w-full"
+			>
 				<Icon name="plus" size="sm" />
 				Add Meal
 			</Button>
@@ -544,7 +549,7 @@ function AddMealControl({
 				) : (
 					<section
 						aria-label={`Add Meal for ${dateLabel}`}
-						className="border-border bg-muted/40 animate-fade-up-reveal my-2 rounded-lg border p-3 print:hidden"
+						className="border-border/60 animate-fade-up-reveal my-2 border-t border-b py-3 print:hidden"
 					>
 						{renderFields(false)}
 					</section>
@@ -1019,9 +1024,6 @@ export function MealPlanCalendar({
 							<h3 className="font-serif text-2xl leading-tight">
 								Nothing planned
 							</h3>
-							<p className="text-muted-foreground mt-1.5 text-sm">
-								Pick a Recipe, Menu, or quick note for this day.
-							</p>
 							{quickPickRecipes.length > 0 ? (
 								<div className="mt-4 flex flex-wrap gap-2">
 									{quickPickRecipes.map((recipe) => (
@@ -1076,11 +1078,10 @@ export function MealPlanCalendar({
 							className={cn(
 								'border-border grid grid-cols-[7.5rem_1fr] border-t last:border-b',
 								// Today's tint reaches 12px into the gutter on both sides, so
-								// its text stays on the content edge with room on the fill;
-								// the marker bar is the tint's left edge. The hairlines stay
-								// in the column.
+								// its text stays on the content edge with room on the fill.
+								// The hairlines stay in the column.
 								isToday(date, todayDate) &&
-									"after:bg-primary-tint before:bg-primary relative isolate before:absolute before:inset-y-0 before:-left-3 before:w-1 before:content-[''] after:absolute after:-inset-x-3 after:inset-y-0 after:-z-10 after:content-['']",
+									"after:bg-primary-tint relative isolate after:absolute after:-inset-x-3 after:inset-y-0 after:-z-10 after:content-['']",
 							)}
 						>
 							<div className={shownCount(dayMeals) > 0 ? 'py-3' : 'py-2.5'}>

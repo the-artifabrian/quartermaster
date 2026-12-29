@@ -337,8 +337,8 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 						className="bg-muted text-muted-foreground mt-3 rounded-md px-3 py-2 text-sm print:hidden"
 					>
 						{queuedNextShopNames.size > 0
-							? `Offline · ${queuedNextShopNames.size} ${queuedNextShopNames.size === 1 ? 'change' : 'changes'} waiting to sync. Adding a new Staple needs a connection.`
-							: 'Offline · Need queues until you reconnect. Adding a new Staple needs a connection.'}
+							? `Offline · ${queuedNextShopNames.size} ${queuedNextShopNames.size === 1 ? 'change' : 'changes'} waiting to sync`
+							: 'Offline · restocks sync when you reconnect'}
 					</p>
 				)}
 
@@ -513,8 +513,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 				<div className="flex flex-col items-center justify-center py-16 text-center">
 					<h2 className="font-serif text-xl">No Staples yet</h2>
 					<p className="text-muted-foreground mt-2 max-w-sm">
-						Add what your Household usually has. Tap Need on one to put it on
-						Next shop.
+						Add the Staples you usually have.
 					</p>
 				</div>
 			)}

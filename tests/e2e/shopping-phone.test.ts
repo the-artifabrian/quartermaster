@@ -706,10 +706,9 @@ test('Everything is checked and Nothing in Next shop share one slot: a 20px seri
 	const before = await look(allChecked)
 	expect(before).toMatchObject({ size: '20px', level: 'H2' })
 	expect(before.family).toMatch(/Newsreader/)
-	expect(
-		(await look(page.getByText('Clear the checked items when you are home')))
-			.size,
-	).toBe('16px')
+	await expect(
+		page.getByText('Clear the checked items when you are home'),
+	).toHaveCount(0)
 
 	await page
 		.getByRole('button', { name: 'Clear checked items from Next shop' })
@@ -769,7 +768,7 @@ test('the Checked group counts, clears and leaves "Everything is checked"; Later
 		page.getByText(
 			'Clear the checked items when you are home, or add what you forgot.',
 		),
-	).toBeVisible()
+	).toHaveCount(0)
 	await expect.poll(() => namesIn(page, 'checked')).toEqual(['Bread', 'Milk'])
 	await expect(page.getByText('2 of 2', { exact: true })).toBeVisible()
 

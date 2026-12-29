@@ -461,30 +461,30 @@ export function RecipePhone({ scale, className }: PhoneProps) {
 		>
 			{/* The nav bar (NavBar), floating warm-vellum Liquid Glass capsules:
 			    Back on the left, the page's own actions grouped on the right. */}
-			<div className="shrink-0 pt-2">
+			<div className="shrink-0">
 				<div
 					className={cn(
 						'grid h-11 grid-cols-[max-content_1fr_max-content] items-center',
 						page,
 					)}
 				>
-					<span className="qm-glass text-primary flex min-h-11 items-center gap-0.5 rounded-full pr-3.5 pl-2 text-[17px] leading-none">
+					<span className="qm-glass text-primary -ml-1.5 box-border flex min-h-11 items-center gap-0.5 rounded-full pr-2.5 pl-1.5 text-[17px] leading-none">
 						<Icon name="chevron-left" className="size-6 shrink-0" />
 						Recipes
 					</span>
 					<span />
-					<span className="qm-glass flex items-center rounded-full px-1">
+					<span className="qm-glass -mr-1.5 box-border flex h-11 items-center rounded-full">
 						{(
 							['heart-filled', 'bookmark', 'dots-horizontal'] as IconName[]
 						).map((name) => (
 							<span
 								key={name}
 								className={cn(
-									'flex size-10 items-center justify-center',
+									'flex size-11 items-center justify-center',
 									name === 'heart-filled' ? 'text-primary' : 'text-foreground',
 								)}
 							>
-								<Icon name={name} className="size-[21px]" />
+								<Icon name={name} className="size-[22px]" />
 							</span>
 						))}
 					</span>
@@ -750,7 +750,7 @@ export function ShoppingPhone({
 			</div>
 			{/* The floating add pill, above the tab bar. */}
 			<div className="absolute right-0 bottom-0 flex justify-end px-4 py-3">
-				<span className="bg-card text-foreground border-border shadow-warm-md flex h-12 items-center gap-2 rounded-full border pr-5 pl-4 text-base font-medium dark:border-white/20">
+				<span className="qm-glass text-foreground flex h-12 items-center gap-2 rounded-full pr-5 pl-4 text-base font-medium">
 					<Icon name="plus" className="text-primary size-4" />
 					Add an item
 				</span>

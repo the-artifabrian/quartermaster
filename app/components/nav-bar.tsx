@@ -309,7 +309,7 @@ function PageActions({
 	return (
 		<div
 			data-nav-actions=""
-			className="max-md:qm-glass -mr-[11px] flex items-center max-md:mr-0 max-md:rounded-full max-md:px-1 md:hidden"
+			className="max-md:qm-glass -mr-[11px] box-border flex items-center max-md:-mr-1.5 max-md:h-11 max-md:rounded-full max-md:px-0 md:hidden"
 		>
 			<Actions data={data} />
 		</div>
@@ -544,10 +544,10 @@ export function NavBar({
 						pageActions && 'max-md:max-w-none',
 						editing
 							? cn(
-									'max-md:qm-glass -ml-2 max-md:ml-0 max-md:rounded-full max-md:px-3.5',
+									'max-md:qm-glass -ml-2 box-border max-md:-ml-1.5 max-md:rounded-full max-md:px-3',
 									deskCancel,
 								)
-							: 'max-md:qm-glass -ml-3 gap-0.5 pl-1 max-md:ml-0 max-md:rounded-full max-md:pr-3.5 max-md:pl-2',
+							: 'max-md:qm-glass -ml-3 box-border gap-0.5 pl-1 max-md:-ml-1.5 max-md:rounded-full max-md:pr-2.5 max-md:pl-1.5',
 					)}
 				>
 					{editing ? (
@@ -571,7 +571,10 @@ export function NavBar({
 				// The text is generated content, so it does not repeat the h1 for
 				// assistive tech or text search.
 				className={cn(
-					'text-foreground max-md:qm-glass min-w-0 truncate text-[17px] font-semibold opacity-0 transition-opacity duration-150 ease-out before:content-[attr(data-nav-title)] data-shown:opacity-100 motion-reduce:transition-none max-md:rounded-full max-md:px-3.5 max-md:py-1.5 max-md:text-[15px] md:max-w-md',
+					'text-foreground pointer-events-none min-w-0 truncate text-[17px] font-semibold opacity-0 transition-opacity duration-150 ease-out before:content-[attr(data-nav-title)] data-shown:opacity-100 motion-reduce:transition-none max-md:max-w-full max-md:justify-self-center max-md:text-sm md:max-w-md',
+					!pageActions &&
+						Boolean(title) &&
+						'max-md:data-shown:qm-glass max-md:rounded-full max-md:px-2.5 max-md:py-1',
 					pageActions && 'max-md:text-center',
 					editing && 'desktop:hidden',
 				)}
@@ -592,7 +595,7 @@ export function NavBar({
 						data-nav-save=""
 						className={cn(
 							barTextButton,
-							'max-md:qm-glass -mr-2 font-semibold disabled:opacity-40 max-md:mr-0 max-md:rounded-full max-md:px-3.5',
+							'max-md:qm-glass desktop:disabled:opacity-40 max-md:disabled:text-primary/40 -mr-2 box-border font-semibold max-md:-mr-1.5 max-md:rounded-full max-md:px-3',
 							deskSave,
 						)}
 					>

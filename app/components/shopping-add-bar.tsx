@@ -266,7 +266,7 @@ export function ShoppingAddBar({
 			    toasts sit above it (tailwind.css, "Undo toasts"). */}
 			<div
 				data-shopping-add-bar=""
-				className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+var(--bottom-nav-inset)+var(--bottom-nav-gap,0px))] z-45 flex justify-end px-4 py-3"
+				className="pointer-events-none fixed inset-x-0 bottom-(--bottom-nav-total) z-45 flex justify-end px-4 py-3"
 			>
 				<button
 					type="button"

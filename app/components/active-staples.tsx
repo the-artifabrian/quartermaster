@@ -305,7 +305,7 @@ export function ActiveStaples({ staples }: { staples: Staple[] }) {
 	return (
 		<div
 			ref={pageRef}
-			className="group/staples container-content w-full min-w-0 py-4 pb-[calc(var(--bottom-nav-h)+2rem+var(--bottom-nav-inset))] md:py-6 md:pb-8"
+			className="group/staples container-content w-full min-w-0 py-4 pb-[calc(var(--bottom-nav-total)+2rem)] md:py-6 md:pb-8"
 		>
 			<header>
 				<TitleRow ref={titleRowRef}>

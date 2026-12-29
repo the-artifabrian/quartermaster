@@ -72,10 +72,10 @@
 
 	/* Warm-vellum Liquid Glass tokens for floating phone navigation chrome. */
 	--glass-bg: rgb(251 251 248 / 0.74);
-	--glass-bg-strong: rgb(251 251 248 / 0.88);
 	--glass-lens: rgb(255 255 255 / 0.88);
 	--glass-border: rgb(255 255 255 / 0.72);
 	--glass-ring: rgb(26 25 21 / 0.08);
+	--glass-backdrop: blur(24px) saturate(185%);
 	--glass-shadow:
 		0 10px 30px rgb(26 25 21 / 0.1), 0 2px 6px rgb(26 25 21 / 0.05),
 		inset 0 1px 0 rgb(255 255 255 / 0.88);
@@ -84,7 +84,8 @@
 	--edge-fade-color: rgb(251 251 248 / 0.92);
 
 	/* The floating tab pill's height, its lift above the safe-area inset, and
-	   the inset beneath it. Floating controls above the bar add all three. */
+	   the inset beneath it. Floating controls above the bar and route bottom
+	   paddings use --bottom-nav-total. */
 	--bottom-nav-h: 3.75rem;
 	--bottom-nav-gap: 0.625rem;
 	/* The screen's insets: the status bar and the home indicator. The iOS app
@@ -101,6 +102,9 @@
 	/* The space the tab bar leaves under its row. Whatever sits above the bar
 	   adds this, not the home indicator inset. */
 	--bottom-nav-inset: var(--safe-bottom);
+	--bottom-nav-total: calc(
+		var(--bottom-nav-h) + var(--bottom-nav-inset) + var(--bottom-nav-gap)
+	);
 }
 
 .dark {
@@ -128,7 +132,6 @@
 	--foreground-destructive: #f0a198;
 
 	--glass-bg: rgb(34 34 30 / 0.74);
-	--glass-bg-strong: rgb(28 28 25 / 0.88);
 	--glass-lens: rgb(255 255 255 / 0.13);
 	--glass-border: rgb(255 255 255 / 0.14);
 	--glass-ring: rgb(0 0 0 / 0.42);
@@ -142,8 +145,8 @@
 
 @utility qm-glass {
 	background-color: var(--glass-bg);
-	-webkit-backdrop-filter: blur(24px) saturate(185%);
-	backdrop-filter: blur(24px) saturate(185%);
+	-webkit-backdrop-filter: var(--glass-backdrop);
+	backdrop-filter: var(--glass-backdrop);
 	border: 1px solid var(--glass-border);
 	box-shadow:
 		0 0 0 1px var(--glass-ring),
@@ -156,27 +159,26 @@
 	box-shadow: var(--glass-lens-shadow);
 }
 
-@utility qm-glass-strip {
-	background-color: var(--glass-bg-strong);
-	-webkit-backdrop-filter: blur(20px) saturate(180%);
-	backdrop-filter: blur(20px) saturate(180%);
-}
-
 @media (prefers-reduced-transparency: reduce) {
 	:root,
 	.dark {
 		--glass-bg: var(--card);
-		--glass-bg-strong: var(--card);
 		--glass-lens: var(--primary-tint);
 		--glass-border: var(--border);
 		--glass-ring: var(--border);
+		--glass-backdrop: none;
 	}
 
-	.qm-glass,
-	.qm-glass-strip,
-	.qm-glass-lens {
-		-webkit-backdrop-filter: none !important;
-		backdrop-filter: none !important;
+	@media screen and (width < 48rem) {
+		[data-site-header][data-pushed] {
+			background-color: var(--card);
+			border-bottom: 1px solid
+				color-mix(in oklab, var(--border) 50%, transparent);
+		}
+
+		:root:has([data-site-header][data-pushed]) [data-status-bar-backdrop] {
+			background-color: var(--card);
+		}
 	}
 }
 
@@ -565,15 +567,6 @@ html {
 	scroll-padding-top: calc(var(--nav-bar-bottom, 0px) + 0.75rem);
 }
 
-/* In the iOS app the tab bar is a 54pt row and leaves 18pt under it on the
-   34pt home indicator inset, not the whole inset. The row is a native bar's
-   49pt plus 4pt more above the icons, so the icons sit as far below the
-   bar's top edge (9pt) as the labels sit above the home indicator (9pt; it
-   is 5pt tall, 8pt from the screen edge). That shrinks the empty band that
-   read as a gap without pushing the labels into the indicator.
-   Whatever docks above the bar moves down with it, so the inset stops at 0
-   where there is no home indicator: padding would clamp a negative value,
-   but a sheet's bottom offset would not. */
 /* In the iOS app the floating tab pill leaves 16pt of the 34pt home indicator
    inset beneath its 10px lift (26px total from screen edge, comfortably clear
    of the 13pt home indicator), stopping at 0 where there is no home indicator. */
@@ -598,10 +591,7 @@ html {
 		position: absolute;
 		inset-inline: 0;
 		bottom: 0;
-		height: calc(
-			var(--bottom-nav-h) + var(--bottom-nav-inset) + var(--bottom-nav-gap) +
-				1.5rem
-		);
+		height: calc(var(--bottom-nav-total) + 1.5rem);
 		background: linear-gradient(
 			to top,
 			var(--edge-fade-color) 0%,
@@ -613,13 +603,14 @@ html {
 
 	[data-site-header][data-pushed]::before {
 		content: '';
-		position: fixed;
+		position: absolute;
 		inset-inline: 0;
 		top: 0;
-		height: calc(var(--safe-top) + 4rem);
+		bottom: -0.5rem;
 		background: linear-gradient(
 			to bottom,
 			var(--edge-fade-color) 0%,
+			var(--edge-fade-color) var(--safe-top),
 			transparent 100%
 		);
 		pointer-events: none;
@@ -756,21 +747,6 @@ html {
 	transition-timing-function: cubic-bezier(0.22, 1.04, 0.36, 1);
 }
 
-[data-app-shell] {
-	transition:
-		transform 320ms var(--ease-page-settle),
-		border-radius 280ms var(--ease-page-settle);
-	transform-origin: center top;
-}
-
-@media screen and (width < 40rem) and (prefers-reduced-motion: no-preference) {
-	:root:has([data-bottom-sheet-panel][data-state='open']) [data-app-shell] {
-		transform: scale(0.965);
-		border-radius: 1.5rem;
-		overflow: hidden;
-	}
-}
-
 [data-bottom-sheet-backdrop] {
 	opacity: 1;
 	transition-behavior: allow-discrete;
@@ -884,10 +860,7 @@ html {
    `RecipeTimerTray`) shares one set of stacking offsets so controls never
    overlap on phones or tablets. From `md` up there is no tab bar. */
 :root {
-	--floating-base-bottom: calc(
-		var(--bottom-nav-h) + var(--bottom-nav-inset) + var(--bottom-nav-gap) +
-			0.75rem
-	);
+	--floating-base-bottom: calc(var(--bottom-nav-total) + 0.75rem);
 	--floating-ingredients-bottom: var(--floating-base-bottom);
 	--undo-toast-bottom: var(--floating-base-bottom);
 	--undo-toast-right: 16px;
@@ -959,7 +932,7 @@ html {
 			0px,
 			calc(
 				var(--floating-timers-bottom) + var(--floating-timers-clearance) -
-					var(--bottom-nav-h) - var(--bottom-nav-inset) - 5.25rem
+					var(--bottom-nav-total) - 5.25rem
 			)
 		);
 	}

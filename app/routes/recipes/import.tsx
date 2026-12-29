@@ -418,7 +418,7 @@ export default function ImportRecipe({ loaderData }: Route.ComponentProps) {
 				: 'import-text'
 
 	return (
-		<div className="container-form py-6 pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
+		<div className="container-form py-6 pb-[calc(var(--bottom-nav-total)+1rem)] md:pb-6">
 			<h1 className="text-edit-title mb-6 font-serif">Import Recipe</h1>
 
 			{progress ? (

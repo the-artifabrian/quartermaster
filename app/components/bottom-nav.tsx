@@ -149,11 +149,14 @@ export function BottomNav({
 	// The tab a press already switched to, so the click that follows the press
 	// does not switch a second time.
 	const pressNavigatedRef = useRef<string | null>(null)
+	const suppressClickRef = useRef(false)
 	const pillRef = useRef<HTMLDivElement>(null)
 	const lensRef = useRef<HTMLSpanElement>(null)
 	const dragRef = useRef<{
 		pointerId: number
 		startX: number
+		startedAt: number
+		sourceTab: string
 		dragging: boolean
 		hoveredIdx: number
 	} | null>(null)
@@ -313,23 +316,25 @@ export function BottomNav({
 
 	if (!user || hidden) return null
 
-	const activeIndex = Math.max(
-		0,
-		navItems.findIndex((item) =>
-			dragHoveredTab
-				? item.to === dragHoveredTab
-				: pendingInput
-					? item.to === pendingInput.tabPath
-					: navItemMatchesPath(item, location.pathname),
-		),
+	const rawActiveIndex = navItems.findIndex((item) =>
+		dragHoveredTab
+			? item.to === dragHoveredTab
+			: pendingInput
+				? item.to === pendingInput.tabPath
+				: navItemMatchesPath(item, location.pathname),
+	)
+	const restActiveIndex = navItems.findIndex((item) =>
+		pendingInput
+			? item.to === pendingInput.tabPath
+			: navItemMatchesPath(item, location.pathname),
 	)
 
 	function tabIndexAtClientX(clientX: number) {
 		const pill = pillRef.current
-		if (!pill) return activeIndex
+		if (!pill) return Math.max(0, rawActiveIndex)
 		const rect = pill.getBoundingClientRect()
-		const innerLeft = rect.left + 4
-		const innerWidth = Math.max(1, rect.width - 8)
+		const innerLeft = rect.left + pill.clientLeft + 4
+		const innerWidth = Math.max(1, pill.clientWidth - 8)
 		const frac = Math.max(
 			0,
 			Math.min(0.9999, (clientX - innerLeft) / innerWidth),
@@ -342,48 +347,95 @@ export function BottomNav({
 		const lens = lensRef.current
 		if (!pill || !lens) return
 		const rect = pill.getBoundingClientRect()
-		const innerWidth = Math.max(1, rect.width - 8)
+		const innerLeft = rect.left + pill.clientLeft + 4
+		const innerWidth = Math.max(1, pill.clientWidth - 8)
 		const segWidth = innerWidth / navItems.length
-		const targetX = clientX - rect.left - 4 - segWidth / 2
+		const targetX = clientX - innerLeft - segWidth / 2
 		const clampedX = Math.max(0, Math.min(innerWidth - segWidth, targetX))
+		const reducedMotion =
+			typeof window.matchMedia === 'function' &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches
 		lens.style.transition = 'none'
-		lens.style.transform = `translate3d(${clampedX}px, 0, 0) scale(1.03)`
+		lens.style.transform = reducedMotion
+			? `translate3d(${clampedX}px, 0, 0)`
+			: `translate3d(${clampedX}px, 0, 0) scale(1.03)`
+	}
+
+	function snapLensToRest() {
+		const lens = lensRef.current
+		if (!lens) return
+		lens.style.transition = ''
+		lens.style.transform = `translate3d(${Math.max(0, restActiveIndex) * 100}%, 0, 0)`
 	}
 
 	function handlePillPointerUp(event: React.PointerEvent<HTMLDivElement>) {
 		const drag = dragRef.current
 		if (!drag || drag.pointerId !== event.pointerId) return
 		dragRef.current = null
-		const lens = lensRef.current
-		if (lens) lens.style.transition = ''
-		if (!drag.dragging) {
-			setDragHoveredTab(null)
-			return
-		}
 		const targetIdx = tabIndexAtClientX(event.clientX)
 		const targetItem = navItems[targetIdx]
 		setDragHoveredTab(null)
 		setPressedTab(null)
-		if (!targetItem) return
+		if (!targetItem) {
+			snapLensToRest()
+			return
+		}
+		if (drag.dragging) {
+			// A captured pointerup suppresses <Link>'s click; clear any stale flag
+			// and suppress a trailing synthetic click on the pill container.
+			pressNavigatedRef.current = null
+			suppressClickRef.current = true
+			window.setTimeout(() => {
+				suppressClickRef.current = false
+			}, 0)
+			const isTargetCurrent = navItemMatchesPath(targetItem, location.pathname)
+			const tabRoot =
+				targetItem.to === '/recipes'
+					? library.root
+					: targetItem.to === '/shopping'
+						? showShoppingDot && isTargetCurrent
+							? '/shopping'
+							: shoppingRoot.root
+						: targetItem.to
+			const isOnSubPage = isTargetCurrent && location.pathname !== tabRoot
+			// Snap back visually if we stay on the same page; otherwise slide to target.
+			const lens = lensRef.current
+			if (lens) {
+				lens.style.transition = ''
+				lens.style.transform = `translate3d(${targetIdx * 100}%, 0, 0)`
+			}
+			if (isTargetCurrent && !isOnSubPage) return
+			const linkTo = isTargetCurrent
+				? tabRoot
+				: (lastPathPerTab.current[targetItem.to] ?? targetItem.to)
+			const defaultShouldRevalidate = isTargetCurrent ? undefined : false
+			if (isOnSubPage) delete lastPathPerTab.current[targetItem.to]
+			startTabNavigation(targetItem, linkTo, drag.startedAt)
+			void navigate(linkTo, {
+				defaultShouldRevalidate,
+				state: VIA_TAB_BAR,
+			})
+			return
+		}
+		// Non-drag release on the active tab: perform the normal re-tap to root.
+		snapLensToRest()
 		const isActive = navItemMatchesPath(targetItem, location.pathname)
+		if (!isActive || targetItem.to !== drag.sourceTab) return
 		const tabRoot =
 			targetItem.to === '/recipes'
 				? library.root
 				: targetItem.to === '/shopping'
-					? showShoppingDot && isActive
+					? showShoppingDot
 						? '/shopping'
 						: shoppingRoot.root
 					: targetItem.to
-		const isOnSubPage = isActive && location.pathname !== tabRoot
-		const linkTo = isActive
-			? tabRoot
-			: (lastPathPerTab.current[targetItem.to] ?? targetItem.to)
-		const defaultShouldRevalidate = isActive ? undefined : false
-		if (isOnSubPage) delete lastPathPerTab.current[targetItem.to]
+		const isOnSubPage = location.pathname !== tabRoot
 		pressNavigatedRef.current = targetItem.to
-		startTabNavigation(targetItem, linkTo, event.timeStamp)
-		void navigate(linkTo, {
-			defaultShouldRevalidate,
+		if (isOnSubPage) delete lastPathPerTab.current[targetItem.to]
+		haptic('selection')
+		startTabNavigation(targetItem, tabRoot, drag.startedAt)
+		void navigate(tabRoot, {
+			defaultShouldRevalidate: undefined,
 			state: VIA_TAB_BAR,
 		})
 	}
@@ -397,22 +449,11 @@ export function BottomNav({
 			<div
 				ref={pillRef}
 				data-bottom-nav-pill=""
-				onPointerDown={(event) => {
-					if (event.button !== 0 || !event.isPrimary) return
-					if (
-						event.metaKey ||
-						event.ctrlKey ||
-						event.shiftKey ||
-						event.altKey
-					) {
-						return
-					}
-					dragRef.current = {
-						pointerId: event.pointerId,
-						startX: event.clientX,
-						dragging: false,
-						hoveredIdx: tabIndexAtClientX(event.clientX),
-					}
+				onClickCapture={(event) => {
+					if (!suppressClickRef.current) return
+					suppressClickRef.current = false
+					event.preventDefault()
+					event.stopPropagation()
 				}}
 				onPointerMove={(event) => {
 					const drag = dragRef.current
@@ -440,25 +481,27 @@ export function BottomNav({
 					const drag = dragRef.current
 					if (!drag || drag.pointerId !== event.pointerId) return
 					dragRef.current = null
-					if (lensRef.current) lensRef.current.style.transition = ''
 					setDragHoveredTab(null)
 					setPressedTab(null)
+					snapLensToRest()
 				}}
 				className="qm-glass pointer-events-auto relative isolate grid h-(--bottom-nav-h) w-full max-w-[22.25rem] touch-none items-center rounded-full p-1 select-none"
 				style={{
 					gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))`,
 				}}
 			>
-				<span
-					ref={lensRef}
-					data-bottom-nav-lens=""
-					aria-hidden="true"
-					className="qm-glass-lens pointer-events-none absolute inset-y-1 left-1 -z-10 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1.18,0.36,1)] motion-reduce:transition-none"
-					style={{
-						width: `calc((100% - 0.5rem) / ${navItems.length})`,
-						transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
-					}}
-				/>
+				{rawActiveIndex >= 0 ? (
+					<span
+						ref={lensRef}
+						data-bottom-nav-lens=""
+						aria-hidden="true"
+						className="qm-glass-lens pointer-events-none absolute inset-y-1 left-1 -z-10 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1.18,0.36,1)] motion-reduce:transition-none"
+						style={{
+							width: `calc((100% - 0.5rem) / ${navItems.length})`,
+							transform: `translate3d(${rawActiveIndex * 100}%, 0, 0)`,
+						}}
+					/>
+				) : null}
 				{navItems.map((item) => {
 					const isActive = navItemMatchesPath(item, location.pathname)
 					// The Recipes tab's root is whichever of its two libraries the
@@ -527,6 +570,21 @@ export function BottomNav({
 									// window); the click decides.
 									pressNavigatedRef.current = null
 									inputRef.current = { tabPath: item.to, startedAt }
+									return
+								}
+								// On the currently active tab, defer navigation to pointerup so
+								// grabbing the lens lets you drag-scrub across tabs cleanly
+								// without prematurely firing a navigation or clearing sub-page
+								// history. Inactive tabs keep instant tap-on-pointerdown.
+								if (isActive && !pendingInput) {
+									dragRef.current = {
+										pointerId: event.pointerId,
+										startX: event.clientX,
+										startedAt,
+										sourceTab: item.to,
+										dragging: false,
+										hoveredIdx: tabIndexAtClientX(event.clientX),
+									}
 									return
 								}
 								// Switch on the press, as a native tab bar does, not on the
@@ -654,8 +712,8 @@ export function BottomNav({
 }
 
 /**
- * The Settings tab's icon: the user's initial in a 24px ring, the size of the
- * other tabs' icons, filled when Settings is the tab showing. It takes the
+ * The Settings tab's icon: the user's initial in a 22px ring, sized to match
+ * the other tabs' icons, filled when Settings is the tab showing. It takes the
  * tab's color, as the other icons do.
  */
 function UserInitial({ selected }: { selected: boolean }) {

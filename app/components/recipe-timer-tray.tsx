@@ -980,7 +980,7 @@ export function RecipeTimerTray({
 			role="region"
 			aria-label="Cooking timers"
 			className={cn(
-				'fixed inset-x-3 bottom-(--floating-timers-bottom) flex max-h-[45dvh] flex-col gap-2 overflow-y-auto p-1 md:inset-x-auto md:right-3 md:w-full md:max-w-sm print:hidden',
+				'fixed inset-x-3 bottom-(--floating-timers-bottom) flex flex-col gap-2 md:inset-x-auto md:right-3 md:w-full md:max-w-sm print:hidden',
 				hasDone ? 'z-70' : 'z-40',
 			)}
 		>
@@ -990,20 +990,20 @@ export function RecipeTimerTray({
 			{expanded ? (
 				<div className="qm-glass text-foreground overflow-hidden rounded-[24px]">
 					<div className="border-border/40 flex items-center justify-between border-b px-3 py-1.5">
-						<span className="text-muted-foreground text-label font-semibold">
+						<span className="text-foreground/75 text-label font-semibold">
 							{timers.length === 1 ? 'Timer' : `Timers (${timers.length})`}
 						</span>
 						<button
 							type="button"
 							onClick={() => setExpanded(false)}
 							aria-label="Collapse timers"
-							className="text-muted-foreground hover:text-foreground desktop:min-h-8 desktop:px-2 -mr-1.5 flex min-h-11 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors"
+							className="text-foreground/75 hover:text-foreground desktop:min-h-8 desktop:px-2 -mr-1.5 flex min-h-11 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors"
 						>
 							Hide
 							<Icon name="chevron-down" size="xs" aria-hidden="true" />
 						</button>
 					</div>
-					<div className="divide-border/40 divide-y">
+					<div className="divide-border/40 max-h-[45dvh] divide-y overflow-y-auto">
 						{timers.map((timer) => {
 							const isDone = timer.status === 'done'
 							const isPaused = timer.status === 'paused'
@@ -1045,7 +1045,7 @@ export function RecipeTimerTray({
 													Done
 												</span>
 											) : isPaused ? (
-												<span className="text-muted-foreground text-xs font-medium">
+												<span className="text-foreground/75 text-xs font-medium">
 													Paused
 												</span>
 											) : null}
@@ -1163,17 +1163,17 @@ export function RecipeTimerTray({
 						</span>
 						<span className="flex min-w-0 flex-1 flex-col">
 							<span className="flex min-w-0 items-center gap-1.5">
-								<span aria-hidden="true" className="text-muted-foreground">
+								<span aria-hidden="true" className="text-foreground/65">
 									·
 								</span>
-								<span className="text-muted-foreground min-w-0 truncate">
+								<span className="text-foreground/75 min-w-0 truncate">
 									{featuredLabel.short}
 								</span>
 							</span>
 							{featuredLabel.secondary ? (
 								<span
 									data-testid="recipe-timer-summary-recipe"
-									className="text-muted-foreground truncate text-xs leading-tight"
+									className="text-foreground/75 truncate text-xs leading-tight"
 								>
 									{featuredLabel.secondary}
 								</span>

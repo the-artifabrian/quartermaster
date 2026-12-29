@@ -74,7 +74,7 @@ sizes and only the layout changes:
 | UI label: small buttons, chips, the segmented control, confirm sheets             | 14px Schibsted Grotesk                                                              |
 | Small label (`text-label`)                                                        | 13.5px Schibsted Grotesk, weight 600                                                |
 | Caption                                                                           | 13px Schibsted Grotesk                                                              |
-| Tiny navigation label                                                             | 12px Schibsted Grotesk                                                              |
+| Tiny navigation label                                                             | 11px Schibsted Grotesk                                                              |
 
 The Plan dish sizes (`text-dish`, `text-dish-photo`), the list row size
 (`text-list-name`), the Shopping item and Staple size (`text-item-name`), the

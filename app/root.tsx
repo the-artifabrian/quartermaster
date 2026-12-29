@@ -524,10 +524,7 @@ function App() {
 							breakpoints={[...IMAGE_BREAKPOINTS]}
 							getSrc={getImgSrc}
 						>
-							<div
-								data-app-shell=""
-								className="flex min-h-screen flex-col justify-between"
-							>
+							<div className="flex min-h-screen flex-col justify-between">
 								{isNativeShell ? (
 									// Content scrolls under the status bar behind an opaque strip
 									// the color of what sits under it: on a phone's tab page, the

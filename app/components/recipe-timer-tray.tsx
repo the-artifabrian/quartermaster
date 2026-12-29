@@ -988,7 +988,7 @@ export function RecipeTimerTray({
 				{liveAnnouncement}
 			</div>
 			{expanded ? (
-				<div className="bg-card text-foreground border-border/60 shadow-warm-lg overflow-hidden rounded-2xl border">
+				<div className="qm-glass text-foreground overflow-hidden rounded-[24px]">
 					<div className="border-border/40 flex items-center justify-between border-b px-3 py-1.5">
 						<span className="text-muted-foreground text-label font-semibold">
 							{timers.length === 1 ? 'Timer' : `Timers (${timers.length})`}
@@ -1131,10 +1131,10 @@ export function RecipeTimerTray({
 				<div
 					data-timer-status={featured.status}
 					className={cn(
-						'bg-card text-foreground shadow-warm-lg flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-1',
+						'text-foreground flex items-center gap-1 rounded-full py-0.5 pr-1 pl-1',
 						featuredIsDone
-							? 'border-primary/40 bg-primary-tint'
-							: 'border-border/60',
+							? 'border-primary/40 bg-primary-tint shadow-warm-lg border'
+							: 'qm-glass',
 					)}
 				>
 					<button

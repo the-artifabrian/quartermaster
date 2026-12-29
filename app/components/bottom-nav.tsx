@@ -6,7 +6,6 @@ import {
 } from 'react'
 import { Link, useLocation, useNavigate, useNavigation } from 'react-router'
 import { cn } from '#app/utils/misc.tsx'
-import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { VIA_TAB_BAR } from '#app/utils/nav-direction.ts'
 import { haptic } from '#app/utils/shell-bridge.ts'
 import { useHasShoppingActivityDot } from '#app/hooks/use-shopping-activity-dot.ts'
@@ -142,7 +141,6 @@ export function BottomNav({
 	const navigate = useNavigate()
 	const user = useOptionalUser()
 	const identity = user?.id && householdId ? `${user.id}-${householdId}` : null
-	const isNativeShell = useIsNativeShell()
 	const showShoppingDot = useHasShoppingActivityDot()
 	const timing = useBottomNavTiming()
 	const lastPathPerTab = useRef<Record<string, string>>({})
@@ -151,7 +149,16 @@ export function BottomNav({
 	// The tab a press already switched to, so the click that follows the press
 	// does not switch a second time.
 	const pressNavigatedRef = useRef<string | null>(null)
+	const pillRef = useRef<HTMLDivElement>(null)
+	const lensRef = useRef<HTMLSpanElement>(null)
+	const dragRef = useRef<{
+		pointerId: number
+		startX: number
+		dragging: boolean
+		hoveredIdx: number
+	} | null>(null)
 	const [pressedTab, setPressedTab] = useState<string | null>(null)
+	const [dragHoveredTab, setDragHoveredTab] = useState<string | null>(null)
 	const [pendingInput, setPendingInput] = useState<{
 		tabPath: string
 		startedAt: number
@@ -306,22 +313,152 @@ export function BottomNav({
 
 	if (!user || hidden) return null
 
+	const activeIndex = Math.max(
+		0,
+		navItems.findIndex((item) =>
+			dragHoveredTab
+				? item.to === dragHoveredTab
+				: pendingInput
+					? item.to === pendingInput.tabPath
+					: navItemMatchesPath(item, location.pathname),
+		),
+	)
+
+	function tabIndexAtClientX(clientX: number) {
+		const pill = pillRef.current
+		if (!pill) return activeIndex
+		const rect = pill.getBoundingClientRect()
+		const innerLeft = rect.left + 4
+		const innerWidth = Math.max(1, rect.width - 8)
+		const frac = Math.max(
+			0,
+			Math.min(0.9999, (clientX - innerLeft) / innerWidth),
+		)
+		return Math.floor(frac * navItems.length)
+	}
+
+	function positionLensForClientX(clientX: number) {
+		const pill = pillRef.current
+		const lens = lensRef.current
+		if (!pill || !lens) return
+		const rect = pill.getBoundingClientRect()
+		const innerWidth = Math.max(1, rect.width - 8)
+		const segWidth = innerWidth / navItems.length
+		const targetX = clientX - rect.left - 4 - segWidth / 2
+		const clampedX = Math.max(0, Math.min(innerWidth - segWidth, targetX))
+		lens.style.transition = 'none'
+		lens.style.transform = `translate3d(${clampedX}px, 0, 0) scale(1.03)`
+	}
+
+	function handlePillPointerUp(event: React.PointerEvent<HTMLDivElement>) {
+		const drag = dragRef.current
+		if (!drag || drag.pointerId !== event.pointerId) return
+		dragRef.current = null
+		const lens = lensRef.current
+		if (lens) lens.style.transition = ''
+		if (!drag.dragging) {
+			setDragHoveredTab(null)
+			return
+		}
+		const targetIdx = tabIndexAtClientX(event.clientX)
+		const targetItem = navItems[targetIdx]
+		setDragHoveredTab(null)
+		setPressedTab(null)
+		if (!targetItem) return
+		const isActive = navItemMatchesPath(targetItem, location.pathname)
+		const tabRoot =
+			targetItem.to === '/recipes'
+				? library.root
+				: targetItem.to === '/shopping'
+					? showShoppingDot && isActive
+						? '/shopping'
+						: shoppingRoot.root
+					: targetItem.to
+		const isOnSubPage = isActive && location.pathname !== tabRoot
+		const linkTo = isActive
+			? tabRoot
+			: (lastPathPerTab.current[targetItem.to] ?? targetItem.to)
+		const defaultShouldRevalidate = isActive ? undefined : false
+		if (isOnSubPage) delete lastPathPerTab.current[targetItem.to]
+		pressNavigatedRef.current = targetItem.to
+		startTabNavigation(targetItem, linkTo, event.timeStamp)
+		void navigate(linkTo, {
+			defaultShouldRevalidate,
+			state: VIA_TAB_BAR,
+		})
+	}
+
 	return (
 		<nav
 			aria-label="Main"
 			data-bottom-nav=""
-			className="bg-card border-border fixed inset-x-0 bottom-0 z-50 border-t pb-(--bottom-nav-inset) md:hidden print:hidden"
+			className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[calc(var(--bottom-nav-inset)+var(--bottom-nav-gap))] md:hidden print:hidden"
 		>
 			<div
-				// --bottom-nav-h: a 54pt row in the iOS app, where the links take more
-				// padding above the icon than below the label so the icons sit as far
-				// below the bar's edge as the labels sit above the home indicator;
-				// --bottom-nav-inset keeps the labels just clear of it.
-				className="grid h-(--bottom-nav-h) items-center"
+				ref={pillRef}
+				data-bottom-nav-pill=""
+				onPointerDown={(event) => {
+					if (event.button !== 0 || !event.isPrimary) return
+					if (
+						event.metaKey ||
+						event.ctrlKey ||
+						event.shiftKey ||
+						event.altKey
+					) {
+						return
+					}
+					dragRef.current = {
+						pointerId: event.pointerId,
+						startX: event.clientX,
+						dragging: false,
+						hoveredIdx: tabIndexAtClientX(event.clientX),
+					}
+				}}
+				onPointerMove={(event) => {
+					const drag = dragRef.current
+					if (!drag || drag.pointerId !== event.pointerId) return
+					if (!drag.dragging) {
+						if (Math.abs(event.clientX - drag.startX) < 10) return
+						drag.dragging = true
+						try {
+							event.currentTarget.setPointerCapture(event.pointerId)
+						} catch {
+							// Pointer may have already released.
+						}
+					}
+					positionLensForClientX(event.clientX)
+					const nextIdx = tabIndexAtClientX(event.clientX)
+					if (nextIdx !== drag.hoveredIdx) {
+						drag.hoveredIdx = nextIdx
+						haptic('selection')
+						const nextItem = navItems[nextIdx]
+						if (nextItem) setDragHoveredTab(nextItem.to)
+					}
+				}}
+				onPointerUp={handlePillPointerUp}
+				onPointerCancel={(event) => {
+					const drag = dragRef.current
+					if (!drag || drag.pointerId !== event.pointerId) return
+					dragRef.current = null
+					if (lensRef.current) lensRef.current.style.transition = ''
+					setDragHoveredTab(null)
+					setPressedTab(null)
+				}}
+				className="qm-glass pointer-events-auto relative isolate grid h-(--bottom-nav-h) w-full max-w-[22.25rem] touch-none items-center rounded-full p-1 select-none"
 				style={{
 					gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))`,
 				}}
 			>
+				<span
+					ref={lensRef}
+					data-bottom-nav-lens=""
+					aria-hidden="true"
+					className="qm-glass-lens pointer-events-none absolute inset-y-1 left-1 -z-10 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1.18,0.36,1)] motion-reduce:transition-none"
+					style={{
+						width: `calc((100% - 0.5rem) / ${navItems.length})`,
+						transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
+					}}
+				/>
 				{navItems.map((item) => {
 					const isActive = navItemMatchesPath(item, location.pathname)
 					// The Recipes tab's root is whichever of its two libraries the
@@ -346,7 +483,11 @@ export function BottomNav({
 					// As in a native tab bar, the tab being switched to looks selected
 					// at once and the one being left does not. aria-current stays
 					// with the page that is showing.
-					const isSelected = pendingInput ? isPending : isActive
+					const isSelected = dragHoveredTab
+						? dragHoveredTab === item.to
+						: pendingInput
+							? isPending
+							: isActive
 					// Single fetch would otherwise rerun the root loader on every tab
 					// switch, so even a page from the loader cache waited on a round
 					// trip. A pending toast still revalidates it (root
@@ -468,12 +609,11 @@ export function BottomNav({
 								startTabNavigation(item, linkTo, startedAt)
 							}}
 							className={cn(
-								'flex flex-col items-center justify-center transition-[color,transform] duration-150',
-								isNativeShell ? 'gap-0.5 pt-2 pb-1' : 'gap-1 py-2',
+								'flex h-full flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition-[color,transform] duration-150',
 								isSelected
 									? 'text-primary'
-									: 'text-muted-foreground hover:text-foreground',
-								isPressed && 'scale-[0.97]',
+									: 'text-foreground/72 hover:text-foreground',
+								isPressed && 'scale-[0.95]',
 								isPressed && !isSelected && 'text-foreground',
 							)}
 						>
@@ -483,7 +623,7 @@ export function BottomNav({
 								) : (
 									<Icon
 										name={isSelected ? item.iconFilled : item.icon}
-										size="lg"
+										size="md"
 									/>
 								)}
 								{item.to === '/shopping' && showShoppingDot && (
@@ -496,8 +636,8 @@ export function BottomNav({
 							</span>
 							<span
 								className={cn(
-									'text-xs leading-4 whitespace-nowrap',
-									isSelected && 'font-medium',
+									'text-[0.6875rem] leading-3.5 whitespace-nowrap',
+									isSelected ? 'font-semibold' : 'font-medium',
 								)}
 							>
 								{item.label}
@@ -526,11 +666,11 @@ function UserInitial({ selected }: { selected: boolean }) {
 			aria-hidden="true"
 			data-user-initial=""
 			className={cn(
-				'flex size-6 items-center justify-center rounded-full border-[1.5px] border-current text-[0.6875rem] leading-none font-semibold',
+				'flex size-[22px] items-center justify-center rounded-full border-[1.5px] border-current text-[0.625rem] leading-none font-semibold',
 				selected && 'bg-current',
 			)}
 		>
-			<span className={cn(selected && 'text-card')}>{initial}</span>
+			<span className={cn(selected && 'text-background')}>{initial}</span>
 		</span>
 	)
 }

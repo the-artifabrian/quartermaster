@@ -499,6 +499,10 @@ test('Link Recipe is a sheet; Enter in its search sends nothing; a pick leaves a
 	await page.getByRole('textbox', { name: 'Title' }).fill('Margherita')
 	await page.getByRole('textbox', { name: 'Ingredient 1 name' }).fill('dough')
 	await page.getByRole('textbox', { name: 'Step 1' }).fill('Bake hot.')
+	const noteLinkToggle = page.getByRole('button', {
+		name: /\+?\s*Note \/ link/i,
+	})
+	if ((await noteLinkToggle.count()) > 0) await noteLinkToggle.click()
 	const sheet = page.getByRole('dialog', { name: 'Link a Recipe' })
 	await tapUntil(page.getByRole('button', { name: 'Link Recipe' }), () =>
 		expect(sheet).toBeVisible({ timeout: 1000 }),

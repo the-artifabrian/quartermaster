@@ -459,32 +459,32 @@ export function RecipePhone({ scale, className }: PhoneProps) {
 			className={className}
 			label="A Recipe on a phone: Miso-glazed salmon, scaled to 2×, two ingredients checked off, and its first steps"
 		>
-			{/* The nav bar (NavBar), 44px over the header's hairline: Back, then
-			    the page's own buttons. */}
-			<div className="bg-card border-border/50 shrink-0 border-b">
+			{/* The nav bar (NavBar), floating warm-vellum Liquid Glass capsules:
+			    Back on the left, the page's own actions grouped on the right. */}
+			<div className="shrink-0 pt-2">
 				<div
 					className={cn(
 						'grid h-11 grid-cols-[max-content_1fr_max-content] items-center',
 						page,
 					)}
 				>
-					<span className="text-primary -ml-3 flex min-h-11 items-center gap-0.5 px-2 pl-1 text-[17px] leading-none">
+					<span className="qm-glass text-primary flex min-h-11 items-center gap-0.5 rounded-full pr-3.5 pl-2 text-[17px] leading-none">
 						<Icon name="chevron-left" className="size-6 shrink-0" />
 						Recipes
 					</span>
 					<span />
-					<span className="-mr-[11px] flex items-center">
+					<span className="qm-glass flex items-center rounded-full px-1">
 						{(
 							['heart-filled', 'bookmark', 'dots-horizontal'] as IconName[]
 						).map((name) => (
 							<span
 								key={name}
 								className={cn(
-									'flex size-11 items-center justify-center',
+									'flex size-10 items-center justify-center',
 									name === 'heart-filled' ? 'text-primary' : 'text-foreground',
 								)}
 							>
-								<Icon name={name} className="size-[22px]" />
+								<Icon name={name} className="size-[21px]" />
 							</span>
 						))}
 					</span>

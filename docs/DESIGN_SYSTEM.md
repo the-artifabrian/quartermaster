@@ -341,14 +341,22 @@ each screen:
 
 ## Navigation
 
-The header, the nav bar, the status bar strip in the iOS app and the tab bar are
-opaque with no blur.
+On phones (`< md`), floating navigation chrome uses warm-vellum Liquid Glass
+(`qm-glass` in `app/styles/tailwind.css`): translucent paper/stone with
+`backdrop-filter: blur(24px) saturate(185%)`, a bright inner specular top edge,
+soft scroll-edge fades replacing hard 1px borders, and an automatic solid
+fallback under `prefers-reduced-transparency: reduce` (plus higher-contrast
+borders under `prefers-contrast: more`). The desktop header and tab-root status
+bar strip remain opaque.
 
-Mobile has four tabs: Recipes, Plan, Shopping and Settings. Their order lives in
-`navItems` (`app/components/bottom-nav.tsx`) alone. Staples sits beside Shopping
-behind the Shopping | Staples switch, just as Menus sits beside Recipes.
-Settings is drawn as the user's initial in a 24px ring, filled when it is the
-tab showing. The active tab uses green text and a medium-weight label. A small
+Mobile has four tabs inside a centered floating 60px pill
+(`data-bottom-nav-pill`) with a sliding inner glass lens
+(`data-bottom-nav-lens`) that responds on pointer-down and supports horizontal
+drag-scrubbing across tabs: Recipes, Plan, Shopping and Settings. Their order
+lives in `navItems` (`app/components/bottom-nav.tsx`) alone. Staples sits beside
+Shopping behind the Shopping | Staples switch, just as Menus sits beside
+Recipes. Settings is drawn as the user's initial in a ring, filled when it is
+the tab showing. The active tab uses green text and a semibold label. A small
 green dot on the Shopping icon appears when Shopping changes anywhere other than
 the open Shopping page (another member, another device, or an add from Recipes,
 Staples or Plan), and clears when you open Shopping. Each tab remembers the last
@@ -363,39 +371,41 @@ keeps the brand row without the avatar, since Settings is a tab. Signed out, the
 brand row keeps the logo and Log in or Sign up.
 
 Pushed pages (Recipe detail, edit, new and Import; Menu detail, edit and new;
-Settings' pages; Upgrade) show a nav bar pinned at the top on phones, under the
-status bar in the iOS app: a green `‹ Parent` back button on the left, and a
-small centered title that fades in (150ms opacity, instant with reduced motion)
-once the page's big serif h1 has scrolled under the bar. The page declares its
-parent in its route `handle` (`nav`, rules in `app/utils/nav-back.ts`); a tab's
-own page inside a layout that declares one (Settings) declares `nav: null`. Back
-undoes the last move: it pops history to the page that opened this one, stepping
-over the form that led there. That page can be the parent, a Recipe's Menu, a
-linked Recipe, or another tab (the Plan behind tonight's Recipe, labelled “‹
-Plan”). A page the tab bar restored goes back down its own stack, past the other
-tabs. With nothing to return to (a deep link, a cold start) Back opens the
-parent in the page's place. Settings' pages go back to Settings, or to another
-tab's page that opened one directly, and Upgrade to whatever page opened it.
-Pages do not add their own “Back to…”, arrow or Cancel links.
+Settings' pages; Upgrade) show floating glass capsules pinned at the top on
+phones, under the status bar in the iOS app with a soft top scroll-edge fade: a
+green `‹ Parent` capsule on the left, and a small centered title pill that fades
+in (150ms opacity, instant with reduced motion) once the page's big serif h1 has
+scrolled under the bar. The page declares its parent in its route `handle`
+(`nav`, rules in `app/utils/nav-back.ts`); a tab's own page inside a layout that
+declares one (Settings) declares `nav: null`. Back undoes the last move: it pops
+history to the page that opened this one, stepping over the form that led there.
+That page can be the parent, a Recipe's Menu, a linked Recipe, or another tab
+(the Plan behind tonight's Recipe, labelled “‹ Plan”). A page the tab bar
+restored goes back down its own stack, past the other tabs. With nothing to
+return to (a deep link, a cold start) Back opens the parent in the page's place.
+Settings' pages go back to Settings, or to another tab's page that opened one
+directly, and Upgrade to whatever page opened it. Pages do not add their own
+“Back to…”, arrow or Cancel links.
 
-A pushed page may put its own buttons at the right of the bar on a phone: a
-Recipe's Favorite, Share and dots, and a Menu's Share and Edit, ink icons with a
-green filled heart for a favorite. The route's handle names them (`navActions`)
-and the bar draws them from the route's loader data, so they come with the
-server's HTML and the page's first frame. What they send goes through the page's
-own fetchers (a fetcher answers an error at the route it was made in, and the
-bar is the root's), and the page says whether there are cooking checks to reset.
-An edit screen's route names none. The bar needs the loader's data and the page
-on screen (it registers with `useNavBarActions`), so a page that failed to load,
-a loader that fails on a later navigation, and an error after load (a favorite
-tapped on a Recipe deleted meanwhile) show none. Wider screens show the page's
-own row instead. Beside them the small title takes the room between Back and the
-buttons rather than the bar's centre. Focusing Back or a button in the bar never
-scrolls the page: what can take focus in the page has a scroll margin that
-clears the bar, rather than the page having a scroll padding. A textarea is the
-exception, since Chromium scrolls it by its caret and leaves out the margin:
-while one in the page has focus, the page takes the padding too, so a step field
-partly under the bar comes out below it.
+A pushed page may put its own buttons at the right of the bar on a phone,
+grouped in one glass capsule: a Recipe's Favorite, Save to try and dots, and a
+Menu's Share and Edit, ink icons with a green filled heart for a favorite. The
+route's handle names them (`navActions`) and the bar draws them from the route's
+loader data, so they come with the server's HTML and the page's first frame.
+What they send goes through the page's own fetchers (a fetcher answers an error
+at the route it was made in, and the bar is the root's), and the page says
+whether there are cooking checks to reset. An edit screen's route names none.
+The bar needs the loader's data and the page on screen (it registers with
+`useNavBarActions`), so a page that failed to load, a loader that fails on a
+later navigation, and an error after load (a favorite tapped on a Recipe deleted
+meanwhile) show none. Wider screens show the page's own row instead. Beside them
+the small title takes the room between Back and the buttons rather than the
+bar's centre. Focusing Back or a button in the bar never scrolls the page: what
+can take focus in the page has a scroll margin that clears the bar, rather than
+the page having a scroll padding. A textarea is the exception, since Chromium
+scrolls it by its caret and leaves out the margin: while one in the page has
+focus, the page takes the padding too, so a step field partly under the bar
+comes out below it.
 
 Edit screens (Recipe edit and new, Menu edit and new) put Cancel on the left of
 the bar and Save on the right (green, semibold, dimmed while disabled, a spinner

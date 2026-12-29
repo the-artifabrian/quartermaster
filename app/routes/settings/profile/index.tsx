@@ -125,7 +125,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 	return (
 		<div className="wide:gap-8 flex flex-col gap-6">
 			{isDemo ? (
-				<div className="bg-muted/40 flex items-center gap-4 rounded-lg p-4">
+				<div className="border-border/40 wide:px-0 flex items-center gap-4 border-b px-1 pb-6">
 					{avatar}
 					<p className="text-item-name min-w-0 flex-1 truncate font-medium">
 						{user.name ?? user.username}
@@ -134,7 +134,7 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 			) : (
 				<PushLink
 					to="edit"
-					className="bg-muted/40 hover:bg-muted/60 flex items-center gap-4 rounded-lg p-4 transition-colors"
+					className="border-border/40 hover:bg-muted/40 wide:px-0 flex items-center gap-4 border-b px-1 pb-6 transition-colors"
 				>
 					{avatar}
 					<div className="min-w-0 flex-1">
@@ -156,19 +156,17 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 				{isDemo ? null : (
 					<SettingsRow
 						to="household"
-						icon="home"
 						label="Household"
 						value={loaderData.householdName ?? undefined}
 					/>
 				)}
 				<SettingsRow
-					icon="sun"
 					label="Theme"
 					className="wide:py-0 flex-wrap sm:flex-nowrap"
 				>
 					<ThemeSwitch userPreference={requestInfo.userPrefs.theme} />
 				</SettingsRow>
-				<SettingsRow icon="timer" label="Keep screen awake while cooking">
+				<SettingsRow label="Keep screen awake while cooking">
 					<KeepAwakeSwitch />
 				</SettingsRow>
 			</SettingsSection>
@@ -180,15 +178,14 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 				</p>
 			) : (
 				<SettingsSection label="Account">
-					<SettingsRow to="change-email" icon="envelope-closed" label="Email" />
-					<SettingsRow to="password" icon="lock-closed" label="Password" />
+					<SettingsRow to="change-email" label="Email" />
+					<SettingsRow to="password" label="Password" />
 					<SettingsRow
 						to="two-factor"
-						icon={loaderData.isTwoFactorEnabled ? 'lock-closed' : 'lock-open-1'}
 						label="Two-factor auth"
 						value={loaderData.isTwoFactorEnabled ? 'On' : 'Off'}
 					/>
-					<SettingsRow to="passkeys" icon="passkey" label="Passkeys" />
+					<SettingsRow to="passkeys" label="Passkeys" />
 				</SettingsSection>
 			)}
 
@@ -200,19 +197,15 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 					</p>
 				}
 			>
-				{isDemo ? null : (
-					<SettingsRow to="import" icon="upload" label="Import data" />
-				)}
+				{isDemo ? null : <SettingsRow to="import" label="Import data" />}
 				<SettingsRow
 					href="/resources/export-all-data"
 					download
-					icon="download"
 					label="Export all data"
 				/>
 				<SettingsRow
 					href="/resources/export-recipes"
 					download
-					icon="download"
 					label="Export Recipes"
 				/>
 			</SettingsSection>
@@ -222,14 +215,10 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 					<button
 						type="submit"
 						className={cn(
-							'hover:bg-muted/60 flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors',
+							'hover:bg-muted/40 wide:px-0 flex min-h-[44px] w-full items-center gap-3 px-1 py-3 text-left transition-colors',
 							settingsRowWide,
 						)}
 					>
-						<Icon
-							name="exit"
-							className="text-muted-foreground size-5 shrink-0"
-						/>
 						<span className="text-item-name font-medium">Log out</span>
 					</button>
 				</Form>
@@ -238,7 +227,16 @@ export default function SettingsIndex({ loaderData }: Route.ComponentProps) {
 			{/* Danger Zone. A demo has one session, and Log out already
 			    deletes it. */}
 			{isDemo ? null : (
-				<SettingsSection>
+				<SettingsSection
+					footer={
+						<p
+							id="delete-account-outcome"
+							className="text-muted-foreground text-label wide:px-0 mt-2 px-1"
+						>
+							{accountDeletionConsequence(loaderData.deletionOutcome)}
+						</p>
+					}
+				>
 					<SignOutOfSessions loaderData={loaderData} />
 					<DeleteData outcome={loaderData.deletionOutcome} />
 				</SettingsSection>
@@ -324,7 +322,7 @@ function SettingsSection({
 					{label}
 				</h3>
 			) : null}
-			<div className="bg-muted/40 divide-border/50 divide-y overflow-hidden rounded-lg">
+			<div className="bg-background divide-border/40 border-border/40 divide-y overflow-hidden border-y">
 				{children}
 			</div>
 			{footer}
@@ -332,39 +330,31 @@ function SettingsSection({
 	)
 }
 
-type IconName = React.ComponentProps<typeof Icon>['name']
-
 function SettingsRow({
 	to,
 	href,
 	download,
-	icon,
 	label,
 	value,
-	badge,
 	className: extraClassName,
 	children,
 }: {
 	to?: string
 	href?: string
 	download?: boolean
-	icon: IconName
 	label: string
 	value?: string
-	badge?: React.ReactNode
 	className?: string
 	children?: React.ReactNode
 }) {
 	const content = (
 		<>
-			<Icon name={icon} className="text-muted-foreground size-5 shrink-0" />
 			<span className="text-item-name min-w-0 flex-1 font-medium">{label}</span>
 			{value ? (
 				<span className="text-muted-foreground max-w-[40%] truncate text-base">
 					{value}
 				</span>
 			) : null}
-			{badge}
 			{children}
 			{(to || (href && !download)) && !children ? (
 				<Icon
@@ -377,8 +367,8 @@ function SettingsRow({
 
 	const isInteractive = Boolean(to || href)
 	const className = cn(
-		'flex min-h-[44px] items-center gap-3 px-4 py-3',
-		isInteractive && 'hover:bg-muted/60 transition-colors',
+		'wide:px-0 flex min-h-[44px] items-center gap-3 px-1 py-3',
+		isInteractive && 'hover:bg-muted/40 transition-colors',
 		settingsRowWide,
 		extraClassName,
 	)
@@ -450,14 +440,10 @@ function SignOutOfSessions({
 						disabled={pending}
 						aria-busy={pending || undefined}
 						className={cn(
-							'hover:bg-muted/60 flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors disabled:opacity-60',
+							'hover:bg-muted/40 wide:px-0 flex min-h-[44px] w-full items-center gap-3 px-1 py-3 text-left transition-colors disabled:opacity-60',
 							settingsRowWide,
 						)}
 					>
-						<Icon
-							name="avatar"
-							className="text-muted-foreground size-5 shrink-0"
-						/>
 						<span className="text-item-name font-medium">
 							Log out of {otherSessions}
 						</span>
@@ -493,49 +479,43 @@ async function deleteDataAction({ request, userId }: ProfileActionArgs) {
 	)
 }
 
+function accountDeletionConsequence(outcome: AccountDeletionOutcome) {
+	return outcome.kind === 'household-stays'
+		? `Your Recipes, Menus, Plan, Staples, and Shopping stay with ${outcome.heirName}.`
+		: `This deletes the Household and everything in it: Recipes, Menus, Plan, Staples, and Shopping.`
+}
+
 function DeleteData({ outcome }: { outcome: AccountDeletionOutcome }) {
 	const [confirming, setConfirming] = useState(false)
 	const fetcher = useFetcher<typeof deleteDataAction>()
-	const consequence =
-		outcome.kind === 'household-stays'
-			? `Your Recipes, Menus, Plan, Staples, and Shopping stay with ${outcome.heirName}.`
-			: `This deletes the Household and everything in it: Recipes, Menus, Plan, Staples, and Shopping.`
+	const consequence = accountDeletionConsequence(outcome)
 
 	return (
-		<div>
-			<fetcher.Form method="POST" id="delete-account">
-				<button
-					type="button"
-					onClick={() => setConfirming(true)}
-					aria-describedby="delete-account-outcome"
-					disabled={fetcher.state !== 'idle'}
-					aria-busy={fetcher.state !== 'idle' || undefined}
-					className={cn(
-						'text-foreground-destructive hover:bg-muted/60 flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition-colors disabled:opacity-60',
-						settingsRowWide,
-					)}
-				>
-					<Icon name="trash" className="size-5 shrink-0" />
-					<span className="text-item-name font-medium">Delete my account</span>
-				</button>
-				<ConfirmSheet
-					open={confirming}
-					onCancel={() => setConfirming(false)}
-					title="Delete your account?"
-					description={consequence}
-					confirmLabel="Delete account"
-					formId="delete-account"
-					name="intent"
-					value={deleteDataActionIntent}
-					pending={fetcher.state !== 'idle'}
-				/>
-			</fetcher.Form>
-			<p
-				id="delete-account-outcome"
-				className="text-muted-foreground text-label px-4 pb-3"
+		<fetcher.Form method="POST" id="delete-account">
+			<button
+				type="button"
+				onClick={() => setConfirming(true)}
+				aria-describedby="delete-account-outcome"
+				disabled={fetcher.state !== 'idle'}
+				aria-busy={fetcher.state !== 'idle' || undefined}
+				className={cn(
+					'text-foreground-destructive hover:bg-muted/40 wide:px-0 flex min-h-[44px] w-full items-center gap-3 px-1 py-3 text-left transition-colors disabled:opacity-60',
+					settingsRowWide,
+				)}
 			>
-				{consequence}
-			</p>
-		</div>
+				<span className="text-item-name font-medium">Delete my account</span>
+			</button>
+			<ConfirmSheet
+				open={confirming}
+				onCancel={() => setConfirming(false)}
+				title="Delete your account?"
+				description={consequence}
+				confirmLabel="Delete account"
+				formId="delete-account"
+				name="intent"
+				value={deleteDataActionIntent}
+				pending={fetcher.state !== 'idle'}
+			/>
+		</fetcher.Form>
 	)
 }

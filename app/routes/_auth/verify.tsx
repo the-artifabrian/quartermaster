@@ -182,7 +182,7 @@ function VerifyStep({ actionData }: Route.ComponentProps) {
 			: null
 
 	return (
-		<main className={cn(pageClass, signedIn && 'phone:pt-20')}>
+		<div className={cn(pageClass, signedIn && 'phone:pt-20')}>
 			<div className={headClass}>
 				{linkReady ? (
 					<>
@@ -275,7 +275,7 @@ function VerifyStep({ actionData }: Route.ComponentProps) {
 					<Link
 						to={newCodePath}
 						className={cn(
-							'mt-6 text-center text-base font-bold',
+							'text-primary mt-6 text-center text-base font-medium',
 							signedOutRowLinkClass,
 						)}
 					>
@@ -283,7 +283,7 @@ function VerifyStep({ actionData }: Route.ComponentProps) {
 					</Link>
 				) : null}
 			</div>
-		</main>
+		</div>
 	)
 }
 
@@ -297,7 +297,7 @@ function LoggedInStep({ username }: { username: string }) {
 	const heading = useRef<HTMLHeadingElement>(null)
 	useEffect(() => heading.current?.focus(), [])
 	return (
-		<main className={pageClass}>
+		<div className={pageClass}>
 			<div className={headClass}>
 				<SignedOutTitle ref={heading} tabIndex={-1}>
 					You’re logged in as {/* A long username breaks inside the column. */}
@@ -331,7 +331,7 @@ function LoggedInStep({ username }: { username: string }) {
 					Log out
 				</StatusButton>
 			</Form>
-		</main>
+		</div>
 	)
 }
 

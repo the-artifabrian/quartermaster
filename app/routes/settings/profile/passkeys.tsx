@@ -355,21 +355,21 @@ export default function Passkeys({ loaderData }: Route.ComponentProps) {
 			) : null}
 
 			{loaderData.passkeys.length ? (
-				<ul className="flex flex-col gap-4" title="passkeys">
+				<ul
+					className="divide-border/40 border-border/40 divide-y border-y"
+					title="passkeys"
+				>
 					{loaderData.passkeys.map((passkey) => (
 						<li
 							key={passkey.id}
-							className="bg-muted/40 flex items-center justify-between gap-4 rounded-lg p-4"
+							className="flex items-center justify-between gap-4 py-3"
 						>
-							<div className="flex flex-col gap-2">
-								<div className="flex items-center gap-2">
-									<Icon name="lock-closed" />
-									<span className="text-item-name font-medium">
-										{passkey.deviceType === 'platform'
-											? 'Device'
-											: 'Security key'}
-									</span>
-								</div>
+							<div className="flex flex-col gap-0.5">
+								<span className="text-item-name font-medium">
+									{passkey.deviceType === 'platform'
+										? 'Device'
+										: 'Security key'}
+								</span>
 								<div
 									className="text-muted-foreground text-label"
 									suppressHydrationWarning
@@ -426,11 +426,11 @@ function DeletePasskeyForm({ passkeyId }: { passkeyId: string }) {
 			<Button
 				type="button"
 				onClick={() => setConfirming(true)}
-				variant="destructive"
+				variant="ghost"
 				size="sm"
-				className="flex items-center gap-2"
+				className="text-foreground-destructive hover:bg-destructive/5 hover:text-foreground-destructive"
 			>
-				<Icon name="trash">Delete</Icon>
+				Delete
 			</Button>
 			<ConfirmSheet
 				open={confirming}

@@ -504,10 +504,10 @@ test.describe('the shared Recipe page on a desktop', () => {
 		await page.goto(`/share/${recipe.id}`)
 		await hydrated(page.getByRole('main'))
 		const { headerBottom, columnTop } = await pinnedIngredients(page)
-		// calc(var(--pinned-header-bottom, 4rem) + 1rem), 16px below the 75px header.
+		// calc(var(--pinned-header-bottom, 4rem) + 1rem), 16px below the 61px header.
 		expect({ headerBottom, columnTop }).toEqual({
-			headerBottom: 75,
-			columnTop: 91,
+			headerBottom: 61,
+			columnTop: 77,
 		})
 	})
 })

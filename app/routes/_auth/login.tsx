@@ -6,11 +6,17 @@ import {
 } from '@simplewebauthn/browser'
 import { useEffect, useOptimistic, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
-import { data, Form, Link, useNavigate, useSearchParams } from 'react-router'
+import {
+	data,
+	Form,
+	Link,
+	useNavigate,
+	useNavigation,
+	useSearchParams,
+} from 'react-router'
 import { z } from 'zod'
 import { GeneralErrorBoundary } from '#app/components/error-boundary.tsx'
 import { CheckboxField, ErrorList, Field } from '#app/components/forms.tsx'
-import { TryDemoButton } from '#app/components/demo.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { login, requireAnonymous } from '#app/utils/auth.server.ts'
@@ -147,98 +153,98 @@ export default function LoginPage({ actionData }: Route.ComponentProps) {
 						Use your password or a passkey.
 					</p>
 				</div>
-				<div className="phone:h-6 h-16" />
 
-				<div>
+				<div className="phone:mt-6 mt-8">
 					<div className="phone:px-0 mx-auto w-full max-w-md px-8">
-						<Form method="POST" {...getFormProps(form)}>
-							<Field
-								labelProps={{ children: 'Username' }}
-								inputProps={{
-									...getInputProps(fields.username, { type: 'text' }),
-									className: 'lowercase',
-									// `webauthn` lets focusing the field offer a saved passkey.
-									autoComplete: 'username webauthn',
-									autoCapitalize: 'none',
-									autoCorrect: 'off',
-									spellCheck: false,
-								}}
-								errors={fields.username.errors}
-							/>
+						<div className="flex flex-col gap-3">
+							<Form method="POST" {...getFormProps(form)}>
+								<Field
+									labelProps={{ children: 'Username' }}
+									inputProps={{
+										...getInputProps(fields.username, { type: 'text' }),
+										className: 'lowercase',
+										// `webauthn` lets focusing the field offer a saved passkey.
+										autoComplete: 'username webauthn',
+										autoCapitalize: 'none',
+										autoCorrect: 'off',
+										spellCheck: false,
+									}}
+									errors={fields.username.errors}
+								/>
 
-							<Field
-								labelProps={{ children: 'Password' }}
-								inputProps={{
-									...getInputProps(fields.password, {
-										type: 'password',
-									}),
-									autoComplete: 'current-password',
-								}}
-								errors={fields.password.errors}
-							/>
+								<Field
+									labelProps={{ children: 'Password' }}
+									inputProps={{
+										...getInputProps(fields.password, {
+											type: 'password',
+										}),
+										autoComplete: 'current-password',
+									}}
+									errors={fields.password.errors}
+								/>
 
-							<div
-								className={cn(
-									'flex justify-between gap-x-3 pt-3',
-									// Remember me keeps 16px under it for its error. With
-									// the row down to its link, the button stays 32px away.
-									isNativeShell && 'phone:pb-4',
-								)}
-							>
-								{isNativeShell ? null : (
-									<CheckboxField
-										labelProps={{
-											htmlFor: fields.remember.id,
-											children: 'Remember me',
-										}}
-										buttonProps={getInputProps(fields.remember, {
-											type: 'checkbox',
-										})}
-										errors={fields.remember.errors}
-									/>
-								)}
-								<div className="ml-auto">
-									{/* The tap area is 44px tall around a line that stays
-									    level with Remember me. */}
-									<Link
-										to="/forgot-password"
-										className={cn(
-											'phone:-my-2.5 text-sm font-semibold',
-											signedOutLinkClass,
-										)}
-									>
-										Forgot password?
-									</Link>
-								</div>
-							</div>
-
-							<input
-								{...getInputProps(fields.redirectTo, { type: 'hidden' })}
-							/>
-							<ErrorList errors={form.errors} id={form.errorId} />
-
-							<div className="phone:pt-4 flex items-center justify-between gap-6 pt-8">
-								<StatusButton
-									className={cn('w-full', signedOutMainActionClass)}
-									status={isPending ? 'pending' : (form.status ?? 'idle')}
-									type="submit"
-									disabled={isPending}
+								<div
+									className={cn(
+										'flex justify-between gap-x-3 pt-3',
+										// Remember me keeps 16px under it for its error. With
+										// the row down to its link, the button stays 32px away.
+										isNativeShell && 'phone:pb-4',
+									)}
 								>
-									Log in
-								</StatusButton>
-							</div>
-						</Form>
-						<hr className="my-4" />
-						<div className="flex flex-col gap-5">
+									{isNativeShell ? null : (
+										<CheckboxField
+											labelProps={{
+												htmlFor: fields.remember.id,
+												children: 'Remember me',
+											}}
+											buttonProps={getInputProps(fields.remember, {
+												type: 'checkbox',
+											})}
+											errors={fields.remember.errors}
+										/>
+									)}
+									<div className="ml-auto">
+										{/* The tap area is 44px tall around a line that stays
+										    level with Remember me. */}
+										<Link
+											to="/forgot-password"
+											className={cn(
+												'text-primary phone:-my-2.5 text-sm font-medium',
+												signedOutLinkClass,
+											)}
+										>
+											Forgot password?
+										</Link>
+									</div>
+								</div>
+
+								<input
+									{...getInputProps(fields.redirectTo, { type: 'hidden' })}
+								/>
+								<ErrorList errors={form.errors} id={form.errorId} />
+
+								<div className="phone:pt-4 pt-6">
+									<StatusButton
+										className={cn('w-full', signedOutMainActionClass)}
+										status={isPending ? 'pending' : (form.status ?? 'idle')}
+										type="submit"
+										disabled={isPending}
+									>
+										Log in
+									</StatusButton>
+								</div>
+							</Form>
 							<PasskeyLogin
 								redirectTo={redirectTo}
 								remember={fields.remember.value === 'on'}
 							/>
 						</div>
-						<div className="phone:pt-3.5 flex items-center justify-center gap-2 pt-6">
-							<span className="text-muted-foreground">New here?</span>
+						<div className="phone:pt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-6">
 							<Link
-								className={signedOutLinkClass}
+								className={cn(
+									'text-primary font-medium underline-offset-4 hover:underline',
+									signedOutLinkClass,
+								)}
 								to={
 									redirectTo
 										? `/signup?redirectTo=${encodeURIComponent(redirectTo)}`
@@ -247,18 +253,17 @@ export default function LoginPage({ actionData }: Route.ComponentProps) {
 							>
 								Create an account
 							</Link>
+							{/* A redirectTo is an invite or a page to come back to, and a
+							    demo can't join a Household or keep anything. */}
+							{redirectTo ? null : (
+								<>
+									<span className="text-muted-foreground" aria-hidden="true">
+										·
+									</span>
+									<DemoLinkButton redirectTo="/login" />
+								</>
+							)}
 						</div>
-						{/* A redirectTo is an invite or a page to come back to, and a
-						    demo can't join a Household or keep anything. */}
-						{redirectTo ? null : (
-							<div className="phone:pt-1.5 pt-4">
-								<TryDemoButton
-									redirectTo="/login"
-									variant="secondary"
-									className="phone:h-12 w-full"
-								/>
-							</div>
-						)}
 					</div>
 				</div>
 			</div>
@@ -469,10 +474,38 @@ function PasskeyLoginButton({
 					<span>{message}</span>
 				</span>
 			</StatusButton>
-			<div className="mt-2">
-				<ErrorList errors={[shownError]} id="passkey-login-button-error" />
-			</div>
+			{shownError ? (
+				<div className="mt-2">
+					<ErrorList errors={[shownError]} id="passkey-login-button-error" />
+				</div>
+			) : null}
 		</>
+	)
+}
+
+function DemoLinkButton({ redirectTo }: { redirectTo: string }) {
+	const navigation = useNavigation()
+	const pending =
+		navigation.state !== 'idle' &&
+		navigation.formAction === '/demo' &&
+		navigation.formData?.get('intent') == null
+	return (
+		<Form method="POST" action="/demo" className="inline-flex">
+			<input type="hidden" name="redirectTo" value={redirectTo} />
+			<StatusButton
+				type="submit"
+				variant="link"
+				status={pending ? 'pending' : 'idle'}
+				disabled={pending}
+				aria-busy={pending || undefined}
+				className={cn(
+					'text-muted-foreground hover:text-foreground h-auto p-0 font-medium',
+					signedOutLinkClass,
+				)}
+			>
+				Try the demo
+			</StatusButton>
+		</Form>
 	)
 }
 

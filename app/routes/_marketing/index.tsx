@@ -171,12 +171,9 @@ function HowItWorks({ today }: { today: string }) {
 				id="how-it-works"
 				className="container grid scroll-mt-6 gap-x-6 gap-y-16 sm:grid-cols-2 md:scroll-mt-24 xl:grid-cols-4"
 			>
-				{features.map((feature, index) => (
+				{features.map((feature) => (
 					<div key={feature.heading} className="flex min-w-0 flex-col">
-						<p className="font-serif text-xl tabular-nums">
-							{String(index + 1).padStart(2, '0')}
-						</p>
-						<h2 className="mt-3 font-serif text-[1.75rem] leading-[1.15] tracking-[-0.01em] text-balance">
+						<h2 className="font-serif text-[1.75rem] leading-[1.15] tracking-[-0.01em] text-balance">
 							{feature.heading}
 						</h2>
 						<p className="text-muted-foreground mt-3 text-[1.0625rem] leading-[1.55]">

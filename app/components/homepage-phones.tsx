@@ -677,11 +677,11 @@ export function StaplesPhone({ scale, className }: PhoneProps) {
 
 // ── Shopping ──────────────────────────────────────────────────────────────
 
-const toBuy: Array<{ name: string; amount: string; provenance?: string }> = [
+const toBuy: Array<{ name: string; amount: string }> = [
 	{ name: 'black beans', amount: '2 cans' },
 	{ name: 'corn tortillas', amount: '12' },
-	{ name: 'feta', amount: '200 g', provenance: '2 Meals' },
-	{ name: 'lemons', amount: '2', provenance: 'From Plan' },
+	{ name: 'feta', amount: '200 g' },
+	{ name: 'lemons', amount: '2' },
 	{ name: 'salmon fillets', amount: '8' },
 	{ name: 'spring onions', amount: '1 bunch' },
 	{ name: 'whole chicken', amount: '2' },
@@ -783,13 +783,11 @@ function ShoppingSourceButton({
 function ShoppingRow({
 	name,
 	amount,
-	provenance,
 	checked = false,
 	lastToBuy = false,
 }: {
 	name: string
 	amount: string
-	provenance?: string
 	checked?: boolean
 	/** The row over the Checked heading has no hairline under it. */
 	lastToBuy?: boolean
@@ -819,16 +817,6 @@ function ShoppingRow({
 						>
 							{amount}
 						</span>
-						{provenance ? (
-							<span
-								className={cn(
-									'inline text-xs',
-									checked ? 'text-faint' : 'text-muted-foreground',
-								)}
-							>
-								{provenance}
-							</span>
-						) : null}
 					</div>
 				</div>
 				<span className="text-muted-foreground/70 flex size-11 shrink-0 items-center justify-center">

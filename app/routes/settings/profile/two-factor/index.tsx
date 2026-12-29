@@ -1,6 +1,5 @@
 import { redirect, useFetcher } from 'react-router'
 import { buttonVariants } from '#app/components/ui/button.tsx'
-import { Icon } from '#app/components/ui/icon.tsx'
 import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { requireUserId } from '#app/utils/auth.server.ts'
 import { prisma } from '#app/utils/db.server.ts'
@@ -58,10 +57,8 @@ export default function TwoFactorRoute({ loaderData }: Route.ComponentProps) {
 		<div className="flex flex-col gap-4">
 			{loaderData.is2FAEnabled ? (
 				<>
-					<p className="text-item-name">
-						<Icon name="check" className="text-primary">
-							Two-factor authentication is on.
-						</Icon>
+					<p className="text-base font-medium">
+						Two-factor authentication is on.
 					</p>
 					<PushLink
 						to="disable"
@@ -70,13 +67,13 @@ export default function TwoFactorRoute({ loaderData }: Route.ComponentProps) {
 							'text-foreground-destructive hover:text-foreground-destructive min-h-11 w-fit',
 						)}
 					>
-						<Icon name="lock-open-1">Disable 2FA</Icon>
+						Disable 2FA
 					</PushLink>
 				</>
 			) : (
 				<>
-					<p>
-						<Icon name="lock-open-1">Two-factor authentication is off.</Icon>
+					<p className="text-base font-medium">
+						Two-factor authentication is off.
 					</p>
 					<p className="text-muted-foreground text-base">
 						With it on, logging in also asks for a code from an authenticator

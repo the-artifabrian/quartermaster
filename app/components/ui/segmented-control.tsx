@@ -6,7 +6,7 @@ import { cn } from '#app/utils/misc.tsx'
 import { haptic } from '#app/utils/shell-bridge.ts'
 
 /**
- * A row of equal-width options with one sage pill under the selected one.
+ * A row of equal-width options with one neutral pill under the selected one.
  * The pill slides between options (transform only, `--ease-micro`); with
  * reduced motion it moves without sliding.
  *
@@ -198,12 +198,12 @@ function segmentClassName(selected: boolean) {
 	return cn(
 		'ring-ring flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium outline-hidden transition-colors duration-200 ease-(--ease-micro) focus-visible:ring-2',
 		selected
-			? 'text-primary-foreground'
+			? 'text-foreground'
 			: 'text-muted-foreground hover:text-foreground',
 	)
 }
 
-/** The sage pill, inset 4px inside the selected option's cell. */
+/** The neutral pill, inset 4px inside the selected option's cell. */
 function Pill({
 	index,
 	count,
@@ -224,7 +224,7 @@ function Pill({
 				transform: `translateX(${index * 100}%)`,
 			}}
 		>
-			<span className="bg-primary-fill block size-full rounded-md" />
+			<span className="bg-card dark:bg-foreground/14 block size-full rounded-md shadow-xs dark:ring-1 dark:ring-white/10" />
 		</span>
 	)
 }

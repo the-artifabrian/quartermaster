@@ -572,9 +572,6 @@ export function NavBar({
 				// assistive tech or text search.
 				className={cn(
 					'text-foreground pointer-events-none min-w-0 truncate text-[17px] font-semibold opacity-0 transition-opacity duration-150 ease-out before:content-[attr(data-nav-title)] data-shown:opacity-100 motion-reduce:transition-none max-md:max-w-full max-md:justify-self-center max-md:text-sm md:max-w-md',
-					!pageActions &&
-						Boolean(title) &&
-						'max-md:data-shown:qm-glass max-md:rounded-full max-md:px-2.5 max-md:py-1',
 					pageActions && 'max-md:text-center',
 					editing && 'desktop:hidden',
 				)}

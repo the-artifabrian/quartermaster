@@ -200,7 +200,7 @@ export default function SignupRoute({ actionData }: Route.ComponentProps) {
 								? `/login?${new URLSearchParams({ redirectTo })}`
 								: '/login'
 						}
-						className={cn('text-foreground font-bold', signedOutLinkClass)}
+						className={cn('text-primary font-medium', signedOutLinkClass)}
 					>
 						Log in
 					</Link>

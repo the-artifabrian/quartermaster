@@ -172,7 +172,7 @@ export default function ForgotPasswordRoute() {
 							<Link
 								to="/login"
 								className={cn(
-									'phone:mt-3.5 phone:flex phone:min-h-11 phone:items-center mt-8 inline-block text-base font-bold',
+									'text-primary phone:mt-3.5 phone:flex phone:min-h-11 phone:items-center mt-8 inline-block text-base font-medium',
 									signedOutJustifyClass,
 								)}
 							>
@@ -217,7 +217,7 @@ export default function ForgotPasswordRoute() {
 							<Link
 								to="/login"
 								className={cn(
-									'mt-6 block text-center text-base font-bold',
+									'text-primary mt-6 block text-center text-base font-medium',
 									signedOutRowLinkClass,
 								)}
 							>

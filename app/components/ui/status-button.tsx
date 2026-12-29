@@ -42,18 +42,7 @@ export const StatusButton = ({
 				<Icon name="check" className="size-3.5" title="success" />
 			</span>
 		),
-		error: (
-			<span
-				role="status"
-				className="bg-destructive inline-flex size-6 items-center justify-center rounded-full"
-			>
-				<Icon
-					name="cross-1"
-					className="text-destructive-foreground size-3.5"
-					title="error"
-				/>
-			</span>
-		),
+		error: null,
 		idle: null,
 	}[status]
 
@@ -85,7 +74,7 @@ export const StatusButton = ({
 			</Button>
 		) : (
 			<Button
-				className={cn('flex justify-center gap-4', className)}
+				className={cn('flex justify-center gap-2', className)}
 				disabled={disabled}
 				{...props}
 			>

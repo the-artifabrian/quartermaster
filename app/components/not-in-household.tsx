@@ -41,7 +41,7 @@ function NotInHousehold({ kind }: { kind: Kind }) {
 				</p>
 			</div>
 			<Link to={back.to} className="text-primary underline underline-offset-4">
-				<Icon name="arrow-left">{back.label}</Icon>
+				<Icon name="chevron-left">{back.label}</Icon>
 			</Link>
 		</div>
 	)

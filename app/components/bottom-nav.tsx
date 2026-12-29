@@ -495,7 +495,7 @@ export function BottomNav({
 						ref={lensRef}
 						data-bottom-nav-lens=""
 						aria-hidden="true"
-						className="qm-glass-lens pointer-events-none absolute inset-y-1 left-1 -z-10 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1.18,0.36,1)] motion-reduce:transition-none"
+						className="qm-glass-lens pointer-events-none absolute inset-y-1 left-1 -z-10 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
 						style={{
 							width: `calc((100% - 0.5rem) / ${navItems.length})`,
 							transform: `translate3d(${rawActiveIndex * 100}%, 0, 0)`,

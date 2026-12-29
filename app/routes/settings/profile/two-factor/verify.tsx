@@ -1,9 +1,11 @@
 import { getFormProps, getInputProps, useForm } from '@conform-to/react'
 import { getZodConstraint, parseWithZod } from '@conform-to/zod/v4'
 import * as QRCode from 'qrcode'
+import { useEffect, useRef, useState } from 'react'
 import { data, redirect, Form, useNavigation } from 'react-router'
 import { z } from 'zod'
 import { ErrorList, OTPField } from '#app/components/forms.tsx'
+import { Button } from '#app/components/ui/button.tsx'
 import { StatusButton } from '#app/components/ui/status-button.tsx'
 import { verifiedTimeKey } from '#app/routes/_auth/login.server.ts'
 import { isCodeValid } from '#app/routes/_auth/verify.server.ts'
@@ -175,6 +177,30 @@ export default function TwoFactorRoute({
 	})
 	const lastSubmissionIntent = fields.intent.value
 
+	const [copied, setCopied] = useState(false)
+	const [copyFailed, setCopyFailed] = useState(false)
+	const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+	const manualInputRef = useRef<HTMLInputElement>(null)
+	useEffect(() => () => clearTimeout(copyTimer.current), [])
+	useEffect(() => {
+		if (!copyFailed) return
+		manualInputRef.current?.focus()
+		manualInputRef.current?.select()
+	}, [copyFailed])
+
+	async function copySetupLink() {
+		clearTimeout(copyTimer.current)
+		try {
+			await navigator.clipboard.writeText(loaderData.otpUri)
+			setCopyFailed(false)
+			setCopied(true)
+			copyTimer.current = setTimeout(() => setCopied(false), 2000)
+		} catch {
+			setCopied(false)
+			setCopyFailed(true)
+		}
+	}
+
 	return (
 		<div>
 			<div className="flex flex-col items-center gap-4">
@@ -185,21 +211,46 @@ export default function TwoFactorRoute({
 					src={loaderData.qrCode}
 					className="ph-no-capture size-56"
 				/>
-				<p className="text-item-name">
+				<p className="text-base">
 					Scan this QR code with your authenticator app.
 				</p>
-				<p className="text-item-name">
-					If you can&apos;t scan it, add this to the app by hand instead:
+				<p className="text-muted-foreground text-base">
+					If you can&apos;t scan it, copy this setup link into your app instead:
 				</p>
-				<div className="p-3">
-					<pre
-						className="ph-no-capture text-label break-all whitespace-pre-wrap"
-						aria-label="One-time Password URI"
-					>
-						{loaderData.otpUri}
-					</pre>
+				<div className="border-border/40 flex w-full max-w-md flex-col gap-2 border-y py-3">
+					<div className="flex min-w-0 items-center gap-3">
+						<code
+							className="ph-no-capture text-muted-foreground min-w-0 flex-1 truncate text-sm"
+							aria-label="One-time Password URI"
+						>
+							{loaderData.otpUri}
+						</code>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="shrink-0"
+							onClick={() => void copySetupLink()}
+						>
+							{copied ? 'Copied' : 'Copy setup link'}
+						</Button>
+						<span role="status" aria-live="polite" className="sr-only">
+							{copied ? 'Setup link copied.' : ''}
+						</span>
+					</div>
+					{copyFailed ? (
+						<input
+							ref={manualInputRef}
+							type="text"
+							readOnly
+							value={loaderData.otpUri}
+							aria-label="Setup link"
+							className="ph-no-capture bg-background min-h-11 w-full min-w-0 rounded border px-2 py-1 text-base"
+							onFocus={(event) => event.currentTarget.select()}
+						/>
+					) : null}
 				</div>
-				<p className="text-item-name">
+				<p className="text-muted-foreground text-base">
 					Then enter the code the app shows. From now on, logging in asks for a
 					code too. If you lose the app, you lose access to your account.
 				</p>
@@ -225,40 +276,21 @@ export default function TwoFactorRoute({
 							<ErrorList id={form.errorId} errors={form.errors} />
 						</div>
 
-						<div className="flex justify-between gap-4">
-							<StatusButton
-								className="w-full"
-								status={
-									pendingIntent === 'verify'
-										? 'pending'
-										: lastSubmissionIntent === 'verify'
-											? (form.status ?? 'idle')
-											: 'idle'
-								}
-								type="submit"
-								name="intent"
-								value="verify"
-							>
-								Submit
-							</StatusButton>
-							<StatusButton
-								className="w-full"
-								variant="secondary"
-								status={
-									pendingIntent === 'cancel'
-										? 'pending'
-										: lastSubmissionIntent === 'cancel'
-											? (form.status ?? 'idle')
-											: 'idle'
-								}
-								type="submit"
-								name="intent"
-								value="cancel"
-								disabled={isPending}
-							>
-								Cancel
-							</StatusButton>
-						</div>
+						<StatusButton
+							className="w-full"
+							status={
+								pendingIntent === 'verify'
+									? 'pending'
+									: lastSubmissionIntent === 'verify'
+										? (form.status ?? 'idle')
+										: 'idle'
+							}
+							type="submit"
+							name="intent"
+							value="verify"
+						>
+							Submit
+						</StatusButton>
 					</Form>
 				</div>
 			</div>

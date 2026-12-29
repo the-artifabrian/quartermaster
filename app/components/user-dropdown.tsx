@@ -1,5 +1,3 @@
-import { useRouteLoaderData } from 'react-router'
-import { type loader as rootLoader } from '#app/root.tsx'
 import { cn } from '#app/utils/misc.tsx'
 import { useIsNativeShell } from '#app/utils/request-info.ts'
 import { useUser } from '#app/utils/user.ts'
@@ -7,8 +5,6 @@ import { PushLink } from './push-link.tsx'
 
 export function UserDropdown({ className }: { className?: string }) {
 	const user = useUser()
-	const rootData = useRouteLoaderData<typeof rootLoader>('root')
-	const householdName = rootData?.householdName
 	const isNativeShell = useIsNativeShell()
 	const initial = (user.name ?? user.username).charAt(0).toUpperCase()
 	return (
@@ -19,27 +15,20 @@ export function UserDropdown({ className }: { className?: string }) {
 			// hit area.
 			className={cn(
 				className,
-				'flex items-center gap-2 rounded-full transition-colors sm:pr-3',
-				isNativeShell
-					? 'p-1.5'
-					: 'bg-card hover:bg-muted/50 border-border/50 border p-1',
+				'text-foreground/80 hover:text-foreground flex items-center gap-2 rounded-full transition-colors',
+				isNativeShell ? 'p-1.5' : 'px-1.5 py-1',
 			)}
 			aria-label="Settings"
 		>
-			<div
-				className="bg-primary-tint text-primary flex size-8 items-center justify-center rounded-full text-sm font-bold"
+			<span
+				className="flex size-7 items-center justify-center rounded-full border-[1.5px] border-current text-[0.6875rem] leading-none font-semibold"
 				aria-hidden="true"
 			>
 				{initial}
-			</div>
-			<div className="hidden flex-col items-start sm:flex">
-				<span className="text-base font-bold">
-					{user.name ?? user.username}
-				</span>
-				{householdName && householdName !== 'My Household' && (
-					<span className="text-muted-foreground text-xs">{householdName}</span>
-				)}
-			</div>
+			</span>
+			<span className="hidden text-sm font-medium sm:inline">
+				{user.name ?? user.username}
+			</span>
 		</PushLink>
 	)
 }

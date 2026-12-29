@@ -357,7 +357,7 @@ for (const layout of [390, 768, 1280]) {
 	})
 }
 
-test('each step reads as its number, heading and text, then its picture', async ({
+test('each step reads as its heading and text, then its picture', async ({
 	page,
 }) => {
 	await openAt(page, 1280)
@@ -367,8 +367,6 @@ test('each step reads as its number, heading and text, then its picture', async 
 		.map(
 			(line) => line.trim().replace(/^- '?/, '').split(':')[0]!.split(' ')[0],
 		)
-	// Four times over: the number and heading, the text, then the image.
-	expect(lines.join(' ')).toBe(
-		Array(4).fill('paragraph heading paragraph img').join(' '),
-	)
+	// Four times over: the heading, the text, then the image.
+	expect(lines.join(' ')).toBe(Array(4).fill('heading paragraph img').join(' '))
 })

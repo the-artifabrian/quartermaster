@@ -331,6 +331,7 @@ test('a delete that fails brings the row back at once and says why; one already 
 		page.getByText('Offline · reconnect to edit, move, or delete'),
 	).toBeVisible()
 	await page.keyboard.press('Escape')
+	await expect(page.getByRole('menu')).toHaveCount(0)
 	await expect(row(page, 'lemons')).toBeVisible()
 	await context.setOffline(false)
 	await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true)

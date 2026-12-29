@@ -49,14 +49,13 @@ export function MenuContents({
 									Nothing in this section yet.
 								</p>
 							) : (
-								// On a screen the line sits on the page, without the box;
-								// a printed page 768px or wider keeps the box.
-								<p className="text-muted-foreground border-border/60 phone:border-0 phone:px-0 wide:border-0 wide:px-0 rounded-lg border-2 border-dashed px-4 py-8 text-center text-base">
+								// Flat muted text on the page.
+								<p className="text-muted-foreground text-label py-2">
 									Nothing on this Menu yet.
 								</p>
 							)
 						) : (
-							<ul className="max-md:divide-border/40 wide:divide-border/40 wide:divide-y wide:[&>li:has(+[data-menu-note])]:border-transparent max-md:divide-y print:md:space-y-2">
+							<ul className="divide-border/40 divide-y print:md:space-y-2">
 								{section.items.map((item) =>
 									item.kind === 'note' ? (
 										<MenuNoteCard key={item.id} item={item} />
@@ -106,10 +105,9 @@ function MenuNoteCard({ item }: { item: MenuDetailItem }) {
 	return (
 		<li
 			data-menu-note=""
-			// From 768px a note sits on a quiet tint that reaches into the gutter,
-			// so its text keeps the rows' edge; the hairlines either side go.
-			// A printed page 768px or wider keeps the card.
-			className="print:md:border-border/60 print:md:bg-card wide:bg-muted/55 wide:-mx-3 wide:my-2 wide:rounded-lg wide:border-transparent wide:p-3 min-w-0 py-3.5 print:md:rounded-lg print:md:border print:md:p-3"
+			// Flat on the page across all widths; a printed page 768px or wider
+			// keeps the card.
+			className="print:md:border-border/60 print:md:bg-card min-w-0 py-3.5 print:md:rounded-lg print:md:border print:md:p-3"
 		>
 			<p className="min-w-0 text-[1.0625rem] leading-relaxed break-words whitespace-pre-wrap">
 				{item.note}
@@ -180,14 +178,7 @@ function MenuRecipeCard({
 					image={item.recipe.image}
 					className="wide:size-11 max-md:size-11"
 				/>
-			) : (
-				<span className="bg-muted/70 wide:size-11 flex size-9 shrink-0 items-center justify-center rounded-md max-md:size-11">
-					<Icon
-						name="question-mark-circled"
-						className="text-muted-foreground size-4"
-					/>
-				</span>
-			)}
+			) : null}
 			{/* A screen stacks the lines under the name: the quantity, then the
 			    note. A printed page puts the quantity at the right of the row
 			    from 640px. */}

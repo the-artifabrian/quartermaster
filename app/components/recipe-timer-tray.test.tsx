@@ -1192,9 +1192,10 @@ describe('RecipeTimerTray UI', () => {
 			</MemoryRouter>,
 		)
 
-		expect(screen.getByTestId('recipe-timer-count-badge')).toHaveTextContent(
-			'+1',
-		)
+		const countBadge = screen.getByTestId('recipe-timer-count-badge')
+		expect(countBadge).toHaveTextContent('+1')
+		expect(countBadge.className).not.toContain('bg-primary-tint')
+		expect(countBadge.className).toContain('tabular-nums')
 		expect(screen.queryByTestId('recipe-timer-pill')).toBeNull()
 
 		// Web done timer auto-expands and shows Stop (not Dismiss icon)

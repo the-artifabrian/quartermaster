@@ -304,69 +304,66 @@ export function SharedRecipeView({
 						</Button>
 					</div>
 				) : (
-					<div className="mt-12 mb-8 text-center">
-						<div className="bg-muted inline-block rounded-lg px-8 py-6">
-							{isLoggedIn ? (
-								<>
-									<p className="font-serif text-lg">Like this Recipe?</p>
-									<p className="text-muted-foreground mt-1 text-sm">
-										Save it to your Recipes, then put it on your Plan.
-									</p>
-									<div className="mt-4 flex justify-center">
-										{alreadySaved ? (
-											savedRecipeId ? (
-												<Button asChild variant="outline">
-													<Link to={`/recipes/${savedRecipeId}`}>
-														Open in your Recipes
-													</Link>
-												</Button>
-											) : (
-												<Button disabled variant="outline">
-													<Icon name="check" className="size-3.5">
-														Already saved
-													</Icon>
-												</Button>
-											)
-										) : (
-											<saveFetcher.Form method="POST">
-												<Button
-													type="submit"
-													disabled={saveFetcher.state !== 'idle'}
-												>
-													<Icon name="plus" className="size-3.5">
-														Save to your Recipes
-													</Icon>
-												</Button>
-											</saveFetcher.Form>
-										)}
-									</div>
-									{saveError ? (
-										<p
-											role="alert"
-											className="text-foreground-destructive text-label mt-3"
+					<div className="border-border/50 mt-10 border-t pt-6 pb-8">
+						{isLoggedIn ? (
+							<>
+								{alreadySaved ? (
+									savedRecipeId ? (
+										<Button
+											asChild
+											variant="outline"
+											className="phone:h-12 phone:w-full font-semibold"
 										>
-											{saveError}
-										</p>
-									) : null}
-								</>
-							) : (
-								<>
-									<p className="font-serif text-lg">Like this Recipe?</p>
-									<p className="text-muted-foreground mt-1 text-sm">
-										Sign up to save it to your own Recipes and plan it for the
-										week.
+											<Link to={`/recipes/${savedRecipeId}`}>
+												Open in your Recipes
+											</Link>
+										</Button>
+									) : (
+										<Button
+											disabled
+											variant="outline"
+											className="phone:h-12 phone:w-full font-semibold"
+										>
+											Already saved
+										</Button>
+									)
+								) : (
+									<saveFetcher.Form method="POST">
+										<Button
+											type="submit"
+											disabled={saveFetcher.state !== 'idle'}
+											className="phone:h-12 phone:w-full font-semibold"
+										>
+											Save to your Recipes
+										</Button>
+									</saveFetcher.Form>
+								)}
+								{saveError ? (
+									<p
+										role="alert"
+										className="text-foreground-destructive text-label mt-2"
+									>
+										{saveError}
 									</p>
-									<div className="mt-4 flex justify-center gap-3">
-										<Button asChild>
-											<Link to="/signup">Sign up</Link>
-										</Button>
-										<Button asChild variant="outline">
-											<Link to="/login">Log in</Link>
-										</Button>
-									</div>
-								</>
-							)}
-						</div>
+								) : null}
+							</>
+						) : (
+							<div className="flex flex-col gap-2 sm:flex-row">
+								<Button
+									asChild
+									className="phone:h-12 phone:w-full font-semibold"
+								>
+									<Link to="/signup">Sign up</Link>
+								</Button>
+								<Button
+									asChild
+									variant="outline"
+									className="phone:h-12 phone:w-full font-semibold"
+								>
+									<Link to="/login">Log in</Link>
+								</Button>
+							</div>
+						)}
 					</div>
 				)}
 			</div>

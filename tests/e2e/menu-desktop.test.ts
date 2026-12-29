@@ -156,10 +156,11 @@ async function expectFlatRows(page: Page) {
 	// The quantity sits under the name, as on a phone.
 	expect(at.photo.qtyUnderName).toBe(true)
 	expect(at.photo.qtyAboveNote).toBe(true)
-	// A hairline under the first row; none between the second and the note.
+	// A hairline under the first row and between the second and the note.
 	expect(at.photo.hairline).not.toBe('rgba(0, 0, 0, 0)')
 	expect(at.photo.hairline).not.toBeNull()
-	expect(at.plain.hairline).toBe('rgba(0, 0, 0, 0)')
+	expect(at.plain.hairline).not.toBe('rgba(0, 0, 0, 0)')
+	expect(at.plain.hairline).not.toBeNull()
 	// A plain square in place of the letter tile, and the link reads only the
 	// Recipe's name.
 	expect(at.plain.thumbImage).toBe('none')
@@ -168,10 +169,10 @@ async function expectFlatRows(page: Page) {
 	await expect(
 		page.locator('#main-content section > ul > li').nth(1).getByRole('link'),
 	).toHaveAccessibleName('Green salad')
-	// The note on a tint reaching 12px into the gutter, its text on the edge.
-	expect(at.note.left).toBe(-12)
+	// The note sits flat on the page on the content edge.
+	expect(at.note.left).toBe(0)
 	expect(at.note.textLeft).toBe(0)
-	expect(at.note.bg).not.toBe('rgba(0, 0, 0, 0)')
+	expect(at.note.bg).toBe('rgba(0, 0, 0, 0)')
 	return at
 }
 

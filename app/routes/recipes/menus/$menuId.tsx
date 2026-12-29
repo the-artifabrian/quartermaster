@@ -336,7 +336,6 @@ function AddToPlanPanel({
 				submitting={submitting}
 				onCancel={onCancel}
 				inSheet={inSheet}
-				showIcon
 			/>
 		</Form>
 	)
@@ -381,8 +380,7 @@ export default function MenuDetail({
 			</h1>
 
 			{menu.defaultGuestCount ? (
-				<p className="text-muted-foreground phone:mt-2 text-label mt-1 flex items-center gap-1.5">
-					<Icon name="avatar" size="xs" />
+				<p className="text-muted-foreground phone:mt-2 text-label mt-1">
 					Usually for {formatGuestCount(menu.defaultGuestCount)}
 				</p>
 			) : null}
@@ -408,7 +406,6 @@ export default function MenuDetail({
 						setPlanFormDismissed(false)
 					}}
 				>
-					<Icon name="calendar" size="sm" className="phone:size-5" />
 					Add to Plan
 				</Button>
 				{/* Edit before Share, in a Recipe's order. */}

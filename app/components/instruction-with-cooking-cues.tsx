@@ -79,13 +79,10 @@ export function InstructionWithCookingCues({
 	content,
 	isChecked = false,
 	useMetric = false,
-	hasTimers = false,
 }: {
 	content: string
 	isChecked?: boolean
 	useMetric?: boolean
-	/** When true, startable durations are underlined in bottle green in prose. */
-	hasTimers?: boolean
 }) {
 	const cues = selectNonOverlappingCookingCues([
 		...detectTimes(content).map((match) => ({
@@ -109,8 +106,6 @@ export function InstructionWithCookingCues({
 
 		if (cue.type === 'duration') {
 			const cueText = content.slice(startIndex, endIndex)
-			const startable =
-				hasTimers && cue.match.durationSeconds <= MAX_TIMER_SECONDS
 			parts.push(
 				<span
 					key={`duration-${startIndex}-${endIndex}`}
@@ -120,9 +115,7 @@ export function InstructionWithCookingCues({
 						'font-semibold print:text-inherit print:no-underline',
 						isChecked
 							? 'text-faint decoration-faint/60 phone:no-underline line-through'
-							: startable
-								? 'text-foreground decoration-primary/60 underline decoration-1 underline-offset-4'
-								: 'text-foreground',
+							: 'text-foreground',
 					)}
 				>
 					{cueText}
@@ -151,24 +144,22 @@ export function InstructionWithCookingCues({
 
 /**
  * 44px-tall tactile step timer pills rendered directly beneath step prose.
- * Idle pills hide once a step is checked; active timers stay visible with live
- * countdown and inline Pause/Resume/+1m controls.
+ * Idle pills hide once a step is checked; active timers stay visible as a
+ * compact countdown chip that taps to focus/expand `RecipeTimerTray`.
  */
 export function StepTimerPills({
 	content,
 	isChecked = false,
 	onStartTimer,
+	onFocusTimer,
 	isTimerActive,
 	getTimerForCue,
 	timerNow = 0,
-	onPauseTimer,
-	onResumeTimer,
-	onExtendTimer,
-	onDismissTimer,
 }: {
 	content: string
 	isChecked?: boolean
 	onStartTimer: (match: TimeMatch) => void
+	onFocusTimer?: (id: string) => void
 	isTimerActive?: (match: TimeMatch) => boolean
 	getTimerForCue?: (match: TimeMatch) => RecipeTimer | undefined
 	timerNow?: number
@@ -263,102 +254,49 @@ export function StepTimerPills({
 						: `View ${match.label} timer`
 
 				return (
-					<div
+					<button
 						key={match.label.toLowerCase()}
+						type="button"
 						data-testid="step-timer-pill"
 						data-timer-active="true"
 						data-timer-status={timer.status}
+						aria-pressed="true"
+						aria-label={viewLabel}
+						onClick={(e) => {
+							e.stopPropagation()
+							if (onFocusTimer) {
+								onFocusTimer(timer.id)
+							} else {
+								onStartTimer(match)
+							}
+						}}
+						onKeyDown={stopKey}
 						className={cn(
-							'bg-primary-tint text-primary inline-flex min-h-11 max-w-full flex-wrap items-center overflow-hidden rounded-full border transition-colors',
-							isDone ? 'border-primary/50' : 'border-primary/35',
+							'focus-visible:ring-ring inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none active:scale-[0.98]',
+							isDone
+								? 'border-primary/50 bg-primary-tint text-primary hover:bg-muted font-semibold'
+								: isPaused
+									? 'border-border bg-card text-muted-foreground hover:bg-muted font-medium'
+									: 'border-primary/35 bg-primary-tint text-primary hover:bg-muted font-semibold',
 						)}
 					>
-						<button
-							type="button"
-							data-timer-active="true"
-							aria-pressed="true"
-							aria-label={viewLabel}
-							onClick={(e) => {
-								e.stopPropagation()
-								onStartTimer(match)
-							}}
-							onKeyDown={stopKey}
-							className="focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-1 rounded-l-full pr-1.5 pl-3 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-						>
-							<Icon
-								name={isDone ? 'check' : 'timer'}
-								aria-hidden="true"
-								className="size-4 shrink-0"
-							/>
-							<span className="tabular-nums">{formatCountdown(remaining)}</span>
-							{isDone ? (
-								<span className="text-xs font-semibold">Done</span>
-							) : isPaused ? (
-								<span className="text-muted-foreground text-xs font-medium">
-									Paused
-								</span>
-							) : null}
-						</button>
-						{!isDone && (onPauseTimer || onResumeTimer) ? (
-							isPaused ? (
-								onResumeTimer ? (
-									<button
-										type="button"
-										aria-label={`Resume ${match.label} timer`}
-										onClick={(e) => {
-											e.stopPropagation()
-											onResumeTimer(timer.id)
-										}}
-										onKeyDown={stopKey}
-										className="hover:bg-primary/10 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-									>
-										Resume
-									</button>
-								) : null
-							) : onPauseTimer ? (
-								<button
-									type="button"
-									aria-label={`Pause ${match.label} timer`}
-									onClick={(e) => {
-										e.stopPropagation()
-										onPauseTimer(timer.id)
-									}}
-									onKeyDown={stopKey}
-									className="hover:bg-primary/10 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-								>
-									Pause
-								</button>
-							) : null
+						<Icon
+							name={isDone ? 'check' : 'timer'}
+							aria-hidden="true"
+							className={cn(
+								'size-4 shrink-0',
+								isPaused && 'text-muted-foreground',
+							)}
+						/>
+						<span className="tabular-nums">{formatCountdown(remaining)}</span>
+						{isDone ? (
+							<span className="text-xs font-semibold">Done</span>
+						) : isPaused ? (
+							<span className="text-muted-foreground text-xs font-medium">
+								Paused
+							</span>
 						) : null}
-						{!isDone && !(isPaused && timer.nativeBacked) && onExtendTimer ? (
-							<button
-								type="button"
-								aria-label={`Add 1 minute to ${match.label} timer`}
-								onClick={(e) => {
-									e.stopPropagation()
-									onExtendTimer(timer.id)
-								}}
-								onKeyDown={stopKey}
-								className="hover:bg-primary/10 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center pr-3 pl-1.5 text-sm font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-							>
-								+1m
-							</button>
-						) : null}
-						{isDone && onDismissTimer ? (
-							<button
-								type="button"
-								aria-label={`Stop ${match.label} timer`}
-								onClick={(e) => {
-									e.stopPropagation()
-									onDismissTimer(timer.id)
-								}}
-								onKeyDown={stopKey}
-								className="bg-primary-fill text-primary-foreground hover:bg-primary-fill/90 focus-visible:ring-ring flex min-h-11 cursor-pointer items-center rounded-full px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
-							>
-								Stop
-							</button>
-						) : null}
-					</div>
+					</button>
 				)
 			})}
 		</div>

@@ -82,22 +82,15 @@ describe('InstructionWithCookingCues', () => {
 		expect(container).toHaveTextContent('Roast at 400°F.')
 	})
 
-	test('renders inline duration phrases as quiet underlined spans in prose', () => {
-		const { rerender } = render(
-			<InstructionWithCookingCues content="Simmer for 10 minutes." />,
-		)
-		const passiveCue = screen.getByTestId('cooking-duration-cue')
-		expect(passiveCue.tagName).toBe('SPAN')
-		expect(passiveCue).toHaveTextContent('for 10 minutes')
-		expect(passiveCue.className).not.toContain('decoration-primary')
-
-		rerender(
-			<InstructionWithCookingCues content="Simmer for 10 minutes." hasTimers />,
-		)
-		const underlinedCue = screen.getByTestId('cooking-duration-cue')
-		expect(underlinedCue.tagName).toBe('SPAN')
-		expect(underlinedCue.className).toContain('decoration-primary')
-		expect(underlinedCue.className).toContain('underline')
+	test('renders inline duration phrases as bold foreground spans without misleading underlines', () => {
+		render(<InstructionWithCookingCues content="Simmer for 10 minutes." />)
+		const durationCue = screen.getByTestId('cooking-duration-cue')
+		expect(durationCue.tagName).toBe('SPAN')
+		expect(durationCue).toHaveTextContent('for 10 minutes')
+		expect(durationCue.className).toContain('font-semibold')
+		expect(durationCue.className).toContain('text-foreground')
+		expect(durationCue.className).not.toContain('decoration-primary')
+		expect(durationCue.className.split(/\s+/)).not.toContain('underline')
 	})
 
 	test('clamps InlineTemperature tooltip using CSS translate without double-translating and recomputes on resize', () => {
@@ -224,7 +217,7 @@ describe('StepTimerPills', () => {
 		expect(fireEvent.keyDown(cue, { key: 'Enter', repeat: true })).toBe(false)
 	})
 
-	test('shows live countdown with Pause and +1m for running timer and stays visible even when step is checked', () => {
+	test('renders a single compact countdown chip for a running timer that focuses the tray without duplicating inline controls', () => {
 		const running: RecipeTimer = {
 			id: 't1',
 			recipeId: 'r1',
@@ -236,28 +229,34 @@ describe('StepTimerPills', () => {
 			remainingSeconds: 540,
 			createdAt: 100_000,
 		}
-		const onPause = vi.fn()
-		const onExtend = vi.fn()
+		const onFocusTimer = vi.fn()
 		render(
 			<StepTimerPills
 				content="Simmer for 10 minutes."
 				isChecked
 				onStartTimer={vi.fn()}
+				onFocusTimer={onFocusTimer}
 				getTimerForCue={() => running}
 				timerNow={100_000}
-				onPauseTimer={onPause}
-				onExtendTimer={onExtend}
 			/>,
 		)
 		const pill = screen.getByTestId('step-timer-pill')
+		expect(pill.tagName).toBe('BUTTON')
 		expect(pill).toHaveAttribute('data-timer-active', 'true')
+		expect(pill).toHaveAttribute('data-timer-status', 'running')
 		expect(pill).toHaveTextContent('09:00')
-		fireEvent.click(screen.getByRole('button', { name: 'Pause 10 min timer' }))
-		expect(onPause).toHaveBeenCalledWith('t1')
-		fireEvent.click(
-			screen.getByRole('button', { name: 'Add 1 minute to 10 min timer' }),
-		)
-		expect(onExtend).toHaveBeenCalledWith('t1')
+		expect(pill.className).not.toContain('hover:bg-primary/10')
+		expect(
+			screen.queryByRole('button', { name: 'Pause 10 min timer' }),
+		).toBeNull()
+		expect(
+			screen.queryByRole('button', { name: 'Add 1 minute to 10 min timer' }),
+		).toBeNull()
+		expect(
+			screen.queryByRole('button', { name: 'Stop 10 min timer' }),
+		).toBeNull()
+		fireEvent.click(pill)
+		expect(onFocusTimer).toHaveBeenCalledWith('t1')
 	})
 
 	test('hides idle timer pills once a step is checked', () => {
@@ -271,7 +270,7 @@ describe('StepTimerPills', () => {
 		expect(container).toBeEmptyDOMElement()
 	})
 
-	test('paused and done pills expose state in aria-label, wrap cleanly, and use 44px Stop target', () => {
+	test('paused and done chips stay compact, expose state in aria-label, and tap to focus the tray', () => {
 		const paused: RecipeTimer = {
 			id: 't-paused',
 			recipeId: 'r1',
@@ -283,22 +282,25 @@ describe('StepTimerPills', () => {
 			remainingSeconds: 5025,
 			createdAt: 100_000,
 		}
+		const onFocusTimer = vi.fn()
 		const { rerender } = render(
 			<StepTimerPills
 				content="Roast for 1 hour."
 				onStartTimer={vi.fn()}
+				onFocusTimer={onFocusTimer}
 				getTimerForCue={() => paused}
 				timerNow={100_000}
-				onResumeTimer={vi.fn()}
-				onExtendTimer={vi.fn()}
 			/>,
 		)
-		const pausedPill = screen.getByTestId('step-timer-pill')
-		expect(pausedPill.className).toContain('max-w-full')
-		expect(pausedPill.className).toContain('flex-wrap')
-		expect(
-			screen.getByRole('button', { name: 'View 1 hr timer (paused)' }),
-		).toBeVisible()
+		const pausedPill = screen.getByRole('button', {
+			name: 'View 1 hr timer (paused)',
+		})
+		expect(pausedPill).toBeVisible()
+		expect(pausedPill).toHaveTextContent('Paused')
+		expect(pausedPill.className).toContain('text-muted-foreground')
+		expect(pausedPill.className).not.toContain('hover:bg-primary/10')
+		fireEvent.click(pausedPill)
+		expect(onFocusTimer).toHaveBeenCalledWith('t-paused')
 
 		const done: RecipeTimer = {
 			...paused,
@@ -309,17 +311,17 @@ describe('StepTimerPills', () => {
 			<StepTimerPills
 				content="Roast for 1 hour."
 				onStartTimer={vi.fn()}
+				onFocusTimer={onFocusTimer}
 				getTimerForCue={() => done}
 				timerNow={100_000}
-				onDismissTimer={vi.fn()}
 			/>,
 		)
-		expect(
-			screen.getByRole('button', { name: 'View 1 hr timer (done)' }),
-		).toBeVisible()
-		expect(
-			screen.getByRole('button', { name: 'Stop 1 hr timer' }).className,
-		).toContain('min-h-11')
+		const donePill = screen.getByRole('button', {
+			name: 'View 1 hr timer (done)',
+		})
+		expect(donePill).toBeVisible()
+		expect(donePill).toHaveTextContent('Done')
+		expect(donePill.className).toContain('min-h-11')
 	})
 })
 

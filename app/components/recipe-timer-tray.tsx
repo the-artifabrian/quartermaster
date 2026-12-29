@@ -958,6 +958,7 @@ export function RecipeTimerTray({
 	useEffect(() => {
 		if (expanded && focusedTimerId) {
 			focusedRowRef.current?.scrollIntoView({ block: 'nearest' })
+			focusedRowRef.current?.focus({ preventScroll: true })
 		}
 	}, [expanded, focusedTimerId])
 
@@ -1014,10 +1015,12 @@ export function RecipeTimerTray({
 								<div
 									key={timer.id}
 									ref={isFocused ? focusedRowRef : undefined}
+									tabIndex={isFocused ? -1 : undefined}
 									data-testid="recipe-timer-pill"
 									data-timer-status={timer.status}
+									data-timer-focused={isFocused ? 'true' : undefined}
 									className={cn(
-										'flex items-center gap-2 px-3 py-2',
+										'focus-visible:ring-ring flex items-center gap-2 px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset',
 										isDone && 'bg-primary-tint',
 										!isDone && isFocused && 'bg-primary-tint/50',
 									)}
@@ -1180,20 +1183,20 @@ export function RecipeTimerTray({
 							) : null}
 						</span>
 						{extraCount > 0 ? (
-							<span
-								data-testid="recipe-timer-count-badge"
-								className="bg-primary-tint text-primary ml-auto shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums"
-							>
-								+{extraCount}
+							<span className="ml-auto flex shrink-0 items-center gap-1">
+								<span
+									data-testid="recipe-timer-count-badge"
+									className="text-muted-foreground text-xs font-medium tabular-nums"
+								>
+									+{extraCount}
+								</span>
+								<Icon
+									name="chevron-down"
+									size="xs"
+									aria-hidden="true"
+									className="text-muted-foreground shrink-0 rotate-180"
+								/>
 							</span>
-						) : null}
-						{extraCount > 0 ? (
-							<Icon
-								name="chevron-down"
-								size="xs"
-								aria-hidden="true"
-								className="text-muted-foreground shrink-0 rotate-180"
-							/>
 						) : null}
 					</button>
 					{timers.length === 1 && !featuredIsDone ? (

@@ -550,11 +550,7 @@ test('a Menu’s page, its Add to Plan sheet and its shared page set their text 
 			'font-size',
 			'14px',
 		)
-		for (const small of [
-			'Usually for 8 guests',
-			'Save your own copy of this Menu and its Recipes.',
-			'Recipe unavailable',
-		]) {
+		for (const small of ['Usually for 8 guests', 'Recipe unavailable']) {
 			await expect(main(visitor).getByText(small)).toHaveCSS(
 				'font-size',
 				'13.5px',

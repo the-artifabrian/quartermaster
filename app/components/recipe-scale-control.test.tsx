@@ -326,11 +326,38 @@ describe('hasConvertibleUnitsOrTemps', () => {
 	})
 })
 
-test('Scale control renders as a bordered pill with equal or higher weight than Metric', () => {
-	renderIngredientsControls({ useMetric: false })
+test('Scale and Metric render as quiet inline controls with matched idle weight and tint only when active', () => {
+	const { rerender } = renderIngredientsControls({
+		scaleMultiplier: 1,
+		useMetric: false,
+	})
 	const scaleButton = screen.getByRole('button', { name: 'Scale 1×' })
-	expect(scaleButton.className).toContain('rounded-full')
-	expect(scaleButton.className).toContain('border')
+	const metricButton = screen.getByRole('button', { name: 'Metric' })
+	expect(scaleButton.className).toContain('text-muted-foreground')
+	expect(metricButton.className).toContain('text-muted-foreground')
+	expect(scaleButton.className).toContain('font-medium')
+	expect(metricButton.className).toContain('font-medium')
+	expect(scaleButton.className).not.toContain('bg-primary-tint')
+	expect(metricButton.className).not.toContain('bg-primary-tint')
+
+	rerender(
+		<RecipeIngredientsControls
+			scaleMultiplier={2}
+			yieldAmount={12}
+			yieldLabel="pieces"
+			onScaleMultiplierChange={vi.fn()}
+			ingredientsExpanded
+			onToggleIngredients={vi.fn()}
+			useMetric
+			onToggleMetric={vi.fn()}
+		/>,
+	)
+	expect(screen.getByRole('button', { name: 'Scale 2×' }).className).toContain(
+		'bg-primary-tint',
+	)
+	expect(screen.getByRole('button', { name: 'Metric' }).className).toContain(
+		'bg-primary-tint',
+	)
 })
 
 test('Metric toggle is omitted when onToggleMetric is not provided', () => {

@@ -218,7 +218,7 @@ test.describe('a Menu at a 1280px layout with a mouse', () => {
 		// Add to Plan, Edit, Share: a Recipe's order.
 		const [plan, edit, share] = [
 			await x('button', 'Add to Plan'),
-			await x('link', 'Edit'),
+			await x('link', 'Edit Menu'),
 			await x('button', 'Share'),
 		]
 		expect(plan).toBeLessThan(edit)

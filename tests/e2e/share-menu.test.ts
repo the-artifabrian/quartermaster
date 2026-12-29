@@ -205,7 +205,7 @@ test('share a dinner, sign in, save, edit, cook and plan an independent Menu on 
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
 			`${new URL(page.url()).origin}/share/menus/${saved.id}`,
 		)
-		await page.getByRole('link', { name: 'Edit', exact: true }).click()
+		await page.getByRole('link', { name: 'Edit Menu', exact: true }).click()
 		await page.getByLabel('Title', { exact: true }).fill('My terrace dinner')
 		await page.getByRole('button', { name: 'Save', exact: true }).click()
 		await expect(

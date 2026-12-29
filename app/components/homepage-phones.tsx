@@ -47,8 +47,9 @@ type MockMeal = {
 }
 
 /**
- * Today on a phone's Plan: breakfast eaten, then dinner with a photo so the
- * hero immediately feels warm and cookbook-like.
+ * Today on a phone's Plan: breakfast eaten, dinner with a photo so the hero
+ * feels warm and cookbook-like, and a snack below so the hero's cut runs
+ * through a third Meal with no bare screen showing.
  */
 const todaysMeals: MockMeal[] = [
 	{
@@ -61,6 +62,11 @@ const todaysMeals: MockMeal[] = [
 		time: '7:00 PM',
 		photo: lemonChickenPhoto,
 		dishes: [{ name: 'Lemon chicken traybake' }],
+	},
+	{
+		label: 'Snack',
+		time: '3:30 PM',
+		dishes: [{ name: 'Banana bread' }],
 	},
 ]
 
@@ -468,12 +474,12 @@ export function RecipePhone({ scale, className }: PhoneProps) {
 						page,
 					)}
 				>
-					<span className="qm-glass text-primary -ml-1.5 box-border flex min-h-11 items-center gap-0.5 rounded-full pr-2.5 pl-1.5 text-[17px] leading-none">
+					<span className="qm-glass text-primary -ml-2.5 box-border flex min-h-11 items-center gap-0.5 rounded-full pr-2 pl-1 text-[17px] leading-none">
 						<Icon name="chevron-left" className="size-6 shrink-0" />
 						Recipes
 					</span>
 					<span />
-					<span className="qm-glass -mr-1.5 box-border flex h-11 items-center rounded-full">
+					<span className="qm-glass -mr-[11px] box-border flex h-11 items-center rounded-full">
 						{(
 							['heart-filled', 'bookmark', 'dots-horizontal'] as IconName[]
 						).map((name) => (

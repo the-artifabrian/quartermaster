@@ -230,19 +230,21 @@ test('Menu critical path: build, reorder, save, reopen, missing recipe, recover'
 	)
 	await expect(restoredCards.nth(3)).toContainText('2 bunches')
 	await expect(page.getByRole('heading', { name: 'Dessert' })).toBeVisible()
-	await expect(page.getByRole('link', { name: /Pita Bread/ })).toHaveAttribute(
-		'href',
-		`/recipes/${recipes['Pita Bread']!.id}?scale=2.5`,
-	)
-
-	// The restored multiplier snapshots into Meal unchanged, drives the same
-	// multiplier-first UI in Plan, and scales Shopping demand.
 	const restoredMenu = await prisma.menu.findFirstOrThrow({
 		where: {
 			householdId: user.householdId,
 			title: 'Levantine Terrace Dinner',
 		},
 	})
+	await expect(page.getByRole('link', { name: /Pita Bread/ })).toHaveAttribute(
+		'href',
+		new RegExp(
+			`^/recipes/${recipes['Pita Bread']!.id}\\?scale=2\\.5&menuId=${restoredMenu.id}&menuItemId=[^&]+$`,
+		),
+	)
+
+	// The restored multiplier snapshots into Meal unchanged, drives the same
+	// multiplier-first UI in Plan, and scales Shopping demand.
 	const restoredHummusItem = await prisma.menuItem.findFirstOrThrow({
 		where: {
 			section: { menuId: restoredMenu.id },

@@ -319,16 +319,30 @@ test('a delete that fails brings the row back at once and says why; one already 
 	await page.unroute(UNDO_ROUTE)
 	await expect(failureToast(page)).toBeHidden({ timeout: 10_000 })
 
-	// Offline: the same, and the toast says why.
+	// Offline: online-only Delete is disabled and explains why.
 	await context.setOffline(true)
-	await deleteFromMenu(page, 'lemons')
+	await row(page, 'lemons')
+		.getByRole('button', { name: 'Item actions' })
+		.click()
 	await expect(
-		page.getByText('You’re offline, so lemons wasn’t deleted.'),
+		page.getByRole('menuitem', { name: 'Delete', exact: true }),
+	).toHaveAttribute('aria-disabled', 'true')
+	await expect(
+		page.getByText('Offline · reconnect to edit, move, or delete'),
 	).toBeVisible()
-	await expect(row(page, 'lemons')).toBeVisible({ timeout: 2000 })
+	await page.keyboard.press('Escape')
+	await expect(row(page, 'lemons')).toBeVisible()
 	await context.setOffline(false)
+	await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true)
+	await row(page, 'lemons')
+		.getByRole('button', { name: 'Item actions' })
+		.click()
+	await expect(
+		page.getByRole('menuitem', { name: 'Delete', exact: true }),
+	).not.toHaveAttribute('aria-disabled', 'true')
+	await page.keyboard.press('Escape')
+	await expect(page.getByRole('menu')).toHaveCount(0)
 	expect(await savedNames(user.householdId)).toEqual(['eggs', 'lemons'])
-	await expect(failureToast(page)).toBeHidden({ timeout: 10_000 })
 
 	// The other member deleted it first: nothing to report, and it is gone.
 	await prisma.shoppingListItem.deleteMany({

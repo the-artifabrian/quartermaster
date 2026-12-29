@@ -33,7 +33,7 @@ async function importSharedLink(page: Page, url: string) {
 	await expect(
 		page.getByRole('heading', { name: 'Import this Recipe?' }),
 	).toBeVisible()
-	await expect(page.getByText(url, { exact: true })).toBeVisible()
+	await expect(page.locator('p').getByText(url, { exact: true })).toBeVisible()
 	await page.getByRole('button', { name: 'Import', exact: true }).click()
 }
 
@@ -50,7 +50,9 @@ test('a shared URL waits for a tap, saves once and opens the Recipe; back skips 
 	await expect(
 		page.getByRole('heading', { name: 'Import this Recipe?' }),
 	).toBeVisible()
-	await expect(page.getByLabel('Recipe link', { exact: true })).toBeHidden()
+	await expect(
+		page.getByLabel('Link or Recipe text', { exact: true }),
+	).toBeHidden()
 	expect(count.fetches).toBe(0)
 	expect(await prisma.recipe.count({ where: { userId: user.id } })).toBe(0)
 	await page.getByRole('button', { name: 'Import', exact: true }).click()
@@ -97,7 +99,9 @@ test('a shared URL waits for a tap, saves once and opens the Recipe; back skips 
 	await expect(
 		page.getByRole('heading', { name: 'Import this Recipe?' }),
 	).toHaveCount(0)
-	await expect(page.getByLabel('Recipe link', { exact: true })).toHaveValue('')
+	await expect(
+		page.getByLabel('Link or Recipe text', { exact: true }),
+	).toHaveValue('')
 	expect(count.fetches).toBe(1)
 	expect(await prisma.recipe.count({ where: { userId: user.id } })).toBe(1)
 	await page.getByRole('link', { name: 'Open it', exact: true }).click()
@@ -114,9 +118,9 @@ test('a shared URL that fails to fetch stays on the filled URL tab', async ({
 	await expect(
 		page.getByText('Couldn’t open that page (error 404)'),
 	).toBeVisible()
-	await expect(page.getByLabel('Recipe link', { exact: true })).toHaveValue(
-		E2E_MISSING_URL,
-	)
+	await expect(
+		page.getByLabel('Link or Recipe text', { exact: true }),
+	).toHaveValue(E2E_MISSING_URL)
 	await expect(page).toHaveURL(/\/recipes\/import$/)
 	expect(count.fetches).toBe(1)
 	expect(await prisma.recipe.count({ where: { userId: user.id } })).toBe(0)
@@ -128,7 +132,7 @@ test('a link whose page names a photo imports with that photo on the Recipe', as
 }) => {
 	const user = await login()
 	await page.goto('/recipes/import')
-	const link = page.getByLabel('Recipe link', { exact: true })
+	const link = page.getByLabel('Link or Recipe text', { exact: true })
 	await hydrated(link)
 	await link.fill(E2E_PHOTO_RECIPE_URL)
 	await page.getByRole('button', { name: 'Import', exact: true }).click()

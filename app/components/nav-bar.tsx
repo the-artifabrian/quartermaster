@@ -309,7 +309,7 @@ function PageActions({
 	return (
 		<div
 			data-nav-actions=""
-			className="max-md:qm-glass -mr-[11px] box-border flex items-center max-md:-mr-1.5 max-md:h-11 max-md:rounded-full max-md:px-0 md:hidden"
+			className="max-md:qm-glass -mr-[11px] box-border flex items-center max-md:h-11 max-md:rounded-full max-md:px-0 md:hidden"
 		>
 			<Actions data={data} />
 		</div>
@@ -544,10 +544,10 @@ export function NavBar({
 						pageActions && 'max-md:max-w-none',
 						editing
 							? cn(
-									'max-md:qm-glass -ml-2 box-border max-md:-ml-1.5 max-md:rounded-full max-md:px-3',
+									'max-md:qm-glass -ml-2 box-border max-md:rounded-full max-md:px-3',
 									deskCancel,
 								)
-							: 'max-md:qm-glass -ml-3 box-border gap-0.5 pl-1 max-md:-ml-1.5 max-md:rounded-full max-md:pr-2.5 max-md:pl-1.5',
+							: 'max-md:qm-glass -ml-3 box-border gap-0.5 pl-1 max-md:-ml-2.5 max-md:rounded-full max-md:pr-2 max-md:pl-1',
 					)}
 				>
 					{editing ? (
@@ -595,7 +595,7 @@ export function NavBar({
 						data-nav-save=""
 						className={cn(
 							barTextButton,
-							'max-md:qm-glass desktop:disabled:opacity-40 max-md:disabled:text-primary/40 -mr-2 box-border font-semibold max-md:-mr-1.5 max-md:rounded-full max-md:px-3',
+							'max-md:qm-glass desktop:disabled:opacity-40 max-md:disabled:text-primary/40 -mr-2 box-border font-semibold max-md:rounded-full max-md:px-3',
 							deskSave,
 						)}
 					>

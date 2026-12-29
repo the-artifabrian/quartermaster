@@ -111,7 +111,7 @@ function PlanThenShop({ today }: { today: string }) {
 		<div
 			className={cn(
 				phoneScales.pair,
-				'relative mx-auto mt-12 h-[calc(var(--phone-scale)*600px_+_6px)] w-[calc(var(--phone-scale)*390px_+_12px)] overflow-hidden sm:h-[calc(var(--phone-scale)*740px_+_6px)] sm:w-[calc((var(--phone-scale)*390px_+_12px)*5/3)] lg:mx-0 lg:mt-16 lg:self-end',
+				'relative mx-auto mt-12 h-[calc(var(--phone-scale)*700px_+_6px)] w-[calc(var(--phone-scale)*390px_+_12px)] overflow-hidden sm:h-[calc(var(--phone-scale)*840px_+_6px)] sm:w-[calc((var(--phone-scale)*390px_+_12px)*5/3)] lg:mx-0 lg:mt-16 lg:self-end',
 			)}
 		>
 			{/* Shopping is shown, and read, as the fourth step; here it is the

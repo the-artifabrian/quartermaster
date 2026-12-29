@@ -50,15 +50,21 @@ test('swiping the Plan day strip turns the week; a short swipe does not', async 
 	await login()
 	await page.goto('/plan?weekStart=2026-11-16')
 	const strip = page.locator('[data-slot="mobile-week-days"]')
-	await expect(page.getByText('Nov 16 – 22')).toBeVisible()
+	await expect(
+		page.getByText('Nov 16 – 22').filter({ visible: true }),
+	).toBeVisible()
 	await hydrated(strip)
 	await swipe(page, strip, { fromX: 0.2, toX: 0.8, ms: 240 })
 	await expect(page).toHaveURL(/weekStart=2026-11-09/)
-	await expect(page.getByText('Nov 9 – 15')).toBeVisible()
+	await expect(
+		page.getByText('Nov 9 – 15').filter({ visible: true }),
+	).toBeVisible()
 
 	await swipe(page, strip, { fromX: 0.8, toX: 0.2, ms: 240 })
 	await expect(page).toHaveURL(/weekStart=2026-11-16/)
-	await expect(page.getByText('Nov 16 – 22')).toBeVisible()
+	await expect(
+		page.getByText('Nov 16 – 22').filter({ visible: true }),
+	).toBeVisible()
 
 	// A short swipe, and a quick one held still before lifting, both snap
 	// back. Navigation is async, so watch for it rather than for the URL.
@@ -88,7 +94,9 @@ test('swiping the Plan day strip turns the week; a short swipe does not', async 
 	// Long enough for a navigation the swipe started to reach the network.
 	await page.waitForTimeout(300)
 	expect(weekLoads).toEqual([])
-	await expect(page.getByText('Nov 16 – 22')).toBeVisible()
+	await expect(
+		page.getByText('Nov 16 – 22').filter({ visible: true }),
+	).toBeVisible()
 
 	// A tap still picks a day: one that isn't already picked, since the week
 	// that holds today opens on today.

@@ -107,7 +107,9 @@ test('a sideways swipe on the bare foot of a short day steps the day, and past S
 
 	await swipeAt(page, 300, 640, -150)
 	await expect(page).toHaveURL(/weekStart=2026-11-23&day=2026-11-23$/)
-	await expect(page.getByText('Nov 23 – 29')).toBeVisible()
+	await expect(
+		page.getByText('Nov 23 – 29').filter({ visible: true }),
+	).toBeVisible()
 	await expectDay(page, 'Monday', 'Nov 23')
 
 	await hydrated(day)
@@ -142,7 +144,9 @@ test('a tap that drifts a little sideways on a dish name still opens the Recipe'
 	})
 	await hydrated(dish)
 	await wobbleTap(page, dish, 10)
-	await expect(page).toHaveURL(new RegExp(`/recipes/${recipe.id}$`))
+	await expect(page).toHaveURL(
+		new RegExp(`/recipes/${recipe.id}\\?mealId=[^&]+&mealItemId=[^&]+$`),
+	)
 })
 
 test('a tap that drifts a little sideways on the cooked circle still marks the dish cooked', async ({
@@ -323,5 +327,7 @@ test('a swipe on the strip turns the week without stepping the day', async ({
 	await hydrated(strip)
 	await swipeOn(page, strip, -220)
 	await expect(page).toHaveURL(/weekStart=2026-11-23$/)
-	await expect(page.getByText('Nov 23 – 29')).toBeVisible()
+	await expect(
+		page.getByText('Nov 23 – 29').filter({ visible: true }),
+	).toBeVisible()
 })

@@ -160,14 +160,14 @@ export function RecipeCard({
 							<span aria-hidden="true">·</span>
 						) : null}
 						{toTry ? (
-							<span data-to-try="" className="font-normal">
+							<span data-to-try-desktop="" className="font-normal">
 								To try
 							</span>
 						) : null}
 						{toTry && isFavorite ? <span aria-hidden="true">·</span> : null}
 						{isFavorite ? (
 							<span
-								data-favorite=""
+								data-favorite-desktop=""
 								className="text-primary inline-flex items-center gap-1"
 							>
 								<Icon

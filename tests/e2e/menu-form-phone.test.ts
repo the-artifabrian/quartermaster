@@ -169,7 +169,6 @@ test('the Menu form reads in the same sizes on a phone and from 768px', async ({
 		page.getByRole('button', { name: 'Replace Recipe' }),
 		page.getByRole('button', { name: 'Add note' }).first(),
 		page.getByRole('button', { name: 'Add shopping line' }),
-		page.getByRole('button', { name: 'Move Roast chicken to another section' }),
 		page.getByRole('button', { name: 'Add section' }),
 		page.getByRole('button', { name: 'Delete Menu' }),
 	]
@@ -255,7 +254,7 @@ test('New Menu has the edit screens’ title and small labels on a phone', async
 	expectOnlyFormSizes(await textSizes(page))
 })
 
-test('the Add Recipe sheet and the Move to… menu read at 17px with their small text at 13.5px', async ({
+test('the Add Recipe sheet and the row actions menu read at 17px with their small text at 13.5px', async ({
 	page,
 	login,
 }) => {
@@ -263,9 +262,7 @@ test('the Add Recipe sheet and the Move to… menu read at 17px with their small
 	const menu = await createMenu(user)
 	await openForm(page, `/recipes/menus/${menu.id}/edit`)
 
-	await page
-		.getByRole('button', { name: 'Move Roast chicken to another section' })
-		.click()
+	await page.getByRole('button', { name: 'Roast chicken actions' }).click()
 	const target = page.getByRole('menuitem', { name: 'Dessert' })
 	await expect(target).toHaveCSS('font-size', '17px')
 	expectOnlyFormSizes(await textSizes(page))
@@ -303,7 +300,7 @@ test.describe('at a 320px layout', () => {
 	// The test browser keeps 15px for its scrollbar.
 	test.use({ viewport: { width: 335, height: 700 } })
 
-	test('a Recipe card with one long word as its name scrolls nothing sideways, with its scale field and Remove on screen', async ({
+	test('a Recipe card with one long word as its name scrolls nothing sideways, with its scale field and actions menu on screen', async ({
 		page,
 		login,
 	}) => {
@@ -323,17 +320,17 @@ test.describe('at a 320px layout', () => {
 		const scale = await inside(
 			page.getByLabel(`Scale multiplier for ${oneWord}`),
 		)
-		const remove = await inside(
-			page.getByRole('button', { name: `Remove ${oneWord} from Menu` }),
+		const actions = await inside(
+			page.getByRole('button', { name: `${oneWord} actions` }),
 		)
 		// The name has the row beside the thumb to itself; the scale field and
-		// Remove sit under it, ending at the card's right edge as the note
+		// actions menu sit under it, ending at the card's right edge as the note
 		// field does.
 		const name = await box(page.getByText(oneWord, { exact: true }))
 		expect(scale.y).toBeGreaterThanOrEqual(name.y + name.height)
-		expect(remove.y).toBeGreaterThanOrEqual(name.y + name.height)
+		expect(actions.y).toBeGreaterThanOrEqual(name.y + name.height)
 		const note = await box(page.getByLabel(`Note for ${oneWord}`))
-		expect(remove.x + remove.width).toBe(note.x + note.width)
+		expect(actions.x + actions.width).toBe(note.x + note.width)
 		await inside(page.getByLabel('Shopping line 1 name'))
 		await inside(page.getByRole('button', { name: 'Remove shopping line 1' }))
 		expect(
@@ -348,7 +345,7 @@ test.describe('at a 320px layout', () => {
 		).toBe(true)
 	})
 
-	test('Add Recipe and Add note share a row, and a card’s arrows and Move to… share another', async ({
+	test('Add Recipe and Add note share a row, and each card keeps its actions tucked in the trailing menu', async ({
 		page,
 		login,
 	}) => {
@@ -366,18 +363,19 @@ test.describe('at a 320px layout', () => {
 		expect(addNote.x).toBeGreaterThan(addRecipe.x + addRecipe.width)
 
 		for (const card of ['Roast chicken', 'note “Something cold to drink”']) {
-			const row = await Promise.all(
-				[
-					page.getByRole('button', { name: `Move ${card} up` }),
-					page.getByRole('button', { name: `Move ${card} down` }),
-					page.getByRole('button', {
-						name: `Move ${card} to another section`,
-					}),
-				].map(box),
-			)
-			for (const control of row) {
-				expect(control.y).toBe(row[0]!.y)
-			}
+			const trigger = page.getByRole('button', { name: `${card} actions` })
+			await trigger.click()
+			await expect(
+				page.getByRole('menuitem', { name: 'Move up' }),
+			).toBeVisible()
+			await expect(
+				page.getByRole('menuitem', { name: 'Move down' }),
+			).toBeVisible()
+			await expect(
+				page.getByRole('menuitem', { name: 'Dessert' }),
+			).toBeVisible()
+			await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible()
+			await page.keyboard.press('Escape')
 		}
 	})
 })
@@ -385,16 +383,14 @@ test.describe('at a 320px layout', () => {
 test.describe('with a mouse in a narrow window', () => {
 	test.use({ hasTouch: false })
 
-	test('a row of the Move to… menu is still 44px tall', async ({
+	test('a row of the row actions menu is still 44px tall', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
 		const menu = await createMenu(user)
 		await openForm(page, `/recipes/menus/${menu.id}/edit`)
-		await page
-			.getByRole('button', { name: 'Move Roast chicken to another section' })
-			.click()
+		await page.getByRole('button', { name: 'Roast chicken actions' }).click()
 		const target = page.getByRole('menuitem', { name: 'Dessert' })
 		await expect(target).toBeVisible()
 		// Its laid-out height: the menu is still growing into place.

@@ -429,9 +429,6 @@ test('Recipe classification edits and filters fit phone and desktop layouts', as
 		)
 
 		await page.goto('/recipes')
-		if (viewport.width < 768) {
-			await page.getByRole('button', { name: 'Toggle filters' }).click()
-		}
 		await page.getByRole('button', { name: /^Cuisine/ }).click()
 		await page.getByRole('menuitemcheckbox', { name: 'Levantine' }).click()
 		await page.keyboard.press('Escape')

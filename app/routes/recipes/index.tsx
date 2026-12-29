@@ -553,7 +553,9 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 						    scrollable on a phone, wrapping cleanly from md up. */}
 						<div
 							data-recipes-chips=""
-							className="flex flex-nowrap items-center gap-2 overflow-x-auto max-md:-mx-4 max-md:mt-2 max-md:[scrollbar-width:none] max-md:px-4 sm:max-md:-mx-8 sm:max-md:px-8 md:flex-wrap md:gap-1.5 md:overflow-visible max-md:[&::-webkit-scrollbar]:hidden"
+							role="group"
+							aria-label="Filter Recipes"
+							className="flex flex-nowrap items-center gap-2 overflow-x-auto max-md:-mx-4 max-md:-my-1.5 max-md:mt-0.5 max-md:[scrollbar-width:none] max-md:px-4 max-md:py-1.5 sm:max-md:-mx-8 sm:max-md:px-8 md:flex-wrap md:gap-1.5 md:overflow-visible max-md:[&::-webkit-scrollbar]:hidden"
 						>
 							<Chip
 								onClick={handleFavoritesToggle}
@@ -604,6 +606,21 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								<option value="60">1 hour or less</option>
 								<option value="120">2 hours or less</option>
 							</ChipSelect>
+							{quality === 'flagged' ? (
+								<Chip
+									onClick={() => {
+										const params = pendingSearchParams()
+										params.delete('quality')
+										navigateParams(params)
+									}}
+									aria-label="Remove Flagged filter"
+									pressed
+									tone="tint"
+									className={cn('shrink-0', filterCompact)}
+								>
+									Flagged
+								</Chip>
+							) : null}
 							{RECIPE_METADATA_DIMENSIONS.map((dimension) => {
 								const options = metadataOptions.filter(
 									(option) => option.dimension === dimension,
@@ -656,15 +673,16 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 								{displayRecipes.length} of {totalRecipeCount}
 							</span>
 							{untimedCount > 0 ? (
-								<span className="before:mr-1.5 before:content-['·']">
-									{untimedCount} untimed
-								</span>
+								<>
+									<span aria-hidden="true">·</span>
+									<span>{untimedCount} untimed</span>
+								</>
 							) : null}
 							<span aria-hidden="true">·</span>
 							<button
 								type="button"
 								onClick={handleClearFilters}
-								className="text-primary desktop:min-h-8 inline-flex min-h-11 items-center font-semibold transition-opacity active:opacity-60"
+								className="text-primary desktop:min-h-8 -mx-2 inline-flex min-h-11 items-center px-2 font-semibold transition-opacity active:opacity-60"
 							>
 								Clear
 							</button>

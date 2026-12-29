@@ -24,14 +24,14 @@ export function MenuCard({
 	// names the Recipes when there is no description.
 	const count = recipes.length
 	const recipeNames = recipes.map((recipe) => recipe.title).join(', ')
-	const summary = description || recipeNames
+	const summary = description?.trim() || recipeNames
 	const guestLabel = formatGuestCount(defaultGuestCount)
 	return (
 		<PushLink
 			to={`/recipes/menus/${id}`}
 			// Outside the iOS app too: a cross-fade.
 			viewTransition
-			className="group active:bg-muted/40 md:border-border/50 md:hover:bg-muted/30 flex flex-row items-center gap-3.5 px-4 py-2.5 transition-colors max-md:min-h-[73px] sm:px-8 md:flex-col md:items-stretch md:gap-0 md:border-b md:px-0 md:py-4"
+			className="group active:bg-muted/40 md:border-border/50 md:hover:bg-muted/30 flex flex-row items-center gap-3.5 px-4 py-2.5 transition-colors max-md:min-h-[73px] sm:px-8 md:-mx-3 md:flex-col md:items-stretch md:gap-0 md:rounded-md md:border-b md:px-3 md:py-4"
 		>
 			{/* Menus carry no imagery and sit flat with hairline dividers. */}
 			<div className="flex min-w-0 flex-1 flex-col justify-center md:justify-start">
@@ -41,11 +41,7 @@ export function MenuCard({
 					</h3>
 					{guestLabel ? (
 						<span className="text-muted-foreground text-label shrink-0 tabular-nums md:hidden">
-							{defaultGuestCount}
-							<span className="sr-only">
-								{' '}
-								{defaultGuestCount === 1 ? 'guest' : 'guests'}
-							</span>
+							{guestLabel}
 						</span>
 					) : null}
 				</div>

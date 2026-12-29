@@ -50,6 +50,17 @@ async function auditMobileEditableControls(page: Page) {
 				return []
 			}
 
+			let inScrollStrip = false
+			let parent = element.parentElement
+			while (parent) {
+				const overflowX = getComputedStyle(parent).overflowX
+				if (overflowX === 'auto' || overflowX === 'scroll') {
+					inScrollStrip = true
+					break
+				}
+				parent = parent.parentElement
+			}
+
 			return [
 				{
 					control: [
@@ -65,6 +76,7 @@ async function auditMobileEditableControls(page: Page) {
 					fontSize: Number.parseFloat(style.fontSize),
 					left: rect.left,
 					right: rect.right,
+					inScrollStrip,
 				},
 			]
 		}),
@@ -88,8 +100,8 @@ async function expectMobileEditableControlsToBeSafe(page: Page) {
 		audit.filter(
 			(control) =>
 				control.fontSize < 16 ||
-				control.left < -0.5 ||
-				control.right > viewportWidth! + 0.5,
+				(!control.inScrollStrip &&
+					(control.left < -0.5 || control.right > viewportWidth! + 0.5)),
 		),
 	).toEqual([])
 	expect(
@@ -230,7 +242,6 @@ test('mobile auth, Recipes, Staples, Plan, and settings controls are zoom-safe',
 	await expectMobileEditableControlsToBeSafe(page)
 
 	await page.goto('/recipes')
-	await page.getByRole('button', { name: 'Toggle filters' }).click()
 	await expectMobileEditableControlsToBeSafe(page)
 
 	await page.goto('/recipes/import')
@@ -275,7 +286,6 @@ test('the mobile size adjustment ends below md without restricting user zoom', a
 
 	await page.setViewportSize({ width: 767, height: 844 })
 	await page.goto('/recipes')
-	await page.getByRole('button', { name: 'Toggle filters' }).click()
 	await expect(
 		page.getByRole('searchbox', { name: 'Search by name or ingredient' }),
 	).toHaveCSS('font-size', '16px')

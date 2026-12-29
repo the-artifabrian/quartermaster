@@ -594,6 +594,8 @@ export function RecipeForm({ recipe, metadataOptions = [] }: RecipeFormProps) {
 							name="image"
 							accept="image/jpeg,image/png,image/webp"
 							onChange={handleImageChange}
+							tabIndex={-1}
+							aria-hidden="true"
 							className="sr-only"
 							aria-invalid={form.allErrors.image ? true : undefined}
 						/>

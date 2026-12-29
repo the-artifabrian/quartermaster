@@ -789,9 +789,6 @@ function MenuItemRow({
 	const [noteOpen, setNoteOpen] = useState(hasNote)
 	const showNote = noteOpen || hasNote
 	const noteInputRef = useRef<HTMLInputElement>(null)
-	useEffect(() => {
-		if (noteOpen && !hasNote) noteInputRef.current?.focus()
-	}, [noteOpen, hasNote])
 
 	return (
 		<li className="py-3.5 first:pt-2 last:pb-1">
@@ -883,8 +880,10 @@ function MenuItemRow({
 			) : (
 				<button
 					type="button"
-					aria-expanded={false}
-					onClick={() => setNoteOpen(true)}
+					onClick={() => {
+						setNoteOpen(true)
+						requestAnimationFrame(() => noteInputRef.current?.focus())
+					}}
 					className="text-muted-foreground hover:text-foreground text-label relative mt-1.5 flex min-h-9 items-center gap-1 rounded-md px-1 font-medium transition-colors before:absolute before:inset-x-0 before:-top-1 before:-bottom-1 before:content-['']"
 				>
 					<Icon name="plus" size="xs" />
@@ -930,7 +929,8 @@ function MenuRowActionsMenu({
 	onMoveToSection: (toSection: number) => void
 }) {
 	const movingFocusRef = useRef(false)
-	const refocusTrigger = () => {
+	const refocusTrigger = (targetRowId: string = rowId) => {
+		if (!targetRowId) return
 		let attempts = 0
 		const tick = () => {
 			const target = Array.from(
@@ -938,7 +938,7 @@ function MenuRowActionsMenu({
 					.getElementById(form.id)
 					?.querySelectorAll<HTMLButtonElement>('[data-menu-row-actions]') ??
 					[],
-			).find((el) => el.getAttribute('data-menu-row-actions') === rowId)
+			).find((el) => el.getAttribute('data-menu-row-actions') === targetRowId)
 			if (target) {
 				target.focus()
 				return
@@ -946,6 +946,30 @@ function MenuRowActionsMenu({
 			if (++attempts < 4) requestAnimationFrame(tick)
 		}
 		requestAnimationFrame(tick)
+	}
+	const focusAfterRemove = () => {
+		const triggers = Array.from(
+			document
+				.getElementById(form.id)
+				?.querySelectorAll<HTMLButtonElement>('[data-menu-row-actions]') ?? [],
+		)
+		const currentPos = triggers.findIndex(
+			(el) => el.getAttribute('data-menu-row-actions') === rowId,
+		)
+		const neighbor =
+			triggers[currentPos + 1]?.getAttribute('data-menu-row-actions') ??
+			triggers[currentPos - 1]?.getAttribute('data-menu-row-actions') ??
+			''
+		if (neighbor) {
+			refocusTrigger(neighbor)
+			return
+		}
+		requestAnimationFrame(() => {
+			const fallback = Array.from(
+				document.getElementById(form.id)?.querySelectorAll('button') ?? [],
+			).find((btn) => btn.textContent?.trim() === 'Add Recipe')
+			fallback?.focus()
+		})
 	}
 	return (
 		<DropdownMenu>
@@ -972,6 +996,7 @@ function MenuRowActionsMenu({
 			>
 				<DropdownMenuItem
 					disabled={index === 0}
+					className="text-item-name phone:min-h-11"
 					onSelect={() => {
 						movingFocusRef.current = true
 						form.reorder({ name: itemsName, from: index, to: index - 1 })
@@ -982,6 +1007,7 @@ function MenuRowActionsMenu({
 				</DropdownMenuItem>
 				<DropdownMenuItem
 					disabled={index === itemCount - 1}
+					className="text-item-name phone:min-h-11"
 					onSelect={() => {
 						movingFocusRef.current = true
 						form.reorder({ name: itemsName, from: index, to: index + 1 })
@@ -1001,7 +1027,11 @@ function MenuRowActionsMenu({
 								<DropdownMenuItem
 									key={target}
 									className="text-item-name phone:min-h-11"
-									onSelect={() => onMoveToSection(target)}
+									onSelect={() => {
+										movingFocusRef.current = true
+										onMoveToSection(target)
+										refocusTrigger()
+									}}
 								>
 									{sectionLabel}
 								</DropdownMenuItem>
@@ -1012,7 +1042,12 @@ function MenuRowActionsMenu({
 				<DropdownMenuSeparator />
 				<DropdownMenuItem
 					variant="destructive"
-					onSelect={() => form.remove({ name: itemsName, index })}
+					className="text-item-name phone:min-h-11"
+					onSelect={() => {
+						movingFocusRef.current = true
+						focusAfterRemove()
+						form.remove({ name: itemsName, index })
+					}}
 				>
 					Remove
 				</DropdownMenuItem>

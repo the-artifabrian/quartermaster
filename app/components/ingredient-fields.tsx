@@ -222,9 +222,41 @@ export function IngredientFields({
 		scrollToLastItem()
 	}
 
+	const focusRow = (targetSortKey: string | null) => {
+		const refocus = (attemptsLeft: number) => {
+			if (targetSortKey) {
+				const target = Array.from(
+					listRef.current?.querySelectorAll<HTMLButtonElement>(
+						'[data-row-menu]',
+					) ?? [],
+				).find((el) => el.getAttribute('data-row-menu') === targetSortKey)
+				if (target) {
+					target.focus()
+					return
+				}
+			} else {
+				const addButton = Array.from(
+					listRef.current?.parentElement?.parentElement?.querySelectorAll<HTMLButtonElement>(
+						'button',
+					) ?? [],
+				).find((btn) => btn.textContent?.trim() === 'Add ingredient')
+				if (addButton) {
+					addButton.focus()
+					return
+				}
+			}
+			if (attemptsLeft > 0) {
+				requestAnimationFrame(() => refocus(attemptsLeft - 1))
+			}
+		}
+		requestAnimationFrame(() => refocus(3))
+	}
+
 	const removeIngredient = (index: number) => {
 		if (ingredients.length > 1) {
+			const nextRow = ingredients[index + 1] ?? ingredients[index - 1]
 			onChange(ingredients.filter((_, i) => i !== index))
+			focusRow(nextRow?.sortKey ?? null)
 		}
 	}
 
@@ -274,7 +306,9 @@ export function IngredientFields({
 			const stashed = stashedFieldsRef.current.get(current.sortKey!)
 			stashedFieldsRef.current.delete(current.sortKey!)
 			updated[index] = { ...current, ...stashed, isHeading: false }
+			setExpandedKeys((prev) => new Set(prev).add(current.sortKey!))
 			onChange(updated)
+			focusRow(current.sortKey!)
 		}
 	}
 
@@ -298,6 +332,7 @@ export function IngredientFields({
 				isHeading: true,
 			}
 			onChange(updated)
+			focusRow(current.sortKey!)
 		}
 	}
 
@@ -327,19 +362,7 @@ export function IngredientFields({
 		const [moved] = updated.splice(fromIndex, 1)
 		updated.splice(toIndex, 0, moved!)
 		onChange(updated)
-		const refocus = (attemptsLeft: number) => {
-			const target = listRef.current?.querySelector<HTMLButtonElement>(
-				`[data-row-menu="${sortKey}"]`,
-			)
-			if (target) {
-				target.focus()
-				return
-			}
-			if (attemptsLeft > 0) {
-				requestAnimationFrame(() => refocus(attemptsLeft - 1))
-			}
-		}
-		requestAnimationFrame(() => refocus(3))
+		focusRow(sortKey)
 	}
 
 	const sortKeys = ingredients.map((i) => i.sortKey!)
@@ -581,7 +604,12 @@ function SortableIngredientRow({
 									}
 								}}
 							>
-								<DropdownMenuItem onSelect={onConvertToHeading}>
+								<DropdownMenuItem
+									onSelect={() => {
+										movingFocusRef.current = true
+										onConvertToHeading()
+									}}
+								>
 									Make heading
 								</DropdownMenuItem>
 								{canReorder ? (
@@ -610,7 +638,10 @@ function SortableIngredientRow({
 								<DropdownMenuItem
 									variant="destructive"
 									disabled={!canRemove}
-									onSelect={onRemove}
+									onSelect={() => {
+										movingFocusRef.current = true
+										onRemove()
+									}}
 								>
 									Remove
 								</DropdownMenuItem>
@@ -1061,7 +1092,12 @@ function SortableHeadingRow({
 							}
 						}}
 					>
-						<DropdownMenuItem onSelect={onConvertToIngredient}>
+						<DropdownMenuItem
+							onSelect={() => {
+								movingFocusRef.current = true
+								onConvertToIngredient()
+							}}
+						>
 							Make ingredient
 						</DropdownMenuItem>
 						{canReorder ? (
@@ -1090,7 +1126,10 @@ function SortableHeadingRow({
 						<DropdownMenuItem
 							variant="destructive"
 							disabled={!canRemove}
-							onSelect={onRemove}
+							onSelect={() => {
+								movingFocusRef.current = true
+								onRemove()
+							}}
 						>
 							Remove
 						</DropdownMenuItem>

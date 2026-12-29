@@ -48,13 +48,11 @@ describe('MenuCard', () => {
 		expect(
 			screen.getAllByText('Roast Chicken, Lemon Potatoes').length,
 		).toBeGreaterThanOrEqual(1)
-		expect(screen.getByText('1 guest')).toBeInTheDocument()
-		expect(screen.getByText('guest')).toBeInTheDocument()
+		expect(screen.getAllByText('1 guest')).toHaveLength(2)
 		expect(screen.queryByText('1 guests')).not.toBeInTheDocument()
-		expect(screen.queryByText('guests')).not.toBeInTheDocument()
 	})
 
-	test('renders singular "1 Recipe" and plural phone sr-only "guests"', () => {
+	test('renders singular "1 Recipe" and plural "4 guests" on phone and desktop', () => {
 		const router = createMemoryRouter(
 			[
 				{
@@ -75,8 +73,7 @@ describe('MenuCard', () => {
 		render(<RouterProvider router={router} />)
 
 		expect(screen.getAllByText('1 Recipe').length).toBeGreaterThanOrEqual(1)
-		expect(screen.getByText('4 guests')).toBeInTheDocument()
-		expect(screen.getByText('guests')).toBeInTheDocument()
+		expect(screen.getAllByText('4 guests')).toHaveLength(2)
 	})
 
 	test('prefers description over recipe names on both phone and desktop', () => {

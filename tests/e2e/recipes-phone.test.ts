@@ -245,25 +245,12 @@ test.describe('the search row', () => {
 			),
 		).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/)
 
-		for (const open of [false, true]) {
-			if (open) {
-				await page.getByRole('button', { name: 'Toggle filters' }).tap()
-				await expect(
-					page.getByRole('combobox', { name: 'Sort Recipes' }),
-				).toBeVisible()
-			}
-			const row = recipeLink(
-				page,
-				open ? 'Weeknight Recipe 20' : 'Weeknight Recipe 15',
-			)
-			await row.evaluate((element) =>
-				element.scrollIntoView({ block: 'start' }),
-			)
-			const rowBox = await box(row)
-			const pinnedBox = await box(pinnedRow(page))
-			expect(pinnedBox.y).toBe(0)
-			expect(rowBox.y).toBeGreaterThanOrEqual(pinnedBox.y + pinnedBox.height)
-		}
+		const row = recipeLink(page, 'Weeknight Recipe 15')
+		await row.evaluate((element) => element.scrollIntoView({ block: 'start' }))
+		const rowBox = await box(row)
+		const pinnedBox = await box(pinnedRow(page))
+		expect(pinnedBox.y).toBe(0)
+		expect(rowBox.y).toBeGreaterThanOrEqual(pinnedBox.y + pinnedBox.height)
 	})
 
 	test('focusing its field or a chip from the keyboard scrolls nothing', async ({
@@ -273,24 +260,20 @@ test.describe('the search row', () => {
 		const user = await login()
 		await seedRecipes(user, many(30))
 		await page.goto('/recipes')
-		const toggle = page.getByRole('button', { name: 'Toggle filters' })
-		await hydrated(toggle)
+		const favorites = page.getByRole('button', { name: 'Show favorites only' })
+		await hydrated(favorites)
+		const sort = page.getByRole('combobox', { name: 'Sort Recipes' })
+		await expect(sort).toBeVisible()
 		const scrollY = () => page.evaluate(() => window.scrollY)
 		await page.evaluate(() => window.scrollTo(0, 1500))
 		await expect.poll(scrollY).toBe(1500)
-		await toggle.focus()
+		await favorites.focus()
 		await page.keyboard.press('Shift+Tab')
 		await expect(searchField(page)).toBeFocused()
 		expect(await scrollY()).toBe(1500)
 
-		await toggle.tap()
-		const sort = page.getByRole('combobox', { name: 'Sort Recipes' })
-		await expect(sort).toBeVisible()
-		await page.evaluate(() => window.scrollTo(0, 1500))
-		await expect.poll(scrollY).toBe(1500)
-		await toggle.focus()
 		for (const control of [
-			page.getByRole('button', { name: 'Show favorites only' }),
+			favorites,
 			page.getByRole('button', { name: 'Show To try only' }),
 			sort,
 			page.getByRole('combobox', { name: 'Filter by cook time' }),
@@ -301,40 +284,31 @@ test.describe('the search row', () => {
 		}
 	})
 
-	test('the offline notice opens below it, at the top of the list and scrolled, filters open or not', async ({
+	test('the offline notice opens below it, at the top of the list and scrolled', async ({
 		page,
 		login,
 	}) => {
 		const user = await login()
 		await seedRecipes(user, many(30))
 		await page.goto('/recipes')
-		const toggle = page.getByRole('button', { name: 'Toggle filters' })
-		await hydrated(toggle)
+		await hydrated(searchField(page))
 		await page.context().setOffline(true)
 		await offlineNotice(page)
 		const scrollY = () => page.evaluate(() => window.scrollY)
 
-		for (const open of [false, true]) {
-			if (open) {
-				await toggle.tap()
-				await expect(
-					page.getByRole('combobox', { name: 'Sort Recipes' }),
-				).toBeVisible()
-			}
-			// At the top the row sits under the title; scrolled, it is pinned.
-			for (const y of [0, 1500]) {
-				await page.evaluate((y) => window.scrollTo(0, y), y)
-				await expect.poll(scrollY).toBe(y)
-				const row = await box(pinnedRow(page))
-				expect(row.y).toBe(y === 0 ? 56 : 0)
-				expect((await offlineNotice(page)).y).toBeGreaterThanOrEqual(
-					row.y + row.height,
-				)
-			}
+		// At the top the row sits under the title; scrolled, it is pinned.
+		for (const y of [0, 1500]) {
+			await page.evaluate((y) => window.scrollTo(0, y), y)
+			await expect.poll(scrollY).toBe(y)
+			const row = await box(pinnedRow(page))
+			expect(row.y).toBe(y === 0 ? 56 : 0)
+			expect((await offlineNotice(page)).y).toBeGreaterThanOrEqual(
+				row.y + row.height,
+			)
 		}
 	})
 
-	test('with the demo banner, the offline notice opens below it at the top of the list, filters open or not', async ({
+	test('with the demo banner, the offline notice opens below it at the top of the list', async ({
 		page,
 		login,
 	}) => {
@@ -345,25 +319,16 @@ test.describe('the search row', () => {
 		})
 		await seedRecipes(user, many(30))
 		await page.goto('/recipes')
-		const toggle = page.getByRole('button', { name: 'Toggle filters' })
-		await hydrated(toggle)
+		await hydrated(searchField(page))
 		await expect(page.getByRole('region', { name: 'Demo' })).toBeVisible()
 		await page.context().setOffline(true)
 		await offlineNotice(page)
 
-		for (const open of [false, true]) {
-			if (open) {
-				await toggle.tap()
-				await expect(
-					page.getByRole('combobox', { name: 'Sort Recipes' }),
-				).toBeVisible()
-			}
-			const row = await box(pinnedRow(page))
-			expect(row.y).toBeGreaterThan(56 + 40)
-			expect((await offlineNotice(page)).y).toBeGreaterThanOrEqual(
-				row.y + row.height,
-			)
-		}
+		const row = await box(pinnedRow(page))
+		expect(row.y).toBeGreaterThan(56 + 40)
+		expect((await offlineNotice(page)).y).toBeGreaterThanOrEqual(
+			row.y + row.height,
+		)
 	})
 
 	test.describe('in the iOS app', () => {
@@ -495,17 +460,13 @@ test.describe('the search row', () => {
 test.describe('the filters', () => {
 	async function openWithChoices(page: Page, url: string) {
 		await page.goto(url)
-		const toggle = page.getByRole('button', { name: /^Toggle filters/ })
-		await hydrated(toggle)
-		if ((await toggle.getAttribute('aria-expanded')) === 'false') {
-			await toggle.tap()
-		}
 		const row = page.locator('[data-recipes-chips]')
 		await expect(row).toBeVisible()
+		await hydrated(row.getByRole('button').first())
 		return row
 	}
 
-	test('keeps Favorites and To try reachable in 1 tap under search, wraps secondary chips, and reports active count in toggle aria-label', async ({
+	test('keeps all filter chips in one horizontally scrollable strip under search', async ({
 		page,
 		login,
 	}) => {
@@ -514,11 +475,9 @@ test.describe('the filters', () => {
 			{ title: 'Hummus', isFavorite: true, cuisine: 'Levantine' },
 		])
 		await page.goto('/recipes?favorites=true&maxTime=30')
-		const toggle = page.getByRole('button', {
-			name: 'Toggle filters (1 active)',
-		})
-		await expect(toggle).toBeVisible()
-		await expect(toggle).toContainText('1')
+		await expect(
+			page.getByRole('button', { name: /^Toggle filters/ }),
+		).toHaveCount(0)
 
 		const favorites = page.getByRole('button', { name: 'Show all Recipes' })
 		await expect(favorites).toBeVisible()
@@ -545,39 +504,24 @@ test.describe('the filters', () => {
 
 		const row = page.locator('[data-recipes-chips]')
 		await expect(row).toBeVisible()
-		// Secondary controls wrap cleanly instead of overflowing horizontally.
-		expect(
-			await row.evaluate(
-				(element) => element.scrollWidth <= element.clientWidth + 1,
-			),
-		).toBe(true)
+		await expect(row).toHaveAttribute('role', 'group')
+		await expect(row).toHaveAttribute('aria-label', 'Filter Recipes')
 		const visibleChips = row.locator(':scope > *:visible')
-		expect(await visibleChips.count()).toBe(5)
+		expect(await visibleChips.count()).toBe(7)
 		for (const chip of await visibleChips.all()) {
 			await expectThumbSized(chip)
 		}
-
-		// Favorites alone leaves the secondary drawer closed with no badge count.
-		await page.goto('/recipes?favorites=true')
-		const quietToggle = page.getByRole('button', { name: 'Toggle filters' })
-		await expect(quietToggle).toHaveAttribute('aria-expanded', 'false')
-		await expect(quietToggle).toHaveText('')
 	})
 
-	test('phone quick pills work with the filter drawer closed', async ({
-		page,
-		login,
-	}) => {
+	test('phone quick pills filter in one tap', async ({ page, login }) => {
 		const user = await login()
 		await seedRecipes(user, [
 			{ title: 'Hummus', isFavorite: true },
 			{ title: 'Toast' },
 		])
 		await page.goto('/recipes')
-		const toggle = page.getByRole('button', { name: 'Toggle filters' })
-		await hydrated(toggle)
-		await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 		const fav = page.getByRole('button', { name: 'Show favorites only' })
+		await hydrated(fav)
 		const toTry = page.getByRole('button', { name: 'Show To try only' })
 		await expect(fav).toBeVisible()
 		await expect(toTry).toBeVisible()
@@ -635,7 +579,7 @@ test.describe('the filters', () => {
 			.toBeGreaterThan(before + 50)
 	})
 
-	test('while filtered, the line above the list starts with the count', async ({
+	test('while filtered, the line above the list shows a compact count and Clear', async ({
 		page,
 		login,
 	}) => {
@@ -649,46 +593,29 @@ test.describe('the filters', () => {
 		const line = page.locator('[data-recipes-filtered]')
 		await page.goto('/recipes?maxTime=30')
 		await expect(line).toBeVisible()
-		const parts = await line.evaluate((element) =>
-			[...element.querySelectorAll('span, button')].map((part) =>
-				part.textContent?.trim(),
-			),
-		)
-		expect(parts.filter(Boolean)).toEqual([
-			'3 of 4 Recipes',
-			'30 min or less',
-			'includes 1 untimed',
-			'Clear search and filters',
-		])
+		await expect(line).toHaveText(/3 of 4\s*·\s*1 untimed\s*·\s*Clear/)
 
 		await page.goto('/recipes?search=lemon')
-		await expect(line).toHaveText(/^1 of 4 Recipes\s*Clear search and filters$/)
+		await expect(line).toHaveText(/1 of 4\s*·\s*Clear/)
 
-		// Wider, the title has the count, so the line names the filters, or
-		// counts for a search alone.
+		// Desktop keeps the title free of parenthesized counts and uses the same compact line.
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await page.goto('/recipes?maxTime=30')
 		await expect(
-			page.getByRole('heading', { level: 1, name: 'Recipes (3 of 4)' }),
+			page.getByRole('heading', { level: 1, name: 'Recipes', exact: true }),
 		).toBeVisible()
-		await expect(line).toHaveText(
-			/^30 min or less\s*includes 1 untimed\s*Clear search and filters$/,
-			{
-				useInnerText: true,
-			},
-		)
-		await expect(line.getByText('3 of 4 Recipes')).toBeHidden()
+		await expect(line).toHaveText(/3 of 4\s*·\s*1 untimed\s*·\s*Clear/)
 		await page.goto('/recipes?search=lemon')
-		await expect(line).toHaveText(/^1 of 4 Recipes\s*Clear search and filters$/)
+		await expect(line).toHaveText(/1 of 4\s*·\s*Clear/)
 		await page.setViewportSize({ width: 390, height: 844 })
 
 		// Sort alone filters nothing.
 		await page.goto('/recipes?sort=alphabetical')
 		await expect(line).toHaveCount(0)
-		await expect(page.getByText(/of 4 Recipes/)).toHaveCount(0)
+		await expect(page.getByText(/of 4/)).toHaveCount(0)
 	})
 
-	test('filters that leave one Recipe, then none, say so; the hint names time and Favorites only when one is on', async ({
+	test('filters that leave one Recipe, then none, say so without coach copy and Clear resets', async ({
 		page,
 		login,
 	}) => {
@@ -702,26 +629,27 @@ test.describe('the filters', () => {
 		const heading = page.getByRole('heading', {
 			name: 'No Recipes match these filters',
 		})
-		const hint = page.getByText('Try a longer time, or turn Favorites off.', {
-			exact: true,
-		})
 
 		await page.goto('/recipes?cuisine=levantine&maxTime=60')
 		await expect(recipeLink(page, 'Hummus')).toBeVisible()
 		await expect(recipeLink(page, 'Lamb shoulder')).toHaveCount(0)
-		await expect(line).toContainText('1 of 3 Recipes')
+		await expect(line).toContainText('1 of 3')
 
 		await page.goto('/recipes?cuisine=levantine&maxTime=60&favorites=true')
 		await expect(heading).toBeVisible()
-		await expect(hint).toBeVisible()
-		await expect(line).toContainText('0 of 3 Recipes')
-		await expect(page.getByText('clear all filters')).toHaveCount(0)
+		await expect(
+			page.getByText('Try a longer time, or turn Favorites off.'),
+		).toHaveCount(0)
+		await expect(line).toContainText('0 of 3')
 
 		await page.goto('/recipes?cuisine=levantine&quality=flagged')
 		await expect(heading).toBeVisible()
-		await expect(hint).toHaveCount(0)
+		await expect(
+			page.getByRole('button', { name: 'Remove Flagged filter' }),
+		).toBeVisible()
 		const clear = page.getByRole('button', {
-			name: 'Clear search and filters',
+			name: 'Clear',
+			exact: true,
 		})
 		await hydrated(clear)
 		await clear.tap()
@@ -863,11 +791,12 @@ test.describe('a row', () => {
 			recipeLink(page, 'Toast').locator('[data-recipe-meta]'),
 		).toHaveText('Time unknown')
 
-		// A desktop card says Favorite once after the title, never twice.
+		// A desktop card places Favorite in the footer metadata, never twice.
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await expect(
-			page.getByRole('heading', { name: 'Shakshuka Favorite', exact: true }),
+			page.getByRole('heading', { name: 'Shakshuka', exact: true }),
 		).toBeVisible()
+		await expect(shakshuka.locator('[data-favorite-desktop]')).toBeVisible()
 		await expect(shakshuka).not.toHaveAccessibleName(/Favorite.*Favorite/)
 	})
 
@@ -943,7 +872,7 @@ test.describe('a row', () => {
 		expect(photo.x + photo.width).toBeCloseTo(row.x + row.width - 16, 0)
 	})
 
-	test('on a desktop card, a Recipe without a photo keeps a plain slot the height of a photo, with a green heart in its corner', async ({
+	test('on a desktop card, a Recipe without a photo keeps a plain empty slot and places Favorite in the footer', async ({
 		page,
 		login,
 	}) => {
@@ -969,8 +898,9 @@ test.describe('a row', () => {
 		)
 		await expect(slot).toBeVisible()
 		await expect(slot).toHaveAttribute('aria-hidden', 'true')
-		// No letter and no image: the slot holds only the heart.
+		// No letter, no image, and no corner icon: the slot is plain muted.
 		await expect(slot).toHaveText('')
+		await expect(slot.locator('svg')).toHaveCount(0)
 		await expect(toast.locator('img, [role="img"]')).toHaveCount(0)
 
 		/** A theme token's colour, as the browser resolves it. */
@@ -986,7 +916,7 @@ test.describe('a row', () => {
 				},
 				[property, name],
 			)
-		const heart = slot.locator('svg')
+		const footerHeart = toast.locator('[data-favorite-desktop] svg')
 		const fills = new Set<string>()
 		for (const scheme of ['dark', 'light'] as const) {
 			// The theme is chosen when the page loads.
@@ -998,7 +928,10 @@ test.describe('a row', () => {
 			const fill = await token('background-color', '--muted')
 			fills.add(fill)
 			await expect(slot).toHaveCSS('background-color', fill)
-			await expect(heart).toHaveCSS('color', await token('color', '--primary'))
+			await expect(footerHeart).toHaveCSS(
+				'color',
+				await token('color', '--primary'),
+			)
 		}
 		expect(fills.size, 'the two themes differ').toBe(2)
 		await page.evaluate(async () => {
@@ -1016,14 +949,8 @@ test.describe('a row', () => {
 		]
 		expect(name.y).toBeCloseTo(photoName.y, 0)
 
-		// The heart sits in the slot's top-right corner, as on a photo.
-		const heartBox = await box(heart)
-		expect(
-			slotBox.x + slotBox.width - (heartBox.x + heartBox.width),
-		).toBeCloseTo(8, 0)
-		expect(heartBox.y - slotBox.y).toBeCloseTo(8, 0)
 		await expect(
-			recipeLink(page, 'Porridge').locator('[data-recipe-slot] svg'),
+			recipeLink(page, 'Porridge').locator('[data-favorite-desktop]'),
 		).toHaveCount(0)
 
 		await hydrated(toast)
@@ -1034,7 +961,7 @@ test.describe('a row', () => {
 		).toBeVisible()
 	})
 
-	test('on a desktop card, a favorite with a photo shows its green heart on a paper disc, and the photo adds nothing to what the link reads', async ({
+	test('on a desktop card, a favorite with a photo keeps the photo clean and places its heart in the footer', async ({
 		page,
 		login,
 	}) => {
@@ -1050,7 +977,9 @@ test.describe('a row', () => {
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await page.goto('/recipes')
 		const card = recipeLink(page, 'Shakshuka')
-		const disc = card.locator('[data-favorite-disc]')
+		await expect(card.locator('[data-favorite-disc]')).toHaveCount(0)
+		await expect(card.locator('[data-recipe-slot] svg')).toHaveCount(0)
+		const footerHeart = card.locator('[data-favorite-desktop] svg')
 		const token = (property: 'background-color' | 'color', name: string) =>
 			page.evaluate(
 				([property, name]) => {
@@ -1064,31 +993,17 @@ test.describe('a row', () => {
 				[property, name],
 			)
 		for (const scheme of ['dark', 'light'] as const) {
-			// The theme is chosen when the page loads.
 			await page.emulateMedia({ colorScheme: scheme })
 			await page.reload()
 			await expect(page.locator('html')).toHaveClass(
 				scheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/,
 			)
-			await expect(disc).toBeVisible()
-			await expect(disc).toHaveCSS(
-				'background-color',
-				await token('background-color', '--background'),
-			)
-			await expect(disc.locator('svg')).toHaveCSS(
+			await expect(footerHeart).toBeVisible()
+			await expect(footerHeart).toHaveCSS(
 				'color',
 				await token('color', '--primary'),
 			)
 		}
-		// The heart is whole inside the photo's corner.
-		const [discBox, photoBox] = [
-			await box(disc),
-			await box(card.locator('img')),
-		]
-		expect(discBox.x + discBox.width).toBeLessThanOrEqual(
-			photoBox.x + photoBox.width,
-		)
-		expect(discBox.y).toBeGreaterThanOrEqual(photoBox.y)
 		// The photo is decorative, so the link reads the name once.
 		await expect(card.locator('img')).toHaveAttribute('alt', '')
 		await expect(card).not.toHaveAccessibleName(/Shakshuka.*Shakshuka/)

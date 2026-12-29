@@ -234,17 +234,17 @@ test('the signup form explains a bad username, then signs up', async ({
 	const createAccountButton = page.getByRole('button', {
 		name: /finish setup/i,
 	})
-	// The button shows no status until a submit fails.
-	await expect(createAccountButton.getByRole('status')).not.toBeVisible()
+	// The button shows no inline error badge before or after a failed submit.
+	await expect(createAccountButton.getByRole('status')).toHaveCount(0)
 
 	// $ isn't allowed (app/utils/user-validation.ts), and the terms box is
 	// still unchecked.
 	await usernameInput.fill('U$er_name')
 	await createAccountButton.click()
-	await expect(createAccountButton.getByRole('status')).toBeVisible()
 	await expect(
 		page.getByText(/use only letters, numbers and underscores/i),
 	).toBeVisible()
+	await expect(createAccountButton.getByRole('status')).toHaveCount(0)
 	await expect(
 		page.getByText(
 			/agree to the terms of service and privacy policy to carry on/i,

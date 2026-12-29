@@ -329,6 +329,10 @@ test.describe('at a 320px layout', () => {
 		const name = await box(page.getByText(oneWord, { exact: true }))
 		expect(scale.y).toBeGreaterThanOrEqual(name.y + name.height)
 		expect(actions.y).toBeGreaterThanOrEqual(name.y + name.height)
+		await page
+			.getByRole('button', { name: 'Note', exact: true })
+			.first()
+			.click()
 		const note = await box(page.getByLabel(`Note for ${oneWord}`))
 		expect(actions.x + actions.width).toBe(note.x + note.width)
 		await inside(page.getByLabel('Shopping line 1 name'))

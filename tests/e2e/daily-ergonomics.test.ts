@@ -491,7 +491,7 @@ test('New Menu creates a Menu with Recipes and notes in one pass', async ({
 		page.getByText('You already have a Menu with this title'),
 	).toBeVisible()
 	await expect(
-		page.getByRole('button', { name: 'Remove Garlic Noodles' }),
+		page.getByRole('button', { name: 'Garlic Noodles actions' }),
 	).toBeVisible()
 	await expect(
 		page.getByPlaceholder('e.g. Lemonade with mint, mixed just before serving'),

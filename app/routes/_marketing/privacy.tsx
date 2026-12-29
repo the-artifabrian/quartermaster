@@ -1,5 +1,4 @@
-import { data, Link } from 'react-router'
-import { Icon } from '#app/components/ui/icon.tsx'
+import { data } from 'react-router'
 import { pipeHeaders } from '#app/utils/headers.server.ts'
 import { baseMetaTags } from '#app/utils/meta.ts'
 import { type Route } from './+types/privacy.ts'
@@ -135,16 +134,6 @@ export default function PrivacyRoute() {
 						about big changes in the app.
 					</p>
 				</section>
-			</div>
-
-			<div className="mt-8">
-				<Link
-					to="/"
-					className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-				>
-					<Icon name="arrow-left" size="sm" />
-					Back to home
-				</Link>
 			</div>
 		</div>
 	)

@@ -71,17 +71,13 @@
 	--ease-exit: cubic-bezier(0.23, 1, 0.32, 1);
 
 	/* Warm-vellum Liquid Glass tokens for floating phone navigation chrome. */
-	--glass-bg: rgb(251 251 248 / 0.74);
-	--glass-lens: rgb(255 255 255 / 0.88);
-	--glass-border: rgb(255 255 255 / 0.72);
-	--glass-ring: rgb(26 25 21 / 0.08);
+	--glass-bg: rgb(251 251 248 / 0.76);
+	--glass-lens: rgb(26 25 21 / 0.06);
+	--glass-border: rgb(26 25 21 / 0.1);
 	--glass-backdrop: blur(24px) saturate(185%);
 	--glass-shadow:
-		0 10px 30px rgb(26 25 21 / 0.1), 0 2px 6px rgb(26 25 21 / 0.05),
-		inset 0 1px 0 rgb(255 255 255 / 0.88);
-	--glass-lens-shadow:
-		0 2px 8px rgb(26 25 21 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.96);
-	--edge-fade-color: rgb(251 251 248 / 0.92);
+		0 8px 24px rgb(26 25 21 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.72);
+	--edge-fade-color: rgb(251 251 248 / 0.88);
 
 	/* The floating tab pill's height, its lift above the safe-area inset, and
 	   the inset beneath it. Floating controls above the bar and route bottom
@@ -131,16 +127,12 @@
 	/* prefixed with foreground because it should look good on the background */
 	--foreground-destructive: #f0a198;
 
-	--glass-bg: rgb(34 34 30 / 0.74);
-	--glass-lens: rgb(255 255 255 / 0.13);
+	--glass-bg: rgb(34 34 30 / 0.76);
+	--glass-lens: rgb(255 255 255 / 0.12);
 	--glass-border: rgb(255 255 255 / 0.14);
-	--glass-ring: rgb(0 0 0 / 0.42);
 	--glass-shadow:
-		0 14px 34px rgb(0 0 0 / 0.45), 0 2px 8px rgb(0 0 0 / 0.3),
-		inset 0 1px 0 rgb(255 255 255 / 0.16);
-	--glass-lens-shadow:
-		0 2px 8px rgb(0 0 0 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.16);
-	--edge-fade-color: rgb(21 21 19 / 0.92);
+		0 12px 28px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.12);
+	--edge-fade-color: rgb(21 21 19 / 0.88);
 }
 
 @utility qm-glass {
@@ -148,15 +140,11 @@
 	-webkit-backdrop-filter: var(--glass-backdrop);
 	backdrop-filter: var(--glass-backdrop);
 	border: 1px solid var(--glass-border);
-	box-shadow:
-		0 0 0 1px var(--glass-ring),
-		var(--glass-shadow);
+	box-shadow: var(--glass-shadow);
 }
 
 @utility qm-glass-lens {
 	background-color: var(--glass-lens);
-	border: 1px solid var(--glass-border);
-	box-shadow: var(--glass-lens-shadow);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -165,7 +153,6 @@
 		--glass-bg: var(--card);
 		--glass-lens: var(--primary-tint);
 		--glass-border: var(--border);
-		--glass-ring: var(--border);
 		--glass-backdrop: none;
 	}
 
@@ -186,7 +173,6 @@
 	:root,
 	.dark {
 		--glass-border: var(--foreground);
-		--glass-ring: var(--border);
 	}
 }
 
@@ -606,11 +592,15 @@ html {
 		position: absolute;
 		inset-inline: 0;
 		top: 0;
-		bottom: -0.5rem;
+		bottom: -1.25rem;
 		background: linear-gradient(
 			to bottom,
 			var(--edge-fade-color) 0%,
 			var(--edge-fade-color) var(--safe-top),
+			color-mix(in oklab, var(--edge-fade-color) 52%, transparent)
+				calc(var(--safe-top) + (100% - var(--safe-top)) * 0.4),
+			color-mix(in oklab, var(--edge-fade-color) 16%, transparent)
+				calc(var(--safe-top) + (100% - var(--safe-top)) * 0.72),
 			transparent 100%
 		);
 		pointer-events: none;

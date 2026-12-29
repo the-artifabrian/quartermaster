@@ -40,20 +40,18 @@ test('standard pending state delays spinner and uses only inline elements inside
 	expect(button.querySelector('div')).toBeNull()
 })
 
-test('standard success and error states render inline status indicators', () => {
+test('standard success shows inline indicator and error omits the inline red badge', () => {
 	const { rerender } = render(
 		<StatusButton status="success">Save</StatusButton>,
 	)
 
-	let status = screen.getByRole('status')
+	const status = screen.getByRole('status')
 	expect(status.tagName).toBe('SPAN')
 	expect(status).toHaveTextContent('success')
 	expect(screen.getByRole('button').querySelector('div')).toBeNull()
 
 	rerender(<StatusButton status="error">Save</StatusButton>)
-	status = screen.getByRole('status')
-	expect(status.tagName).toBe('SPAN')
-	expect(status).toHaveTextContent('error')
+	expect(screen.queryByRole('status')).not.toBeInTheDocument()
 	expect(screen.getByRole('button').querySelector('div')).toBeNull()
 })
 

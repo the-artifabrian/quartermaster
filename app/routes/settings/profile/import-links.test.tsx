@@ -19,7 +19,7 @@ function renderImport(actionResponse: unknown) {
 }
 
 describe('ImportData post-import links and error clearing', () => {
-	test('links to /recipes/menus (not /menus) and all other created sections after import', async () => {
+	test('shows Done and Import another file after import', async () => {
 		const validJson = JSON.stringify({
 			format: 'quartermaster-full-export-v1',
 			recipes: [{ title: 'Soup', ingredients: [], instructions: [] }],
@@ -47,25 +47,12 @@ describe('ImportData post-import links and error clearing', () => {
 		fireEvent.click(importButton)
 
 		expect(
-			(await screen.findByRole('link', { name: 'View Recipes' })).getAttribute(
-				'href',
-			),
-		).toBe('/recipes')
-		expect(
-			screen.getByRole('link', { name: 'View Menus' }).getAttribute('href'),
-		).toBe('/recipes/menus')
-		expect(
-			screen.getByRole('link', { name: 'View Plan' }).getAttribute('href'),
-		).toBe('/plan')
-		expect(
-			screen.getByRole('link', { name: 'View Staples' }).getAttribute('href'),
-		).toBe('/staples')
-		expect(
-			screen.getByRole('link', { name: 'View Shopping' }).getAttribute('href'),
-		).toBe('/shopping')
-		expect(
-			screen.getByRole('link', { name: 'Done' }).getAttribute('href'),
+			(await screen.findByRole('link', { name: 'Done' })).getAttribute('href'),
 		).toBe('/settings/profile')
+		expect(
+			screen.getByRole('button', { name: 'Import another file' }),
+		).toBeTruthy()
+		expect(screen.queryByRole('link', { name: /^View / })).toBeNull()
 	})
 
 	test('clears a stale serverError when selecting a new invalid file', async () => {

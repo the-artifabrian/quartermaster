@@ -1,5 +1,4 @@
-import { data, Link } from 'react-router'
-import { Icon } from '#app/components/ui/icon.tsx'
+import { data } from 'react-router'
 import { pipeHeaders } from '#app/utils/headers.server.ts'
 import { baseMetaTags } from '#app/utils/meta.ts'
 import { type Route } from './+types/support.ts'
@@ -87,40 +86,20 @@ export default function SupportRoute() {
 				Support
 			</h1>
 
-			<div className="mt-8 space-y-4">
-				<div className="bg-muted/50 rounded-xl p-5">
-					<div className="flex gap-3">
-						<Icon
-							name="question-mark-circled"
-							className="text-primary mt-1.5 size-5 shrink-0"
-						/>
-						<div>
-							<h2 className="font-serif text-[1.5rem] leading-[1.3] tracking-[-0.01em]">
-								Common questions
-							</h2>
-							<dl className="text-muted-foreground mt-3 space-y-3 text-sm">
-								{faqs.map((faq) => (
-									<div key={faq.question}>
-										<dt className="text-foreground font-medium">
-											{faq.question}
-										</dt>
-										<dd className="mt-0.5">{faq.answer}</dd>
-									</div>
-								))}
-							</dl>
-						</div>
-					</div>
-				</div>
-			</div>
-
 			<div className="mt-8">
-				<Link
-					to="/"
-					className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-				>
-					<Icon name="arrow-left" size="sm" />
-					Back to home
-				</Link>
+				<h2 className="font-serif text-[1.5rem] leading-[1.3] tracking-[-0.01em]">
+					Common questions
+				</h2>
+				<dl className="divide-border/40 border-border/40 mt-4 divide-y border-y text-base">
+					{faqs.map((faq) => (
+						<div key={faq.question} className="py-4">
+							<dt className="text-foreground font-medium">{faq.question}</dt>
+							<dd className="text-muted-foreground mt-1 leading-relaxed">
+								{faq.answer}
+							</dd>
+						</div>
+					))}
+				</dl>
 			</div>
 		</div>
 	)

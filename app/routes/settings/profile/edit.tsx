@@ -138,11 +138,10 @@ function UpdateProfileForm({
 
 			<ErrorList errors={form.errors} id={form.errorId} />
 
-			<div className="phone:block mt-8 flex justify-center">
+			<div className="phone:block mt-8 flex">
 				<StatusButton
 					type="submit"
-					size="wide"
-					className="phone:h-12 phone:w-full phone:px-4 phone:py-2 text-base font-semibold"
+					className="phone:h-12 phone:w-full font-semibold"
 					name="intent"
 					value={profileUpdateActionIntent}
 					status={

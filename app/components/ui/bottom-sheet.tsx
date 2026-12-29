@@ -437,7 +437,7 @@ function SheetFrame({
 				style={panelStyle}
 				className={cn(
 					// Never taller than the visible viewport under the status bar.
-					'bg-card shadow-warm-lg dialog:max-h-[85dvh] dialog:rounded-[24px] dialog:border relative flex max-h-[calc(var(--sheet-viewport-h,100dvh)-var(--safe-top)-1rem)] w-full max-w-md flex-col rounded-t-[28px] border-t border-white/60 outline-none dark:border-white/12',
+					'bg-card shadow-warm-lg dialog:max-h-[85dvh] dialog:rounded-[24px] dialog:border border-border/60 relative flex max-h-[calc(var(--sheet-viewport-h,100dvh)-var(--safe-top)-1rem)] w-full max-w-md flex-col rounded-t-[28px] border-t outline-none dark:border-white/12',
 					className,
 				)}
 			>

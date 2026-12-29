@@ -161,11 +161,11 @@ is decoration, kept out of the accessibility tree; it is read as the fourth
 step.
 
 How it works is one section of four steps in the order Recipes, Plan, Staples,
-Shopping: a phone, then the number, a 28px heading and the text, all on the
-phone's left edge. They are four across from 1280px, two by two from 640px, and
-one column on a phone, where each phone follows its text. The text comes first
-in the page's order, so a screen reader hears each picture with its own step;
-from 640px CSS `order` lifts the phone above it.
+Shopping: a phone, then a 28px heading and the text, all on the phone's left
+edge. They are four across from 1280px, two by two from 640px, and one column on
+a phone, where each phone follows its text. The text comes first in the page's
+order, so a screen reader hears each picture with its own step; from 640px CSS
+`order` lifts the phone above it.
 
 Its pictures are phones drawn in CSS (`PhoneFrame` in
 `app/components/phone-frame.tsx`): a rounded card-colored outline with the
@@ -283,9 +283,9 @@ each screen:
   and green text (`tone="tint"`, `chipClassName(on, 'tint')`) instead of the
   fill.
 - **Segmented control** picks one of two or three equal-width options with a
-  green pill that slides under the selection. Use tabs when it switches what the
-  page shows, radios when it picks a setting, and `SegmentedLinks` when the
-  options are routes.
+  neutral iOS pill (`bg-card` with a subtle shadow) that slides under the
+  selection. Use tabs when it switches what the page shows, radios when it picks
+  a setting, and `SegmentedLinks` when the options are routes.
 - **Switch** is an iOS-style track and thumb for an on/off setting; never an
   “On”/“Off” pill.
 - Previous and next use chevrons, not arrows.
@@ -343,25 +343,27 @@ each screen:
 
 On phones (`< md`), floating navigation chrome uses warm-vellum Liquid Glass
 (`qm-glass` in `app/styles/tailwind.css`): translucent paper/stone with
-`backdrop-filter: blur(24px) saturate(185%)`, a bright inner specular top edge,
-soft scroll-edge fades replacing hard 1px borders, and an automatic solid
-fallback under `prefers-reduced-transparency: reduce` (plus higher-contrast
-borders under `prefers-contrast: more`). The desktop header and tab-root status
-bar strip remain opaque.
+`backdrop-filter: blur(24px) saturate(185%)`, a single subtle hairline border, a
+soft ambient shadow with a subtle inner top sheen, soft multi-stop scroll-edge
+fades replacing hard 1px borders, and an automatic solid fallback under
+`prefers-reduced-transparency: reduce` (plus higher-contrast borders under
+`prefers-contrast: more`). The desktop header and tab-root status bar strip
+remain opaque.
 
 Mobile has four tabs inside a centered floating 60px pill
-(`data-bottom-nav-pill`) with a sliding inner glass lens
-(`data-bottom-nav-lens`) that responds on pointer-down and supports horizontal
-drag-scrubbing across tabs: Recipes, Plan, Shopping and Settings. Their order
-lives in `navItems` (`app/components/bottom-nav.tsx`) alone. Staples sits beside
-Shopping behind the Shopping | Staples switch, just as Menus sits beside
-Recipes. Settings is drawn as the user's initial in a ring, filled when it is
-the tab showing. The active tab uses green text and a semibold label. A small
-green dot on the Shopping icon appears when Shopping changes anywhere other than
-the open Shopping page (another member, another device, or an add from Recipes,
-Staples or Plan), and clears when you open Shopping. Each tab remembers the last
-page it showed, and a tap on the tab showing goes back to its own page (its
-current sub-root for Recipes | Menus and Shopping | Staples).
+(`data-bottom-nav-pill`) with a borderless, subtly tinted sliding inner lens
+(`data-bottom-nav-lens`, critically damped ease-out) that responds on
+pointer-down and supports horizontal drag-scrubbing across tabs: Recipes, Plan,
+Shopping and Settings. Their order lives in `navItems`
+(`app/components/bottom-nav.tsx`) alone. Staples sits beside Shopping behind the
+Shopping | Staples switch, just as Menus sits beside Recipes. Settings is drawn
+as the user's initial in a ring, filled when it is the tab showing. The active
+tab uses green text and a semibold label. A small green dot on the Shopping icon
+appears when Shopping changes anywhere other than the open Shopping page
+(another member, another device, or an add from Recipes, Staples or Plan), and
+clears when you open Shopping. Each tab remembers the last page it showed, and a
+tap on the tab showing goes back to its own page (its current sub-root for
+Recipes | Menus and Shopping | Staples).
 
 On a phone a tab's own page (Recipes, Menus, Staples, Plan, Shopping, Settings)
 has no brand row: its title is the top of the page, and in the iOS app the
@@ -373,8 +375,8 @@ brand row keeps the logo and Log in or Sign up.
 Pushed pages (Recipe detail, edit, new and Import; Menu detail, edit and new;
 Settings' pages; Upgrade) show floating glass capsules pinned at the top on
 phones, under the status bar in the iOS app with a soft top scroll-edge fade: a
-green `‹ Parent` capsule on the left, and a small centered title pill that fades
-in (150ms opacity, instant with reduced motion) once the page's big serif h1 has
+green `‹ Parent` capsule on the left, and a bare centered title that fades in
+(150ms opacity, instant with reduced motion) once the page's big serif h1 has
 scrolled under the bar. The page declares its parent in its route `handle`
 (`nav`, rules in `app/utils/nav-back.ts`); a tab's own page inside a layout that
 declares one (Settings) declares `nav: null`. Back undoes the last move: it pops

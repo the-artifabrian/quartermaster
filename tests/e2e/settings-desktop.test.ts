@@ -55,9 +55,7 @@ async function titleTops(
 async function settingsLayout(page: Page) {
 	await page.evaluate(() => document.fonts.ready.then(() => {}))
 	return page.evaluate(() => {
-		const insets = [
-			...document.querySelectorAll('#main-content .divide-y.rounded-lg'),
-		]
+		const insets = [...document.querySelectorAll('#main-content .divide-y')]
 		const rows = insets.flatMap((inset) => [
 			...inset.querySelectorAll(
 				':scope > a, :scope > div.flex, :scope > form > button',

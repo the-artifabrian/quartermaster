@@ -263,7 +263,7 @@ export default function HouseholdSettings({
 				<h3 className="text-recipe-section mb-4 font-serif font-medium">
 					Members
 				</h3>
-				<ul className="bg-muted/40 divide-border/50 divide-y rounded-lg">
+				<ul className="divide-border/40 border-border/40 divide-y border-y">
 					{household.members.map((member) => (
 						<MemberRow
 							key={member.id}
@@ -352,7 +352,7 @@ function MemberRow({
 	}, [fetcher.state, fetcher.data])
 
 	return (
-		<li className="flex items-center justify-between p-3">
+		<li className="flex items-center justify-between py-3">
 			<div>
 				<p className="text-item-name font-medium">
 					{memberName}
@@ -421,21 +421,20 @@ function InviteSection({
 				</Button>
 			</createFetcher.Form>
 
-			{newToken ? (
-				<div className="bg-primary-tint mt-4 rounded-md p-4">
-					<p className="mb-2 text-base font-medium">
-						Send this link to the person you’re inviting:
-					</p>
-					<CopyLinkButton token={newToken} />
-				</div>
-			) : null}
-
-			{openInvites.length > 0 ? (
-				<div className="mt-4 flex flex-col gap-2">
+			{newToken || openInvites.length > 0 ? (
+				<div className="mt-6 flex flex-col gap-2">
 					<p className="text-muted-foreground text-label font-semibold">
-						Open invites:
+						Open invites
 					</p>
-					<div className="bg-muted/40 divide-border/50 divide-y rounded-lg">
+					<div className="divide-border/40 border-border/40 divide-y border-y">
+						{newToken ? (
+							<div className="py-3">
+								<p className="mb-2 text-base font-medium">
+									Send this link to the person you’re inviting:
+								</p>
+								<CopyLinkButton token={newToken} />
+							</div>
+						) : null}
 						{openInvites.map((invite) => (
 							<InviteRow key={invite.id} invite={invite} />
 						))}
@@ -575,7 +574,7 @@ function InviteRow({
 	}, [fetcher.state, fetcher.data])
 
 	return (
-		<div className="flex flex-col gap-3 p-3 sm:flex-row sm:flex-wrap sm:items-center">
+		<div className="flex flex-col gap-3 py-3 sm:flex-row sm:flex-wrap sm:items-center">
 			<div className="min-w-0 flex-1">
 				<p className="text-item-name font-medium">Invite link</p>
 				<p className="text-muted-foreground text-label">

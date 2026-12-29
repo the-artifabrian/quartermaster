@@ -230,12 +230,12 @@ export default function ImportData() {
 			</p>
 
 			{results ? (
-				<div className="space-y-4">
-					<div className="bg-muted/40 rounded-lg p-6">
-						<h2 className="text-item-name mb-4 font-semibold">
+				<div className="space-y-6">
+					<div className="border-border/40 border-t pt-5">
+						<h2 className="text-item-name mb-3 font-semibold">
 							Import complete
 						</h2>
-						<div className="space-y-3">
+						<div className="divide-border/40 border-border/40 divide-y border-y">
 							<ResultRow
 								label="Recipes"
 								created={results.recipes.created}
@@ -298,41 +298,18 @@ export default function ImportData() {
 							)}
 						</div>
 					</div>
-					<div className="flex flex-wrap gap-3">
+					<div className="flex flex-wrap items-center gap-3">
 						<Button asChild>
-							<Link to="/recipes">View Recipes</Link>
-						</Button>
-						{results.menus.created > 0 ? (
-							<Button variant="outline" asChild>
-								<Link to="/recipes/menus">View Menus</Link>
-							</Button>
-						) : null}
-						{results.meals.created > 0 || results.mealPlans.created > 0 ? (
-							<Button variant="outline" asChild>
-								<Link to="/plan">View Plan</Link>
-							</Button>
-						) : null}
-						{results.householdIngredients.created > 0 ? (
-							<Button variant="outline" asChild>
-								<Link to="/staples">View Staples</Link>
-							</Button>
-						) : null}
-						{results.shoppingLists.created > 0 ? (
-							<Button variant="outline" asChild>
-								<Link to="/shopping">View Shopping</Link>
-							</Button>
-						) : null}
-						<Button variant="outline" onClick={handleReset}>
-							Import another file
-						</Button>
-						<Button variant="ghost" asChild>
 							<Link to="/settings/profile">Done</Link>
+						</Button>
+						<Button variant="ghost" onClick={handleReset}>
+							Import another file
 						</Button>
 					</div>
 				</div>
 			) : (
 				<>
-					<div className="bg-muted/40 rounded-lg p-6">
+					<div className="border-border/40 border-y py-5">
 						<label className="block">
 							<span className="text-muted-foreground text-label font-semibold">
 								Select export file
@@ -369,12 +346,12 @@ export default function ImportData() {
 					</div>
 
 					{preview && (
-						<div className="mt-4 space-y-4">
-							<div className="bg-muted/40 rounded-lg p-6">
-								<h2 className="text-muted-foreground text-label mb-3 font-semibold">
+						<div className="mt-6 space-y-5">
+							<div>
+								<h2 className="text-muted-foreground text-label mb-2 font-semibold">
 									{preview.isFullExport ? 'Full export' : 'Recipes-only export'}
 								</h2>
-								<div className="space-y-1.5 text-base">
+								<div className="divide-border/40 border-border/40 divide-y border-y text-base">
 									<PreviewRow label="Recipes" count={preview.recipes} />
 									{preview.menus > 0 && (
 										<PreviewRow label="Menus" count={preview.menus} />
@@ -453,9 +430,9 @@ function notRestoredMessage(results: ImportResults) {
 
 function PreviewRow({ label, count }: { label: string; count: number }) {
 	return (
-		<div className="flex justify-between">
+		<div className="flex justify-between py-2.5">
 			<span>{label}</span>
-			<span className="font-medium">{count}</span>
+			<span className="font-medium tabular-nums">{count}</span>
 		</div>
 	)
 }
@@ -475,7 +452,7 @@ function ResultRow({
 	// the label they move under it, and break between each other only if they
 	// don't fit a line either.
 	return (
-		<div className="flex flex-wrap items-center justify-between gap-x-3 text-base">
+		<div className="flex flex-wrap items-center justify-between gap-x-3 py-2.5 text-base">
 			<span>{label}</span>
 			<span className="ml-auto flex flex-wrap justify-end gap-x-3">
 				{created > 0 && (

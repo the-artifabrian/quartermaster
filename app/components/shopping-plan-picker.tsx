@@ -594,7 +594,7 @@ export function ShoppingPlanPicker({
 									{/* The Meal heading is what has to stay put while its
 									    lines scroll, and it carries the day so the calendar
 									    orientation scrolls with it. */}
-									<div className="bg-popover border-border/60 sticky top-0 z-10 flex flex-wrap items-center gap-x-3 border-b">
+									<div className="bg-popover border-border/60 sticky top-0 z-10 flex items-center gap-x-3 border-b">
 										{pickState === 'done' ? (
 											// Nothing left to buy, so no button: a tap that ticked
 											// the salt would make the done check mean "add salt".
@@ -670,19 +670,15 @@ export function ShoppingPlanPicker({
 											/>
 										</button>
 										{hasChangedLine ? (
-											<div className="basis-full pb-2 pl-8 sm:basis-auto sm:p-0">
-												<Button
-													type="button"
-													variant="outline"
-													size="sm"
-													disabled={isRefreshing}
-													onClick={() => refreshChangedMeal(meal.id)}
-													aria-label={`Update ${meal.title} on Shopping`}
-													className="shrink-0"
-												>
-													{isUpdatingMeal ? 'Updating…' : 'Update Shopping'}
-												</Button>
-											</div>
+											<button
+												type="button"
+												disabled={isRefreshing}
+												onClick={() => refreshChangedMeal(meal.id)}
+												aria-label={`Update ${meal.title} on Shopping`}
+												className="text-primary hover:text-primary/80 desktop:min-h-8 ring-ring ring-offset-background flex min-h-11 shrink-0 items-center rounded-sm px-1 text-sm font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:opacity-50"
+											>
+												{isUpdatingMeal ? 'Updating…' : 'Update'}
+											</button>
 										) : null}
 										{pickState === 'done' && (
 											// The muted check says it to the eye; this says it
@@ -696,7 +692,7 @@ export function ShoppingPlanPicker({
 									{isExpanded && (
 										<div
 											id={panelId}
-											className="border-border/60 ml-2.5 border-l pl-4"
+											className="divide-border/30 divide-y pl-8"
 										>
 											{meal.lines.map((line) => {
 												const note = lineNote(line)
@@ -809,11 +805,10 @@ export function ShoppingPlanPicker({
 			trigger={
 				<Button
 					type="button"
-					variant="outline"
+					variant="secondary"
 					size="sm"
 					className={triggerClassName}
 				>
-					<Icon name="calendar" size="sm" />
 					From Plan
 				</Button>
 			}

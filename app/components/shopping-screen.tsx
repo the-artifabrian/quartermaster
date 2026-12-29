@@ -347,8 +347,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 			: null
 	const showWarning = !warningDismissed && warningData != null
 
-	const pickerTrigger =
-		'max-md:bg-muted max-md:hover:bg-muted whitespace-nowrap max-md:border-transparent max-md:px-3'
+	const pickerTrigger = 'whitespace-nowrap'
 
 	return (
 		// On a phone the list ends clear of the add pill: the pill's 48px with
@@ -696,10 +695,6 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 										<h2 className="font-serif text-xl">
 											Everything is checked
 										</h2>
-										<p className="text-muted-foreground mx-auto mt-2 max-w-sm text-base">
-											Clear the checked items when you are home, or add what you
-											forgot.
-										</p>
 										<ClearCheckedControl
 											checked={clearableNext}
 											horizon={NEXT_SHOP}

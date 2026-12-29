@@ -191,7 +191,7 @@ describe('ShoppingListItemCard', () => {
 		expect(group.querySelector('.bg-primary-tint')).not.toBeNull()
 	})
 
-	test('shows subtle provenance cue for 1 Meal and multiple Meals, and places provenance above Delete in menu', async () => {
+	test('keeps provenance out of primary rows and places provenance above Delete in menu', async () => {
 		const sources = [
 			{
 				mealId: 'm1',
@@ -217,7 +217,11 @@ describe('ShoppingListItemCard', () => {
 			}),
 		)
 
-		expect(await screen.findByText('2 Meals')).toBeVisible()
+		expect(
+			await screen.findByRole('group', { name: 'Garlic Shopping item' }),
+		).toBeVisible()
+		expect(screen.queryByText('2 Meals')).toBeNull()
+		expect(screen.queryByText('From Plan')).toBeNull()
 
 		await userEvent.click(screen.getByRole('button', { name: 'Item actions' }))
 		const provenance = await screen.findByTestId('shopping-item-provenance')

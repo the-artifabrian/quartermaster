@@ -25,10 +25,6 @@ import {
 import { isNetworkFailure } from '#app/utils/network-failure.ts'
 import { TabTitle } from '#app/components/ui/title-add-button.tsx'
 import { OfflineErrorBoundary } from '#app/components/offline-error-boundary.tsx'
-import {
-	DemoPlanNudge,
-	OnboardingNudge,
-} from '#app/components/onboarding-nudge.tsx'
 import { Button } from '#app/components/ui/button.tsx'
 import { Icon } from '#app/components/ui/icon.tsx'
 import {
@@ -203,17 +199,12 @@ export async function loader({ request }: Route.LoaderArgs) {
 		}
 	})
 
-	const [shoppingListItemCount, toTryQuickPicks] = await Promise.all([
-		prisma.shoppingListItem.count({
-			where: { list: { householdId } },
-		}),
-		prisma.recipe.findMany({
-			where: { householdId, toTry: true },
-			orderBy: [{ title: 'asc' }, { id: 'asc' }],
-			take: 3,
-			select: { id: true, title: true, totalTime: true, toTry: true },
-		}),
-	])
+	const toTryQuickPicks = await prisma.recipe.findMany({
+		where: { householdId, toTry: true },
+		orderBy: [{ title: 'asc' }, { id: 'asc' }],
+		take: 3,
+		select: { id: true, title: true, totalTime: true, toTry: true },
+	})
 	const quickPickRecipes =
 		toTryQuickPicks.length < 3
 			? [
@@ -238,7 +229,6 @@ export async function loader({ request }: Route.LoaderArgs) {
 		weekStart: serializeDate(weekStart),
 		today,
 		planScope: `${householdId}:${serializeDate(weekStart)}`,
-		shoppingListItemCount,
 	}
 }
 
@@ -333,14 +323,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 
 export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 	useStaleRevalidate(loaderData, { viewOnlyParams: PLAN_VIEW_ONLY_PARAMS })
-	const {
-		meals,
-		quickPickRecipes,
-		weekDays,
-		weekStart,
-		planScope,
-		shoppingListItemCount,
-	} = loaderData
+	const { meals, quickPickRecipes, weekDays, weekStart, planScope } = loaderData
 	const today = loadedToday(loaderData.today)
 
 	const prevWeek = serializeDate(getPreviousWeek(parseDate(weekStart)))
@@ -727,20 +710,6 @@ export default function PlanIndex({ loaderData }: Route.ComponentProps) {
 						</div>
 					)}
 				/>
-
-				<DemoPlanNudge className="mt-4" />
-
-				{meals.length > 0 && shoppingListItemCount === 0 && (
-					<OnboardingNudge
-						nudgeId="generate-shopping-list"
-						icon="cart"
-						title="Shop for these Meals"
-						description="On Shopping, open From Plan and pick the Meals you're shopping for."
-						ctaText="Go to Shopping"
-						ctaHref="/shopping"
-						className="mt-4"
-					/>
-				)}
 			</div>
 		</div>
 	)

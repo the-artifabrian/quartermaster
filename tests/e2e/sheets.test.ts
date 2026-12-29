@@ -348,7 +348,7 @@ test('Edit details is a sheet: Save stores the change and focus goes back to the
 	await sheet.getByLabel('Guests').fill('6')
 	await save.tap()
 	await expect(sheet).toBeHidden(ROUND_TRIP)
-	await expect(mobile.getByText('· 6 guests')).toBeVisible(ROUND_TRIP)
+	await expect(mobile.getByText('6 guests')).toBeVisible(ROUND_TRIP)
 	await expect
 		.poll(
 			fromDb(

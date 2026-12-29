@@ -206,10 +206,10 @@ describe('ShoppingListRoute', () => {
 			await screen.findByRole('heading', { name: 'Everything is checked' }),
 		).toBeVisible()
 		expect(
-			screen.getByText(
+			screen.queryByText(
 				'Clear the checked items when you are home, or add what you forgot.',
 			),
-		).toBeVisible()
+		).toBeNull()
 		expect(
 			screen.getByRole('button', {
 				name: 'Clear 2 checked items from Next shop',

@@ -139,7 +139,7 @@ export default function SharedMenu({ loaderData }: Route.ComponentProps) {
 			className={cn(
 				'container max-w-2xl py-6 md:pb-6',
 				isLoggedIn
-					? 'pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))]'
+					? 'pb-[calc(var(--bottom-nav-total)+1rem)]'
 					: 'pb-[calc(3rem+var(--safe-bottom))]',
 			)}
 		>

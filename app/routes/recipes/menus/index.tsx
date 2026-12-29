@@ -68,7 +68,7 @@ export default function MenusIndex({ loaderData }: Route.ComponentProps) {
 	const { menus } = loaderData
 
 	return (
-		<div className="pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
+		<div className="pb-[calc(var(--bottom-nav-total)+1rem)] md:pb-6">
 			{/* A page title has no rule under it, as on Recipes. */}
 			<div>
 				<TitleRow className="container-grid py-3 md:py-4">

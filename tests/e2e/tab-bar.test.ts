@@ -708,7 +708,9 @@ test.describe('tapping the open tab again', () => {
 		await page.getByRole('link', { name: /Mezze night/ }).click()
 		await expect(page).toHaveURL(`/recipes/menus/${menu.id}`)
 		await page.getByRole('link', { name: /Hummus/ }).click()
-		await expect(page).toHaveURL(`/recipes/${recipe.id}`)
+		await expect(page).toHaveURL(
+			new RegExp(`/recipes/${recipe.id}\\?menuId=${menu.id}&menuItemId=`),
+		)
 		await expect(tab(page, 'Recipes')).toHaveAttribute('href', '/recipes/menus')
 		await tab(page, 'Recipes').click()
 		await expect(page).toHaveURL('/recipes/menus')
@@ -723,11 +725,15 @@ test.describe('tapping the open tab again', () => {
 		// page before looking for the Recipe link.
 		await expect(page).toHaveURL(`/recipes/menus/${menu.id}`)
 		await page.getByRole('link', { name: /Hummus/ }).click()
-		await expect(page).toHaveURL(`/recipes/${recipe.id}`)
+		await expect(page).toHaveURL(
+			new RegExp(`/recipes/${recipe.id}\\?menuId=${menu.id}&menuItemId=`),
+		)
 		await tab(page, 'Shopping').click()
 		await expect(page).toHaveURL('/shopping')
 		await tab(page, 'Recipes').click()
-		await expect(page).toHaveURL(`/recipes/${recipe.id}`)
+		await expect(page).toHaveURL(
+			new RegExp(`/recipes/${recipe.id}\\?menuId=${menu.id}&menuItemId=`),
+		)
 		await tab(page, 'Recipes').click()
 		await expect(page).toHaveURL('/recipes/menus')
 

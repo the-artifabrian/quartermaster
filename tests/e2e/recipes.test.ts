@@ -650,7 +650,9 @@ test('manual Recipe scaling stays multiplier-first and shows known yield as cont
 		await expect(page).toHaveURL(
 			new RegExp(`/recipes/${known.id}\\?scale=1.5$`),
 		)
-		await expect(page.getByText('Makes 18 pieces')).toBeVisible()
+		await expect(
+			page.locator('#main-content').getByText('Makes 18 pieces'),
+		).toBeVisible()
 		await expect(page.getByText('original: 12')).toBeVisible()
 		await page.getByRole('button', { name: 'Original 1×' }).click()
 		await expect(page.getByRole('button', { name: 'Scale 1×' })).toBeVisible()
@@ -887,7 +889,11 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 	})
 	await expect(durationCues).toHaveText(['for 12 minutes', '5 min'])
 	await expect(durationCues.first()).toHaveCSS('font-weight', '600')
-	await expect(durationCues.first()).toHaveCSS('color', 'rgb(31, 90, 61)')
+	await expect(durationCues.first()).toHaveCSS('color', 'rgb(26, 25, 21)')
+	await expect(durationCues.first()).toHaveCSS(
+		'text-decoration-line',
+		'underline',
+	)
 	await expect(temperatureCue).toHaveAttribute('role', 'button')
 	await expect(temperatureCue).toHaveAttribute(
 		'aria-label',
@@ -914,8 +920,9 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 	await expect(step.getByRole('tooltip')).not.toBeVisible()
 	await temperatureCue.focus()
 	await temperatureCue.press('Enter')
-	await expect(step.getByRole('tooltip')).toBeVisible()
+	await expect(step.getByTestId('inline-temperature-alt')).toHaveText('(205°C)')
 	await temperatureCue.press('Escape')
+	await expect(step.getByTestId('inline-temperature-alt')).toBeHidden()
 
 	await step.click({ position: { x: 8, y: 8 } })
 	await expect(step.getByRole('checkbox')).toHaveAttribute(
@@ -923,7 +930,8 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 		'true',
 	)
 	// On a phone a finished step fades, cues and all, without a strike.
-	for (const cue of [durationCues.first(), temperatureCue]) {
+	const checkedTemperatureCue = step.locator('[data-cooking-cue="temperature"]')
+	for (const cue of [durationCues.first(), checkedTemperatureCue]) {
 		await expect(cue).toHaveCSS('text-decoration-line', 'none')
 		await expect(cue).toHaveCSS('color', 'rgb(118, 115, 107)')
 	}
@@ -945,7 +953,7 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 
 	await page.setViewportSize({ width: 1024, height: 800 })
 	await expect(durationCues.first()).toHaveCSS('font-weight', '600')
-	await expect(temperatureCue).toHaveCSS('font-weight', '500')
+	await expect(checkedTemperatureCue).toHaveCSS('font-weight', '500')
 	// Wider, a finished step still strikes its text.
 	await expect(durationCues.first()).toHaveCSS(
 		'text-decoration-line',
@@ -1066,7 +1074,9 @@ test('a scaled Recipe counts its loaves, eggs and pinches in the plural, and bac
 	await multiplier.press('Enter')
 	await expect(page).toHaveURL(new RegExp(`/recipes/${recipe.id}\\?scale=2$`))
 
-	await expect(page.getByText('Makes 2 loaves')).toBeVisible()
+	await expect(
+		page.locator('#main-content').getByText('Makes 2 loaves'),
+	).toBeVisible()
 	await expect(row('egg')).toHaveText('2 eggs')
 	await expect(row('salt')).toHaveText('2 pinches salt')
 	await expect(row('plain flour')).toHaveText('380 g plain flour')

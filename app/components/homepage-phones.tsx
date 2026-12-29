@@ -47,8 +47,9 @@ type MockMeal = {
 }
 
 /**
- * Today on a phone's Plan: breakfast eaten, then dinner with a photo so the
- * hero immediately feels warm and cookbook-like.
+ * Today on a phone's Plan: breakfast eaten, dinner with a photo so the hero
+ * feels warm and cookbook-like, and a snack below so the hero's cut runs
+ * through a third Meal with no bare screen showing.
  */
 const todaysMeals: MockMeal[] = [
 	{
@@ -61,6 +62,11 @@ const todaysMeals: MockMeal[] = [
 		time: '7:00 PM',
 		photo: lemonChickenPhoto,
 		dishes: [{ name: 'Lemon chicken traybake' }],
+	},
+	{
+		label: 'Snack',
+		time: '3:30 PM',
+		dishes: [{ name: 'Banana bread' }],
 	},
 ]
 
@@ -459,21 +465,21 @@ export function RecipePhone({ scale, className }: PhoneProps) {
 			className={className}
 			label="A Recipe on a phone: Miso-glazed salmon, scaled to 2×, two ingredients checked off, and its first steps"
 		>
-			{/* The nav bar (NavBar), 44px over the header's hairline: Back, then
-			    the page's own buttons. */}
-			<div className="bg-card border-border/50 shrink-0 border-b">
+			{/* The nav bar (NavBar), floating warm-vellum Liquid Glass capsules:
+			    Back on the left, the page's own actions grouped on the right. */}
+			<div className="shrink-0">
 				<div
 					className={cn(
 						'grid h-11 grid-cols-[max-content_1fr_max-content] items-center',
 						page,
 					)}
 				>
-					<span className="text-primary -ml-3 flex min-h-11 items-center gap-0.5 px-2 pl-1 text-[17px] leading-none">
+					<span className="qm-glass text-primary -ml-2.5 box-border flex min-h-11 items-center gap-0.5 rounded-full pr-2 pl-1 text-[17px] leading-none">
 						<Icon name="chevron-left" className="size-6 shrink-0" />
 						Recipes
 					</span>
 					<span />
-					<span className="-mr-[11px] flex items-center">
+					<span className="qm-glass -mr-[11px] box-border flex h-11 items-center rounded-full">
 						{(
 							['heart-filled', 'bookmark', 'dots-horizontal'] as IconName[]
 						).map((name) => (
@@ -750,7 +756,7 @@ export function ShoppingPhone({
 			</div>
 			{/* The floating add pill, above the tab bar. */}
 			<div className="absolute right-0 bottom-0 flex justify-end px-4 py-3">
-				<span className="bg-card text-foreground border-border shadow-warm-md flex h-12 items-center gap-2 rounded-full border pr-5 pl-4 text-base font-medium dark:border-white/20">
+				<span className="qm-glass text-foreground flex h-12 items-center gap-2 rounded-full pr-5 pl-4 text-base font-medium">
 					<Icon name="plus" className="text-primary size-4" />
 					Add an item
 				</span>

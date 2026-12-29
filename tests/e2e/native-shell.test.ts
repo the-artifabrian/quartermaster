@@ -272,23 +272,21 @@ for (const theme of ['light', 'dark'] as const) {
 test.describe('the tab bar in the iOS app', () => {
 	test.use({ userAgent: SHELL_UA, viewport: { width: 390, height: 844 } })
 
-	test('the tab bar leaves 18pt of the home indicator inset under its row', async ({
+	test('the tab bar floats as a 60px pill leaving 16pt inset plus 10px lift', async ({
 		page,
 		login,
 	}) => {
 		await setHomeIndicatorInset(page, 34)
 		await login()
 		await page.goto('/plan')
-		// The 54pt row, its 1px top border, and 18pt of the 34pt inset.
+		// The 60px pill, 10px lift, and 16pt of the 34pt home indicator inset.
 		const bar = (await page.locator('[data-bottom-nav]').boundingBox())!
-		expect(bar.height).toBe(73)
-		// The icons sit as far below the bar's edge as the labels sit above the
-		// home indicator, whose top is 13pt from the screen edge.
-		const plan = page.getByRole('link', { name: 'Plan' })
-		const icon = (await plan.locator('svg').boundingBox())!
-		const label = (await plan.getByText('Plan').boundingBox())!
-		expect(icon.y - bar.y).toBe(9)
-		expect(bar.y + bar.height - 13 - (label.y + label.height)).toBe(9)
+		expect(bar.height).toBe(86)
+		const pill = (await page.locator('[data-bottom-nav-pill]').boundingBox())!
+		expect(pill.height).toBe(60)
+		expect(pill.width).toBeLessThan(390)
+		// Pill bottom sits 26px above the screen bottom, clear of the 13pt indicator.
+		expect(Math.round(844 - (pill.y + pill.height))).toBe(26)
 		await expectNoActiveTabUnderline(page)
 	})
 
@@ -311,11 +309,11 @@ test.describe('the tab bar in the iOS app', () => {
 		).toBeGreaterThanOrEqual(59)
 		expect(
 			(await page.locator('[data-bottom-nav]').boundingBox())?.height,
-		).toBe(73)
-		// A pushed page: the 44pt nav bar, its 1px border, and the status bar
-		// above it.
+		).toBe(86)
+		// A pushed page: the 44pt floating glass nav bar and the status bar
+		// above it (no bottom hairline on phones).
 		await page.goto('/settings/profile/household')
-		expect((await page.getByRole('banner').boundingBox())?.height).toBe(104)
+		expect((await page.getByRole('banner').boundingBox())?.height).toBe(103)
 	})
 
 	test("the larger of env() and the shell's inset wins, so a stale shell value cannot shrink the layout", async ({
@@ -328,19 +326,19 @@ test.describe('the tab bar in the iOS app', () => {
 		await page.goto('/plan')
 		expect(
 			(await page.locator('[data-bottom-nav]').boundingBox())?.height,
-		).toBe(73)
+		).toBe(86)
 	})
 
-	test('with no home indicator inset, the tab bar is its row alone', async ({
+	test('with no home indicator inset, the tab bar is its 60px pill plus 10px lift', async ({
 		page,
 		login,
 	}) => {
 		await createShoppingList(await login())
 		await openShopping(page)
-		// The 54pt row and its 1px top border; the inset stops at 0.
+		// The 60px pill and 10px lift; the inset stops at 0.
 		expect(
 			(await page.locator('[data-bottom-nav]').boundingBox())?.height,
-		).toBe(55)
+		).toBe(70)
 		await expectSheetCoversTabBar(page, 0)
 	})
 
@@ -421,10 +419,10 @@ test.describe('in a browser', () => {
 		expect((await page.getByRole('banner').boundingBox())?.height).toBe(53)
 		await page.goto('/plan')
 		expect((await page.getByRole('banner').boundingBox())?.height).toBe(0)
-		// The 64px row, its 1px top border, and the whole 34pt inset.
+		// The 60px floating pill, 10px lift, and the whole 34pt inset.
 		expect(
 			(await page.locator('[data-bottom-nav]').boundingBox())?.height,
-		).toBe(99)
+		).toBe(104)
 		await expectNoActiveTabUnderline(page)
 	})
 
@@ -448,7 +446,7 @@ test.describe('in the iOS app on a phone', () => {
 		userAgent: SHELL_UA,
 	})
 
-	test('the nav bar and the status bar strip are opaque, the strip the color of what is under it', async ({
+	test('pushed pages float glass capsules over a transparent strip while tab roots stay opaque', async ({
 		page,
 		login,
 	}) => {
@@ -460,22 +458,27 @@ test.describe('in the iOS app on a phone', () => {
 				'1') === '1'
 		const colors = () =>
 			page.evaluate(() => {
-				const bg = (selector: string) =>
-					getComputedStyle(document.querySelector(selector)!).backgroundColor
+				const bg = (selector: string) => {
+					const el = document.querySelector(selector)
+					return el ? getComputedStyle(el).backgroundColor : ''
+				}
+				const back = document.querySelector('[data-nav-back]')
 				return {
 					header: bg('[data-site-header]'),
 					strip: bg('[data-status-bar-backdrop]'),
 					page: bg('body'),
+					backBlur: back ? getComputedStyle(back).backdropFilter : '',
 				}
 			})
 		await login()
-		// A pushed page: the strip is the nav bar's color.
+		// A pushed page: transparent header & status bar strip with glass Back capsule.
 		await page.goto('/settings/profile/household')
 		const pushed = await colors()
-		expect(opaque(pushed.header)).toBe(true)
+		expect(opaque(pushed.header)).toBe(false)
 		expect(pushed.strip).toBe(pushed.header)
+		expect(pushed.backBlur).toContain('blur(')
 
-		// A tab's page has no brand row: the strip is the page's color.
+		// A tab's page has no brand row: the strip is the page's opaque color.
 		await page.goto('/plan')
 		const tab = await colors()
 		expect(opaque(tab.strip)).toBe(true)

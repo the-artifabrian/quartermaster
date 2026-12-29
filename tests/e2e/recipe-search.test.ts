@@ -47,7 +47,7 @@ for (const width of [390, 1280]) {
 		if (width === 390)
 			await expect(
 				page.getByRole('button', { name: 'Toggle filters' }),
-			).toHaveAttribute('aria-expanded', 'true')
+			).toHaveAttribute('aria-expanded', 'false')
 		await reset.focus()
 		await reset.press('Enter')
 		await expect(page).toHaveURL(/\/recipes\?sort=alphabetical$/)

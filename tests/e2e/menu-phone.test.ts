@@ -121,7 +121,7 @@ const bar = (page: Page) => page.locator('[data-nav-bar]')
 const share = (scope: Locator | Page) =>
 	scope.getByRole('button', { name: 'Share', exact: true })
 const edit = (scope: Locator | Page) =>
-	scope.getByRole('link', { name: 'Edit', exact: true })
+	scope.getByRole('link', { name: 'Edit Menu', exact: true })
 const main = (page: Page) => page.locator('#main-content')
 
 async function box(locator: Locator) {
@@ -195,7 +195,7 @@ test('the nav bar holds Share and Edit, in the page the server sends, and the pa
 		html.indexOf('</header>'),
 	)
 	expect(barHtml).toContain('aria-label="Share"')
-	expect(barHtml).toContain('aria-label="Edit"')
+	expect(barHtml).toContain('aria-label="Edit Menu"')
 	expect(barHtml).toContain(`href="/recipes/menus/${menu.id}/edit"`)
 
 	await page.goto(`/recipes/menus/${menu.id}`)
@@ -213,7 +213,7 @@ test('the nav bar holds Share and Edit, in the page the server sends, and the pa
 		const nodes = [
 			document.querySelector('[data-nav-back]')!,
 			document.querySelector('[data-nav-bar] button[aria-label="Share"]')!,
-			document.querySelector('[data-nav-bar] a[aria-label="Edit"]')!,
+			document.querySelector('[data-nav-bar] a[aria-label="Edit Menu"]')!,
 			document.querySelector('#main-content h1')!,
 		]
 		return nodes
@@ -546,8 +546,11 @@ test('a Menu’s page, its Add to Plan sheet and its shared page set their text 
 			'font-size',
 			'32px',
 		)
+		await expect(main(visitor).getByText(/^Shared on/)).toHaveCSS(
+			'font-size',
+			'14px',
+		)
 		for (const small of [
-			/^Shared on/,
 			'Usually for 8 guests',
 			'Save your own copy of this Menu and its Recipes.',
 			'Recipe unavailable',
@@ -557,20 +560,22 @@ test('a Menu’s page, its Add to Plan sheet and its shared page set their text 
 				'13.5px',
 			)
 		}
-		const save = await box(
-			visitor.getByRole('link', { name: 'Save to your Menus' }),
-		)
-		// As wide as the title's column.
 		const column = await box(visitor.getByRole('heading', { level: 1 }))
-		expect(save.height).toBe(48)
-		expect(save.x).toBe(column.x)
-		expect(save.width).toBe(column.width)
+		for (const label of ['Sign up', 'Log in']) {
+			const cta = await box(
+				main(visitor).getByRole('link', { name: label, exact: true }),
+			)
+			// As wide as the title's column.
+			expect(cta.height).toBe(48)
+			expect(cta.x).toBe(column.x)
+			expect(cta.width).toBe(column.width)
+		}
 		const shared = await textSizes(visitor)
 		for (const found of [onPage, inSheet, shared]) {
 			// Each reading saw the small text this page sets.
 			expect(found).toHaveProperty(['13.5px'])
 			expect(found).not.toHaveProperty(['12px'])
-			expect(found).not.toHaveProperty(['14px'])
+			if (found !== shared) expect(found).not.toHaveProperty(['14px'])
 			expect(found).not.toHaveProperty(['15px'])
 		}
 	} finally {

@@ -354,7 +354,7 @@ export function ShoppingListRoute({ loaderData }: Route.ComponentProps) {
 		// On a phone the list ends clear of the add pill: the pill's 48px with
 		// 12px under it reach 60px above the tab bar, and 20px more spare the
 		// last row's dots and Later's heading.
-		<div className="pb-[calc(var(--bottom-nav-h)+var(--bottom-nav-inset)+5rem)] md:pb-6">
+		<div className="pb-[calc(var(--bottom-nav-total)+5rem)] md:pb-6">
 			{!isDemo && <ShoppingListLiveRefresh />}
 			{checks.notices.length > 0 && (
 				<div className="container-narrow md:container-form pt-3">

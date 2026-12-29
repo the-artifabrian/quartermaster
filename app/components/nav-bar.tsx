@@ -307,7 +307,10 @@ function PageActions({
 	data: unknown
 }) {
 	return (
-		<div data-nav-actions="" className="-mr-[11px] flex items-center md:hidden">
+		<div
+			data-nav-actions=""
+			className="max-md:qm-glass -mr-[11px] box-border flex items-center max-md:h-11 max-md:rounded-full max-md:px-0 md:hidden"
+		>
 			<Actions data={data} />
 		</div>
 	)
@@ -356,7 +359,7 @@ function useActionsOnScreen(actions: NavActions | undefined, loaded: boolean) {
 }
 
 const barTextButton =
-	'text-primary flex min-h-11 items-center rounded-md px-2 text-[17px] leading-none transition-opacity active:opacity-60'
+	'text-primary flex min-h-11 items-center rounded-md px-2 text-[17px] leading-none transition-[opacity,transform] active:scale-[0.96] active:opacity-70'
 
 // With a mouse on a wide screen an edit screen's Cancel and Save are buttons
 // at the end of its title's row (see NavBar), drawn as the shared Button:
@@ -539,7 +542,12 @@ export function NavBar({
 						// margin it hangs into the gutter by; a cap at the column's
 						// width would cut its label by that much.
 						pageActions && 'max-md:max-w-none',
-						editing ? cn('-ml-2', deskCancel) : '-ml-3 gap-0.5 pl-1',
+						editing
+							? cn(
+									'max-md:qm-glass -ml-2 box-border max-md:rounded-full max-md:px-3',
+									deskCancel,
+								)
+							: 'max-md:qm-glass -ml-3 box-border gap-0.5 pl-1 max-md:-ml-2.5 max-md:rounded-full max-md:pr-2 max-md:pl-1',
 					)}
 				>
 					{editing ? (
@@ -563,7 +571,10 @@ export function NavBar({
 				// The text is generated content, so it does not repeat the h1 for
 				// assistive tech or text search.
 				className={cn(
-					'text-foreground min-w-0 truncate text-[17px] font-semibold opacity-0 transition-opacity duration-150 ease-out before:content-[attr(data-nav-title)] data-shown:opacity-100 motion-reduce:transition-none md:max-w-md',
+					'text-foreground pointer-events-none min-w-0 truncate text-[17px] font-semibold opacity-0 transition-opacity duration-150 ease-out before:content-[attr(data-nav-title)] data-shown:opacity-100 motion-reduce:transition-none max-md:max-w-full max-md:justify-self-center max-md:text-sm md:max-w-md',
+					!pageActions &&
+						Boolean(title) &&
+						'max-md:data-shown:qm-glass max-md:rounded-full max-md:px-2.5 max-md:py-1',
 					pageActions && 'max-md:text-center',
 					editing && 'desktop:hidden',
 				)}
@@ -584,7 +595,7 @@ export function NavBar({
 						data-nav-save=""
 						className={cn(
 							barTextButton,
-							'-mr-2 font-semibold disabled:opacity-40',
+							'max-md:qm-glass desktop:disabled:opacity-40 max-md:disabled:text-primary/40 -mr-2 box-border font-semibold max-md:rounded-full max-md:px-3',
 							deskSave,
 						)}
 					>

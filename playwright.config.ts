@@ -13,7 +13,11 @@ export default defineConfig({
 	retries: process.env.CI ? 2 : 0,
 	// GitHub's runners for public repos have 4 vCPUs.
 	workers: process.env.CI ? 4 : undefined,
-	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'html',
+	reporter: process.env.CI
+		? process.env.PLAYWRIGHT_SHARD === '1'
+			? [['list'], ['blob']]
+			: [['list'], ['html', { open: 'never' }]]
+		: 'html',
 	use: {
 		baseURL: `http://localhost:${PORT}/`,
 		trace: 'on-first-retry',

@@ -527,14 +527,16 @@ function App() {
 							<div className="flex min-h-screen flex-col justify-between">
 								{isNativeShell ? (
 									// Content scrolls under the status bar behind an opaque strip
-									// the color of what sits under it: the header or nav bar, or
-									// on a phone's tab page, the page itself.
+									// the color of what sits under it: on a phone's tab page, the
+									// page itself; on a pushed phone page, transparent so the
+									// soft top scroll-edge fade blends beneath the status bar.
 									<div
 										aria-hidden="true"
 										data-status-bar-backdrop=""
 										className={cn(
 											'bg-card pointer-events-none fixed inset-x-0 top-0 z-50 h-(--safe-top) print:hidden',
 											tabRoot && 'max-md:bg-background',
+											navBar && 'max-md:bg-transparent',
 										)}
 									/>
 								) : null}
@@ -543,12 +545,12 @@ function App() {
 									data-site-header=""
 									data-pushed={navBar ? '' : undefined}
 									data-edit-screen={editScreen ? '' : undefined}
-									// A pushed page's bar stays pinned on phones too, opaque, so its
-									// title has somewhere to show once the page's own scrolls away.
+									// A pushed page's bar stays pinned on phones too, floating as
+									// glass capsules over a soft top edge fade.
 									className={cn(
 										'border-border/50 z-40 border-b',
 										navBar
-											? 'bg-card sticky top-0'
+											? 'bg-card sticky top-0 max-md:border-b-0 max-md:bg-transparent'
 											: 'bg-card md:sticky md:top-0',
 										// Only the demo banner (and the status bar inset in the iOS
 										// app) is left of it there.

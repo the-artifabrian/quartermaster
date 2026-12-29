@@ -266,14 +266,13 @@ export function ShoppingAddBar({
 			    toasts sit above it (tailwind.css, "Undo toasts"). */}
 			<div
 				data-shopping-add-bar=""
-				className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+var(--bottom-nav-inset)+1px)] z-45 flex justify-end px-4 py-3"
+				className="pointer-events-none fixed inset-x-0 bottom-(--bottom-nav-total) z-45 flex justify-end px-4 py-3"
 			>
 				<button
 					type="button"
 					aria-haspopup="dialog"
 					onClick={openSheet}
-					// In dark the card is close to the page, so the edge is lighter.
-					className="bg-card text-foreground border-border shadow-warm-md pointer-events-auto flex h-12 items-center gap-2 rounded-full border pr-5 pl-4 text-base font-medium transition-[scale] duration-150 ease-(--ease-micro) select-none active:scale-[0.97] dark:border-white/20"
+					className="qm-glass text-foreground pointer-events-auto flex h-12 items-center gap-2 rounded-full pr-5 pl-4 text-base font-medium transition-[scale] duration-150 ease-(--ease-micro) select-none active:scale-[0.96]"
 				>
 					<Icon name="plus" size="sm" className="text-primary" />
 					Add an item

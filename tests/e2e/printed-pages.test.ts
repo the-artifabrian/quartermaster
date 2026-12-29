@@ -319,7 +319,7 @@ test.describe('a printed Plan', () => {
 		await expect(page.getByTestId('desktop-plan')).toBeVisible()
 		await expect(page.getByTestId('mobile-plan')).toBeHidden()
 		await expect(
-			page.locator('#main-content p').filter({ hasText: range }),
+			page.locator('#main-content p').filter({ hasText: range, visible: true }),
 		).toBeVisible()
 		// What is left to see in the page: the Recipes' names, as links.
 		expect(await shownControls(page)).toEqual([
@@ -407,9 +407,6 @@ test.describe('a printed Plan', () => {
 			page.getByRole('link', { name: 'Previous week' }),
 		).toBeVisible()
 		await expect(page.getByRole('link', { name: 'Next week' })).toBeVisible()
-		await expect(
-			page.getByRole('button', { name: /^Add Meal to / }).first(),
-		).toBeVisible()
 		await expect(
 			day.getByRole('button', { name: 'Add Meal', exact: true }),
 		).toBeVisible()

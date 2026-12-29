@@ -871,7 +871,9 @@ export function MealPlanCalendar({
 			{/* When provided, the phone tab title + week range scroll away above
 			    the compact pinned day strip. */}
 			{renderScrollHeader ? (
-				<div className="md:hidden">{renderScrollHeader(titleAction)}</div>
+				<div className="md:hidden print:hidden">
+					{renderScrollHeader(titleAction)}
+				</div>
 			) : null}
 
 			{/* On a phone only the compact day strip (with optional < > edge

@@ -159,7 +159,9 @@ test('a Recipe opened from a Menu goes back to the Menu', async ({
 	await hydrated(page.getByRole('link', { name: /Hummus/ }))
 	const menuIdx = await historyIdx(page)
 	await page.getByRole('link', { name: /Hummus/ }).tap()
-	await expect(page).toHaveURL(`/recipes/${recipe.id}`)
+	await expect(page).toHaveURL(
+		new RegExp(`/recipes/${recipe.id}\\?menuId=${menu.id}&menuItemId=`),
+	)
 
 	// Hold the Menu's data, so the Recipe stays up while the pop loads.
 	let release = () => {}
@@ -260,7 +262,9 @@ test('a page opened from a scrolled page does not start with its title in the ba
 		requestAnimationFrame(sample)
 	})
 	await link.tap()
-	await expect(page).toHaveURL(`/recipes/${last.id}`)
+	await expect(page).toHaveURL(
+		new RegExp(`/recipes/${last.id}\\?menuId=${menu.id}&menuItemId=`),
+	)
 	await expect(
 		page.getByRole('heading', { level: 1, name: last.title }),
 	).toBeVisible()
@@ -674,7 +678,9 @@ test('a Recipe opened from the Plan goes back to the Plan where it was', async (
 	await hydrated(last)
 	const planIdx = await historyIdx(page)
 	await last.tap()
-	await expect(page).toHaveURL(`/recipes/${recipes[11]!.id}`)
+	await expect(page).toHaveURL(
+		new RegExp(`/recipes/${recipes[11]!.id}\\?mealId=.*&mealItemId=`),
+	)
 
 	await backButton(page, 'Plan').tap()
 	await expect(page).toHaveURL(/\/plan/)
@@ -686,7 +692,9 @@ test('a Recipe opened from the Plan goes back to the Plan where it was', async (
 	const afterBack = await scrollY(page)
 	expect(afterBack).toBeGreaterThan(0)
 	await page.goForward()
-	await expect(page).toHaveURL(`/recipes/${recipes[11]!.id}`)
+	await expect(page).toHaveURL(
+		new RegExp(`/recipes/${recipes[11]!.id}\\?mealId=.*&mealItemId=`),
+	)
 	await page.goBack()
 	await expect(page).toHaveURL(/\/plan/)
 	await expect.poll(() => scrollY(page)).toBeGreaterThan(afterBack - 5)
@@ -779,6 +787,13 @@ test('Return in an ingredient or a Menu builder field does not save; in a Recipe
 	expect(await prisma.recipe.count({ where: { title: 'Return pasta' } })).toBe(
 		0,
 	)
+	// Remove the empty row that Enter in the ingredient name appended so the
+	// title's Enter test exercises saving cleanly.
+	const removeButtons = page.getByRole('button', {
+		name: 'Remove ingredient',
+		exact: true,
+	})
+	if ((await removeButtons.count()) > 1) await removeButtons.nth(1).click()
 	// The title saves on Return, as it did when the form had its own Save.
 	await title.press('Enter')
 	await expect(page).toHaveURL(/\/recipes\/(?!new)[^/]+$/)

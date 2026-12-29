@@ -1038,7 +1038,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 			{/* Full width on a screen: the Recipes layout is a flex column, where
 			    a short Recipe's auto margins would shrink it to its content and
 			    leave the photo and Add to Plan short of the edges. */}
-			<div className="container-content phone:w-full wide:w-full pt-4 pb-[calc(var(--bottom-nav-h)+5.25rem+var(--bottom-nav-inset))] md:pt-6 md:pb-20 lg:pb-6 print:pt-0 print:pb-0">
+			<div className="container-content phone:w-full wide:w-full pt-4 pb-[calc(var(--bottom-nav-total)+5.25rem)] md:pt-6 md:pb-20 lg:pb-6 print:pt-0 print:pb-0">
 				{importNeedsLook && imported ? (
 					<ImportedRecipeNotice
 						recipeId={recipe.id}

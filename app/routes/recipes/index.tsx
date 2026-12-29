@@ -474,7 +474,7 @@ export default function RecipesIndex({ loaderData }: Route.ComponentProps) {
 	const displayRecipes = recipes
 
 	return (
-		<div className="pb-[calc(var(--bottom-nav-h)+1rem+var(--bottom-nav-inset))] md:pb-6">
+		<div className="pb-[calc(var(--bottom-nav-total)+1rem)] md:pb-6">
 			<div>
 				<TitleRow className="container-grid py-3 max-md:pb-0 md:py-4">
 					<LibraryTitle active="recipes" className="md:hidden" />

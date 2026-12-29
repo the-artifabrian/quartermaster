@@ -272,7 +272,7 @@ test('Plan meal and Add Meal controls take taps around their drawn edges', async
 	await lunch.tap()
 	await expect(lunch).toHaveAttribute('aria-pressed', 'true')
 	await expect(
-		composer.getByRole('textbox', { name: 'Search Recipes and Menus' }),
+		composer.getByRole('searchbox', { name: 'Search Recipes and Menus' }),
 	).toBeVisible()
 	await expectThumbSized(composer.getByRole('tab', { name: 'Text' }))
 })

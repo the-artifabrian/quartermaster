@@ -112,31 +112,19 @@ export function IngredientList({
 								}
 							}}
 						>
-							{/* A phone draws Shopping's circle on the content edge, and a
-							    checked row fades without a strike. */}
+							{/* Quiet round check on every width; a checked row fades without a strike. */}
 							<CheckCircle
 								checked={isChecked}
 								data-ingredient-check=""
-								className="phone:flex hidden"
+								className="print:hidden"
 							/>
-							<span
-								className={cn(
-									'phone:hidden flex size-6 shrink-0 items-center justify-center rounded border transition-colors print:hidden',
-									isChecked
-										? 'border-primary-fill bg-primary-fill text-primary-foreground'
-										: 'border-control-edge bg-muted/30',
-								)}
-							>
-								{isChecked && <Icon name="check" className="size-4" />}
-							</span>
 							<span
 								id={textId}
 								data-ingredient-text=""
 								className={cn(
 									// A long word breaks rather than widen the page.
 									'phone:py-2.5 wide:py-[11.5px] min-w-0 flex-1 wrap-anywhere transition-colors',
-									isChecked &&
-										'text-faint decoration-faint/60 phone:no-underline line-through',
+									isChecked && 'text-faint',
 								)}
 							>
 								{metricResult ? (
@@ -169,7 +157,7 @@ export function IngredientList({
 											to={`/recipes/${ingredient.linkedRecipeId}`}
 											className={cn(
 												'text-primary decoration-primary/30 hover:decoration-primary/60 underline underline-offset-2',
-												isChecked && 'text-faint phone:decoration-faint/60',
+												isChecked && 'text-faint',
 											)}
 											onClick={(e) => e.stopPropagation()}
 										>

@@ -259,9 +259,9 @@ export function MealDishSwitcher({
 			aria-label="Meal dishes"
 			data-testid="meal-dish-switcher"
 			style={{ top: stickyTop }}
-			className="bg-background border-border/60 phone:-mt-4 phone:mb-0 wide:mx-0 wide:px-0 sticky z-30 -mx-4 mb-4 flex items-center border-b px-4 py-1.5 sm:-mx-8 sm:px-8 print:hidden"
+			className="bg-background border-border/60 phone:-mt-4 phone:mb-0 wide:mx-0 wide:px-0 sticky z-30 -mx-4 mb-4 flex items-center border-b px-4 sm:-mx-8 sm:px-8 print:hidden"
 		>
-			<div className="-m-1 flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden">
+			<div className="-mx-1 flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-5 overflow-x-auto px-1 [&::-webkit-scrollbar]:hidden">
 				{mealContext.items.map((item) => {
 					const active = activeItem
 						? item.id === activeItem.id
@@ -275,19 +275,24 @@ export function MealDishSwitcher({
 							state={location.state}
 							aria-current={active ? 'page' : undefined}
 							className={cn(
-								'desktop:min-h-9 flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap transition-colors',
+								'desktop:min-h-10 focus-visible:ring-ring relative flex min-h-11 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
 								active
-									? 'border-primary/30 bg-primary-tint text-primary font-medium'
-									: 'border-border bg-card text-foreground hover:bg-muted',
-								cooked && !active && 'text-muted-foreground',
+									? 'text-foreground after:bg-foreground font-semibold after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px]'
+									: 'text-muted-foreground hover:text-foreground font-normal',
 							)}
 						>
 							{cooked ? (
-								<Icon name="check" className="text-primary size-3.5 shrink-0" />
+								<Icon
+									name="check"
+									className={cn(
+										'size-3.5 shrink-0',
+										active ? 'text-foreground' : 'text-faint',
+									)}
+								/>
 							) : null}
 							<span className="max-w-[14rem] truncate">{item.recipeTitle}</span>
 							{item.scaleMultiplier !== 1 ? (
-								<span className="text-muted-foreground text-xs tabular-nums">
+								<span className="text-muted-foreground text-xs font-normal tabular-nums">
 									{formatScaleMultiplier(item.scaleMultiplier)}×
 								</span>
 							) : null}
@@ -325,9 +330,9 @@ export function MenuDishSwitcher({
 			aria-label="Menu dishes"
 			data-testid="menu-dish-switcher"
 			style={{ top: stickyTop }}
-			className="bg-background border-border/60 phone:-mt-4 phone:mb-0 wide:mx-0 wide:px-0 sticky z-30 -mx-4 mb-4 flex items-center border-b px-4 py-1.5 sm:-mx-8 sm:px-8 print:hidden"
+			className="bg-background border-border/60 phone:-mt-4 phone:mb-0 wide:mx-0 wide:px-0 sticky z-30 -mx-4 mb-4 flex items-center border-b px-4 sm:-mx-8 sm:px-8 print:hidden"
 		>
-			<div className="-m-1 flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1.5 overflow-x-auto p-1 [&::-webkit-scrollbar]:hidden">
+			<div className="-mx-1 flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-5 overflow-x-auto px-1 [&::-webkit-scrollbar]:hidden">
 				{menuContext.items.map((item) => {
 					const active = activeItem
 						? item.id === activeItem.id
@@ -340,15 +345,15 @@ export function MenuDishSwitcher({
 							state={location.state}
 							aria-current={active ? 'page' : undefined}
 							className={cn(
-								'desktop:min-h-9 flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap transition-colors',
+								'desktop:min-h-10 focus-visible:ring-ring relative flex min-h-11 shrink-0 items-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:rounded-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
 								active
-									? 'border-primary/30 bg-primary-tint text-primary font-medium'
-									: 'border-border bg-card text-foreground hover:bg-muted',
+									? 'text-foreground after:bg-foreground font-semibold after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px]'
+									: 'text-muted-foreground hover:text-foreground font-normal',
 							)}
 						>
 							<span className="max-w-[14rem] truncate">{item.recipeTitle}</span>
 							{item.scaleMultiplier != null && item.scaleMultiplier !== 1 ? (
-								<span className="text-muted-foreground text-xs tabular-nums">
+								<span className="text-muted-foreground text-xs font-normal tabular-nums">
 									{formatScaleMultiplier(item.scaleMultiplier)}×
 								</span>
 							) : null}

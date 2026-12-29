@@ -1192,9 +1192,10 @@ describe('RecipeTimerTray UI', () => {
 			</MemoryRouter>,
 		)
 
-		expect(screen.getByTestId('recipe-timer-count-badge')).toHaveTextContent(
-			'+1',
-		)
+		const countBadge = screen.getByTestId('recipe-timer-count-badge')
+		expect(countBadge).toHaveTextContent('+1')
+		expect(countBadge.className).not.toContain('bg-primary-tint')
+		expect(countBadge.className).toContain('tabular-nums')
 		expect(screen.queryByTestId('recipe-timer-pill')).toBeNull()
 
 		// Web done timer auto-expands and shows Stop (not Dismiss icon)
@@ -1223,5 +1224,64 @@ describe('RecipeTimerTray UI', () => {
 		expect(stopBtn).toHaveTextContent('Stop')
 		fireEvent.click(stopBtn)
 		expect(onDismissDone).toHaveBeenCalledWith('t1')
+	})
+
+	test('focused row exposes group role and re-focuses on seq bump; Escape collapses tray', () => {
+		const t1 = makeTimer({ id: 't1', label: 'Step 1 · 5 min' })
+		const onExpandedChange = vi.fn()
+		const focusSpy = vi.spyOn(HTMLElement.prototype, 'focus')
+		const scrollSpy = vi.fn()
+		const origScroll = HTMLElement.prototype.scrollIntoView
+		HTMLElement.prototype.scrollIntoView = scrollSpy
+		try {
+			const { rerender } = render(
+				<MemoryRouter initialEntries={['/recipes/r1']}>
+					<RecipeTimerTray
+						timers={[t1]}
+						now={100_000}
+						expanded
+						onExpandedChange={onExpandedChange}
+						focusedTimerId="t1"
+						focusedSeq={1}
+						onPause={vi.fn()}
+						onResume={vi.fn()}
+						onAddMinute={vi.fn()}
+						onCancel={vi.fn()}
+						onDismissDone={vi.fn()}
+					/>
+				</MemoryRouter>,
+			)
+			const focusedGroup = screen.getByRole('group', { name: 'Step 1 · 5 min' })
+			expect(focusedGroup).toHaveAttribute('data-timer-focused', 'true')
+			expect(scrollSpy).toHaveBeenCalledTimes(1)
+			expect(focusSpy).toHaveBeenCalledTimes(1)
+
+			// Re-tapping the same inline chip bumps focusedSeq and re-focuses the row.
+			rerender(
+				<MemoryRouter initialEntries={['/recipes/r1']}>
+					<RecipeTimerTray
+						timers={[t1]}
+						now={100_000}
+						expanded
+						onExpandedChange={onExpandedChange}
+						focusedTimerId="t1"
+						focusedSeq={2}
+						onPause={vi.fn()}
+						onResume={vi.fn()}
+						onAddMinute={vi.fn()}
+						onCancel={vi.fn()}
+						onDismissDone={vi.fn()}
+					/>
+				</MemoryRouter>,
+			)
+			expect(scrollSpy).toHaveBeenCalledTimes(2)
+			expect(focusSpy).toHaveBeenCalledTimes(2)
+
+			fireEvent.keyDown(focusedGroup, { key: 'Escape' })
+			expect(onExpandedChange).toHaveBeenCalledWith(false)
+		} finally {
+			HTMLElement.prototype.scrollIntoView = origScroll
+			focusSpy.mockRestore()
+		}
 	})
 })

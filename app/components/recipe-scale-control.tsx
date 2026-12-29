@@ -17,7 +17,7 @@ import {
 	formatTargetYieldAmount,
 	scaledYield,
 } from '#app/utils/target-yield.ts'
-import { Chip, chipClassName } from './ui/chip.tsx'
+import { Chip } from './ui/chip.tsx'
 
 /**
  * Returns true when a Recipe has at least one parseable non-heading ingredient
@@ -316,12 +316,20 @@ export function RecipeIngredientsControls({
 		</>
 	)
 
+	const isScaled = scaleMultiplier !== 1
+	const quietInlineControl = (active: boolean) =>
+		cn(
+			'focus-visible:ring-ring desktop:min-h-8 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden print:hidden',
+			active
+				? 'bg-primary-tint text-primary ring-primary/30 ring-1'
+				: 'text-muted-foreground hover:bg-muted hover:text-foreground',
+		)
+
 	return (
 		<div className="phone:mb-0 mb-4 min-w-0">
-			{/* Scale and Metric go under the heading when the row is too narrow
-			    for all three (a phone's larger heading at 320px), and always on
-			    a wider screen. */}
-			<div className="phone:flex-wrap wide:flex-wrap wide:gap-y-0.5 flex min-w-0 items-center gap-1">
+			{/* Scale and Metric align on the Ingredients heading baseline and wrap
+			    cleanly when a narrow 320px phone cannot fit all three on one line. */}
+			<div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
 				<button
 					type="button"
 					aria-label="Ingredients"
@@ -347,8 +355,7 @@ export function RecipeIngredientsControls({
 					Ingredients
 				</h2>
 
-				{/* On its own line, Scale's pill starts on the content edge. */}
-				<div className="wide:basis-full wide:ml-0 ml-auto flex shrink-0 items-center gap-1.5">
+				<div className="-mx-2.5 flex shrink-0 items-center gap-1">
 					<ResponsiveOverlay
 						open={open}
 						onOpenChange={handleOpenChange}
@@ -356,16 +363,10 @@ export function RecipeIngredientsControls({
 							<button
 								type="button"
 								aria-label={`Scale ${displayedMultiplier}×`}
-								className={cn(
-									chipClassName(scaleMultiplier !== 1, 'tint'),
-									'wide:ml-0 phone:px-2.5 ml-auto shrink-0 gap-1 px-3 font-medium print:hidden',
-									scaleMultiplier === 1 && 'text-foreground',
-								)}
+								className={quietInlineControl(isScaled)}
 							>
 								<span>Scale</span>
-								<span className="font-semibold tabular-nums">
-									{displayedMultiplier}×
-								</span>
+								<span className="tabular-nums">{displayedMultiplier}×</span>
 								<Icon name="chevron-down" size="xs" aria-hidden="true" />
 							</button>
 						}
@@ -390,17 +391,14 @@ export function RecipeIngredientsControls({
 					</ResponsiveOverlay>
 
 					{onToggleMetric ? (
-						<Chip
-							pressed={useMetric}
-							tone="tint"
+						<button
+							type="button"
+							aria-pressed={Boolean(useMetric)}
 							onClick={onToggleMetric}
-							className={cn(
-								'phone:px-3 shrink-0 print:hidden',
-								!useMetric && 'text-muted-foreground font-normal',
-							)}
+							className={quietInlineControl(Boolean(useMetric))}
 						>
 							Metric
-						</Chip>
+						</button>
 					) : null}
 				</div>
 			</div>

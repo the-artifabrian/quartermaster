@@ -64,6 +64,16 @@ test('every unchecked ingredient offers Shopping, and nothing claims availabilit
 	expect(
 		screen.getByRole('checkbox', { name: '200 g sugar, optional' }),
 	).toBeVisible()
+	const checkedRow = screen.getByRole('checkbox', {
+		name: '200 g sugar, optional',
+	})
+	expect(checkedRow.querySelectorAll('[data-ingredient-check]')).toHaveLength(1)
+	expect(
+		checkedRow.querySelector('[data-ingredient-text]')?.className,
+	).not.toContain('line-through')
+	expect(
+		checkedRow.querySelector('[data-ingredient-text]')?.className,
+	).toContain('text-faint')
 })
 
 test('the anonymous share page offers no Shopping action', () => {

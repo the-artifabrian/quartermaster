@@ -890,10 +890,7 @@ test('Recipe instructions show passive cooking cues and ignore stored timers', a
 	await expect(durationCues).toHaveText(['for 12 minutes', '5 min'])
 	await expect(durationCues.first()).toHaveCSS('font-weight', '600')
 	await expect(durationCues.first()).toHaveCSS('color', 'rgb(26, 25, 21)')
-	await expect(durationCues.first()).toHaveCSS(
-		'text-decoration-line',
-		'underline',
-	)
+	await expect(durationCues.first()).toHaveCSS('text-decoration-line', 'none')
 	await expect(temperatureCue).toHaveAttribute('role', 'button')
 	await expect(temperatureCue).toHaveAttribute(
 		'aria-label',
@@ -1183,13 +1180,20 @@ test.describe('on a phone', () => {
 			right,
 		)
 
-		// The cart glyph ends on the content edge, under the Metric toggle's end.
-		const metric = await box(page.getByRole('button', { name: 'Metric' }))
+		// The cart glyph ends on the content edge, under Metric's label (its
+		// transparent button padding extends into the gutter via -mx-2.5).
+		const metricTextRight = await page
+			.getByRole('button', { name: 'Metric' })
+			.evaluate((button) => {
+				const range = document.createRange()
+				range.selectNodeContents(button)
+				return range.getBoundingClientRect().right
+			})
 		const cart = await box(
 			ingredient
 				.getByRole('button', { name: 'Add to Shopping' })
 				.locator('svg'),
 		)
-		expectNear(cart.right, metric.right)
+		expectNear(cart.right, metricTextRight)
 	})
 })

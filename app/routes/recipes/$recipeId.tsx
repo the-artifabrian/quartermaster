@@ -1049,10 +1049,6 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						missingIngredients={missingIngredients}
 						missingInstructions={missingInstructions}
 						sameTitle={imported.sameTitle}
-						toTry={recipe.toTry}
-						description={recipe.description}
-						activeTime={recipe.activeTime}
-						totalTime={recipe.totalTime}
 						onDismiss={() => setImported(null)}
 					/>
 				) : null}
@@ -1199,6 +1195,10 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 									recipe={recipe}
 									onAddToPlan={openPlanPicker}
 									onResetCookingChecks={hasCookingChecks ? reset : undefined}
+									cooked={activeMealItem ? mealCooked.cooked : undefined}
+									onToggleCooked={
+										activeMealItem ? mealCooked.toggleCooked : undefined
+									}
 								/>
 							</>
 						}
@@ -1292,10 +1292,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 								})
 							}
 							timerNow={recipeTimers.now}
-							onPauseTimer={recipeTimers.pause}
-							onResumeTimer={recipeTimers.resume}
-							onExtendTimer={recipeTimers.extendMinute}
-							onDismissTimer={recipeTimers.dismissDone}
+							onFocusTimer={recipeTimers.focusTimer}
 							isTimerActive={(match, stepIndex) =>
 								Boolean(
 									findExistingTimerForCue(recipeTimers.timers, {
@@ -1345,7 +1342,13 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 						{activeMealItem || hasCookingChecks ? (
 							<div
 								data-testid="cooking-finish-actions"
-								className="border-border/40 mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4 print:hidden"
+								className={cn(
+									'border-border/40 mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4 print:hidden',
+									activeMealItem &&
+										!nextUncookedDish &&
+										!hasCookingChecks &&
+										'md:hidden',
+								)}
 							>
 								{activeMealItem ? (
 									<>
@@ -1360,7 +1363,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 											}
 											onClick={mealCooked.toggleCooked}
 											className={cn(
-												'h-11 min-w-0 font-semibold',
+												'h-11 min-w-0 font-semibold md:hidden',
 												mealCooked.cooked &&
 													'border-primary/30 bg-primary-tint text-primary hover:bg-primary-tint/80 hover:text-primary',
 											)}
@@ -1383,7 +1386,7 @@ export default function RecipeDetail({ loaderData }: Route.ComponentProps) {
 												<span className="max-w-[14rem] truncate">
 													Next: {nextUncookedDish.recipeTitle}
 												</span>
-												<span aria-hidden="true">→</span>
+												<Icon name="chevron-right" size="xs" />
 											</Link>
 										) : null}
 										{hasCookingChecks ? (

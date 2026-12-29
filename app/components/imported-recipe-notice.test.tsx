@@ -119,17 +119,10 @@ test('Undo submits delete immediately without a confirmation dialog', async () =
 	)
 })
 
-test('notice lets you toggle To try off and suggest missing times and description', async () => {
-	const user = userEvent.setup()
-	let toggled: Record<string, FormDataEntryValue> | null = null
-	let enhanced: Record<string, FormDataEntryValue> | null = null
+test('AI notice is a quiet hairline strip with Edit and Undo only (no sparkles, Save to try, or AI upsell)', () => {
 	const Stub = createRoutesStub([
 		{
 			path: '/recipes/:recipeId',
-			action: async ({ request }) => {
-				toggled = Object.fromEntries(await request.formData())
-				return null
-			},
 			Component: () => (
 				<ImportedRecipeNotice
 					recipeId="recipe-1"
@@ -140,31 +133,24 @@ test('notice lets you toggle To try off and suggest missing times and descriptio
 					missingIngredients={false}
 					missingInstructions={false}
 					sameTitle={null}
-					toTry
-					description={null}
-					activeTime={null}
-					totalTime={null}
 					onDismiss={vi.fn()}
 				/>
 			),
 		},
-		{
-			path: '/resources/enhance-recipe',
-			action: async ({ request }) => {
-				enhanced = Object.fromEntries(await request.formData())
-				return { error: null, suggestions: null }
-			},
-		},
 	])
 	render(<Stub initialEntries={['/recipes/recipe-1']} />)
 
-	await user.click(screen.getByRole('button', { name: 'Saved to try' }))
-	await waitFor(() =>
-		expect(toggled).toEqual({ intent: 'toggleToTry', toTry: 'false' }),
+	const region = screen.getByRole('region', {
+		name: 'Imported with AI. Give it a quick check.',
+	})
+	expect(region.className).toContain('border-y')
+	expect(region.className).not.toContain('bg-muted/40')
+	expect(region.innerHTML).not.toContain('sparkles')
+	expect(screen.queryByRole('button', { name: /Save to try/i })).toBeNull()
+	expect(screen.queryByRole('button', { name: /Suggest|Fill in/i })).toBeNull()
+	expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+		'href',
+		'/recipes/recipe-1/edit',
 	)
-
-	await user.click(
-		screen.getByRole('button', { name: 'Suggest times & description' }),
-	)
-	await waitFor(() => expect(enhanced).toEqual({ recipeId: 'recipe-1' }))
+	expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible()
 })

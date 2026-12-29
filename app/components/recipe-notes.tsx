@@ -111,10 +111,7 @@ export function RecipeNotes({
 		const errorMessage = localError
 		return (
 			<div
-				className={cn(
-					'bg-muted/40 rounded-lg px-3.5 py-3 print:hidden',
-					className,
-				)}
+				className={cn('border-border/50 border-y py-3 print:hidden', className)}
 			>
 				<fetcher.Form
 					method="POST"
@@ -196,7 +193,7 @@ export function RecipeNotes({
 	return (
 		<div
 			className={cn(
-				'bg-muted/40 rounded-lg px-3.5 py-3 print:break-inside-avoid',
+				'border-border/50 border-y py-3 print:break-inside-avoid',
 				className,
 			)}
 		>

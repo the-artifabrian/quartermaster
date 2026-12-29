@@ -249,7 +249,7 @@ function ToTryButton({ recipe }: { recipe: { id: string; toTry: boolean } }) {
 
 /**
  * Favorite, Save to try, and ⋯ in the nav bar on a phone. Edit, Share,
- * Copy Recipe, Print, and Suggest description & times are in the ⋯ menu.
+ * Copy Recipe, Print, and Fill in times & description are in the ⋯ menu.
  */
 export function RecipeNavActions({
 	recipe,
@@ -377,10 +377,8 @@ function RecipeMoreActions({
 					<DropdownMenuItem onSelect={onEnhance} disabled={enhancing}>
 						{enhancing ? (
 							<Icon name="update" size="sm" className="animate-spin" />
-						) : (
-							<Icon name="sparkles" size="sm" />
-						)}
-						Suggest description & times
+						) : null}
+						Fill in times & description
 					</DropdownMenuItem>
 				)}
 			</DropdownMenuContent>
